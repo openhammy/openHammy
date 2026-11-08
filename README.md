@@ -1,61 +1,170 @@
-# openHammy
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.svg">
+    <img src="docs/assets/hero-light.svg" alt="openHammy" width="720">
+  </picture>
+</p>
 
-openHammy is a self-hosted copy of Hammy that a household runs on its own computer. It serves a web
-app that riders open in a browser or add to the home screen of a phone or tablet. Workouts, the
-Plan, profiles and rides stay on that computer, in one data folder. There is no account anywhere
-else, no analytics and no tracking.
+<p align="center">
+  <a href="https://github.com/openhammy/openHammy/actions/workflows/ci.yml"><img src="https://github.com/openhammy/openHammy/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-AGPL--3.0-blue" alt="Licence: AGPL-3.0"></a>
+</p>
 
-> **Status: pre-release. This repository is private for now.** Nothing here is ready to install.
-> Phase 1A, the repository skeleton and the web client, is what exists today.
+<p align="center">
+  <a href="docs/install.md"><img src="docs/assets/button-self-host.svg" alt="Self-host with Docker" height="48"></a>
+  &nbsp;
+  <a href="https://apps.apple.com/app/id6820151693"><img src="docs/assets/button-app-store.svg" alt="Hammy on the App Store" height="48"></a>
+</p>
 
-## What works today
+<p align="center">
+  <a href="docs/README.md">Docs</a> · <a href="https://github.com/openhammy/openHammy/discussions">Discussions</a> · <a href="CHANGELOG.md">Changelog</a>
+</p>
 
-The web client runs in your browser against in-memory stand-ins for the server, so nothing is stored
-and a reload starts over:
+> **Status: pre-release.** Nothing here is ready to install yet. The web client exists and runs in a
+> browser against in-memory stand-ins for the server; the server, the Docker image and riding are
+> still to come. See [Roadmap](#roadmap).
 
-- the household password screen (a placeholder: the first visit "creates" a password in memory);
-- "Who's riding?", with up to two riders;
-- Today, the Plan (week and month), the Library with the curated workouts and collections, the
-  workout editor, History, and Profile (FTP and zones, weight, goals, units, heart rate consent);
-- an installable shell: a web app manifest and a service worker that keeps the app shell offline.
+## Why openHammy
 
-## What comes next
+openHammy is a self-hosted copy of [Hammy](https://apps.apple.com/app/id6820151693), the indoor
+cycling app. You run it on a computer at home, with one `docker compose up`, and open it in a
+browser or from the home screen of your phone or tablet. Your workouts, your Plan, your profiles and
+your rides stay in one folder on that computer. There is no account anywhere else, no analytics and
+no tracking.
+
+Everything in openHammy is free, and nothing in it is switched off to push you elsewhere. It is made
+for one household: several riders, one login.
+
+Hammy, the paid app, is the other way to do the same thing. It sells convenience, not features you
+are missing here: no hosting to set up, a native iPhone and iPad app, Garmin watch sync, and Strava
+connected without creating your own Strava app. If you would rather not run anything yourself,
+[Hammy does it all for you](https://apps.apple.com/app/id6820151693). If you like to host your own,
+openHammy is for you.
+
+## Features
+
+What exists today (the client, against in-memory stand-ins, so nothing is saved yet):
+
+- **Library and editor.** The curated workouts and collections, and an editor for your own workouts
+  with a profile chart.
+- **Plan.** Week and month views, adding workouts and collections to days, planned load.
+- **History.** Rides with a power chart, details and weekly training load.
+- **Profiles.** Up to two riders in this build, each with FTP and power zones, weight, goals, units
+  and heart rate consent.
+- **Installable.** A web app manifest and a service worker keep the app shell available offline.
+
+Coming, in the order of the [roadmap](#roadmap):
+
+- **Riding** (coming in Phase 2): a smart trainer in ERG mode, heart rate and cadence over Web
+  Bluetooth.
+- **After the ride** (Phase 3): recorded rides in History, FIT export, FIT workout import and
+  export, FTP tests, your own collections.
+- **Strava** (Phase 4): upload rides through a Strava app you create yourself.
+- **Data** (Phase 5): export everything, an optional nightly backup, an update notice.
+
+## Quick start
+
+Not available yet. The Docker image and the install guide arrive with Phase 1C, and
+[docs/install.md](docs/install.md) will hold the steps. The plan is short: Docker, plus a Tailscale
+container that gives the app an HTTPS address your devices can reach from anywhere.
+
+To look at the client today, see [Develop](CONTRIBUTING.md#develop).
+
+## Devices and browsers
+
+Everything except riding works in any modern browser. Riding needs Web Bluetooth, which only
+Chromium browsers have, and which iPhones and iPads do not have in any browser except Bluefy. Riding
+itself is not built yet; this table is the plan, and the first real-trainer tests will confirm it.
+
+| Where you open it | The app (Library, Plan, History, Profile) | Riding |
+|---|---|---|
+| Chrome or Edge on Windows, macOS, Linux | Yes | Yes (Linux may need a Chrome flag) |
+| Other Chromium browsers (Brave, Opera) | Yes | Yes (Brave needs a setting turned on) |
+| Firefox or Safari on a computer | Yes | No: no Web Bluetooth |
+| Chrome on Android, in the browser or installed | Yes | Yes |
+| iPhone or iPad, **home-screen shortcut** | Yes | No: a home-screen shortcut cannot reach Bluetooth |
+| iPhone or iPad, **in Bluefy** | Yes | Yes: open the same openHammy address in Bluefy |
+
+On an iPhone or iPad, add openHammy to the home screen for everyday use. To ride, open the same
+address in Bluefy. Or ride from a
+laptop or an Android device.
+
+HTTPS is required for the service worker, the home-screen install and Web Bluetooth. The install
+guide uses Tailscale to provide it.
+
+## Your data
+
+Everything lives in one folder that you choose, mounted at `/data` in the container:
+
+| Path | What it is |
+|---|---|
+| `openhammy.sqlite` | Everything: settings, profiles, rides and their samples, workouts, the Plan, collections |
+| `backups/` | Nightly copies of the database, if you turn that on |
+| `tailscale/` | The Tailscale container's node state, so the address survives restarts |
+
+Back this folder up. It holds every rider's rides and heart rate, and it is not encrypted; see
+[SECURITY.md](SECURITY.md). Nothing leaves the computer except an optional once-a-day check for a new
+release on GitHub and, from Phase 4, uploads to the Strava app you set up yourself.
+
+## Docs
+
+| I want to | Read |
+|---|---|
+| Install it | [docs/install.md](docs/install.md) (arrives with Phase 1C) |
+| See all the docs | [docs/README.md](docs/README.md) |
+| Report a security problem | [SECURITY.md](SECURITY.md) |
+| Fix something or add something | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| Work on the code with an AI tool | [AGENTS.md](AGENTS.md) |
+| Know what the name and icon rules are | [TRADEMARK.md](TRADEMARK.md) |
+| See what is bundled and under which licence | [NOTICE](NOTICE) |
+| Read what changed in a release | [CHANGELOG.md](CHANGELOG.md) |
+
+## Roadmap
 
 | Phase | What |
 |---|---|
 | 1B | The server (Node, Hono, SQLite): household login, profiles, sync, and the client's real adapters |
 | 1C | Docker image, compose with a Tailscale sidecar, the install guide, end-to-end tests |
 | 2 | Riding in the browser over Web Bluetooth (trainer, heart rate, cadence) |
-| 3 | Recorded rides in History, FIT export, FTP tests, custom collections |
+| 3 | Recorded rides in History, FIT export, FIT workout import, FTP tests, custom collections |
 | 4 | Strava, with an app you create yourself |
+| 5 | Export everything, nightly backup, update notice, the release pipeline |
 
-## Layout
+After version 1: connecting an AI assistant to your own openHammy through MCP. The dates are guesses;
+the order is the plan.
 
-```
-apps/web/          the web client (React, Vite)
-apps/server/       placeholder: the server arrives with Phase 1B
-packages/domain/   the rules shared by the client and, later, the server: workout model, plan, validation
-packages/ride/     placeholder: the ride engine arrives with Phase 2
-packages/catalog/  the curated workout library and collections (catalog.json)
-docker/            placeholder: the image and compose files arrive with Phase 1C
-docs/              documentation
-```
+## Community
 
-## Develop
+- **Questions:** [Discussions › Q&A](https://github.com/openhammy/openHammy/discussions/categories/q-a)
+- **Ideas:** [Discussions › Ideas](https://github.com/openhammy/openHammy/discussions/categories/ideas).
+  Bigger features start here, before any code.
+- **Show your setup:** [Discussions › Show and tell](https://github.com/openhammy/openHammy/discussions/categories/show-and-tell)
+- **Bugs and agreed work:** [Issues](https://github.com/openhammy/openHammy/issues). Issues are for
+  work that is already agreed.
 
-You need Node 22 or newer (CI uses Node 24).
+[CONTRIBUTING.md](CONTRIBUTING.md) says what is welcome and how.
 
-```sh
-npm install
-npm run dev          # the web client at http://127.0.0.1:5173
-npm run check        # forbidden-text check, typecheck, tests and build, as CI runs them
-```
+## How openHammy is built
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
+openHammy is built with Claude Code. A person decides what
+goes in, reviews it and ships every release; the AI tool writes much of the code under that
+direction. Tests guard the logic: the ride and workout rules are checked against figures frozen from
+the original app, and a change that breaks one is wrong, not the test. Claude is named as co-author
+on the commits it helped write (the `Co-Authored-By` trailer), so the history shows it.
+
+If you work on openHammy with an AI tool, that is fine. See "Using AI tools" in
+[CONTRIBUTING.md](CONTRIBUTING.md) and the rules in [AGENTS.md](AGENTS.md).
 
 ## Licence
 
-openHammy is licensed under the [GNU Affero General Public License, version 3](LICENSE). The Hammy
-name and mascot are not covered by that licence: see [TRADEMARK.md](TRADEMARK.md). Some files belong
-to others and are excluded from the grant: see [NOTICE](NOTICE). To report a security problem, see
-[SECURITY.md](SECURITY.md).
+openHammy is licensed under the [GNU Affero General Public License, version 3](LICENSE).
+
+> [!IMPORTANT]
+> Some things are not covered by the AGPL:
+>
+> - The **Hammy name, mascot and icon artwork** are not under the AGPL. If you publish a fork, give
+>   it another name and other artwork. See [TRADEMARK.md](TRADEMARK.md).
+> - The **Strava brand assets** (when the Strava connection arrives in Phase 4) belong to Strava and
+>   are used under Strava's brand guidelines. See [NOTICE](NOTICE).
+
+To report a security problem, see [SECURITY.md](SECURITY.md).

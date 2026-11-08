@@ -8,6 +8,10 @@
 // Each pattern keeps one letter in a character class, so this file does not match itself and needs
 // no exemption: the pattern `[x]yz` finds "xyz" but is not "xyz". Keep it that way when adding one.
 // Matching is case-insensitive.
+//
+// A pattern may carry `allowIn`: files whose path matches it may mention the text. The watch-sync
+// vendor may be named in documentation (top-level and docs/ Markdown files), where the README says
+// what paid Hammy adds, but never in code or configuration. Every other pattern applies everywhere.
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -18,7 +22,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 export const FORBIDDEN = [
   { name: 'hosted backend (code or host)', pattern: /[s]upabase/iu },
   { name: 'old live project id', pattern: /[v]yjhtiwbvzdzzrcbjlsd/iu },
-  { name: 'watch-sync vendor', pattern: /[g]armin/iu },
+  { name: 'watch-sync vendor', pattern: /[g]armin/iu, allowIn: /^(?:[^/]+|docs\/.+)\.md$/u },
   { name: 'subscription vendor', pattern: /[r]evenuecat/iu },
   { name: 'analytics vendor', pattern: /[p]osthog/iu },
   { name: 'old Strava client id', pattern: /(?<![0-9])28566[4](?![0-9])/u },
@@ -48,12 +52,13 @@ export function findForbidden(files, read = (file) => readFileSync(join(root, fi
     if (text.includes('\0')) continue
     const lines = text.split('\n')
     for (const [index, line] of lines.entries()) {
-      for (const { name, pattern } of FORBIDDEN) {
+      for (const { name, pattern, allowIn } of FORBIDDEN) {
+        if (allowIn?.test(file)) continue
         if (pattern.test(line)) found.push({ file, line: index + 1, name })
       }
     }
     // Names in a file's own path count too.
-    for (const { name, pattern } of FORBIDDEN) if (pattern.test(file)) found.push({ file, line: 0, name })
+    for (const { name, pattern, allowIn } of FORBIDDEN) if (!allowIn?.test(file) && pattern.test(file)) found.push({ file, line: 0, name })
   }
   return found
 }

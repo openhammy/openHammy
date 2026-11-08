@@ -13,39 +13,100 @@ Open a pull request. Say what changed and why in a few lines.
 ## Discuss it first
 
 For anything bigger, such as a new feature, a new screen, a change to how data is stored or synced,
-or a new dependency, **open an issue first** and wait for a reply before writing code. This is not a
-test of your idea. It saves you from building something that does not fit, and saves us from
-turning down finished work.
+or a new dependency, **start a discussion in
+[Discussions › Ideas](https://github.com/openhammy/openHammy/discussions/categories/ideas) and wait for
+a reply before writing code.** Bigger features are only accepted after the idea was agreed there.
+Once it is, an issue is opened for it. This is not a test of your idea. It saves you from building
+something that does not fit, and saves us from turning down finished work.
 
-## No CLA
+Issues are for work that is already agreed: bugs, and features that were discussed. Questions go to
+[Discussions › Q&A](https://github.com/openhammy/openHammy/discussions/categories/q-a).
 
-There is no contributor licence agreement and no copyright assignment. You keep your copyright. By
-sending a contribution you agree it may be distributed under the project's licence, the GNU Affero
-General Public License, version 3 (see [LICENSE](LICENSE)). Nothing more.
+## Where to ask what
 
-## Before you open a pull request
+| I want to | Go to |
+|---|---|
+| Ask how something works, or why | [Discussions › Q&A](https://github.com/openhammy/openHammy/discussions/categories/q-a) |
+| Suggest a feature or a change | [Discussions › Ideas](https://github.com/openhammy/openHammy/discussions/categories/ideas) |
+| Show my setup or what I built | [Discussions › Show and tell](https://github.com/openhammy/openHammy/discussions/categories/show-and-tell) |
+| Report a bug | [New issue › Bug report](https://github.com/openhammy/openHammy/issues/new/choose) |
+| Work on an agreed feature | The issue that was opened for it |
+| Report a security problem | [SECURITY.md](SECURITY.md), privately. Never a public issue. |
+| Fix something small | Open a pull request |
+
+## Layout
+
+```
+apps/web/          the web client (React, Vite)
+apps/server/       the server (Node, Hono, SQLite); a placeholder until Phase 1B
+packages/domain/   the rules shared by the client and the server: workout model, plan, validation
+packages/ride/     the ride engine; a placeholder until Phase 2
+packages/catalog/  the curated workout library and collections (catalog.json)
+docker/            the image and compose files; placeholders until Phase 1C
+docs/              documentation
+```
+
+The client and the server share `packages/domain` so that a rule exists once. Please keep it that
+way: put a rule that both need there, not in each.
+
+## Develop
+
+You need Node 22 or newer (CI uses Node 24).
 
 ```sh
 npm install
-npm run check
+npm run dev          # the web client at http://127.0.0.1:5173
+npm test             # the tests for every workspace
+npm run typecheck
+npm run check        # forbidden-text check, typecheck, tests and build, as CI runs them
 ```
 
-`npm run check` runs what CI runs:
+## Guidelines
 
-1. the forbidden-text check (`scripts/check-forbidden.mjs`),
-2. the typecheck for every workspace,
-3. the tests for every workspace,
-4. the production build.
-
-All four must pass. Please also keep these in mind:
-
+- **Keep it dependency-light.** A new dependency needs a reason, and for anything but a tiny fix it
+  is a discussion first. The browser should ship little code and the server should stay small.
+- **Click through what you touched.** Run the app and use the change, in the browser you changed it
+  for. Tests do not replace looking. Say in the pull request where you tried it.
+- **Ride and ERG logic gets a test.** Trainer control, the ride clock, ERG targets, recording and
+  recovery are easy to get subtly wrong and nearly impossible to check by clicking. Behaviour you
+  change gets a test; screen tests use the in-memory fakes in each feature's `fake*.ts` files.
+- **Ported Swift tests stay one to one.** The ride logic is a port of an existing Swift
+  implementation. Each Swift test becomes one TypeScript test with the same figures.
+  `packages/domain` also compares against figures frozen from that implementation (`swiftParity`,
+  `planParity`). If one fails, the code is wrong, not the file.
 - **No analytics, tracking or outside hosts.** The browser talks to its own server and nothing else
   (`connect-src 'self'`). A change that adds a call to a third party will not be merged.
-- **The shared rules live in `packages/domain`.** It has tests that compare against frozen figures
-  from the original app (`swiftParity`, `planParity`). If one fails, the code is wrong, not the file.
-- **Add a test** for behaviour you change. Screen tests use the in-memory fakes in each feature's
-  `fake*.ts` files.
+- **Leave `CHANGELOG.md` alone.** Release notes are written when a release is made.
 - **Do not add the Hammy name or mascot** to forks or new artwork; see [TRADEMARK.md](TRADEMARK.md).
+
+## Using AI tools
+
+Use whatever tools you like, including AI assistants. The bar is the same as for any contribution:
+
+- you understand every line you send, and can explain why it is there;
+- you ran it and tried it yourself, not only the tests;
+- you answer review questions yourself, not by pasting the tool's answer back;
+- it follows the guidelines above and does not add code you cannot vouch for.
+
+A pull request that looks generated, was not tried and cannot be explained will be closed. openHammy
+is itself built with Claude Code (see [README.md](README.md#how-openhammy-is-built)); the rules for
+agents are in [AGENTS.md](AGENTS.md).
+
+## What CI does
+
+On every pull request, CI installs the dependencies, runs the forbidden-text check, the typecheck,
+the tests and the build. All must pass; `npm run check` runs the same locally.
+
+**The first time you contribute, CI waits for a maintainer to approve it** before it runs. That is
+GitHub's default for new contributors and not a judgement of your change. Run `npm run check` first,
+and approval is quick.
+
+## Licence: no CLA, no sign-off
+
+There is no contributor licence agreement, no copyright assignment and no `Signed-off-by` line to
+add. You keep your copyright. By sending a contribution you agree it may be distributed under the
+project's licence, the GNU Affero General Public License, version 3 (see [LICENSE](LICENSE)). Nothing
+more.
 
 ## Security problems
 

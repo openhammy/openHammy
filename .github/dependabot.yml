@@ -1,0 +1,53 @@
+# Dependency updates, kept quiet on purpose: once a month, one grouped pull request for the
+# minor and patch updates of each ecosystem, and every major version as a separate pull request so
+# it gets a proper look. A low cap on open pull requests keeps the list short.
+version: 2
+updates:
+  # The workspace: apps/* and packages/*, resolved by the root package-lock.json.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      npm-minor-and-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      # openHammy runs on Node's long-term-support (even) releases. Skip the odd, short-lived ones.
+      - dependency-name: "@types/node"
+        versions: ["25.x", "27.x", "29.x"]
+
+  # Actions are pinned to a commit SHA (with the version in a comment). Dependabot updates both.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: "chore(ci)"
+    groups:
+      actions-minor-and-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  # Turn this on with Phase 1C, when docker/Dockerfile and docker/compose.yaml exist. Dependabot
+  # reports an error for a folder with no Docker files, so it stays commented out until then.
+  # Pin the base images to a digest in the Dockerfile and skip the odd Node releases here.
+  #
+  # - package-ecosystem: docker
+  #   directory: /docker
+  #   schedule:
+  #     interval: monthly
+  #   open-pull-requests-limit: 2
+  #   commit-message:
+  #     prefix: "chore(docker)"
+  #   groups:
+  #     docker-minor-and-patch:
+  #       patterns: ["*"]
+  #       update-types: ["minor", "patch"]
+  #   ignore:
+  #     - dependency-name: "node"
+  #       versions: ["25.x", "27.x", "29.x"]

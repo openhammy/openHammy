@@ -1,0 +1,68 @@
+name: Bug report
+description: Something in openHammy does not work the way it should.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Please check these first, they cause most problems:
+
+        - **The page will not load on your phone or tablet:** is Tailscale turned on on that device? Are MagicDNS and HTTPS certificates turned on for your tailnet?
+        - **Riding or connecting to the trainer does not work on an iPhone or iPad:** the home-screen shortcut cannot ride. Open the same openHammy address in Bluefy.
+        - **Riding does not work on a computer:** it needs Chrome or Edge. Firefox and Safari have no Web Bluetooth.
+
+        Do not report a security problem here. See [SECURITY.md](https://github.com/openhammy/openHammy/blob/main/SECURITY.md).
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The shortest list of steps that shows the problem.
+      placeholder: |
+        1. Open the Plan
+        2. ...
+    validations:
+      required: false
+  - type: dropdown
+    id: running
+    attributes:
+      label: How are you running it?
+      description: Pick everything that applies to where you saw the problem.
+      multiple: true
+      options:
+        - Chrome or Edge on a computer
+        - Chrome on Android
+        - iPhone or iPad, home-screen shortcut
+        - Bluefy on iPhone or iPad
+        - Dev server (npm run dev)
+        - Something else (say what below)
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: openHammy version
+      description: The release tag or the commit you run.
+      placeholder: "v1.0.0 or a commit hash"
+    validations:
+      required: true
+  - type: input
+    id: trainer
+    attributes:
+      label: Trainer and sensors
+      description: Only for riding problems. Model and how it connects, for example "Wahoo KICKR, Bluetooth; Polar H10 strap". Leave empty if it does not apply.
+    validations:
+      required: false
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Screenshots, console messages, what you already tried. Leave out passwords and anything private.
+    validations:
+      required: false

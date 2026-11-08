@@ -1,24 +1,92 @@
 # Security policy
 
-openHammy is **pre-release**. There are no supported versions yet.
+openHammy is a hobby project run by a few people. This page says how to report a problem, what to
+expect, and, honestly, what openHammy protects and what it does not.
+
+## Supported versions
+
+Only the **latest release** gets security fixes. There are no long-term-support branches. Until the
+first release, only the `main` branch is supported. To get a fix, update to the latest release.
 
 ## Reporting a vulnerability
 
-Please do not open a public issue for a security problem.
+Please **do not open a public issue** for a security problem.
 
-> **PLACEHOLDER: security contact.** The address for reports is not decided yet.
-> Contact: `<SECURITY CONTACT ADDRESS, TO BE SET BY THE OWNER BEFORE THE REPOSITORY IS PUBLIC>`
+Report it privately with GitHub's private vulnerability reporting:
+**[Report a vulnerability](https://github.com/openhammy/openHammy/security/advisories/new)**
+(the *Security* tab of the repository, then *Report a vulnerability*). Only the maintainers see it.
+There is no email address for reports.
 
-Until an address is set here, report privately through the repository's private vulnerability
-reporting if it is enabled, or ask a maintainer for a private channel without describing the problem
-in public.
+Please include what you found, the steps to reproduce it, and the version or commit.
 
-When you write, include what you found, the steps to reproduce it, and the version or commit.
-Please give us a reasonable time to fix it before you tell anyone else.
+### What to expect
+
+This is a hobby project. There is no service-level agreement and no bug bounty.
+
+- A maintainer will usually reply within about a week, and sometimes sooner. If a week passes with no
+  reply, add a comment on your report.
+- Fixes land as time allows. A serious problem comes first.
+- When a fix is released, the advisory is published and you are credited if you want to be.
+- Please give us a reasonable time to fix a problem before you tell anyone else.
 
 ## What is in scope
 
 openHammy runs on a computer you control and keeps its data in one folder there. Problems that matter
-most: reaching data without the household password, one household member reading or changing
-another's data they should not, the server or browser sending data to a third party, and anything
-that exposes the password hash, session cookies or (from Phase 4) Strava tokens.
+most: reaching data without the household password, bypassing the cross-site write check, the server
+or browser sending data to a third party, and anything that exposes the password hash, session
+cookies or (from Phase 4) Strava tokens.
+
+Not in scope: problems that need access to the computer or the data folder in the first place (see
+below), and a Tailscale, Docker or browser problem that is not caused by openHammy.
+
+## Security model
+
+> **Draft.** This describes what the server is built to do. It is written ahead of the server
+> (Phase 1B) and will be checked against the code, with the handlers named, before the first release.
+
+openHammy is meant for **one household on a private network**: your own computer, reached over
+Tailscale. It is not meant to be put on the open internet.
+
+### What it does
+
+- **One required household password.** The first visit asks for a password and nothing else is
+  reachable until it is set. There is no way to turn the password off. It is stored only as a salted
+  scrypt hash (from Node's `node:crypto`).
+- **Sessions.** A successful sign-in sets a cookie that is `HttpOnly`, `Secure` and
+  `SameSite=Lax`. A session lasts one year and is renewed when used. "Sign out everywhere" in
+  Settings revokes all sessions at once. There is no way to revoke one.
+- **Login attempts are limited**, to 5 a minute per IP address.
+- **Cross-site write protection.** `SameSite=Lax` is not enough on its own: `ts.net` is on the Public
+  Suffix List, so every service on your tailnet (`something.<tailnet>.ts.net`) counts as the *same
+  site* as openHammy. So every request that changes anything must also either carry
+  `Sec-Fetch-Site: same-origin` or have an `Origin` header that matches openHammy's own address. A
+  write with neither is refused.
+- **The browser talks to its own server and nothing else.** The page's Content-Security-Policy has
+  `connect-src 'self'`.
+- **No analytics, no tracking, no accounts elsewhere.** The only outbound calls are an optional
+  once-a-day check for a new release on GitHub (it can be turned off) and, from Phase 4, uploads to the
+  Strava app you create yourself.
+- **Forgotten password.** It is reset by a command run on the host computer. There is no email and no
+  recovery link.
+- **Strava tokens** (from Phase 4) are stored in the SQLite file, so protect that file like the
+  password.
+
+### What it does not do
+
+- **It does not encrypt the data folder.** `openhammy.sqlite`, `backups/` and the other files are
+  plain files. Anyone who can read them can read every rider's rides, heart rate and (from Phase 4)
+  Strava tokens. Use full-disk encryption on the computer if that matters to you. Backups hold
+  everything, too.
+- **Anyone on your tailnet can reach the login page.** Tailscale decides who is on the tailnet, not
+  openHammy. They cannot get past it without the household password, but they can try it (within the
+  rate limit). Share the tailnet, and the node, with people you trust.
+- **There is one password for the household.** There are no separate accounts, no roles and no
+  per-profile secrets. Anyone signed in can open every rider's profile, change it and delete rides.
+- **No two-factor sign-in, no audit log.**
+- **The address is public in one way.** Tailscale puts the device's full name in the public
+  certificate-transparency log, so `openhammy.<tailnet>.ts.net` is publicly *visible*. It is still
+  reachable only from the tailnet.
+- **It does not protect against the computer it runs on.** Someone with access to the host, the
+  Docker daemon or the data folder can do anything.
+- **It is not hardened for the open internet.** Do not expose it with Tailscale Funnel, port
+  forwarding or a public reverse proxy.

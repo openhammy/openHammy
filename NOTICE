@@ -1,5 +1,5 @@
 openHammy
-Copyright (C) openHammy contributors
+Copyright (C) 2026 openHammy contributors
 
 openHammy is free software, licensed under the GNU Affero General Public License, version 3. See the
 LICENSE file. It comes with no warranty.
@@ -10,6 +10,10 @@ Not covered by that licence
 1. The Hammy name, mascot, icon and logo artwork. See TRADEMARK.md. (This repository contains only
    a neutral placeholder icon.)
 
+2. Strava brand assets. When the Strava connection arrives (Phase 4), any Strava logo, button or
+   wording the app shows belongs to Strava and is used under Strava's brand guidelines. It is not
+   licensed to you by this project.
+
 Other material
 --------------
 
@@ -17,3 +21,5 @@ Other material
   and reviewed by a coach, who agreed to their publication.
 - Third-party software that openHammy depends on (React, Vite, and others) is not stored in this
   repository. It is installed by npm and stays under its own licence.
+- The "Hammy on the App Store" button in the README is a plain graphic drawn for this repository. It
+  does not use Apple's badge or logo artwork.

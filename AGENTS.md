@@ -13,7 +13,7 @@ apps/web/          the web client (React, Vite). Talks to the outside through fi
                    (auth, library, plan, history, profile: each has a backend.ts and a fake*.ts)
 apps/server/       the server (Node, Hono, SQLite)
 packages/domain/   rules shared by client and server: workout model, plan, validation, wording
-packages/ride/     the ride engine (FTMS, ERG, recording). Placeholder until Phase 2
+packages/ride/     the ride engine (sensors, FTMS, ERG, recording). Phase 2 in progress: no DOM, no Web Bluetooth calls
 packages/catalog/  the curated workout library (catalog.json)
 docker/            image, compose and the Tailscale serve.json
 docs/              documentation

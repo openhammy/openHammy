@@ -3,5 +3,14 @@
   "version": "0.0.0",
   "private": true,
   "license": "AGPL-3.0-only",
-  "description": "Placeholder. The ride engine, Bluetooth parsers and FIT encoders arrive with Phase 2."
+  "type": "module",
+  "description": "The ride engine's pure parts: Bluetooth measurement parsing, sensor policy, trainer (FTMS) control and a simulated trainer. No DOM, no Web Bluetooth calls.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  }
 }

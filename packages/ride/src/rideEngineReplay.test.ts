@@ -4,30 +4,19 @@
 // exactly: every request for a target power, every release from ERG, how the engine's visible state
 // moved, and the events and samples it handed the journal, plus the end state of the ride.
 //
-// What the port does not produce yet is a skipped test per scenario that names the missing module,
-// with the expectation already in place: the ride's summary figures and blocks (the summary module),
-// and the FIT file (the FIT encoder). A later slice replaces the stub it names with the real module
-// and removes the `.skip`. The journal's file format is the same kind of gap; until it lands the
+// The ride's summary figures and blocks (the ride summary module) and its FIT file (the FIT encoder)
+// are compared in the same way, on the saved ride dated as the Swift export dated it: the FIT bytes
+// are the Swift bytes exactly. The journal's file format is the one gap left: until it lands the
 // engine writes to `MemoryJournalStore`, and the events and samples are compared as they reach it.
 import { describe, expect, it } from 'vitest'
 import {
   type RideEngineScenario,
   frozenFit,
+  frozenFitBytes,
   loadRideEngineScenario,
   rideEngineIndex,
 } from './fixtures/rideEngine'
-import { type Replay, type ReplaySummary, replay, round6 } from './rideEngineReplay'
-import type { MemoryRide } from './testing'
-
-/** A module that is not ported yet: a call says which, so a skipped test names its gap. */
-const notPorted =
-  <Result>(module: string) =>
-  (_ride: MemoryRide): Result => {
-    throw new Error(`${module} is not ported yet`)
-  }
-const rideSummaryMetrics = notPorted<unknown>('RideSummaryMetrics (the ride summary)')
-const rideBlocks = notPorted<unknown>('RideBlocks (the ride summary)')
-const fitActivityEncoder = notPorted<{ readonly bytes: number; readonly sha256: string }>('FITActivityEncoder (the FIT encoder)')
+import { type Replay, type ReplaySummary, fitDigest, fitFile, replay, round6, summaryFigures } from './rideEngineReplay'
 
 const index = rideEngineIndex()
 
@@ -91,15 +80,20 @@ describe.each(index.scenarios.map((scenario) => [scenario.name, loadRideEngineSc
     expect(replayed().summary).toEqual(expectedSummary(scenario))
   })
 
-  it.skip('computes the same summary metrics (needs the ride summary module)', () => {
-    expect(rideSummaryMetrics(replayed().savedRide as MemoryRide)).toEqual(scenario.summary.saved ? scenario.summary.metrics : undefined)
+  it('computes the same summary metrics', () => {
+    const { ride } = replayed()
+    expect(ride === undefined ? undefined : summaryFigures(ride).metrics).toEqual(scenario.summary.saved ? scenario.summary.metrics : undefined)
   })
 
-  it.skip('splits the ride into the same blocks (needs the ride summary module)', () => {
-    expect(rideBlocks(replayed().savedRide as MemoryRide)).toEqual(scenario.summary.saved ? scenario.summary.blocks : undefined)
+  it('splits the ride into the same blocks', () => {
+    const { ride } = replayed()
+    expect(ride === undefined ? undefined : summaryFigures(ride).blocks).toEqual(scenario.summary.saved ? scenario.summary.blocks : undefined)
   })
 
-  it.skip('encodes the same FIT file (needs the FIT encoder)', () => {
-    expect(fitActivityEncoder(replayed().savedRide as MemoryRide)).toEqual(scenario.fit === null ? undefined : { bytes: scenario.fit.bytes, sha256: scenario.fit.sha256 })
+  it('encodes the same FIT file, byte for byte', () => {
+    const { ride } = replayed()
+    const encoded = ride === undefined ? undefined : fitFile(ride, scenario.fit?.utcOffsetSeconds ?? 0)
+    expect(encoded === undefined ? undefined : fitDigest(encoded)).toEqual(scenario.fit === null ? undefined : { bytes: scenario.fit.bytes, sha256: scenario.fit.sha256 })
+    if (scenario.fit !== null) expect(Buffer.from(encoded as Uint8Array).equals(frozenFitBytes(scenario.fit.file))).toBe(true)
   })
 })

@@ -30,7 +30,8 @@ export interface PlanRide {
 // An open-ended test lasts until the rider ends it, so its load can't be known. A collection slot adds
 // a test under the test's own id, then the slot after an "@".
 const slotSeparator = '@'
-const openEndedTestId = 'ftp-test-ramp-ftp'
+/** The id of the FTP-based Ramp Test, the one test with no planned length. */
+export const openEndedTestId = 'ftp-test-ramp-ftp'
 
 /** Whether a planned workout is the open-ended FTP test, however it was added. */
 export const isOpenEndedPlanned = (workout: PlannedWorkout): boolean => workout.source === 'library' && workout.id.split(slotSeparator)[0] === openEndedTestId

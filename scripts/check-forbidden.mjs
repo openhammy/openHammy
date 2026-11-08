@@ -11,7 +11,8 @@
 //
 // A pattern may carry `allowIn`: files whose path matches it may mention the text. The watch-sync
 // vendor may be named in documentation (top-level and docs/ Markdown files), where the README says
-// what paid Hammy adds, but never in code or configuration. Every other pattern applies everywhere.
+// what paid Hammy adds, and in the two files of the FIT round trip (see the pattern), but never
+// elsewhere in code or configuration. Every other pattern applies everywhere.
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -22,7 +23,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 export const FORBIDDEN = [
   { name: 'hosted backend (code or host)', pattern: /[s]upabase/iu },
   { name: 'old live project id', pattern: /[v]yjhtiwbvzdzzrcbjlsd/iu },
-  { name: 'watch-sync vendor', pattern: /[g]armin/iu, allowIn: /^(?:[^/]+|docs\/.+)\.md$/u },
+  // The two files of the FIT round trip also name it: the official FIT SDK that decodes the encoder's files in CI is the
+  // vendor's own Python package. It runs in a throwaway environment on the CI runner and is never part of the app.
+  { name: 'watch-sync vendor', pattern: /[g]armin/iu, allowIn: /^(?:[^/]+|docs\/.+)\.md$|^packages\/ride\/fit-roundtrip\/(?:verify_fit\.py|requirements\.txt)$/u },
   { name: 'subscription vendor', pattern: /[r]evenuecat/iu },
   { name: 'analytics vendor', pattern: /[p]osthog/iu },
   { name: 'old Strava client id', pattern: /(?<![0-9])28566[4](?![0-9])/u },

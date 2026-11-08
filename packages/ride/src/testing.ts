@@ -64,6 +64,7 @@ export function expectKind<Kind extends string>(
 /** The ride a `MemoryJournal` holds, with the figures `RideRecord` derives from it. */
 export interface MemoryRide {
   readonly id: string
+  readonly startedAt: Date
   readonly context: RideContext
   readonly ftpWatts: number | null
   readonly samples: readonly RideSampleEntry[]
@@ -96,9 +97,11 @@ export class MemoryJournal implements RideJournal {
   readonly events: RideEventEntry[] = []
   private readonly context: RideContext
   private readonly ftpWatts: number | null
+  private readonly startedAt: Date
 
-  constructor(id: string, ftpWatts: number | null, context: RideContext) {
+  constructor(id: string, startedAt: Date, ftpWatts: number | null, context: RideContext) {
     this.id = id
+    this.startedAt = startedAt
     this.ftpWatts = ftpWatts
     this.context = context
   }
@@ -127,6 +130,7 @@ export class MemoryJournal implements RideJournal {
     const elapsed = defined(this.samples.map((sample) => sample.elapsed))
     return {
       id: this.id,
+      startedAt: this.startedAt,
       context: this.context,
       ftpWatts: this.ftpWatts,
       samples: [...this.samples],
@@ -150,9 +154,9 @@ export class MemoryJournalStore implements RideJournalStore {
   /** Set to make the next `create` fail, as a missing folder would. */
   failure: Error | undefined
 
-  create(_startedAt: Date, ftpWatts: number | null, context: RideContext): RideJournal {
+  create(startedAt: Date, ftpWatts: number | null, context: RideContext): RideJournal {
     if (this.failure !== undefined) throw this.failure
-    const journal = new MemoryJournal(`ride-${this.journals.length + 1}`, ftpWatts, context)
+    const journal = new MemoryJournal(`ride-${this.journals.length + 1}`, startedAt, ftpWatts, context)
     this.journals.push(journal)
     return journal
   }

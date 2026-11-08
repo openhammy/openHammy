@@ -42,6 +42,16 @@ jobs:
       - name: Build
         run: npm run build
 
+      # The FIT files the ride package writes, decoded by three independent third-party decoders
+      # (fitdecode, fitparse and the official FIT SDK) and compared with the rides they came from.
+      # They are installed into a throwaway virtual environment; nothing in the app uses them.
+      - name: FIT round trip
+        run: |
+          python3 -m venv "$RUNNER_TEMP/fit-venv"
+          "$RUNNER_TEMP/fit-venv/bin/pip" install --quiet --requirement packages/ride/fit-roundtrip/requirements.txt
+          FIT_ROUND_TRIP_DIR="$RUNNER_TEMP/fit-files" npm test --workspace @openhammy/ride -- fitRoundTrip
+          "$RUNNER_TEMP/fit-venv/bin/python" packages/ride/fit-roundtrip/verify_fit.py "$RUNNER_TEMP/fit-files"
+
       # Chrome drives the built server and web app (not the dev server): a household creates its
       # password and a rider, edits and plans a workout, and finds it all after a reload and on a second
       # device. The run fails on any console error or warning, failed request, Content-Security-Policy

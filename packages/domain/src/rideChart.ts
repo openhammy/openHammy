@@ -5,7 +5,15 @@
 // (NP, TSS, work…) are not computed here: they are read from the stored row.
 
 import { zoneCount, zoneForWatts } from './powerZones'
-import type { RideSample } from './rideSamples'
+
+/** The readings of a sample that the chart and the zones read; a stored `RideSample` has them all. */
+export interface ChartSample {
+  readonly power: number | null
+  readonly targetPower: number | null
+  readonly heartRate: number | null
+  /** Workout seconds, which exclude paused time; null for a sample from an older journal. */
+  readonly elapsed: number | null
+}
 
 /** The chart's bin length (`RideCompletion.binSeconds`). */
 export const binSeconds = 20
@@ -17,13 +25,13 @@ export interface Bin {
   readonly time: number
   /** Mean of the power readings recorded in the bin, or null when there were none. */
   readonly power: number | null
-  /** Mean target in force over the bin. */
+  /** Mean target in force over the bin, or the plan's target after an early end. */
   readonly target: number | null
   readonly heartRate: number | null
 }
 
 /** One sample's span of workout time and what it recorded. */
-interface Span {
+export interface Span {
   readonly start: number
   readonly end: number
   readonly power: number | null
@@ -38,7 +46,7 @@ interface Span {
  * without readings. Samples that do not advance the clock were taken while paused and are left
  * out; a sample with no clock cannot be placed and is skipped.
  */
-function timeline(samples: readonly RideSample[]): Span[] {
+export function timeline(samples: readonly ChartSample[]): Span[] {
   const spans: Span[] = []
   let previous: number | null = null
   let target: number | null = null
@@ -82,22 +90,32 @@ class Mean {
 }
 
 /** The ride's end in workout seconds: the last sample's clock or the last event's, whichever is later. */
-export function rideEnd(samples: readonly RideSample[], events: readonly { elapsed: number | null }[]): number {
+export function rideEnd(samples: readonly ChartSample[], events: readonly { elapsed: number | null }[]): number {
   let end = 0
   for (const sample of samples) if (sample.elapsed !== null && sample.elapsed > end) end = sample.elapsed
   for (const event of events) if (event.elapsed !== null && event.elapsed > end) end = event.elapsed
   return end
 }
 
+/** The plan left to ride after an early end: a piece of it in workout seconds, as the target ramps from `from` to `to` watts. */
+export interface PlanPiece {
+  readonly start: number
+  readonly end: number
+  readonly from: number
+  readonly to: number
+}
+
 /**
- * Fixed `binSeconds` bins from the ride's start to its end. A bin without a power reading has no
- * power, never 0 W. After an early end the app also draws the rest of the plan's target; the web
- * does not have the workout, so it stops where the ride did.
+ * Fixed `binSeconds` bins from the ride's start to its end, or to the end of the plan's `remainder`
+ * after an early end. A bin without a power reading has no power, never 0 W. The remainder is the
+ * rest of the plan after an early end, drawn as target only; the web does not have the workout, so
+ * it passes none and stops where the ride did.
  */
-export function bins(samples: readonly RideSample[], end: number): Bin[] {
+export function bins(samples: readonly ChartSample[], end: number, remainder: readonly PlanPiece[] = []): Bin[] {
   const spans = timeline(samples)
-  if (!(end > 0)) return []
-  const count = Math.ceil(end / binSeconds)
+  const last = Math.max(end, remainder.at(-1)?.end ?? 0)
+  if (!(last > 0)) return []
+  const count = Math.ceil(last / binSeconds)
   const result: Bin[] = []
   let first = 0
   for (let index = 0; index < count; index += 1) {
@@ -115,6 +133,15 @@ export function bins(samples: readonly RideSample[], end: number): Bin[] {
         if (span.heartRate !== null) heartRate.add(span.heartRate, seconds)
         if (span.target !== null) target.add(span.target, seconds)
       }
+    }
+    for (const piece of remainder) {
+      if (!(piece.start < stop && piece.end > start)) continue
+      const from = Math.max(start, piece.start)
+      const to = Math.min(stop, piece.end)
+      if (!(to > from && piece.end > piece.start)) continue
+      // A ramp's mean over the overlap is its value at the overlap's middle.
+      const middle = ((from + to) / 2 - piece.start) / (piece.end - piece.start)
+      target.add(piece.from + (piece.to - piece.from) * middle, to - from)
     }
     result.push({ time: start, power: power.value, target: target.value, heartRate: heartRate.value })
   }
@@ -136,7 +163,7 @@ export interface TimeInZone {
  * the rider's current one). Only seconds with a power reading count, so the shares are of recorded
  * time and a missing reading is never put in a zone.
  */
-export function timeInZone(samples: readonly RideSample[], ftpWatts: number | null): TimeInZone {
+export function timeInZone(samples: readonly ChartSample[], ftpWatts: number | null): TimeInZone {
   const seconds = Array.from({ length: zoneCount }, () => 0)
   if (ftpWatts === null || !Number.isFinite(ftpWatts) || ftpWatts <= 0) return { seconds, unavailable: 'noFTP' }
   for (const span of timeline(samples)) {

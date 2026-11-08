@@ -45,7 +45,8 @@ and reports the first power reading only through `pedal`; the replay plays the s
 
 `src/rideEngineReplay.ts` plays a scenario through the TypeScript engine and `src/rideEngineReplay.test.ts`
 compares the result with the file. Per scenario, these parts are asserted exactly: `ergRequests`,
-`releases`, `trace`, `events`, `samples` and the end state of the ride. The ride's `metrics` and
-`blocks` (the summary module) and the `.fit` file (the FIT encoder) are skipped tests that name
-the module they wait for; turn each on when that module is ported. The committed `.fit` files are
+`releases`, `trace`, `events`, `samples`, the end state of the ride, its `metrics` and `blocks`
+(computed by the ride summary on the saved ride) and the `.fit` file (the TypeScript encoder's bytes
+equal the committed file's, the saved ride dated as the Swift export dated it: the scripted clock's
+zero on 2026-10-14 17:30:00 UTC, the ride id the scenario names). The committed `.fit` files are
 checked against the size and SHA-256 in their scenario, so an accidental edit shows at once.

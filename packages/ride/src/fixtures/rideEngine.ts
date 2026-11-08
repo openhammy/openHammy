@@ -158,8 +158,11 @@ export const rideEngineScenarioNames = (): string[] => rideEngineIndex().scenari
 export const loadRideEngineScenario = (name: string): RideEngineScenario =>
   JSON.parse(readFileSync(join(directory, `${name}.json`), 'utf8')) as RideEngineScenario
 
+/** The FIT file the Swift encoder wrote for the saved ride. */
+export const frozenFitBytes = (file: string): Buffer => readFileSync(join(directory, file))
+
 /** The FIT file the Swift encoder wrote for the saved ride: its bytes' size and SHA-256. */
 export function frozenFit(file: string): { readonly bytes: number; readonly sha256: string } {
-  const data = readFileSync(join(directory, file))
+  const data = frozenFitBytes(file)
   return { bytes: data.length, sha256: createHash('sha256').update(data).digest('hex') }
 }

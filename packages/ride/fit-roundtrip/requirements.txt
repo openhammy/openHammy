@@ -1,0 +1,5 @@
+# The three independent FIT decoders that fit-roundtrip/verify_fit.py checks the encoder's files with.
+# Installed into a throwaway virtual environment, in CI and by hand; nothing in the app uses them.
+fitdecode==0.11.0
+fitparse==1.2.0
+garmin-fit-sdk==21.221.0

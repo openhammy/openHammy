@@ -19,8 +19,11 @@ import type {
 } from './fixtures/rideEngine'
 import { type RideTrainer, RideEngine, Signal } from './engine'
 import { type Capabilities, type FreeRideRelease, parseFeatures, parsePowerRange, parseResistanceRange } from './ftms'
+import { createHash } from 'node:crypto'
+import { encodeFitActivity, fitBlocker } from './fit'
 import type { RideEventKind } from './recorder'
 import { type SensorReadings, sensorReadings } from './sensors'
+import { type RideRecord, RideSummaryMetrics, rideBlocks } from './summary'
 import { type MemoryRide, MemoryJournalStore } from './testing'
 
 /** Swift rounds every number it writes to a microsecond (half away from zero); so does the replay. */
@@ -28,7 +31,7 @@ export function round6(value: number): number {
   return (Math.sign(value) * Math.round(Math.abs(value) * 1e6)) / 1e6
 }
 
-const roundOrNull = (value: number | undefined | null): number | null => (value === undefined || value === null ? null : round6(value))
+export const roundOrNull = (value: number | undefined | null): number | null => (value === undefined || value === null ? null : round6(value))
 
 /** The Swift raw value of a journal kind: `stepEntered` is written `step_entered`. */
 export const snakeCase = (kind: string): string => kind.replace(/[A-Z]/gu, (letter) => `_${letter.toLowerCase()}`)
@@ -167,7 +170,7 @@ class ScriptedTrainer implements RideTrainer {
   }
 }
 
-/** The parts of a frozen summary the engine and the journal's ride produce; the ride's figures and blocks need the summary module. */
+/** The parts of a frozen summary the engine and the journal's ride produce; the ride's figures and blocks are `summaryFigures`'. */
 export type ReplaySummary =
   | { readonly saved: false; readonly engine: EngineState }
   | {
@@ -186,11 +189,50 @@ export interface Replay {
   readonly trace: TraceEntry[]
   readonly events: EventRecord[]
   readonly samples: (number | null)[][]
-  /** The parts of the summary the engine and the journal's ride produce; the figures that need a summary module are absent. */
+  /** The parts of the summary the engine and the journal's ride produce; the figures and blocks are `summaryFigures` of the `ride`. */
   readonly summary: ReplaySummary
-  /** The ride the journal saved, for the modules that read it (summary, FIT). */
+  /** The ride the journal saved, as the journal holds it. */
   readonly savedRide: MemoryRide | undefined
+  /** The saved ride as the Swift export dated it, for the modules that read it (summary, FIT): the scripted times on a fixed date, under the id the frozen file names. */
+  readonly ride: RideRecord | undefined
 }
+
+/** The date the scripted clock's zero is mapped to in the frozen FIT files: 2026-10-14 17:30:00 UTC. */
+const wallClockOrigin = 1_792_000_200
+
+/** The wall-clock date of a time on the scripted clock. */
+const wall = (time: number): Date => new Date(Math.round((wallClockOrigin + round6(time)) * 1000))
+
+/** A ride's summary figures and blocks in the shape of a frozen summary (what the Swift export wrote). */
+export function summaryFigures(ride: RideRecord): { metrics: Extract<RideEngineScenario['summary'], { saved: true }>['metrics']; blocks: Extract<RideEngineScenario['summary'], { saved: true }>['blocks'] } {
+  const metrics = new RideSummaryMetrics(ride)
+  const figure = (value: RideSummaryMetrics['normalizedPower']): { value: number } | { unavailable: string } => ('value' in value ? { value: round6(value.value) } : value)
+  return {
+    metrics: {
+      durationSeconds: round6(metrics.duration),
+      powerCoverage: roundOrNull(metrics.powerCoverage),
+      averagePower: roundOrNull(metrics.averagePower),
+      normalizedPower: figure(metrics.normalizedPower),
+      intensityFactor: figure(metrics.intensityFactor),
+      trainingStressScore: figure(metrics.trainingStressScore),
+      workKilojoules: figure(metrics.workKilojoules),
+      kilocalories: roundOrNull(metrics.kilocalories),
+      averageHeartRate: roundOrNull(metrics.averageHeartRate),
+      maximumHeartRate: roundOrNull(metrics.maximumHeartRate),
+      averageCadence: roundOrNull(metrics.averageCadence),
+      maximumCadence: roundOrNull(metrics.maximumCadence),
+    },
+    blocks: rideBlocks(ride).map((block) => ({ index: block.index, elapsedSeconds: round6(block.elapsedSeconds), status: block.status })),
+  }
+}
+
+/** The FIT file of the ride, with the Swift export's product name and UTC offset, or undefined when the ride has none to export. */
+export function fitFile(ride: RideRecord, utcOffsetSeconds: number): Uint8Array | undefined {
+  return fitBlocker(ride) === undefined ? encodeFitActivity(ride, { productName: 'Hammy', utcOffsetSeconds }) : undefined
+}
+
+/** The size and SHA-256 of a FIT file, as a frozen scenario records them. */
+export const fitDigest = (bytes: Uint8Array): { readonly bytes: number; readonly sha256: string } => ({ bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') })
 
 /** Plays the scenario's script on the engine and returns what the engine did. */
 export function replay(scenario: RideEngineScenario): Replay {
@@ -233,6 +275,8 @@ export function replay(scenario: RideEngineScenario): Replay {
   const trace: TraceEntry[] = []
   const samples: (number | null)[][] = []
   const events: EventRecord[] = []
+  const sampleTimes: number[] = []
+  const eventTimes: number[] = []
   let rideStartedAt: number | undefined
 
   /** Lets the engine take the transport changes it defers to the next turn. */
@@ -271,9 +315,11 @@ export function replay(scenario: RideEngineScenario): Replay {
     const record = recorder.soFar() as MemoryRide | undefined
     if (record === undefined) return
     for (const sample of record.samples.slice(samples.length)) {
+      sampleTimes.push(now)
       samples.push([now, roundOrNull(sample.elapsed), roundOrNull(sample.power), roundOrNull(sample.targetPower), roundOrNull(sample.cadence), roundOrNull(sample.heartRate)])
     }
     for (const event of record.events.slice(events.length)) {
+      eventTimes.push(now)
       events.push({ t: now, elapsed: roundOrNull(event.elapsed), kind: snakeCase(event.kind), value: roundOrNull(event.value) })
     }
   }
@@ -413,6 +459,17 @@ export function replay(scenario: RideEngineScenario): Replay {
           recordedSeconds: roundOrNull(savedRide.recordedSeconds),
           engine: engineState,
         }
+  const ride: RideRecord | undefined =
+    savedRide === undefined || scenario.summary.saved === false
+      ? undefined
+      : {
+          id: scenario.summary.rideId,
+          startedAt: wall(rideStartedAt ?? 0),
+          ftpWatts: savedRide.ftpWatts,
+          context: savedRide.context,
+          samples: savedRide.samples.map((sample, index) => ({ ...sample, t: wall(sampleTimes[index] as number) })),
+          events: savedRide.events.map((event, index) => ({ ...event, t: wall(eventTimes[index] as number) })),
+        }
   return {
     ergRequests: trainer.requests.map((request) => ({
       t: request.t,
@@ -427,5 +484,6 @@ export function replay(scenario: RideEngineScenario): Replay {
     samples,
     summary,
     savedRide,
+    ride,
   }
 }

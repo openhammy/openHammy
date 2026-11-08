@@ -40,7 +40,7 @@ Issues are for work that is already agreed: bugs, and features that were discuss
 apps/web/          the web client (React, Vite)
 apps/server/       the server (Node, Hono, SQLite)
 packages/domain/   the rules shared by the client and the server: workout model, plan, validation
-packages/ride/     the ride engine (Phase 2 in progress): sensors and trainer control so far
+packages/ride/     the ride engine (Phase 2 in progress; see packages/ride/README.md)
 packages/catalog/  the curated workout library and collections (catalog.json)
 docker/            the image, the compose file with the Tailscale container, and serve.json
 apps/e2e/          the browser test: Chrome drives the built server and web app

@@ -31,3 +31,28 @@ export class ScriptedTimers {
     this.now = end
   }
 }
+
+/** A monotonic clock a test sets by hand, as a `MonotonicTimeSource`. */
+export class TestClock {
+  time = 0
+
+  get source(): { readonly now: () => number } {
+    return { now: () => this.time }
+  }
+}
+
+/** Swift's `#expect(throws: Kind.case)`: the action throws this error class with this `kind`. */
+export function expectKind<Kind extends string>(
+  action: () => unknown,
+  errorClass: new (kind: never) => Error & { kind: Kind },
+  kind: Kind,
+): void {
+  let caught: unknown
+  try {
+    action()
+  } catch (error) {
+    caught = error
+  }
+  if (!(caught instanceof errorClass)) throw new Error(`Expected a ${errorClass.name} (${kind}), got ${String(caught)}`)
+  if (caught.kind !== kind) throw new Error(`Expected ${errorClass.name} ${kind}, got ${caught.kind}`)
+}

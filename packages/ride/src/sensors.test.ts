@@ -1,10 +1,12 @@
 // Ported one to one from the Swift suites BluetoothMeasurementsTests (14 cases) and
 // SensorRecoveryHintTests (1 case). Each case keeps its Swift name and its scripted inputs.
 //
-// Three BluetoothMeasurementsTests cases drive modules that arrive in later slices
-// (ErgBailout, RideJournal, ReadOnlyRideDriver). They are listed as `it.todo` under their Swift
-// names so the gap stays visible; they are not counted as ported.
+// Two BluetoothMeasurementsTests cases drive modules that arrive in a later slice (RideJournal,
+// and ReadOnlyRideDriver with it). They are listed as `it.todo` under their Swift names so the gap
+// stays visible; they are not counted as ported. The third, which needs ErgBailout, was ported
+// with the ERG slice.
 import { describe, expect, it } from 'vitest'
+import { ErgBailout } from './erg'
 import {
   BluetoothMeasurements,
   BluetoothParseError,
@@ -179,8 +181,36 @@ describe('BluetoothMeasurementsTests', () => {
     expect(buffer.consume(12)).toStrictEqual({})
   })
 
-  // Needs ErgBailout (a later slice).
-  it.todo('testOneHertzCadenceSensorBuildsALowCadenceStallRelease')
+  it('testOneHertzCadenceSensorBuildsALowCadenceStallRelease', () => {
+    const machine = new ErgBailout(0, 200, 200)
+    machine.start(0, 200)
+    machine.tick(1.5, 200)
+    machine.tick(3, 200)
+    machine.acknowledge(machine.request.id, true, 3)
+    expect(machine.state).toBe('active')
+    const buffer = new SensorObservationBuffer()
+    // Grinding at 35 rpm on a high target, past the lockout. The sensor's packets drift against
+    // the 1 Hz tick, so some ticks get none; the trainer reports cadence at 4 Hz.
+    let packet = 13
+    let trainer = 13
+    for (let tick = 14; tick <= 24; tick += 1) {
+      const time = tick
+      while (trainer <= time) {
+        buffer.receive({ power: 180, cadence: 50 }, trainer)
+        trainer += 0.25
+      }
+      while (packet <= time) {
+        buffer.receiveSensorCadence(35, packet)
+        packet += 1.3
+      }
+      const readings = buffer.consume(time)
+      expect(readings.cadence).toBe(35)
+      machine.sample(time, readings.cadence, readings.power, 200, 200)
+      if (machine.state === 'released') break
+    }
+    expect(machine.state).toBe('released')
+    expect(machine.events.at(-1)?.kind).toStrictEqual({ type: 'released', reason: 'stalled' })
+  })
 
   // Needs RideJournal (a later slice).
   it.todo('testMeasuredJournalKeepsGapsAndAveragesOnlyReceivedSamples')

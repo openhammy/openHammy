@@ -55,7 +55,9 @@ Tailscale. It is not meant to be put on the open internet.
 - **Sessions.** A successful sign-in sets a cookie that is `HttpOnly`, `Secure` and
   `SameSite=Lax`. A session lasts one year and is renewed when used. "Sign out everywhere" on the
   Profile page revokes all sessions at once. There is no way to revoke one.
-- **Login attempts are limited**, to 5 a minute per IP address.
+- **Login attempts are limited**, to 5 a minute per IP address. In the Docker compose setup the
+  server believes no `X-Forwarded-For`, so the whole household, behind Tailscale's HTTPS, shares one
+  limit: a wrong guess from any device counts for all of them.
 - **Cross-site write protection.** `SameSite=Lax` is not enough on its own: `ts.net` is on the Public
   Suffix List, so every service on your tailnet (`something.<tailnet>.ts.net`) counts as the *same
   site* as openHammy. So every request that changes anything must also either carry
@@ -77,6 +79,11 @@ Tailscale. It is not meant to be put on the open internet.
   plain files. Anyone who can read them can read every rider's rides, heart rate and (from Phase 4)
   Strava tokens. Use full-disk encryption on the computer if that matters to you. Backups hold
   everything, too.
+- **The plain port is reachable on the tailnet too.** Tailscale's container runs in userspace mode,
+  so a tailnet device can open `http://openhammy:8080` directly, without HTTPS. It meets the same
+  password and the same shared sign-in limit, and cannot fake its address to get around it, because
+  the server believes no forwarded headers there. Browsers do not send the `Secure` session cookie
+  over plain HTTP, so a session cannot be used that way.
 - **Anyone on your tailnet can reach the login page.** Tailscale decides who is on the tailnet, not
   openHammy. They cannot get past it without the household password, but they can try it (within the
   rate limit). Share the tailnet, and the node, with people you trust.

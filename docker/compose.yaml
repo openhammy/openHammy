@@ -1,0 +1,124 @@
+# openHammy: the app, plus a Tailscale container that gives it an HTTPS address.
+#
+# Run it from this folder:   docker compose up -d
+# The steps are in docs/install.md. Every line below says why it is there.
+
+# Fixes the project name, so the containers are always called openhammy-... wherever you run compose from.
+name: openhammy
+
+services:
+  # Tailscale's own container. It joins your private network (a "tailnet") as a machine called
+  # "openhammy" and puts HTTPS in front of the app. Phones and laptops on your tailnet then reach
+  # https://openhammy.<your-tailnet>.ts.net; nothing is opened on your router and nothing is public.
+  tailscale:
+    # Tailscale's official image. "stable" follows their release line, which is the one that gets
+    # security fixes.
+    image: tailscale/tailscale:stable
+    # The machine's name on your tailnet, and so the first part of the address. Keep it: renaming it
+    # changes the address, and every device's home-screen icon points at the old one.
+    hostname: openhammy
+    # Starts Tailscale only once TS_AUTHKEY is set. Without a key, Tailscale's start-up gives up
+    # after a minute and the container restarts, and the app (which uses this container's network)
+    # would be left on a network that is gone. So with no key the container just holds the network
+    # for the app, and openHammy answers on http://127.0.0.1:8080 only.
+    entrypoint:
+      - sh
+      - -c
+      - |
+        if [ -n "$$TS_AUTHKEY" ]; then exec /usr/local/bin/containerboot; fi
+        echo "TS_AUTHKEY is empty, so Tailscale stays off. openHammy answers on http://127.0.0.1:8080 only."
+        trap 'exit 0' TERM INT
+        while :; do sleep 3600 & wait $$!; done
+    environment:
+      # A one-off key from the Tailscale admin console (docs/install.md says how), set in the .env
+      # file next to this one. It signs this machine in once. Empty means "do not join a tailnet",
+      # which is what you want to try openHammy on this computer first. Keep it in .env afterwards:
+      # Tailscale only starts while it is set, and a key that was already used is not sent again.
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      # Where Tailscale keeps this machine's identity. It lives in the data folder (see volumes), so
+      # the address and the sign-in survive restarts and rebuilds. Lose it and Tailscale sees a new machine.
+      TS_STATE_DIR: /var/lib/tailscale
+      # Sign in only if this machine is not signed in yet. Without it the one-off key would be tried
+      # again at every start, and a used key is refused.
+      TS_AUTH_ONCE: "true"
+      # Tells Tailscale to serve HTTPS on port 443 and pass requests on to the app. The file is
+      # mounted below. It also gets and renews the HTTPS certificate on its own.
+      TS_SERVE_CONFIG: /config/serve.json
+    volumes:
+      # The Tailscale state, inside the data folder you already back up. ${OPENHAMMY_DATA} can point
+      # the data folder somewhere else (set it in .env); the default is a folder next to this file.
+      - ${OPENHAMMY_DATA:-./openhammy-data}/tailscale:/var/lib/tailscale
+      # The serve settings, read-only: the container has no reason to change them.
+      - ./serve.json:/config/serve.json:ro
+    # The app shares this container's network (see below), so its port is published here. Only on
+    # 127.0.0.1: this computer can open http://127.0.0.1:8080 to try openHammy, nothing else on your
+    # network can. Browsers treat 127.0.0.1 as a safe address, so even the service worker works there.
+    ports:
+      - "127.0.0.1:8080:8080"
+    # Comes back after a reboot or a crash, but stays down if you stopped it yourself.
+    restart: unless-stopped
+
+  # Hands the data folder to the app. The app does not run as root (it runs as user 1000), but
+  # Docker creates a missing data folder owned by root, and then the app could not write to it. This
+  # one-off step runs first, fixes the owner and exits. It is the Tailscale image only because that
+  # one is already here and has the tools; it does not touch the network.
+  data-owner:
+    image: tailscale/tailscale:stable
+    user: root
+    # Leaves the tailscale/ folder alone: that one belongs to Tailscale. If the folder lives on a
+    # share that refuses the change, say so and carry on; the app may still work.
+    entrypoint:
+      - sh
+      - -c
+      - find /data -path /data/tailscale -prune -o -exec chown 1000:1000 {} + || echo "Could not change the owner of /data; continuing."
+    volumes:
+      - ${OPENHAMMY_DATA:-./openhammy-data}:/data
+    network_mode: none
+    restart: "no"
+
+  # openHammy itself: the server and the web app, in one container.
+  openhammy:
+    # For now the image is built here from this repository, so installing is "git clone" and
+    # updating is "git pull". When release images exist, comment out `build:` and use this instead:
+    #   image: ghcr.io/openhammy/openhammy:1
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    # Uses the Tailscale container's network instead of its own. That is how it gets the address
+    # https://openhammy.<tailnet>.ts.net: Tailscale's HTTPS passes requests to port 8080 on its own
+    # localhost, and that is this app.
+    network_mode: service:tailscale
+    depends_on:
+      tailscale:
+        condition: service_started
+        # If the Tailscale container is restarted or rebuilt, restart this one as well. It would
+        # otherwise keep running on a network that no longer exists, and stop answering.
+        restart: true
+      data-owner:
+        condition: service_completed_successfully
+    environment:
+      # Believe no proxy's X-Forwarded-For or X-Forwarded-Proto. Tailscale runs in userspace mode,
+      # and in that mode a tailnet device that opens http://openhammy:8080 directly (skipping the
+      # HTTPS) also arrives from 127.0.0.1, like Serve itself. Trusting loopback would let such a
+      # device write any address in X-Forwarded-For and dodge the sign-in limit. The cost: everyone
+      # behind Serve shares one sign-in limit, and writes are checked by Sec-Fetch-Site, which every
+      # current browser sends (see docs/install.md).
+      OPENHAMMY_TRUSTED_PROXIES: ""
+      # Only for older browsers that do not send Sec-Fetch-Site: the HTTPS address, such as
+      # https://openhammy.<your-tailnet>.ts.net. Set it in .env; empty is the normal case.
+      OPENHAMMY_ORIGIN: ${OPENHAMMY_ORIGIN:-}
+    volumes:
+      # EVERYTHING the household owns is in this one folder: back it up. The database is the file
+      # openhammy.sqlite in it. Do not delete it unless you mean to start again from nothing.
+      - ${OPENHAMMY_DATA:-./openhammy-data}:/data
+    # Nothing in the app needs more than reading its own files and writing to /data, so everything
+    # else is taken away: no Linux privileges, no gaining new ones, and a read-only system, with a
+    # scratch space in memory.
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    restart: unless-stopped

@@ -1,0 +1,15 @@
+{
+  "name": "@openhammy/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "description": "End-to-end tests: Chrome drives the built server and web app, as a household would.",
+  "scripts": {
+    "e2e": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "playwright-core": "1.60.0"
+  }
+}

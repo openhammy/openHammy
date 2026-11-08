@@ -25,10 +25,10 @@ All optional. They come from the environment.
 |---|---|---|
 | `OPENHAMMY_DATA_DIR` | `./data` | The data folder. `openhammy.sqlite` lives in it, and `backups/` next to it. In the container this is `/data`. |
 | `PORT` | `8080` | Port to listen on. |
-| `HOST` | `127.0.0.1` | Address to listen on. The container image will use `0.0.0.0`. |
+| `HOST` | `127.0.0.1` | Address to listen on. The container image uses `0.0.0.0`; compose publishes it on the host's `127.0.0.1` only. |
 | `OPENHAMMY_WEB_DIR` | `apps/web/dist` | The built web app. It must contain the `_headers` file `vite build` writes. |
 | `OPENHAMMY_ORIGIN` | none | Extra origins (comma separated, such as `https://openhammy.example.ts.net`) that writes are accepted from, for a proxy that rewrites the `Host` header. Normally not needed. |
-| `OPENHAMMY_TRUSTED_PROXIES` | `loopback` | Addresses of reverse proxies whose `X-Forwarded-For` and `X-Forwarded-Proto` are believed. `loopback` is `127.0.0.1` and `::1`. |
+| `OPENHAMMY_TRUSTED_PROXIES` | `loopback` | Addresses of reverse proxies whose `X-Forwarded-For` and `X-Forwarded-Proto` are believed. `loopback` is `127.0.0.1` and `::1`. Set it empty to believe no proxy; the Docker compose setup does. |
 
 ## The household password
 
@@ -44,7 +44,8 @@ All optional. They come from the environment.
 - **Sign out everywhere** (`POST /api/auth/sign-out-everywhere`) ends every session. Changing the
   password ends every other one.
 - Sign-in, first-run creation and the current-password check of a change share a limit of **5 attempts a
-  minute per address**. Behind a trusted proxy the address it put last in `X-Forwarded-For` counts.
+  minute per address**. Behind a trusted proxy the address it put last in `X-Forwarded-For` counts; with no trusted proxy (as in
+  the Docker compose setup) everyone behind the proxy shares one limit.
 - A forgotten password is reset on the machine that runs the server, with no email:
 
   ```sh

@@ -41,3 +41,45 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      # Chrome drives the built server and web app (not the dev server): a household creates its
+      # password and a rider, edits and plans a workout, and finds it all after a reload and on a second
+      # device. The run fails on any console error or warning, failed request, Content-Security-Policy
+      # violation or request to another site. It uses the Chrome the runner already has.
+      - name: End-to-end
+        run: npm run e2e
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      # The compose file has to be valid, with no key set (the "try it on this computer" case).
+      - name: Check the compose file
+        run: docker compose --file docker/compose.yaml config --quiet
+
+      # amd64 only, which is what the runner is. The Dockerfile builds the same on arm64: nothing in it
+      # depends on the architecture, and better-sqlite3 ships a binary for both.
+      - name: Build the image
+        run: docker build --file docker/Dockerfile --tag openhammy:ci --build-arg REVISION="$GITHUB_SHA" --build-arg CREATED="$(date -u +%Y-%m-%dT%H:%M:%SZ)" .
+
+      - name: Start the image and wait for it to be healthy
+        run: |
+          docker run --detach --name openhammy-ci --publish 127.0.0.1:8080:8080 --health-interval 3s --health-start-period 3s openhammy:ci
+          for _ in $(seq 1 40); do
+            [ "$(docker inspect --format '{{.State.Health.Status}}' openhammy-ci)" = healthy ] && exit 0
+            sleep 2
+          done
+          docker logs openhammy-ci
+          echo "The image did not become healthy." >&2
+          exit 1
+
+      - name: Check what the image serves
+        run: |
+          curl --fail --silent --show-error http://127.0.0.1:8080/api/health
+          curl --fail --silent --show-error http://127.0.0.1:8080/ | grep --quiet "<title>openHammy</title>"
+          curl --fail --silent --show-error --head http://127.0.0.1:8080/ | grep --ignore-case --quiet "^content-security-policy:.*connect-src 'self'"
+          test "$(docker exec openhammy-ci id -u)" != 0
+          docker exec openhammy-ci openhammy --version
+          docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.licenses"}}' openhammy:ci | grep --fixed-strings --line-regexp "AGPL-3.0-or-later"

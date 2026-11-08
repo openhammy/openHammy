@@ -1,0 +1,24 @@
+# What the image build does not need to see. Keeping it out also keeps it out of the build cache key,
+# so editing a document does not rebuild the app.
+.git
+.github
+.claude
+node_modules
+**/node_modules
+**/dist
+coverage
+*.tsbuildinfo
+# A data folder from a local run, and anything secret: neither may ever end up inside an image.
+openhammy-data
+**/openhammy-data
+/data
+/apps/server/data
+.env
+.env.*
+**/.env
+**/.env.*
+# Documents and repository files the build never reads.
+docs
+*.md
+!packages/**/README.md
+docker

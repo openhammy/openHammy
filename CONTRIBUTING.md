@@ -42,7 +42,8 @@ apps/server/       the server (Node, Hono, SQLite)
 packages/domain/   the rules shared by the client and the server: workout model, plan, validation
 packages/ride/     the ride engine; a placeholder until Phase 2
 packages/catalog/  the curated workout library and collections (catalog.json)
-docker/            the image and compose files; placeholders until Phase 1C
+docker/            the image, the compose file with the Tailscale container, and serve.json
+apps/e2e/          the browser test: Chrome drives the built server and web app
 docs/              documentation
 ```
 
@@ -59,6 +60,7 @@ npm run dev          # the web client at http://127.0.0.1:5173
 npm test             # the tests for every workspace
 npm run typecheck
 npm run check        # forbidden-text check, typecheck, tests and build, as CI runs them
+npm run e2e          # after npm run build: Chrome walks through the built app (CI runs this too)
 ```
 
 ## Guidelines
@@ -95,7 +97,10 @@ agents are in [AGENTS.md](AGENTS.md).
 ## What CI does
 
 On every pull request, CI installs the dependencies, runs the forbidden-text check, the typecheck,
-the tests and the build. All must pass; `npm run check` runs the same locally.
+the tests, the build and the end-to-end test (Chrome against the built server, failing on any console
+error or Content-Security-Policy violation), and builds the Docker image and starts it. All must pass;
+`npm run check` runs the first four locally, and `npm run e2e` the browser test once you have built
+(it uses the Chrome installed on your machine).
 
 **The first time you contribute, CI waits for a maintainer to approve it** before it runs. That is
 GitHub's default for new contributors and not a judgement of your change. Run `npm run check` first,

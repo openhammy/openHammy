@@ -20,8 +20,8 @@
   <a href="docs/README.md">Docs</a> · <a href="https://github.com/openhammy/openHammy/discussions">Discussions</a> · <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-> **Status: pre-release.** Nothing here is ready to install yet. The web client and the server it
-> runs against exist (Phases 1A and 1B); the Docker image and riding are still to come. See
+> **Status: pre-release.** You can install it and use the Library, Plan, History and Profile, but
+> there is no riding yet and no released image: you build it from this repository. See
 > [Roadmap](#roadmap).
 
 ## Why openHammy
@@ -55,6 +55,8 @@ serves the web client, which syncs with it):
 - **Profiles.** "Who's riding?", with up to eight riders, each with FTP and power zones, weight, goals, units
   and heart rate consent.
 - **Installable.** A web app manifest and a service worker keep the app shell available offline.
+- **One command to run.** `docker compose up -d` starts the server and, if you want phone access, a
+  Tailscale container that provides the HTTPS address.
 
 Coming, in the order of the [roadmap](#roadmap):
 
@@ -67,11 +69,24 @@ Coming, in the order of the [roadmap](#roadmap):
 
 ## Quick start
 
-Not available yet. The Docker image and the install guide arrive with Phase 1C, and
-[docs/install.md](docs/install.md) will hold the steps. The plan is short: Docker, plus a Tailscale
-container that gives the app an HTTPS address your devices can reach from anywhere.
+You need Docker and git. On the computer that will run it:
 
-To look at it today, see [Develop](CONTRIBUTING.md#develop). The dev client forwards `/api` to a
+```sh
+git clone https://github.com/openhammy/openHammy.git
+cd openHammy/docker
+cp .env.example .env
+docker compose up -d
+```
+
+The first run builds the image, which takes a few minutes. Then open <http://127.0.0.1:8080> on that
+computer and choose the household password. That is the whole local setup, with no account anywhere.
+
+To open it on a phone, a Tailscale container in the same compose file gives the app an HTTPS address
+that your devices can reach from anywhere, and only your devices. That part takes a free Tailscale
+account, one key in `.env` and two settings in its admin console. [docs/install.md](docs/install.md)
+has every step, the home-screen install, updating, resetting the password and a section for the Mac.
+
+To work on the code instead, see [Develop](CONTRIBUTING.md#develop). The dev client forwards `/api` to a
 server on port 8080; [apps/server/README.md](apps/server/README.md) covers running it, its settings
 and the household password.
 
@@ -115,7 +130,7 @@ release on GitHub and, from Phase 4, uploads to the Strava app you set up yourse
 
 | I want to | Read |
 |---|---|
-| Install it | [docs/install.md](docs/install.md) (arrives with Phase 1C) |
+| Install it | [docs/install.md](docs/install.md) |
 | See all the docs | [docs/README.md](docs/README.md) |
 | Report a security problem | [SECURITY.md](SECURITY.md) |
 | Fix something or add something | [CONTRIBUTING.md](CONTRIBUTING.md) |

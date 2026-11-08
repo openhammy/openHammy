@@ -15,7 +15,7 @@ apps/server/       the server (Node, Hono, SQLite)
 packages/domain/   rules shared by client and server: workout model, plan, validation, wording
 packages/ride/     the ride engine (FTMS, ERG, recording). Placeholder until Phase 2
 packages/catalog/  the curated workout library (catalog.json)
-docker/            image and compose. Placeholder until Phase 1C
+docker/            image, compose and the Tailscale serve.json
 docs/              documentation
 scripts/           check-forbidden.mjs and other repo checks
 ```
@@ -30,7 +30,7 @@ npm run dev          # web client at http://127.0.0.1:5173
 npm test             # tests for every workspace (Vitest)
 npm run typecheck
 npm run build
-npm run check        # forbidden-text check, typecheck, tests, build: what CI runs
+npm run check        # forbidden-text check, typecheck, tests, build: what CI runs, except its browser test and Docker build
 ```
 
 Run `npm run check` before you finish. Run one workspace with `npm test --workspace @openhammy/web`

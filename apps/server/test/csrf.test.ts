@@ -91,6 +91,14 @@ describe('behind a reverse proxy that ends HTTPS', () => {
     expect(reply.status).toBe(403)
   })
 
+  it('with no trusted proxy, ignores X-Forwarded-Proto from loopback but still takes Sec-Fetch-Site', async () => {
+    const h = await signedInHarness({ config: { trustedProxies: [] } })
+    const spoofed = { origin: 'https://openhammy.test', 'x-forwarded-proto': 'https' }
+    expect((await h.call('POST', '/api/profiles', { cookie: h.cookie, body: { name: 'Anna' }, headers: spoofed, bare: true, peer: '127.0.0.1' })).status).toBe(403)
+    const browser = { 'sec-fetch-site': 'same-origin', 'x-forwarded-proto': 'https' }
+    expect((await h.call('POST', '/api/profiles', { cookie: h.cookie, body: { name: 'Anna' }, headers: browser, bare: true, peer: '127.0.0.1' })).status).toBe(201)
+  })
+
   it('accepts the origins the settings list, and only those', async () => {
     const h = await signedInHarness({ config: { allowedOrigins: ['https://openhammy.example.ts.net'] } })
     const ok = await h.call('POST', '/api/profiles', { cookie: h.cookie, body: { name: 'Anna' }, headers: { origin: 'https://openhammy.example.ts.net' }, bare: true })

@@ -33,21 +33,20 @@ updates:
         patterns: ["*"]
         update-types: ["minor", "patch"]
 
-  # Turn this on with Phase 1C, when docker/Dockerfile and docker/compose.yaml exist. Dependabot
-  # reports an error for a folder with no Docker files, so it stays commented out until then.
-  # Pin the base images to a digest in the Dockerfile and skip the odd Node releases here.
-  #
-  # - package-ecosystem: docker
-  #   directory: /docker
-  #   schedule:
-  #     interval: monthly
-  #   open-pull-requests-limit: 2
-  #   commit-message:
-  #     prefix: "chore(docker)"
-  #   groups:
-  #     docker-minor-and-patch:
-  #       patterns: ["*"]
-  #       update-types: ["minor", "patch"]
-  #   ignore:
-  #     - dependency-name: "node"
-  #       versions: ["25.x", "27.x", "29.x"]
+  # The base image in docker/Dockerfile, pinned to a digest with its tag. Dependabot updates both
+  # and skips the odd Node releases. It reads only the Dockerfile: docker/compose.yaml's
+  # tailscale/tailscale:stable follows Tailscale's stable line on purpose and is not pinned.
+  - package-ecosystem: docker
+    directory: /docker
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: "chore(docker)"
+    groups:
+      docker-minor-and-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "node"
+        versions: ["25.x", "27.x", "29.x"]

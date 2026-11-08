@@ -1,15 +1,248 @@
 # Install openHammy
 
-**Coming in Phase 1C.** The Docker image, the compose file with the Tailscale container and these
-steps do not exist yet.
+You run openHammy on one computer at home, with Docker. It keeps everything in one folder, and a
+second container, Tailscale, gives it an HTTPS address that your phone and your other computers can
+open from anywhere.
 
-When they do, this page will cover:
+It takes about half an hour the first time, most of it waiting for downloads. You do this in two
+steps, so you see it working before you set up the network part:
 
-1. Installing Docker.
-2. Creating a one-off Tailscale key and turning on MagicDNS and HTTPS certificates.
-3. `docker compose up`, then creating the household password.
-4. Adding openHammy to the home screen of a phone or tablet, and opening it in Bluefy to ride on an
-   iPhone or iPad.
-5. Updating, backing up and restoring.
+1. [Try it on this computer](#2-try-it-on-this-computer): no account, no network setup.
+2. [Open it on your phone](#3-open-it-on-your-phone-tailscale): a free Tailscale account and a
+   few clicks in its admin console.
 
-Until then, to look at the client, see [Develop](../CONTRIBUTING.md#develop).
+What you need:
+
+- **A computer that stays on** while anyone rides or plans: a Mac, a Linux box, a Raspberry Pi 4 or 5,
+  or a NAS that runs Docker. Both Intel/AMD and ARM work. openHammy needs about 100 MB of memory.
+- **Docker** with Compose, and **git**.
+- **A Tailscale account**, for step 2 only. The free Personal plan is enough (up to 6 users,
+  unlimited devices). Each phone or computer that opens openHammy needs the Tailscale app.
+
+On a Mac, read [On a Mac](#on-a-mac) first.
+
+## 1. Get the files
+
+```sh
+git clone https://github.com/openhammy/openHammy.git
+cd openHammy/docker
+cp .env.example .env
+```
+
+Run every `docker compose` command below from this `docker` folder. Your data will live in
+`docker/openhammy-data`, next to the clone. To keep it somewhere else, set `OPENHAMMY_DATA` in `.env`.
+
+## 2. Try it on this computer
+
+```sh
+docker compose up -d
+```
+
+The first time, this builds the image from the files you just downloaded, which takes a few minutes.
+Then open <http://127.0.0.1:8080> in a browser on the same computer.
+
+1. Choose the **household password**. Everyone in the household signs in with it, once per device.
+   There is no email and no way to turn it off. Do this before you share any address: the first person
+   to open a new openHammy sets the password.
+2. Add the first rider.
+
+To check that everything is running, `docker compose ps` should list `openhammy` as `healthy`, and
+`curl http://127.0.0.1:8080/api/health` should print `{"ok":true}`.
+
+While you have no Tailscale key, the Tailscale container does not start Tailscale at all: it only holds
+the network for the app, and its log (`docker compose logs tailscale`) says so. This is why this step can
+be done without an account, and only this computer can reach openHammy, because the port is published on
+`127.0.0.1` and nowhere else. Nothing in openHammy contacts anyone.
+
+If port 8080 is already in use on this computer, change the left-hand `8080` of the `ports` line in
+`compose.yaml` (for example to `127.0.0.1:8081:8080`) and open that port instead.
+
+## 3. Open it on your phone (Tailscale)
+
+Your phone cannot reach `127.0.0.1` on the computer, and a plain `http://` address on your home network
+is not enough: browsers only install a web app, keep it working offline and allow Bluetooth on an HTTPS
+address. Tailscale gives openHammy a real HTTPS address that works at home and away, and only for the
+devices you have signed in to your Tailscale account.
+
+**a. Install Tailscale on your devices.** Make an account at <https://login.tailscale.com>, then install
+the Tailscale app on your phone and on each computer you want to use, and sign in to the same account.
+Leave it switched on.
+
+**b. Turn on two settings, once.** In the [admin console](https://login.tailscale.com/admin/dns), on the
+**DNS** page:
+
+- make sure **MagicDNS** is on;
+- under **HTTPS Certificates**, press **Enable HTTPS**.
+
+Tailscale's own page about this is <https://tailscale.com/kb/1153/enabling-https>. Know what it means: the
+full name of a machine with an HTTPS certificate, here `openhammy.<your-tailnet>.ts.net`, is written to
+the public certificate-transparency logs, so that name becomes publicly visible. Only the name does:
+the address can still be opened only from devices on your tailnet, and nothing is exposed to the internet.
+
+**c. Make a key.** In the admin console, go to **Settings > Keys** and press **Generate auth key**. Leave
+**Reusable** and **Ephemeral** off (an ephemeral machine is deleted when it goes offline), keep the
+default expiry, and copy the key. Put it in `.env`, in the `docker` folder:
+
+```
+TS_AUTHKEY=tskey-auth-...
+```
+
+The key is used once, the first time the container starts, to sign the machine in. Leave the line in
+`.env` afterwards: Tailscale only starts while it is set, and once the machine is signed in the key is not
+sent again.
+
+**d. Start it again.**
+
+```sh
+docker compose up -d
+```
+
+After a minute a machine called **openhammy** appears on the **Machines** page of the admin console.
+Open its menu (**...**) and choose **Disable key expiry**. Without this, the machine signs itself out
+after the key's expiry date, usually 180 days, and the address stops working until you sign it in again.
+
+**e. Open the address.** It is `https://openhammy.<your-tailnet>.ts.net`: the machine's full name is
+shown in the admin console, and in `docker compose logs tailscale`. The first visit can take up to half a
+minute while Tailscale gets the certificate. Sign in with your household password.
+
+Use the `https://` address. The app's own port is also reachable on your tailnet as
+`http://openhammy:8080`, without HTTPS. It asks for the same password, but a browser cannot stay signed
+in there, because the sign-in cookie is only sent over HTTPS. Behind Tailscale openHammy cannot tell your
+devices apart, so the sign-in limit (5 tries a minute) is shared: a few wrong passwords on one phone make
+the others wait a minute too. Saving changes works in every browser from 2023 on (Safari 16.4, Chrome 76,
+Firefox 90 and newer). An older browser is refused with `cross_site_request`; for it, set
+`OPENHAMMY_ORIGIN=https://openhammy.<your-tailnet>.ts.net` in `.env` and run `docker compose up -d`.
+
+If you already run Tailscale on this computer and do not want a second machine, see
+[If Tailscale is already on this computer](#if-tailscale-is-already-on-this-computer).
+
+## 4. Put it on the home screen
+
+Open the `https://openhammy...ts.net` address on the device, with Tailscale switched on:
+
+- **iPhone or iPad (Safari):** Share button, then **Add to Home Screen**.
+- **Android (Chrome):** the **⋮** menu, then **Install app** (or **Add to Home screen**).
+- **Computer (Chrome or Edge):** the install icon at the right end of the address bar, or just keep it as
+  a bookmark.
+
+The app opens full screen. It keeps the app itself available offline; your data still comes from the
+computer at home. Everyone signs in once on each device.
+
+A note for iPhone and iPad: a home-screen shortcut cannot use Bluetooth. Riding does not exist in
+openHammy yet (it is Phase 2 of the [roadmap](../README.md#roadmap)); when it does, the iPhone way will
+be to open the same address in the Bluefy browser.
+
+## Update
+
+```sh
+cd openHammy
+git pull
+cd docker
+docker compose up -d --build
+```
+
+This rebuilds the image from the new files and restarts openHammy. Your data stays in its folder, and
+the database is brought up to date on start. Read the [CHANGELOG](../CHANGELOG.md) first for anything
+you need to do by hand. Release images that you could pull instead of building are planned.
+
+## Forgot the password
+
+There is no email reset. Whoever can run commands on the computer can choose a new password:
+
+```sh
+docker compose exec openhammy openhammy reset-password
+```
+
+It asks for the new password twice, then signs every device out. Each one signs in again with the new
+password. The server can keep running.
+
+## Back up your data
+
+Everything the household owns is in the data folder (`docker/openhammy-data`, or wherever
+`OPENHAMMY_DATA` points): the database, and the Tailscale machine's identity. It includes every
+rider's rides and heart rate, and it is not encrypted, so keep copies somewhere private.
+
+Do not copy the folder while openHammy is running: a database that is being written can give you a
+broken copy. Stop it, copy the folder, start it again:
+
+```sh
+docker compose stop
+sudo cp -a openhammy-data /somewhere/safe/openhammy-data-copy
+docker compose start
+```
+
+On Linux the copy needs `sudo`: the Tailscale identity belongs to root and the rest to user 1000, and
+some of it only they can read. `cp -a` also keeps those owners, so the copy works when you put it back.
+
+A nightly backup and a "download everything" button are planned for a later release. To restore, stop
+openHammy, put the copy back in place of the folder (`sudo cp -a` again), and start it.
+
+## If Tailscale is already on this computer
+
+If this computer is already on your tailnet, you can skip the Tailscale container and let the Tailscale
+you have serve openHammy. You get `https://<this-computer>.<your-tailnet>.ts.net`. Do the settings in
+step 3b, then, from the repository folder:
+
+```sh
+docker build -f docker/Dockerfile -t openhammy .
+mkdir -p openhammy-data
+docker run -d --name openhammy --restart unless-stopped \
+  --user "$(id -u):$(id -g)" \
+  -p 127.0.0.1:8080:8080 \
+  -v "$PWD/openhammy-data:/data" \
+  -e OPENHAMMY_ORIGIN=https://<this-computer>.<your-tailnet>.ts.net \
+  -e OPENHAMMY_TRUSTED_PROXIES= \
+  openhammy
+tailscale serve --bg 8080
+```
+
+`OPENHAMMY_ORIGIN` is the HTTPS address the browsers use. It lets the server accept changes that arrive
+through Tailscale from older browsers. `OPENHAMMY_TRUSTED_PROXIES=` (empty) makes it believe no
+forwarded headers, as in the compose setup, so here too the household shares one sign-in limit.
+Update by building the image again and re-creating the container with the same command. Run `tailscale serve status` to see the address.
+
+## On a Mac
+
+Docker needs a small Linux machine on a Mac. Pick one:
+
+- **Docker Desktop:** free for personal use. Install it from docker.com, start it, and let it start at login.
+- **OrbStack:** a lighter alternative, <https://orbstack.dev>. Install it and start it.
+- **Colima:** free and open source, from the command line:
+
+  ```sh
+  brew install colima docker docker-compose
+  colima start
+  ```
+
+  If `docker compose` then answers "unknown command", tell Docker where Homebrew put the plugin by adding
+  `"cliPluginsExtraDirs": ["/opt/homebrew/lib/docker/cli-plugins"]` to `~/.docker/config.json`. Run
+  `brew services start colima` to bring it back after a restart.
+
+Three things are specific to a Mac:
+
+- **Keep the clone inside your home folder.** Colima and Docker Desktop share it with the Linux machine by
+  default, and a data folder somewhere else may silently end up inside the machine instead of on your disk.
+- **The Mac has to be awake.** While it sleeps, openHammy cannot be reached. In System Settings, under
+  Energy (or Battery), allow it to stay awake when the display is off. A Mac that is also your everyday
+  laptop is fine for trying it out; a Mac mini or a Raspberry Pi is better for good.
+- **Chrome on this Mac needs no Tailscale** for step 2: `127.0.0.1` counts as a secure address.
+
+## When something does not work
+
+- **The address does not open on the phone.** Is the Tailscale app on the phone switched on? Is **HTTPS
+  Certificates** enabled on the DNS page (step 3b)? Does the machine show as connected on the
+  **Machines** page?
+- **A certificate or "not private" warning.** The same: HTTPS certificates are not enabled yet, or
+  Tailscale is still getting the certificate. Wait a minute and reload. Check
+  `docker compose logs tailscale` for the reason.
+- **`openhammy` is not `healthy` in `docker compose ps`.** Read `docker compose logs openhammy`. A
+  line about permissions on `/data` means the folder cannot be written; restart with
+  `docker compose up -d` so the helper container can set the owner, or on a share that refuses that, make
+  the folder writable for user 1000.
+- **The Tailscale log says `TS_AUTHKEY is empty`, or keeps showing a sign-in link.** There is no key in
+  `.env`, or the key has expired or was used up. Make a new one (step 3c) and run `docker compose up -d`.
+
+If it is still stuck, ask in
+[Discussions › Q&A](https://github.com/openhammy/openHammy/discussions/categories/q-a) and say what the
+two commands `docker compose ps` and `docker compose logs --tail 50` print. Remove any key from the
+output first.

@@ -183,6 +183,15 @@ describe('signing in', () => {
     }
     expect((await h.call('POST', '/api/auth/sign-in', { body: { password: PASSWORD }, peer: '198.51.100.50', headers: forwarded('100.64.1.99') })).status).toBe(429)
   })
+
+  it('with no trusted proxy, ignores X-Forwarded-For from loopback too', async () => {
+    const h = harness({ config: { trustedProxies: [] } })
+    await h.signedUp()
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await h.call('POST', '/api/auth/sign-in', { body: { password: 'nope nope nope' }, peer: '127.0.0.1', headers: { 'x-forwarded-for': `100.64.2.${attempt}` } })
+    }
+    expect((await h.call('POST', '/api/auth/sign-in', { body: { password: PASSWORD }, peer: '127.0.0.1', headers: { 'x-forwarded-for': '100.64.2.99' } })).status).toBe(429)
+  })
 })
 
 describe('signing out', () => {

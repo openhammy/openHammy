@@ -31,13 +31,13 @@
   font-size: 17px;
 }
 
-.tile {
+.tile-icon {
   flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   border-radius: 8px;
-  color: #fff;
+  color: var(--on-tint);
 }
 
 .subsection {
@@ -208,8 +208,8 @@
 }
 
 .btn-danger {
-  background: var(--danger-ink);
-  color: #fff;
+  background: var(--danger-fill);
+  color: var(--on-danger);
 }
 
 .btn-danger:hover:not(:disabled) {
@@ -217,12 +217,12 @@
 }
 
 .btn-danger-soft {
-  background: rgba(173, 0, 17, 0.1);
+  background: var(--danger-tint);
   color: var(--danger-ink);
 }
 
 .btn-danger-soft:hover:not(:disabled) {
-  background: rgba(173, 0, 17, 0.16);
+  background: var(--danger-tint-strong);
 }
 
 /* ---------- units ---------- */
@@ -231,7 +231,7 @@
   align-self: flex-start;
   padding: 3px;
   border-radius: 12px;
-  background: var(--group);
+  background: var(--inset);
 }
 
 .segmented button {
@@ -247,7 +247,7 @@
 
 .segmented button[aria-checked='true'] {
   background: var(--surface);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.14);
+  box-shadow: var(--shadow-control);
 }
 
 /* ---------- switch ---------- */
@@ -266,7 +266,7 @@
   height: 32px;
   border-radius: 16px;
   border: 0;
-  background: rgba(120, 120, 128, 0.32);
+  background: var(--fill-strong);
   transition: background 0.18s ease;
 }
 
@@ -277,13 +277,13 @@
   width: 28px;
   height: 28px;
   border-radius: 14px;
-  background: #fff;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.25);
+  background: var(--knob);
+  box-shadow: var(--shadow-knob);
   transition: transform 0.18s ease;
 }
 
 .switch[aria-checked='true'] {
-  background: #34c759;
+  background: var(--switch-on);
 }
 
 .switch[aria-checked='true'] span {
@@ -306,7 +306,7 @@
   min-height: 108px;
   border: 2px solid transparent;
   border-radius: var(--radius-group);
-  background: var(--group);
+  background: var(--inset);
   padding: var(--space-m);
   display: flex;
   flex-direction: column;
@@ -329,6 +329,10 @@
   top: 12px;
   right: 12px;
   color: var(--goal);
+}
+
+.goal-check path {
+  stroke: var(--on-tint);
 }
 
 /* ---------- FTP ---------- */

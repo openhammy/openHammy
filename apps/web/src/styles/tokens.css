@@ -1,46 +1,20 @@
 /*
- * openHammy's light look: colours, radii and spacing as custom properties. Light only: no dark
- * values are defined on purpose.
+ * openHammy's design tokens, in layers:
+ *
+ *   1. the shared base: spacing, radii, sizes and type, the same in every look;
+ *   2. the Apple set, light and dark: Apple's system colours, for the iOS look on iPhone and iPad and
+ *      for the sidebar layout on the web;
+ *   3. the Material 3 set, light and dark, for Android (`html[data-platform='android']`).
+ *
+ * Light or dark follows the system (`prefers-color-scheme`); there is no switch in the app.
+ * src/platform.ts marks <html> with the platform at start-up.
+ *
+ * Every colour the app draws is one of these. A screen's CSS names a token, never a literal colour.
  */
+
+/* ---------- 1. the shared base ---------- */
 :root {
-  color-scheme: light;
-
-  /* Brand blues */
-  --brand: #3c8bfa;
-  --accent: #1e6fe0;
-  --accent-hover: #1557b5;
-  /* Accent text on white: 4.5:1 or better */
-  --accent-ink: #1557b5;
-  --accent-tint: rgba(30, 111, 224, 0.1);
-  --accent-tint-strong: rgba(30, 111, 224, 0.18);
-  --cream: #edf4ff;
-
-  /* Neutrals (systemGroupedBackground, secondarySystemGroupedBackground, label, secondaryLabel) */
-  --page: #ffffff;
-  --group: #f2f2f7;
-  --surface: #ffffff;
-  --label: #0b0b0f;
-  --label-2: rgba(60, 60, 67, 0.74);
-  --label-3: rgba(60, 60, 67, 0.4);
-  --separator: rgba(60, 60, 67, 0.16);
-  --on-brand: #ffffff;
-  --on-brand-2: rgba(255, 255, 255, 0.88);
-
-  /* State (successInk, dangerInk) */
-  --success-ink: #176029;
-  --danger-ink: #ad0011;
-
-  /* Power zones, Z1 first (the app's Zone1 to Zone7 colours). Fills only, never text, and always with a Z label. */
-  --z1: #8e8e93;
-  --z2: #007aff;
-  --z3: #34c759;
-  --z4: #ffcc00;
-  --z5: #ff9500;
-  --z6: #ff3b30;
-  --z7: #af52de;
-  /* A block whose zone isn't known (fixed watts without an FTP) */
-  --z-unknown: #aeaeb2;
-  --ink-on-yellow: #3a2e00;
+  color-scheme: light dark;
 
   /* Spacing */
   --space-xxs: 4px;
@@ -58,8 +32,319 @@
   --radius-group: 20px;
   --radius-sheet: 32px;
 
-  /* Type: the system font. Nothing is downloaded. */
-  --font: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', sans-serif;
+  /* The bars of the compact layout: the top bar's height under the status bar, and the tab bar's. */
+  --top-bar: 44px;
+  --tab-bar: 62px;
 
+  /* Type: the system font. Nothing is downloaded: SF on Apple devices, Roboto on Android, Segoe UI on Windows. */
+  --font: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+}
+
+html[data-platform='android'] {
+  --font: Roboto, system-ui, 'Noto Sans', sans-serif;
+  --top-bar: 64px;
+  --tab-bar: 80px;
+  /* Material 3 shapes: medium 12, large 16, extra large 28 */
+  --radius-group: 16px;
+  --radius-sheet: 28px;
+}
+
+/* ---------- 2. the Apple set (iOS and the web) ---------- */
+:root {
+  /* The brand blue behind Today's greeting, and openHammy's accent */
+  --brand: #3c8bfa;
+  --on-brand: #ffffff;
+  --on-brand-2: rgba(255, 255, 255, 0.88);
+  /* Today's header: a deeper brand blue, so the small white text on it reads at 4.5:1 */
+  --hero: #1862d0;
+  --accent: #1e6fe0;
+  --accent-hover: #1557b5;
+  --on-accent: #ffffff;
+  /* Accent text on the page and on cards: 4.5:1 or better */
+  --accent-ink: #1557b5;
+  --accent-tint: rgba(30, 111, 224, 0.1);
+  --accent-tint-strong: rgba(30, 111, 224, 0.18);
+  --cream: #edf4ff;
+
+  /* Neutrals (systemGroupedBackground, secondarySystemGroupedBackground, tertiary…, label, secondaryLabel) */
+  --page: #ffffff;
+  --group: #f2f2f7;
+  --surface: #ffffff;
+  /* A fill inside a card, such as a tile or a field */
+  --inset: #f2f2f7;
+  --row-hover: #f7f9fd;
+  --label: #0b0b0f;
+  --label-2: rgba(60, 60, 67, 0.74);
+  --label-3: rgba(60, 60, 67, 0.4);
+  --separator: rgba(60, 60, 67, 0.16);
+  /* tertiarySystemFill and systemFill: the track of a segmented control and of a switch */
+  --fill: rgba(120, 120, 128, 0.14);
+  --fill-strong: rgba(120, 120, 128, 0.32);
+  --knob: #ffffff;
+
+  /* Bars over the content: the floating tab bar and the top bar once the page is scrolled */
+  --bar: rgba(255, 255, 255, 0.72);
+  --bar-opaque: #f9f9f9;
+  --bar-edge: rgba(0, 0, 0, 0.08);
+  --bar-selected: rgba(120, 120, 128, 0.16);
+
+  /* A dark bar over the page: Undo and short notices */
+  --inverse: #0b0b0f;
+  --on-inverse: #ffffff;
+  --on-inverse-2: rgba(255, 255, 255, 0.8);
+  --inverse-accent: #9cc5ff;
+  --inverse-hover: rgba(255, 255, 255, 0.16);
+
+  /* State (successInk, dangerInk, the warning ink of Missed) */
+  --success-ink: #176029;
+  --switch-on: #34c759;
+  --danger-ink: #ad0011;
+  --danger-fill: #ad0011;
+  --danger-hover: #8a000e;
+  --on-danger: #ffffff;
+  --danger-tint: rgba(173, 0, 17, 0.1);
+  --danger-tint-strong: rgba(173, 0, 17, 0.17);
+  --warning-ink: #8a4b00;
+  --warning-tint: rgba(255, 149, 0, 0.16);
+
+  /* Scrims and shadows */
+  --scrim: rgba(10, 20, 40, 0.32);
   --shadow: 0 24px 48px -24px rgba(16, 40, 90, 0.32);
+  --shadow-control: 0 1px 3px rgba(16, 40, 90, 0.18);
+  --shadow-pop: 0 12px 32px rgba(16, 40, 90, 0.22);
+  --shadow-knob: 0 2px 4px rgba(0, 0, 0, 0.25);
+  --shadow-bar: 0 8px 28px -6px rgba(0, 0, 0, 0.18);
+
+  /* The system colours of the Settings-style row tiles (ui/colors.ts), with the white glyph on them */
+  --on-tint: #ffffff;
+  --tint-orange: #ff9500;
+  --tint-red: #ff3b30;
+  --tint-pink: #ff2d55;
+  --tint-purple: #af52de;
+  --tint-blue: #007aff;
+  --tint-green: #34c759;
+  --tint-teal: #30b0c7;
+  --tint-cyan: #32ade6;
+  --tint-indigo: #5856d6;
+  --tint-gray: #8e8e93;
+  --tint-strava: #fc5200;
+
+  /* Charts */
+  --chart-heart: #c2255c;
+  --chart-ftp-line: rgba(11, 11, 15, 0.55);
+  --chart-tag: rgba(255, 255, 255, 0.9);
+
+  /* Power zones, Z1 first (the app's Zone1 to Zone7 colours). Fills only, never text, and always with a Z label. */
+  --z1: #8e8e93;
+  --z2: #007aff;
+  --z3: #34c759;
+  --z4: #ffcc00;
+  --z5: #ff9500;
+  --z6: #ff3b30;
+  --z7: #af52de;
+  /* A block whose zone isn't known (fixed watts without an FTP) */
+  --z-unknown: #aeaeb2;
+  --ink-on-yellow: #3a2e00;
+}
+
+/* ---------- 3. the Material 3 set (Android) ----------
+ * The scheme is Material's "fidelity" scheme from the purple of the openHammy logo, #9700FF
+ * (apps/web/brand/openhammy-logo.png), made with Material Color Utilities. Material You's colours
+ * from the wallpaper are not open to the web, so the palette is fixed. */
+html[data-platform='android'] {
+  --brand: #9700ff; /* primaryContainer */
+  --hero: var(--brand);
+  --on-brand: #ffffff;
+  --on-brand-2: #f4e1ff; /* onPrimaryContainer */
+  --accent: #7500c8; /* primary */
+  --accent-hover: #6a00b6;
+  --on-accent: #ffffff;
+  --accent-ink: #7500c8;
+  --accent-tint: rgba(117, 0, 200, 0.08);
+  --accent-tint-strong: rgba(117, 0, 200, 0.14);
+  --cream: #f6eafb;
+  --secondary-container: #c489fd;
+  --on-secondary-container: #531389;
+
+  --page: #fff7fe; /* surface */
+  --group: #fff7fe;
+  --surface: #f6eafb; /* surfaceContainer */
+  --inset: #ebdeef; /* surfaceContainerHighest */
+  --row-hover: #f0e4f5;
+  --label: #1f1925; /* onSurface */
+  --label-2: #4d4356; /* onSurfaceVariant */
+  --label-3: #7f7388; /* outline */
+  --separator: #d0c1d9; /* outlineVariant */
+  --fill: rgba(31, 25, 37, 0.08);
+  --fill-strong: #7f7388;
+  --knob: #ffffff;
+
+  --bar: #f6eafb;
+  --bar-opaque: #f6eafb;
+  --bar-edge: transparent;
+  --bar-selected: var(--secondary-container);
+
+  --inverse: #352e3a; /* inverseSurface */
+  --on-inverse: #f9edfe;
+  --on-inverse-2: rgba(249, 237, 254, 0.8);
+  --inverse-accent: #ddb7ff; /* inversePrimary */
+  --inverse-hover: rgba(249, 237, 254, 0.12);
+
+  --switch-on: #7500c8;
+  --danger-ink: #ba1a1a; /* error */
+  --danger-fill: #ba1a1a;
+  --danger-hover: #a01515;
+  --on-danger: #ffffff;
+  --danger-tint: rgba(186, 26, 26, 0.1);
+  --danger-tint-strong: rgba(186, 26, 26, 0.16);
+
+  --scrim: rgba(0, 0, 0, 0.32);
+  --shadow: 0 1px 3px rgba(0, 0, 0, 0.15), 0 4px 8px 3px rgba(0, 0, 0, 0.08);
+  --shadow-control: 0 1px 2px rgba(0, 0, 0, 0.2);
+  --shadow-pop: 0 4px 8px 3px rgba(0, 0, 0, 0.15), 0 1px 3px rgba(0, 0, 0, 0.3);
+
+  --chart-ftp-line: rgba(31, 25, 37, 0.55);
+  --chart-tag: rgba(255, 247, 254, 0.9);
+}
+
+/* ---------- dark ---------- */
+@media (prefers-color-scheme: dark) {
+  /* The Apple set (systemBackground, secondarySystemGroupedBackground and the dark system colours) */
+  :root {
+    --brand: #2f7cf0;
+    --hero: #1557c0;
+    --on-brand: #ffffff;
+    --on-brand-2: rgba(255, 255, 255, 0.86);
+    --accent: #0a84ff;
+    --accent-hover: #409cff;
+    --on-accent: #ffffff;
+    --accent-ink: #4da3ff;
+    --accent-tint: rgba(10, 132, 255, 0.2);
+    --accent-tint-strong: rgba(10, 132, 255, 0.3);
+    --cream: rgba(10, 132, 255, 0.14);
+
+    --page: #000000;
+    --group: #000000;
+    --surface: #1c1c1e;
+    --inset: #2c2c2e;
+    --row-hover: #2c2c2e;
+    --label: #ffffff;
+    --label-2: rgba(235, 235, 245, 0.64);
+    --label-3: rgba(235, 235, 245, 0.32);
+    --separator: rgba(84, 84, 88, 0.65);
+    --fill: rgba(118, 118, 128, 0.24);
+    --fill-strong: rgba(118, 118, 128, 0.36);
+    --knob: #ffffff;
+
+    --bar: rgba(30, 30, 32, 0.7);
+    --bar-opaque: #161618;
+    --bar-edge: rgba(255, 255, 255, 0.1);
+    --bar-selected: rgba(118, 118, 128, 0.32);
+
+    --inverse: #3a3a3c;
+    --on-inverse: #ffffff;
+    --on-inverse-2: rgba(255, 255, 255, 0.8);
+    --inverse-accent: #64b5ff;
+    --inverse-hover: rgba(255, 255, 255, 0.14);
+
+    --success-ink: #30d158;
+    --switch-on: #30d158;
+    --danger-ink: #ff6961;
+    --danger-fill: #d70015;
+    --danger-hover: #b8000f;
+    --on-danger: #ffffff;
+    --danger-tint: rgba(255, 69, 58, 0.18);
+    --danger-tint-strong: rgba(255, 69, 58, 0.28);
+    --warning-ink: #ffb340;
+    --warning-tint: rgba(255, 159, 10, 0.2);
+
+    --scrim: rgba(0, 0, 0, 0.5);
+    --shadow: 0 24px 48px -24px rgba(0, 0, 0, 0.7);
+    --shadow-control: 0 1px 3px rgba(0, 0, 0, 0.5);
+    --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.55);
+    --shadow-knob: 0 2px 4px rgba(0, 0, 0, 0.4);
+    --shadow-bar: 0 8px 28px -6px rgba(0, 0, 0, 0.6);
+
+    --tint-orange: #ff9f0a;
+    --tint-red: #ff453a;
+    --tint-pink: #ff375f;
+    --tint-purple: #bf5af2;
+    --tint-blue: #0a84ff;
+    --tint-green: #30d158;
+    --tint-teal: #40c8e0;
+    --tint-cyan: #64d2ff;
+    --tint-indigo: #5e5ce6;
+    --tint-gray: #8e8e93;
+    --tint-strava: #fc5200;
+
+    --chart-heart: #ff6482;
+    --chart-ftp-line: rgba(235, 235, 245, 0.6);
+    --chart-tag: rgba(28, 28, 30, 0.9);
+
+    --z1: #98989d;
+    --z2: #0a84ff;
+    --z3: #30d158;
+    --z4: #ffd60a;
+    --z5: #ff9f0a;
+    --z6: #ff453a;
+    --z7: #bf5af2;
+    --z-unknown: #636366;
+  }
+
+  /* The Material 3 set, dark */
+  html[data-platform='android'] {
+    --brand: #9700ff;
+    --hero: var(--brand);
+    --on-brand: #ffffff;
+    --on-brand-2: #f4e1ff;
+    --accent: #ddb7ff;
+    --accent-hover: #e6c8ff;
+    --on-accent: #490080;
+    --accent-ink: #ddb7ff;
+    --accent-tint: rgba(221, 183, 255, 0.12);
+    --accent-tint-strong: rgba(221, 183, 255, 0.2);
+    --cream: #2e2734;
+    --secondary-container: #612698;
+    --on-secondary-container: #d1a1ff;
+
+    --page: #17111c;
+    --group: #17111c;
+    --surface: #241d29;
+    --inset: #39323f;
+    --row-hover: #2e2734;
+    --label: #ebdeef;
+    --label-2: #d0c1d9;
+    --label-3: #998ca2;
+    --separator: #4d4356;
+    --fill: rgba(235, 222, 239, 0.1);
+    --fill-strong: #998ca2;
+    --knob: #ebdeef;
+
+    --bar: #241d29;
+    --bar-opaque: #241d29;
+    --bar-edge: transparent;
+    --bar-selected: var(--secondary-container);
+
+    --inverse: #ebdeef;
+    --on-inverse: #352e3a;
+    --on-inverse-2: rgba(53, 46, 58, 0.8);
+    --inverse-accent: #8a00e9;
+    --inverse-hover: rgba(53, 46, 58, 0.12);
+
+    --switch-on: #ddb7ff;
+    --danger-ink: #ffb4ab;
+    --danger-fill: #93000a;
+    --danger-hover: #7a0008;
+    --on-danger: #ffdad6;
+    --danger-tint: rgba(255, 180, 171, 0.14);
+    --danger-tint-strong: rgba(255, 180, 171, 0.22);
+
+    --scrim: rgba(0, 0, 0, 0.5);
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 4px 8px 3px rgba(0, 0, 0, 0.15);
+    --shadow-control: 0 1px 2px rgba(0, 0, 0, 0.4);
+    --shadow-pop: 0 4px 8px 3px rgba(0, 0, 0, 0.3), 0 1px 3px rgba(0, 0, 0, 0.5);
+
+    --chart-ftp-line: rgba(235, 222, 239, 0.6);
+    --chart-tag: rgba(36, 29, 41, 0.9);
+  }
 }

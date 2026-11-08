@@ -13,11 +13,15 @@ import { HttpPlan } from './plan/httpPlan'
 import { PlanProvider } from './plan/PlanProvider'
 import { HttpProfileBackend } from './profile/httpProfileBackend'
 import { createProfileServices } from './profile/services'
+import { applyPlatform } from './platform'
 import { registerServiceWorker } from './pwa'
 import { browserRiderMemory } from './riders/memory'
 import './styles/app.css'
 import { syncPulse } from './sync/pulse'
 import { Splash } from './ui/Splash'
+
+// The look (iOS, Android or the web) is picked before anything is drawn.
+applyPlatform(document, navigator)
 
 const container = document.getElementById('root')
 if (container === null) throw new Error('index.html has no #root element.')

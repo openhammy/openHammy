@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { GOALS, goalsSummary } from '@openhammy/domain'
-import { rowTint } from '../ui/colors'
+import { goalTint, rowTint } from '../ui/colors'
 import { TileIcon } from '../ui/TileIcon'
 import { Footnote, Status } from './parts'
 import { useProfileState, useProfileStore } from './profile-context'
@@ -41,15 +41,15 @@ export function GoalsSection() {
                 type="button"
                 className="goal-card"
                 aria-pressed={on}
-                style={{ ['--goal' as string]: goal.tint }}
+                style={{ ['--goal' as string]: goalTint(goal.key) }}
                 onClick={() => toggle(goal.key)}
               >
-                <TileIcon glyph={goal.icon} color={goal.tint} />
+                <TileIcon glyph={goal.icon} color={goalTint(goal.key)} />
                 <span>{goal.title}</span>
                 {on && (
                   <svg className="goal-check" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
                     <circle cx="12" cy="12" r="11" fill="currentColor" />
-                    <path d="M7 12.5l3.5 3.5L17 9" fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+                    <path d="M7 12.5l3.5 3.5L17 9" fill="none" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
                 )}
               </button>

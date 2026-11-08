@@ -81,7 +81,7 @@ export type TileGlyph = keyof typeof glyphs
 export function TileIcon({ glyph, color, size = 32 }: { glyph: TileGlyph; color: string; size?: number }) {
   const style: CSSProperties = { background: color, width: size, height: size }
   return (
-    <span className="tile" style={style} aria-hidden="true">
+    <span className="tile-icon" style={style} aria-hidden="true">
       <svg
         width={Math.round(size * 0.62)}
         height={Math.round(size * 0.62)}

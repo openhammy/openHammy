@@ -3,12 +3,6 @@
  * month's calendar, the pickers that open over the page and the Undo bar. Colours and spacing are the
  * tokens in styles/tokens.css; a state is always a glyph and a word, never colour alone.
  */
-:root {
-  /* The app's warning ink (Missed), dark enough on white for text */
-  --warning-ink: #8a4b00;
-  --warning-tint: rgba(255, 149, 0, 0.16);
-}
-
 .page-head.plan-head {
   flex-direction: row;
   align-items: flex-end;
@@ -47,7 +41,7 @@
 .tabs button[aria-selected='true'],
 .tabs button[aria-checked='true'] {
   background: var(--surface);
-  box-shadow: 0 1px 3px rgba(16, 40, 90, 0.18);
+  box-shadow: var(--shadow-control);
 }
 
 .tabs button:disabled {
@@ -111,7 +105,7 @@
   height: 12px;
   border-radius: 6px;
   overflow: hidden;
-  background: var(--group);
+  background: var(--inset);
 }
 
 .load-bar i {
@@ -325,7 +319,7 @@
   padding: 6px;
   border-radius: 16px;
   background: var(--surface);
-  box-shadow: 0 12px 32px rgba(16, 40, 90, 0.22), 0 0 0 1px var(--separator);
+  box-shadow: var(--shadow-pop), 0 0 0 1px var(--separator);
   display: flex;
   flex-direction: column;
 }
@@ -411,7 +405,7 @@
 }
 
 .day.outside {
-  background: var(--group);
+  background: var(--inset);
   color: var(--label-2);
 }
 
@@ -425,7 +419,7 @@
   justify-content: center;
   border-radius: 14px;
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .day.selected {
@@ -656,7 +650,7 @@
 .weekday.on {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .weekday:disabled {
@@ -669,7 +663,7 @@
   gap: 2px;
   padding: 12px 14px;
   border-radius: 14px;
-  background: var(--group);
+  background: var(--inset);
 }
 
 .clash-list {
@@ -694,7 +688,7 @@
   margin-top: 4px;
   align-self: flex-start;
   border-radius: 14px;
-  background: rgba(120, 120, 128, 0.14);
+  background: var(--fill);
   max-width: 100%;
 }
 
@@ -715,7 +709,7 @@
 
 .clash-choice button[aria-checked='true'] {
   background: var(--surface);
-  box-shadow: 0 1px 3px rgba(16, 40, 90, 0.18);
+  box-shadow: var(--shadow-control);
 }
 
 .clash-choice button:disabled {
@@ -726,7 +720,7 @@
 .undo-bar {
   position: fixed;
   left: 50%;
-  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(20px + var(--chrome-bottom, 0px) + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
   z-index: 95;
   display: flex;
@@ -735,25 +729,25 @@
   max-width: min(560px, calc(100vw - 32px));
   padding: 6px 8px 6px 20px;
   border-radius: 28px;
-  background: var(--label);
-  color: #fff;
+  background: var(--inverse);
+  color: var(--on-inverse);
   font-size: 15px;
   font-weight: 600;
-  box-shadow: 0 12px 32px rgba(16, 40, 90, 0.3);
+  box-shadow: var(--shadow-pop);
 }
 
 .undo-bar .link-button {
-  color: #9cc5ff;
+  color: var(--inverse-accent);
   min-height: var(--hit);
   padding: 0 8px;
 }
 
 .undo-bar .icon-button {
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--on-inverse-2);
 }
 
 .undo-bar .icon-button:hover {
-  background: rgba(255, 255, 255, 0.16);
+  background: var(--inverse-hover);
 }
 
 /* ---------- on a collection's page ---------- */

@@ -8,7 +8,6 @@ import {
   ftpHistory,
   cogganUpperPercents,
   isSavableFtp,
-  zoneColors,
   zoneCount,
   zoneName,
   zonePercentText,
@@ -158,7 +157,7 @@ export function FtpSection() {
             {Array.from({ length: zoneCount }, (_, index) => index + 1).map((zone) => (
               <tr key={zone}>
                 <td>
-                  <span className="zone-chip" style={{ ['--zone' as string]: zoneColors[zone - 1] }}>
+                  <span className="zone-chip" style={{ ['--zone' as string]: `var(--z${zone})` }}>
                     Z{zone}
                   </span>
                   <span className="sr-only">{zoneRowTitle(zone)}</span>

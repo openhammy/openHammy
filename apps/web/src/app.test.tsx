@@ -233,6 +233,29 @@ describe('the shell', () => {
     expect(screen.queryByText(/Hammy Pro/u)).toBeNull()
   })
 
+  it('keeps a top bar for the compact layout that names the page without reading the title twice', async () => {
+    await mount()
+    await signIn()
+    const nav = await screen.findByRole('navigation', { name: 'Sections' })
+    const bar = document.querySelector('.top-bar')
+    expect(bar?.getAttribute('aria-hidden')).toBe('true')
+    expect(bar?.textContent).toBe('')
+    expect(bar?.querySelector('.top-bar-title')?.getAttribute('data-title')).toBe('Today')
+    await act(async () => {
+      fireEvent.click(within(nav).getByRole('link', { name: 'Library' }))
+    })
+    expect(bar?.querySelector('.top-bar-title')?.getAttribute('data-title')).toBe('Library')
+  })
+
+  it('Today lists what to set up before the first ride: an FTP, entered on Profile', async () => {
+    await mount()
+    await signIn()
+    const first = await screen.findByTestId('today-first-ride')
+    expect(within(first).getByRole('heading', { name: 'Before your first ride' })).toBeTruthy()
+    expect(within(first).getByText('Set your FTP')).toBeTruthy()
+    expect(within(first).getByRole('link', { name: 'Enter your FTP' }).getAttribute('href')).toBe('/profile')
+  })
+
   it('signs out', async () => {
     await mount()
     await signIn()

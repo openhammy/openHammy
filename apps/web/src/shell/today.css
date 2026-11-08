@@ -1,4 +1,27 @@
-/* Today's cards: the planned workout, the rest day, what to ride instead, This week and the last rides. */
+/*
+ * Today: the greeting in a coloured header, what to set up before the first ride, the planned workout
+ * (or the rest day and what to ride instead), This week and the last rides, as grouped sections the way
+ * the iPhone app lays them out. Selectors here are Today's own: this file is bundled with every other
+ * screen's, so a bare class name would reach them too.
+ */
+
+/* ---------- the header ---------- */
+.page-head.today-hero {
+  background: var(--hero);
+  color: var(--on-brand);
+  border-radius: var(--radius-sheet);
+  padding: 28px 32px 32px;
+  gap: 6px;
+}
+
+.page-head.today-hero .sub {
+  color: var(--on-brand-2);
+}
+
+.page-head.today-hero h1 {
+  color: var(--on-brand);
+}
+
 .today-main {
   display: flex;
   flex-direction: column;
@@ -6,27 +29,115 @@
   min-width: 0;
 }
 
+/* ---------- grouped sections: a label over a card ---------- */
+.today-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.today-section .section-label {
+  padding: 0 var(--space-m);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--label-2);
+}
+
+.card.grouped-rows {
+  list-style: none;
+  margin: 0;
+  padding: 2px var(--space-m);
+  gap: 0;
+  border-radius: var(--radius-group);
+}
+
+.grouped-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  min-height: 64px;
+  padding: 10px 0;
+  border-bottom: 0.5px solid var(--separator);
+}
+
+.grouped-row:last-child {
+  border-bottom: 0;
+}
+
+.grouped-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.grouped-text b {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.grouped-text span {
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.btn.btn-pill {
+  flex: none;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 18px;
+  font-size: 16px;
+}
+
+/* ---------- the planned workout ---------- */
 .card.planned-card {
-  padding: 28px;
+  padding: var(--space-l);
+  gap: var(--space-s);
+  border-radius: var(--radius-group);
 }
 
 .planned-link {
   display: flex;
   flex-direction: column;
-  gap: var(--space-xs);
+  gap: 2px;
   color: var(--label);
   text-decoration: none;
 }
 
 .planned-link h2 {
-  font-size: 30px;
-  letter-spacing: -0.015em;
+  font-size: 24px;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+
+.planned-link .chart {
+  margin-top: var(--space-s);
 }
 
 .planned-link:hover h2 {
   text-decoration: underline;
 }
 
+.planned-status {
+  text-align: right;
+  font-size: 15px;
+}
+
+.planned-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-s);
+}
+
+.planned-actions .btn {
+  width: 100%;
+  min-width: 0;
+}
+
+/* ---------- a rest day ---------- */
 .card.rest-card {
   flex-direction: row;
   align-items: center;
@@ -49,6 +160,7 @@
   text-decoration: underline;
 }
 
+/* ---------- what to ride instead ---------- */
 .tile-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -59,26 +171,29 @@
   display: flex;
   gap: var(--space-xs);
   overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
   padding-bottom: 4px;
 }
 
-.tile {
+.tile.pick-tile {
   display: flex;
   flex-direction: column;
   gap: 4px;
   padding: 12px;
   border-radius: 16px;
-  background: var(--group);
+  background: var(--inset);
   color: var(--label);
   text-decoration: none;
   min-width: 0;
+  scroll-snap-align: start;
 }
 
-.tile:hover {
+.tile.pick-tile:hover {
   background: var(--accent-tint);
 }
 
-.tile:focus-visible,
+.tile.pick-tile:focus-visible,
 .week-link:focus-visible,
 .planned-link:focus-visible,
 .next-line:focus-visible,
@@ -88,12 +203,13 @@
   border-radius: 12px;
 }
 
-.tile b {
+.tile.pick-tile b {
   font-size: 16px;
+  letter-spacing: normal;
   overflow-wrap: anywhere;
 }
 
-.tile span {
+.tile.pick-tile span {
   font-size: 14px;
 }
 
@@ -101,6 +217,20 @@
   flex: 0 0 min(260px, 80%);
 }
 
+/* A section label with a link at its end, as Recent rides has */
+.today-section .section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-m);
+  padding: 0 var(--space-m);
+}
+
+.today-section .section-head .section-label {
+  padding: 0;
+}
+
+/* ---------- This week ---------- */
 .card.this-week {
   gap: var(--space-s);
 }
@@ -146,7 +276,7 @@
   display: block;
   width: 100%;
   border-radius: 6px;
-  background: var(--group);
+  background: var(--inset);
 }
 
 .bar-ridden .bar-track i {
@@ -183,4 +313,65 @@
 .next-line svg {
   transform: rotate(180deg);
   color: var(--label-3);
+}
+
+/* ---------- Android: Material 3 type for the header and the section labels ---------- */
+html[data-platform='android'] .today-section .section-label {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--accent-ink);
+}
+
+html[data-platform='android'] .btn.btn-pill {
+  height: 40px;
+  border-radius: 20px;
+  font-size: 14px;
+}
+
+html[data-platform='android'] .planned-link h2 {
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+/* ---------- the compact layout: the header runs edge to edge under the top bar ---------- */
+@media (max-width: 920px) {
+  .page-head.today-hero {
+    margin: calc(-1 * (var(--main-top) + 4px)) calc(-1 * var(--gutter-right)) 0 calc(-1 * var(--gutter-left));
+    padding: calc(var(--main-top) + 8px) var(--gutter-right) 52px var(--gutter-left);
+    border-radius: 0;
+  }
+
+  .page-head.today-hero h1 {
+    font-size: 36px;
+    letter-spacing: 0.005em;
+    line-height: 1.15;
+  }
+
+  /* The content rises over the header on a sheet with rounded top corners. */
+  .page-head.today-hero + .today-grid {
+    position: relative;
+    margin: calc(-28px - var(--space-l)) calc(-1 * var(--gutter-right)) 0 calc(-1 * var(--gutter-left));
+    padding: var(--space-l) var(--gutter-right) 0 var(--gutter-left);
+    border-radius: 28px 28px 0 0;
+    background: var(--group);
+    gap: var(--space-l);
+  }
+
+  .today-main,
+  .today-side {
+    gap: var(--space-l);
+  }
+
+  .card.planned-card {
+    padding: var(--space-m) var(--space-l) var(--space-l);
+  }
+
+  html[data-platform='android'] .page-head.today-hero h1 {
+    font-size: 32px;
+    font-weight: 400;
+    letter-spacing: 0;
+    line-height: 40px;
+  }
 }

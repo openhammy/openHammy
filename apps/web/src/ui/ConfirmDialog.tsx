@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useId, useRef } from 'react'
+import { commitHaptic } from '../platform'
 
 /**
  * A question that needs an answer before anything is lost. Escape or a tap outside answers "no";
@@ -56,7 +57,10 @@ export function ConfirmDialog({
           <button
             type="button"
             className={`btn btn-small ${destructive ? 'btn-danger' : 'btn-primary'}`}
-            onClick={onConfirm}
+            onClick={() => {
+              commitHaptic()
+              onConfirm()
+            }}
             disabled={busy}
           >
             {confirmLabel}

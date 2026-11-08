@@ -2,12 +2,12 @@
    come from tokens.css; the zone colours are the app's. */
 
 .btn-danger {
-  background: var(--danger-ink);
-  color: #fff;
+  background: var(--danger-fill);
+  color: var(--on-danger);
 }
 
 .btn-danger:hover:not(:disabled) {
-  background: #8a000e;
+  background: var(--danger-hover);
 }
 
 .btn.danger {
@@ -15,7 +15,7 @@
 }
 
 .btn-soft.danger:hover:not(:disabled) {
-  background: rgba(173, 0, 17, 0.1);
+  background: var(--danger-tint);
 }
 
 .t {
@@ -50,7 +50,7 @@
   gap: 2px;
   padding: 3px;
   border-radius: 14px;
-  background: rgba(120, 120, 128, 0.14);
+  background: var(--fill);
   max-width: 100%;
   overflow-x: auto;
 }
@@ -70,7 +70,7 @@
 
 .tabs a[aria-selected='true'] {
   background: var(--surface);
-  box-shadow: 0 1px 3px rgba(16, 40, 90, 0.18);
+  box-shadow: var(--shadow-control);
 }
 
 .filters {
@@ -130,7 +130,7 @@
 
 .chip.on {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   box-shadow: none;
 }
 
@@ -219,7 +219,7 @@
 .chart-plot {
   position: relative;
   width: 100%;
-  background: var(--group);
+  background: var(--inset);
   border-radius: 12px;
   overflow: hidden;
 }
@@ -253,7 +253,7 @@
   left: 0;
   right: 0;
   height: 0;
-  border-top: 1.5px dashed rgba(11, 11, 15, 0.55);
+  border-top: 1.5px dashed var(--chart-ftp-line);
   pointer-events: none;
 }
 
@@ -263,7 +263,7 @@
   top: -22px;
   padding: 1px 7px;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--chart-tag);
   font-size: 12px;
   font-weight: 700;
   color: var(--label);
@@ -348,7 +348,7 @@
   gap: 2px;
   padding: 12px 14px;
   border-radius: 14px;
-  background: var(--group);
+  background: var(--inset);
   min-width: 0;
 }
 
@@ -382,7 +382,7 @@
   flex-direction: column;
   padding: 12px 14px;
   border-radius: 14px;
-  background: var(--group);
+  background: var(--inset);
 }
 
 .phase-split b {
@@ -405,7 +405,7 @@
   gap: var(--space-s);
   padding: 10px 12px 10px calc(12px + var(--depth, 0) * 20px);
   border-radius: 14px;
-  background: var(--group);
+  background: var(--inset);
 }
 
 .bar {
@@ -492,7 +492,7 @@
   gap: var(--space-m);
   padding: 10px 12px;
   border-radius: 14px;
-  background: var(--group);
+  background: var(--inset);
   color: inherit;
   text-decoration: none;
 }
@@ -529,7 +529,7 @@
 
 /* ---------- the editor panel ---------- */
 .scrim.drawer-scrim {
-  background: rgba(10, 20, 40, 0.32);
+  background: var(--scrim);
   z-index: 60;
 }
 
@@ -543,7 +543,7 @@
   background: var(--group);
   display: flex;
   flex-direction: column;
-  box-shadow: -20px 0 50px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--shadow-pop);
   padding-top: env(safe-area-inset-top, 0px);
   padding-right: env(safe-area-inset-right, 0px);
   animation: drawer-in 0.22s ease;
@@ -592,11 +592,11 @@
 
 .name-field input:hover,
 .name-field input:focus {
-  background: var(--group);
+  background: var(--inset);
 }
 
 .name-field input[aria-invalid='true'] {
-  background: rgba(173, 0, 17, 0.08);
+  background: var(--danger-tint);
   box-shadow: inset 0 0 0 2px var(--danger-ink);
 }
 
@@ -689,7 +689,7 @@
   padding: 0 34px 0 12px;
   border: 0;
   border-radius: 10px;
-  background: var(--group);
+  background: var(--inset);
   font-size: 16px;
   color: var(--label);
   font-variant-numeric: tabular-nums;
@@ -760,14 +760,14 @@
   height: var(--hit);
   padding: 0 18px;
   border-radius: 22px;
-  background: var(--group);
+  background: var(--inset);
   font-weight: 600;
   font-size: 15px;
 }
 
 .kind-toggle input:checked + span {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .kind-toggle input:focus-visible + span {
@@ -788,7 +788,7 @@
   padding: 0 10px;
   border: 0;
   border-radius: 22px;
-  background: var(--group);
+  background: var(--inset);
   color: var(--label);
   font-size: 15px;
   font-weight: 600;
@@ -875,7 +875,7 @@
 }
 
 .step-main:hover {
-  background: #f7f9fd;
+  background: var(--row-hover);
 }
 
 .step-row.selected .step-main {
@@ -960,16 +960,16 @@
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(20px + var(--chrome-bottom, 0px) + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
   max-width: min(560px, calc(100vw - 32px));
   padding: 12px 20px;
   border-radius: 22px;
-  background: var(--label);
-  color: #fff;
+  background: var(--inverse);
+  color: var(--on-inverse);
   font-size: 15px;
   font-weight: 600;
-  box-shadow: 0 12px 32px rgba(16, 40, 90, 0.3);
+  box-shadow: var(--shadow-pop);
   z-index: 90;
 }
 

@@ -1,0 +1,146 @@
+import { mkdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { type Browser, type BrowserContext, type BrowserContextOptions, type Page, chromium } from 'playwright-core'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { type RunningServer, startBuiltServer } from './server'
+import { waitForWrites, watchForProblems } from './watch'
+
+// Today in each look, light and dark: Hammy's iOS look on an iPhone and an iPad, Material 3 on an
+// Android phone, the sidebar on a computer. Each screenshot is written to E2E_SCREENSHOT_DIR (or a
+// folder in the system's temporary directory) for a person to look at; the test itself checks what a
+// screenshot can't be trusted to show: the platform picked, where the sections are, and that nothing
+// is wider than the screen.
+
+const PASSWORD = 'a household password'
+
+const agents = {
+  iPhone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1',
+  iPad: 'Mozilla/5.0 (iPad; CPU OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1',
+  pixel: 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36',
+} as const
+
+interface Device {
+  readonly name: string
+  readonly platform: 'ios' | 'android' | 'web'
+  /** Compact devices show the tab bar at the bottom; regular ones the sidebar. */
+  readonly compact: boolean
+  readonly options: BrowserContextOptions
+}
+
+const devices: readonly Device[] = [
+  { name: 'iphone', platform: 'ios', compact: true, options: { viewport: { width: 393, height: 852 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, userAgent: agents.iPhone } },
+  { name: 'pixel', platform: 'android', compact: true, options: { viewport: { width: 412, height: 915 }, deviceScaleFactor: 2.625, isMobile: true, hasTouch: true, userAgent: agents.pixel } },
+  { name: 'ipad-portrait', platform: 'ios', compact: true, options: { viewport: { width: 820, height: 1180 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: agents.iPad } },
+  { name: 'ipad-landscape', platform: 'ios', compact: false, options: { viewport: { width: 1180, height: 820 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: agents.iPad } },
+  { name: 'desktop', platform: 'web', compact: false, options: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 } },
+]
+
+const screenshots = process.env['E2E_SCREENSHOT_DIR'] ?? join(tmpdir(), 'openhammy-screens')
+
+let server: RunningServer
+let browser: Browser
+/** The household's signed-in session, reused by every look: the server allows five sign-ins a minute. */
+let session: Awaited<ReturnType<BrowserContext['storageState']>>
+
+beforeAll(async () => {
+  server = await startBuiltServer()
+  browser = await chromium.launch({ channel: process.env['E2E_BROWSER_CHANNEL'] ?? 'chrome' })
+  mkdirSync(screenshots, { recursive: true })
+})
+
+afterAll(async () => {
+  await browser?.close()
+  await server?.stop()
+})
+
+/** A household with one rider and a workout planned for today, made the way a person would make it. */
+async function seedHousehold(): Promise<void> {
+  const context = await browser.newContext({ baseURL: server.origin, viewport: { width: 1280, height: 900 } })
+  const problems = await watchForProblems(context, server.origin)
+  const page = await context.newPage()
+  await page.goto('/')
+  await page.getByLabel('Household password', { exact: true }).fill(PASSWORD)
+  await page.getByLabel('Type it again').fill(PASSWORD)
+  await page.getByRole('button', { name: 'Create password' }).click()
+  await page.getByLabel('Name').fill('Anna')
+  await page.getByRole('button', { name: 'Start riding' }).click()
+  await page.getByRole('heading', { level: 1, name: /, Anna$/u }).waitFor()
+
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Plan', exact: true }).click()
+  const today = page.locator('li', { has: page.locator('.plan-date.today') })
+  await today.getByRole('button', { name: /^Add a workout on/u }).click()
+  await page.getByRole('dialog', { name: 'Add a workout' }).getByRole('button', { name: 'Add 2×20 Threshold' }).click()
+  await page.getByRole('region', { name: 'Days of the week' }).getByText('2×20 Threshold').waitFor()
+  await waitForWrites(problems)
+  session = await context.storageState()
+  await context.close()
+  expect(problems.list).toEqual([])
+}
+
+async function openToday(page: Page): Promise<void> {
+  await page.goto('/')
+  await page.getByRole('heading', { level: 1, name: /, Anna$/u }).waitFor()
+  await page.getByTestId('today-planned').waitFor()
+}
+
+describe('Today in each look', () => {
+  // The tests below run in order, after this one, on the household it makes.
+  it('starts with a household that has a workout planned for today', seedHousehold)
+
+  for (const device of devices) {
+    for (const colorScheme of ['light', 'dark'] as const) {
+      it(`${device.name}, ${colorScheme}`, async () => {
+        const context = await browser.newContext({ ...device.options, baseURL: server.origin, colorScheme, storageState: session })
+        const problems = await watchForProblems(context, server.origin)
+        const page = await context.newPage()
+        await openToday(page)
+
+        expect(await page.evaluate(() => document.documentElement.dataset['platform'])).toBe(device.platform)
+
+        // Nothing is wider than the screen.
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(device.options.viewport!.width)
+
+        // The sections: a tab bar along the bottom on a compact screen, a sidebar on the left otherwise.
+        const nav = page.getByRole('navigation', { name: 'Sections' })
+        const box = (await nav.boundingBox())!
+        const { width, height } = device.options.viewport!
+        if (device.compact) {
+          expect(box.y + box.height).toBeGreaterThan(height - 40)
+          expect(box.y).toBeGreaterThan(height - 140)
+          // Sign out moves to Profile; the sidebar's foot is not shown.
+          expect(await page.getByRole('button', { name: 'Sign out' }).isVisible()).toBe(false)
+        } else {
+          expect(box.x).toBeLessThan(40)
+          expect(box.width).toBeLessThan(width / 3)
+          expect(await page.getByRole('button', { name: 'Sign out' }).isVisible()).toBe(true)
+        }
+        // Each tab is big enough to hit.
+        for (const link of await nav.getByRole('link').all()) {
+          const tab = (await link.boundingBox())!
+          expect(Math.min(tab.width, tab.height)).toBeGreaterThanOrEqual(44)
+        }
+
+        // The page follows the system's appearance.
+        const background = await page.evaluate(() => getComputedStyle(document.body).backgroundColor)
+        const [red = 0, green = 0, blue = 0] = (background.match(/\d+/gu) ?? []).map(Number)
+        if (colorScheme === 'dark') expect(red + green + blue).toBeLessThan(150)
+        else expect(red + green + blue).toBeGreaterThan(600)
+
+        await page.screenshot({ path: join(screenshots, `today-${device.name}-${colorScheme}.png`) })
+
+        const scrollable = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight > 300)
+        if (device.compact && scrollable) {
+          // Scrolled: the large title has collapsed into the top bar.
+          await page.evaluate(() => window.scrollTo(0, 400))
+          await expect.poll(() => page.locator('.top-bar').getAttribute('data-collapsed')).toBe('')
+          await page.waitForTimeout(250)
+          await page.screenshot({ path: join(screenshots, `today-${device.name}-${colorScheme}-scrolled.png`) })
+        }
+
+        await context.close()
+        expect(problems.list).toEqual([])
+      })
+    }
+  }
+})

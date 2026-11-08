@@ -311,6 +311,14 @@ describe('Today', () => {
     expect(within(screen.getByTestId('today-recent')).getAllByRole('link', { name: /Endurance 60/u })).toHaveLength(1)
   })
 
+  it('lists nothing to set up before the first ride once there is a ride', async () => {
+    addRide(history, 'ended-early', { id: 'ride-1', startedAt: new Date(2026, 9, 14, 6, 0) })
+    showToday()
+    await screen.findByTestId('today-recent')
+    await screen.findByRole('heading', { name: 'Ride something?' })
+    expect(screen.queryByTestId('today-first-ride')).toBeNull()
+  })
+
   it('shows a rest day with the next entry, and what to ride instead', async () => {
     seedEntry(plan, profileId, 1, '2026-10-15', rec)
     showToday()

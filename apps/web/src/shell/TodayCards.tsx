@@ -35,6 +35,8 @@ import type { PlanView } from '../plan/usePlan'
 import { plannedWorkoutPath } from '../plan/planRoutes'
 import { navigate, ridePath } from '../router'
 import { Icon } from '../ui/Icon'
+import { TileIcon } from '../ui/TileIcon'
+import { rowTint } from '../ui/colors'
 import { stripSegments } from '../library/CollectionViews'
 
 function Link({ href, className, children, label }: { href: string; className?: string; children: ReactNode; label?: string }) {
@@ -45,28 +47,56 @@ function Link({ href, className, children, label }: { href: string; className?: 
   )
 }
 
+/**
+ * Before the first ride, with no FTP: the grouped list of what to set up first. Every target is a share
+ * of the FTP, so it comes first. (Pairing a trainer joins this list when riding arrives.)
+ */
+export function FirstRideChecklist() {
+  return (
+    <section className="today-section" aria-labelledby="first-ride-title" data-testid="today-first-ride">
+      <h2 id="first-ride-title" className="section-label">
+        Before your first ride
+      </h2>
+      <ul className="card grouped-rows">
+        <li className="grouped-row">
+          <TileIcon glyph="bolt" color={rowTint.power} />
+          <span className="grouped-text">
+            <b>Set your FTP</b>
+            <span className="muted">Every target is a percentage of it</span>
+          </span>
+          <Link href="/profile" className="btn btn-soft btn-pill" label="Enter your FTP">
+            Enter
+          </Link>
+        </li>
+      </ul>
+    </section>
+  )
+}
+
 /** The workout the plan puts on today: its name and line, its profile at the rider's FTP, and where to read more. */
 export function PlannedCard({ item, view }: { item: PlanItem; view: PlanView }) {
   const ftp = view.library.ftpWatts
   const workout = libraryWorkoutOf(item.entry.workout, view.catalog)
   return (
-    <section className="card planned-card" aria-labelledby="planned-title" data-testid="today-planned">
-      <p className="eyebrow">Planned for today</p>
-      <Link href={plannedWorkoutPath(item.entry.id)} className="planned-link">
-        <h2 id="planned-title">{workout.name}</h2>
-        <span className="t muted">{plannedSummary(workout, ftp)}</span>
-        <ProfileChart segments={safeSegments(workout, ftp)} label="Workout profile" decorative height={150} ftpWatts={ftp} showFtpLine={ftp !== null} />
-      </Link>
-      {ftp === null && <p className="muted t">No FTP yet</p>}
-      <div className="empty-actions">
-        <Link href={plannedWorkoutPath(item.entry.id)} className="btn btn-primary btn-small">
-          Details
+    <section className="today-section" aria-labelledby="planned-title" data-testid="today-planned">
+      <p className="section-label">Planned for today</p>
+      <div className="card planned-card">
+        <Link href={plannedWorkoutPath(item.entry.id)} className="planned-link">
+          <h2 id="planned-title">{workout.name}</h2>
+          <span className="t muted">{plannedSummary(workout, ftp)}</span>
+          <ProfileChart segments={safeSegments(workout, ftp)} label="Workout profile" decorative height={120} ftpWatts={ftp} showFtpLine={ftp !== null} />
         </Link>
-        <Link href="/plan" className="btn btn-soft btn-small">
-          Open plan
-        </Link>
+        {ftp === null && <p className="muted t planned-status">No FTP yet</p>}
+        <div className="planned-actions">
+          <Link href={plannedWorkoutPath(item.entry.id)} className="btn btn-primary">
+            Details
+          </Link>
+          <Link href="/plan" className="btn btn-soft">
+            Open plan
+          </Link>
+        </div>
+        <p className="muted small">Riding isn&apos;t available yet.</p>
       </div>
-      <p className="muted small">Riding isn&apos;t available yet.</p>
     </section>
   )
 }
@@ -92,7 +122,7 @@ export function RestDayCard({ rest, today }: { rest: RestDay; today: string }) {
 
 function Tile({ href, name, detail, workout, ftp }: { href: string; name: string; detail: string; workout: LibraryWorkout; ftp: number | null }) {
   return (
-    <Link href={href} className="tile">
+    <Link href={href} className="tile pick-tile">
       <ProfileChart segments={safeSegments(workout, ftp)} label="Workout profile" decorative height={44} />
       <b>{name}</b>
       <span className="t muted">{detail}</span>
@@ -102,7 +132,7 @@ function Tile({ href, name, detail, workout, ftp }: { href: string; name: string
 
 function CollectionTile({ collection }: { collection: WorkoutCollection }) {
   return (
-    <Link href={libraryPath({ kind: 'collection', id: collection.id })} className="tile collection-tile">
+    <Link href={libraryPath({ kind: 'collection', id: collection.id })} className="tile pick-tile collection-tile">
       <ProfileChart segments={stripSegments(collection)} label={`${collection.weeks.length} weeks at a glance`} decorative height={44} ceiling={1.05} />
       <b>{collection.name}</b>
       <span className="t muted">{collectionSummaryLine(collection)}</span>
@@ -195,22 +225,26 @@ export function ThisWeekCard({ week, view, children }: { week: PlanWeekModel; vi
   const total = weekTotal(week.load)
   const noLoad = showsNoLoadYet(view.state.rides.length > 0, week)
   return (
-    <section className="card this-week" aria-labelledby="week-title" data-testid="today-this-week">
-      <Link href="/plan" className="week-link" label={noLoad ? 'This week. No rides yet. Opens Plan' : `This week, ${total.ridden} ${total.rest}. Opens Plan`}>
-        <div className="load-head">
-          <h2 id="week-title">This week</h2>
-          {noLoad || week.load.rides === 0 ? (
-            <span className="muted">No rides yet</span>
-          ) : (
-            <b className="t" data-testid="today-week-total">
-              {total.ridden} <span className="muted">{total.rest}</span>
-            </b>
-          )}
-        </div>
-        <Bars bars={dayBars(week)} />
-      </Link>
-      {noLoad && <p className="muted small">Training load appears after your first ride. Nothing is estimated.</p>}
-      {children}
+    <section className="today-section" aria-labelledby="week-title" data-testid="today-this-week">
+      <h2 id="week-title" className="section-label">
+        This week
+      </h2>
+      <div className="card this-week">
+        <Link href="/plan" className="week-link" label={noLoad ? 'This week. No rides yet. Opens Plan' : `This week, ${total.ridden} ${total.rest}. Opens Plan`}>
+          <div className="load-head">
+            {noLoad || week.load.rides === 0 ? (
+              <span className="muted">No rides yet</span>
+            ) : (
+              <b className="t" data-testid="today-week-total">
+                {total.ridden} <span className="muted">{total.rest}</span>
+              </b>
+            )}
+          </div>
+          <Bars bars={dayBars(week)} />
+        </Link>
+        {noLoad && <p className="muted small">Training load appears after your first ride. Nothing is estimated.</p>}
+        {children}
+      </div>
     </section>
   )
 }
@@ -229,39 +263,43 @@ export function NextLine({ entryId, text }: { entryId: string; text: string }) {
 export function RecentRides({ rides }: { rides: readonly RideListItem[] }) {
   const recent = rides.slice(0, 3)
   return (
-    <section className="card" aria-labelledby="recent-title" data-testid="today-recent">
-      <div className="load-head">
-        <h2 id="recent-title">Recent rides</h2>
+    <section className="today-section" aria-labelledby="recent-title" data-testid="today-recent">
+      <div className="section-head">
+        <h2 id="recent-title" className="section-label">
+          Recent rides
+        </h2>
         <Link href="/history" className="back-link">
           See all
         </Link>
       </div>
-      {recent.length === 0 ? (
-        <div className="empty-state">
-          <span className="icon-tile">
-            <Icon name="history" />
-          </span>
-          <p>Rides from the app will show here.</p>
-        </div>
-      ) : (
-        <ul className="plan-rows">
-          {recent.map((ride) => (
-            <li key={ride.id} className="plan-row">
-              <Link href={ridePath(ride.id)} className="plan-open">
-                <span className="plan-text">
-                  <b>{rideTitle(ride)}</b>
-                  <span className="t">
-                    {weekdayDayMonth(ride.startedAt)} · {aheadDetail(clock(ride.durationSeconds), ride.summary.trainingStressScore, ride.ending === 'completed' ? 'done' : null)}
+      <div className="card">
+        {recent.length === 0 ? (
+          <div className="empty-state">
+            <span className="icon-tile">
+              <Icon name="history" />
+            </span>
+            <p>Rides from the app will show here.</p>
+          </div>
+        ) : (
+          <ul className="plan-rows">
+            {recent.map((ride) => (
+              <li key={ride.id} className="plan-row">
+                <Link href={ridePath(ride.id)} className="plan-open">
+                  <span className="plan-text">
+                    <b>{rideTitle(ride)}</b>
+                    <span className="t">
+                      {weekdayDayMonth(ride.startedAt)} · {aheadDetail(clock(ride.durationSeconds), ride.summary.trainingStressScore, ride.ending === 'completed' ? 'done' : null)}
+                    </span>
                   </span>
-                </span>
-                <span className="chevron right" aria-hidden="true">
-                  <Icon name="back" size={18} />
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
+                  <span className="chevron right" aria-hidden="true">
+                    <Icon name="back" size={18} />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </section>
   )
 }

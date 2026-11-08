@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { useAccountState, useStore } from '../app-context'
 import { activeRider } from '../auth/accountStore'
 import { initial } from '@openhammy/domain'
@@ -12,6 +13,7 @@ import { NoticeBar } from '../plan/NoticeBar'
 import { PlanPage } from '../plan/PlanPage'
 import { ProfilePage } from './ProfilePage'
 import { TodayPage } from './TodayPage'
+import { useLargeTitle } from './useLargeTitle'
 
 const icons: Record<PageId, IconName> = {
   today: 'today',
@@ -21,11 +23,19 @@ const icons: Record<PageId, IconName> = {
   profile: 'profile',
 }
 
-/** The signed-in app: a sidebar of the five sections beside the current page. The sidebar becomes a top bar in a narrow window. */
+/**
+ * The signed-in app. At regular widths (a computer, an iPad in landscape) a sidebar of the five sections
+ * sits beside the current page, with the rider and Sign out at its foot. At compact widths (a phone, an
+ * iPad in portrait) the same list of sections is the tab bar at the bottom: a floating glass bar in the
+ * iOS look, a Material 3 navigation bar on Android. The rider, Switch rider and Sign out are then on
+ * Profile, and a top bar takes the page's title once its large title has scrolled under it.
+ */
 export function Shell() {
   const store = useStore()
   const state = useAccountState()
   const { page, go, rideId } = usePage()
+  const topBar = useRef<HTMLDivElement>(null)
+  useLargeTitle(topBar, `${page.id}/${rideId ?? ''}`)
   const rider = activeRider(state)
   if (rider === null) return null
 
@@ -68,6 +78,10 @@ export function Shell() {
           </button>
         </div>
       </aside>
+      {/* The compact layout's top bar. Its title is drawn from data-title, so it isn't read twice: the page's own h1 is the heading. */}
+      <div ref={topBar} className="top-bar" aria-hidden="true">
+        <span className="top-bar-title" data-title={page.title} />
+      </div>
       <main className="main">
         <div className="main-inner">
           {page.id === 'today' && <TodayPage rider={rider} />}

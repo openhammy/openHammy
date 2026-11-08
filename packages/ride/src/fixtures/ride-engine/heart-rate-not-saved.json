@@ -1,0 +1,137 @@
+{
+  "about": "A rider who doesn't allow saving heart rate sees it live, but the ride and its FIT file carry none.",
+  "covers": ["consent", "readOnly"],
+  "ergRequests": [],
+  "events": [
+    {"elapsed": 0, "kind": "step_entered", "t": 0, "value": 0},
+    {"elapsed": 10, "kind": "ended", "t": 10, "value": null}
+  ],
+  "fit": {
+    "bytes": 471,
+    "file": "heart-rate-not-saved.fit",
+    "sha256": "aff95709ef3f8c19dab55e23e8f9f69f9d5f699c430d6b7874b023347516ff09",
+    "utcOffsetSeconds": 0
+  },
+  "name": "heart-rate-not-saved",
+  "releases": [],
+  "samples": {
+    "columns": ["t", "elapsed", "power", "targetPower", "cadence", "heartRate"],
+    "rows": [
+      [0, 0, 180, 150, null, null],
+      [1, 1, 150, 150, 85, null],
+      [2, 2, 150, 150, 85, null],
+      [3, 3, 150, 150, 85, null],
+      [4, 4, 150, 150, 85, null],
+      [5, 5, 150, 150, 85, null],
+      [6, 6, 150, 150, 85, null],
+      [7, 7, 150, 150, 85, null],
+      [8, 8, 150, 150, 85, null],
+      [9, 9, 150, 150, 85, null],
+      [10, 10, 150, 150, 85, null],
+      [10, 10, 150, 150, 85, null]
+    ]
+  },
+  "schemaVersion": 1,
+  "script": [
+    {"op": "start", "t": 0},
+    {"op": "pedal", "power": 180, "t": 0},
+    {"cadence": 85, "heartRate": 150, "op": "ride", "power": 150, "seconds": 10, "t": 0},
+    {"op": "savePartialRide", "t": 10},
+    {"op": "end", "t": 10}
+  ],
+  "setup": {
+    "clockOrigin": 1000,
+    "ftpWatts": 250,
+    "savesHeartRate": false,
+    "source": "trainer",
+    "trainer": {"controlGranted": true, "controllable": false, "freeRideRelease": null, "powerRange": null},
+    "workout": {
+      "document": {
+        "schemaVersion": 1,
+        "structure": {
+          "steps": [{"seconds": 120, "target": 0.6, "type": "steady"}],
+          "targetMode": "relative",
+          "tolerance": 0.05
+        }
+      },
+      "durationSeconds": 120,
+      "id": "export-steady",
+      "name": "Steady 150 W"
+    }
+  },
+  "summary": {
+    "blocks": [{"elapsedSeconds": 10, "index": 0, "status": "partial"}],
+    "ending": "endedEarly",
+    "engine": {
+      "completed": false,
+      "elapsedSeconds": 10,
+      "error": null,
+      "holdsForRide": false,
+      "kilocalories": 1.493786,
+      "paused": false,
+      "stepIndex": 0,
+      "trainerDisconnects": 2
+    },
+    "ftpWatts": 250,
+    "metrics": {
+      "averageCadence": 85,
+      "averageHeartRate": null,
+      "averagePower": 152.727273,
+      "durationSeconds": 10,
+      "intensityFactor": {"unavailable": "tooShort"},
+      "kilocalories": 1.493786,
+      "maximumCadence": 85,
+      "maximumHeartRate": null,
+      "normalizedPower": {"unavailable": "tooShort"},
+      "powerCoverage": 1,
+      "trainingStressScore": {"unavailable": "tooShort"},
+      "workKilojoules": {"value": 1.5}
+    },
+    "recordedSeconds": 10,
+    "rideId": "00000000-0000-4000-8000-000000000034",
+    "saved": true,
+    "startedAt": 0
+  },
+  "timeNote": "Seconds on the scripted monotonic clock since the script began. Numbers are rounded to a microsecond.",
+  "trace": [
+    {
+      "completed": false,
+      "connected": true,
+      "control": true,
+      "erg": null,
+      "freeEffort": false,
+      "freeEffortRelease": "idle",
+      "paused": false,
+      "recording": "none",
+      "step": 0,
+      "t": 0,
+      "waiting": true
+    },
+    {
+      "completed": false,
+      "connected": true,
+      "control": true,
+      "erg": null,
+      "freeEffort": false,
+      "freeEffortRelease": "idle",
+      "paused": false,
+      "recording": "recording",
+      "step": 0,
+      "t": 0,
+      "waiting": false
+    },
+    {
+      "completed": false,
+      "connected": true,
+      "control": true,
+      "erg": null,
+      "freeEffort": false,
+      "freeEffortRelease": "idle",
+      "paused": false,
+      "recording": "saved",
+      "step": 0,
+      "t": 10,
+      "waiting": false
+    }
+  ]
+}

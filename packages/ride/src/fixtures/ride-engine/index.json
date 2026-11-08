@@ -1,0 +1,257 @@
+{
+  "scenarios": [
+    {
+      "about": "A controllable trainer is asked for the idle floor while the ride waits, ramps to the target on the first pedal stroke, and the workout finishes by itself.",
+      "covers": ["engage", "completion"],
+      "files": ["erg-engage-to-completion.json", "erg-engage-to-completion.fit"],
+      "name": "erg-engage-to-completion",
+      "samples": 25
+    },
+    {
+      "about": "ERG follows a workout through a step change and a ramp, asking the trainer for each new target as it comes.",
+      "covers": ["engage", "completion"],
+      "files": ["erg-engage-stages-and-ramp.json", "erg-engage-stages-and-ramp.fit"],
+      "name": "erg-engage-stages-and-ramp",
+      "samples": 81
+    },
+    {
+      "about": "A trainer that can only hold 200 W is never asked for the workout's 225 W.",
+      "covers": ["engage", "range"],
+      "files": ["erg-target-clamped-to-trainer-range.json", "erg-target-clamped-to-trainer-range.fit"],
+      "name": "erg-target-clamped-to-trainer-range",
+      "samples": 22
+    },
+    {
+      "about": "The rider stops pedalling for four seconds: ERG releases to the idle floor with no button, and pedalling brings it back on its own. Only power is known.",
+      "covers": ["engage", "stop"],
+      "files": ["erg-stop-release-power-only.json", "erg-stop-release-power-only.fit"],
+      "name": "erg-stop-release-power-only",
+      "samples": 31
+    },
+    {
+      "about": "The same stop, judged on cadence: it drops to zero while the power sensor still reads a coasting value.",
+      "covers": ["stop"],
+      "files": ["erg-stop-release-by-cadence.json", "erg-stop-release-by-cadence.fit"],
+      "name": "erg-stop-release-by-cadence",
+      "samples": 31
+    },
+    {
+      "about": "On a high target a cadence under 55 rpm for five seconds is a stall: ERG releases, and returns once the rider spins up again.",
+      "covers": ["stall"],
+      "files": ["erg-stall-release-cadence-high-target.json", "erg-stall-release-cadence-high-target.fit"],
+      "name": "erg-stall-release-cadence-high-target",
+      "samples": 38
+    },
+    {
+      "about": "With no cadence, power under half the target for eight seconds is a stall.",
+      "covers": ["stall"],
+      "files": ["erg-stall-release-power-only.json", "erg-stall-release-power-only.fit"],
+      "name": "erg-stall-release-power-only",
+      "samples": 39
+    },
+    {
+      "about": "Right after ERG engages there is a ten second lockout: coasting inside it releases nothing, the same stop after it does.",
+      "covers": ["stop", "lockout"],
+      "files": ["erg-stop-inside-the-lockout.json", "erg-stop-inside-the-lockout.fit"],
+      "name": "erg-stop-inside-the-lockout",
+      "samples": 21
+    },
+    {
+      "about": "A second release within 30 seconds of the first is held off: the floor stays until the rider has pedalled steadily for ten seconds, then the target ramps back.",
+      "covers": ["stop", "heldOff"],
+      "files": ["erg-held-off-second-release.json", "erg-held-off-second-release.fit"],
+      "name": "erg-held-off-second-release",
+      "samples": 65
+    },
+    {
+      "about": "Pausing and resuming while ERG is held off keeps it held off; steady pedalling afterwards brings it back.",
+      "covers": ["heldOff", "pause", "resume"],
+      "files": ["erg-held-off-pause-and-resume.json", "erg-held-off-pause-and-resume.fit"],
+      "name": "erg-held-off-pause-and-resume",
+      "samples": 67
+    },
+    {
+      "about": "Pausing while ERG holds the target stops the clock and asks for the floor; resuming goes straight back to the target.",
+      "covers": ["pause", "resume"],
+      "files": ["pause-resume-while-erg-active.json", "pause-resume-while-erg-active.fit"],
+      "name": "pause-resume-while-erg-active",
+      "samples": 30
+    },
+    {
+      "about": "Pausing while ERG is released resumes at the floor, never snapping back to the target; the ordinary spin-up re-engages.",
+      "covers": ["pause", "resume", "stop"],
+      "files": ["pause-resume-while-released.json", "pause-resume-while-released.fit"],
+      "name": "pause-resume-while-released",
+      "samples": 37
+    },
+    {
+      "about": "Pausing while the target ramps back after a release resumes released at the floor, then spins up again.",
+      "covers": ["pause", "resume"],
+      "files": ["pause-during-the-return-ramp.json", "pause-during-the-return-ramp.fit"],
+      "name": "pause-during-the-return-ramp",
+      "samples": 40
+    },
+    {
+      "about": "A trainer that can't be controlled is never sent a target; the pause is journalled and the samples taken while paused carry no target.",
+      "covers": ["pause", "resume", "readOnly"],
+      "files": ["pause-resume-read-only-trainer.json", "pause-resume-read-only-trainer.fit"],
+      "name": "pause-resume-read-only-trainer",
+      "samples": 16
+    },
+    {
+      "about": "The trainer drops out mid-ride: the clock keeps running, nothing is sent while it is away, and on reconnect ERG comes back through the spin-up, never straight to the target.",
+      "covers": ["dropout", "reconnect", "controlGranted"],
+      "files": ["dropout-and-reconnect.json", "dropout-and-reconnect.fit"],
+      "name": "dropout-and-reconnect",
+      "samples": 26
+    },
+    {
+      "about": "The trainer drops out during a pause and comes back before the rider resumes.",
+      "covers": ["dropout", "reconnect", "pause", "resume"],
+      "files": ["dropout-while-paused.json", "dropout-while-paused.fit"],
+      "name": "dropout-while-paused",
+      "samples": 30
+    },
+    {
+      "about": "The app is away for twelve seconds and refreshed twice on its return: the clock covers the whole time, and no event or sample is duplicated.",
+      "covers": ["background"],
+      "files": ["away-clock-keeps-running.json", "away-clock-keeps-running.fit"],
+      "name": "away-clock-keeps-running",
+      "samples": 11
+    },
+    {
+      "about": "A stop while the app was away still releases ERG on return, and pedalling spins it up again.",
+      "covers": ["background", "stop"],
+      "files": ["away-stall-releases-on-return.json", "away-stall-releases-on-return.fit"],
+      "name": "away-stall-releases-on-return",
+      "samples": 32
+    },
+    {
+      "about": "The trainer has not granted control at the start: ERG is never claimed and no ramp is asked for, until control is granted.",
+      "covers": ["controlRefused", "controlGranted", "engage"],
+      "files": ["control-refused-then-granted.json", "control-refused-then-granted.fit"],
+      "name": "control-refused-then-granted",
+      "samples": 15
+    },
+    {
+      "about": "A failed trainer command is control lost: ERG goes to the floor and returns through the spin-up.",
+      "covers": ["controlRefused", "dropout"],
+      "files": ["control-lost-command-failed.json", "control-lost-command-failed.fit"],
+      "name": "control-lost-command-failed",
+      "samples": 32
+    },
+    {
+      "about": "The trainer refuses a new target at a step change: ERG releases, the floor is asked for again each second while it keeps refusing, and returns once it answers.",
+      "covers": ["controlRefused"],
+      "files": ["target-write-refused.json", "target-write-refused.fit"],
+      "name": "target-write-refused",
+      "samples": 49
+    },
+    {
+      "about": "The 20-minute test's effort releases the trainer from ERG (by simulating a flat road), sends no target during it, and afterwards ERG re-enters from the floor.",
+      "covers": ["freeEffort"],
+      "files": ["free-effort-released-by-simulation.json", "free-effort-released-by-simulation.fit"],
+      "name": "free-effort-released-by-simulation",
+      "samples": 42
+    },
+    {
+      "about": "A trainer that can't simulate a road is released to its lowest resistance level.",
+      "covers": ["freeEffort"],
+      "files": ["free-effort-released-by-resistance-level.json", "free-effort-released-by-resistance-level.fit"],
+      "name": "free-effort-released-by-resistance-level",
+      "samples": 17
+    },
+    {
+      "about": "The trainer refuses the release: the effort says so, the release is not retried, and the failure is journalled.",
+      "covers": ["freeEffort"],
+      "files": ["free-effort-release-refused.json", "free-effort-release-refused.fit"],
+      "name": "free-effort-release-refused",
+      "samples": 17
+    },
+    {
+      "about": "A trainer that can do neither kind of release fails the effort's release without being sent one.",
+      "covers": ["freeEffort"],
+      "files": ["free-effort-trainer-cannot-release.json", "free-effort-trainer-cannot-release.fit"],
+      "name": "free-effort-trainer-cannot-release",
+      "samples": 17
+    },
+    {
+      "about": "A dropout after a confirmed release is not a refused release: it is sent again on reconnect.",
+      "covers": ["freeEffort"],
+      "files": ["free-effort-dropout-sends-the-release-again.json", "free-effort-dropout-sends-the-release-again.fit"],
+      "name": "free-effort-dropout-sends-the-release-again",
+      "samples": 20
+    },
+    {
+      "about": "The classic Ramp Test ridden before an FTP was entered: the ride stores no FTP, so no IF or TSS, and ERG judges a stall on power alone.",
+      "covers": ["rampWithoutFTP", "endedEarly", "engage"],
+      "files": ["ramp-test-without-ftp.json", "ramp-test-without-ftp.fit"],
+      "name": "ramp-test-without-ftp",
+      "samples": 67
+    },
+    {
+      "about": "The open-ended Ramp Test: the rider ends the effort and the cool-down starts at once.",
+      "covers": ["rampTest"],
+      "files": ["ramp-test-ftp-based-cool-down.json", "ramp-test-ftp-based-cool-down.fit"],
+      "name": "ramp-test-ftp-based-cool-down",
+      "samples": 67
+    },
+    {
+      "about": "The rider ends the ride in the middle of a step: what was ridden is saved as an early end, and the trainer is released.",
+      "covers": ["endedEarly"],
+      "files": ["ended-early-mid-step.json", "ended-early-mid-step.fit"],
+      "name": "ended-early-mid-step",
+      "samples": 27
+    },
+    {
+      "about": "Ending before the first pedal stroke records nothing, and nothing reaches History.",
+      "covers": ["endedEarly"],
+      "files": ["ended-before-pedalling.json"],
+      "name": "ended-before-pedalling",
+      "samples": 0
+    },
+    {
+      "about": "A ride the rider discards is closed with a discard marker, and nothing is saved.",
+      "covers": ["endedEarly", "discard"],
+      "files": ["ride-discarded.json"],
+      "name": "ride-discarded",
+      "samples": 16
+    },
+    {
+      "about": "A trainer that can't be controlled is never sent a target; the workout still runs and finishes.",
+      "covers": ["readOnly", "completion"],
+      "files": ["read-only-trainer-completes.json", "read-only-trainer-completes.fit"],
+      "name": "read-only-trainer-completes",
+      "samples": 25
+    },
+    {
+      "about": "A simulated ride starts at once, records the clock and targets but no readings, and keeps the rider's pause, intensity, extension and skip.",
+      "covers": ["simulated", "pause", "resume", "riderControls", "endedEarly"],
+      "files": ["simulated-ride-rider-controls.json", "simulated-ride-rider-controls.fit"],
+      "name": "simulated-ride-rider-controls",
+      "samples": 12
+    },
+    {
+      "about": "A rider who doesn't allow saving heart rate sees it live, but the ride and its FIT file carry none.",
+      "covers": ["consent", "readOnly"],
+      "files": ["heart-rate-not-saved.json", "heart-rate-not-saved.fit"],
+      "name": "heart-rate-not-saved",
+      "samples": 12
+    },
+    {
+      "about": "Notifications arriving four times a second record about one sample a second.",
+      "covers": ["notifications", "readOnly"],
+      "files": ["sensor-notification-burst.json", "sensor-notification-burst.fit"],
+      "name": "sensor-notification-burst",
+      "samples": 12
+    },
+    {
+      "about": "Intensity, extend and skip act at once while ERG holds the target: the trainer is asked for each new target.",
+      "covers": ["riderControls", "engage"],
+      "files": ["rider-controls-under-erg.json", "rider-controls-under-erg.fit"],
+      "name": "rider-controls-under-erg",
+      "samples": 22
+    }
+  ],
+  "schemaVersion": 1
+}

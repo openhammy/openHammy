@@ -1,0 +1,190 @@
+{
+  "about": "Right after ERG engages there is a ten second lockout: coasting inside it releases nothing, the same stop after it does.",
+  "covers": ["stop", "lockout"],
+  "ergRequests": [
+    {"ack": true, "answeredAt": null, "id": 0, "t": 0, "watts": 40},
+    {"ack": true, "answeredAt": null, "id": 1, "t": 0, "watts": 40},
+    {"ack": true, "answeredAt": null, "id": 2, "t": 1, "watts": 76.666667},
+    {"ack": true, "answeredAt": null, "id": 3, "t": 2, "watts": 113.333333},
+    {"ack": true, "answeredAt": null, "id": 4, "t": 3, "watts": 150},
+    {"ack": true, "answeredAt": null, "id": 5, "t": 18, "watts": 40}
+  ],
+  "events": [
+    {"elapsed": 0, "kind": "step_entered", "t": 0, "value": 0},
+    {"elapsed": 0, "kind": "spinning_up", "t": 0, "value": null},
+    {"elapsed": 3, "kind": "erg_resumed", "t": 3, "value": null},
+    {"elapsed": 18, "kind": "erg_released", "t": 18, "value": null},
+    {"elapsed": 19, "kind": "ended", "t": 19, "value": null}
+  ],
+  "fit": {
+    "bytes": 592,
+    "file": "erg-stop-inside-the-lockout.fit",
+    "sha256": "ae1fc0c7e824d87d920061597b0035372d0a71480d41765f6c7d4d507724ded7",
+    "utcOffsetSeconds": 0
+  },
+  "name": "erg-stop-inside-the-lockout",
+  "releases": [],
+  "samples": {
+    "columns": ["t", "elapsed", "power", "targetPower", "cadence", "heartRate"],
+    "rows": [
+      [0, 0, 180, 150, null, null],
+      [1, 1, 180, 150, null, 140],
+      [2, 2, 180, 150, null, 140],
+      [3, 3, 180, 150, null, 140],
+      [4, 4, 180, 150, null, 140],
+      [5, 5, 0, 150, 0, 140],
+      [6, 6, 0, 150, 0, 140],
+      [7, 7, 0, 150, 0, 140],
+      [8, 8, 0, 150, 0, 140],
+      [9, 9, 0, 150, 0, 140],
+      [10, 10, 0, 150, 0, 140],
+      [11, 11, 180, 150, 90, 140],
+      [12, 12, 180, 150, 90, 140],
+      [13, 13, 180, 150, 90, 140],
+      [14, 14, 180, 150, 90, 140],
+      [15, 15, 0, 150, 0, 140],
+      [16, 16, 0, 150, 0, 140],
+      [17, 17, 0, 150, 0, 140],
+      [18, 18, 0, 150, 0, 140],
+      [19, 19, 0, 150, 0, 140],
+      [19, 19, 0, 150, 0, 140]
+    ]
+  },
+  "schemaVersion": 1,
+  "script": [
+    {"op": "start", "t": 0},
+    {"op": "pedal", "power": 180, "t": 0},
+    {"cadence": null, "heartRate": 140, "op": "ride", "power": 180, "seconds": 4, "t": 0},
+    {"cadence": 0, "heartRate": 140, "op": "ride", "power": 0, "seconds": 6, "t": 4},
+    {"cadence": 90, "heartRate": 140, "op": "ride", "power": 180, "seconds": 4, "t": 10},
+    {"cadence": 0, "heartRate": 140, "op": "ride", "power": 0, "seconds": 5, "t": 14},
+    {"op": "savePartialRide", "t": 19},
+    {"op": "end", "t": 19}
+  ],
+  "setup": {
+    "clockOrigin": 1000,
+    "ftpWatts": 250,
+    "savesHeartRate": true,
+    "source": "trainer",
+    "trainer": {
+      "controlGranted": true,
+      "controllable": true,
+      "freeRideRelease": "simulation",
+      "powerRange": {"increment": 1, "maximum": 600, "minimum": 30}
+    },
+    "workout": {
+      "document": {
+        "schemaVersion": 1,
+        "structure": {
+          "steps": [{"seconds": 120, "target": 0.6, "type": "steady"}],
+          "targetMode": "relative",
+          "tolerance": 0.05
+        }
+      },
+      "durationSeconds": 120,
+      "id": "export-steady",
+      "name": "Steady 150 W"
+    }
+  },
+  "summary": {
+    "blocks": [{"elapsedSeconds": 19, "index": 0, "status": "partial"}],
+    "ending": "endedEarly",
+    "engine": {
+      "completed": false,
+      "elapsedSeconds": 19,
+      "error": null,
+      "holdsForRide": false,
+      "kilocalories": 1.434034,
+      "paused": false,
+      "stepIndex": 0,
+      "trainerDisconnects": 2
+    },
+    "ftpWatts": 250,
+    "metrics": {
+      "averageCadence": 24,
+      "averageHeartRate": 140,
+      "averagePower": 81,
+      "durationSeconds": 19,
+      "intensityFactor": {"unavailable": "tooShort"},
+      "kilocalories": 1.434034,
+      "maximumCadence": 90,
+      "maximumHeartRate": 140,
+      "normalizedPower": {"unavailable": "tooShort"},
+      "powerCoverage": 1,
+      "trainingStressScore": {"unavailable": "tooShort"},
+      "workKilojoules": {"value": 1.44}
+    },
+    "recordedSeconds": 19,
+    "rideId": "00000000-0000-4000-8000-000000000008",
+    "saved": true,
+    "startedAt": 0
+  },
+  "timeNote": "Seconds on the scripted monotonic clock since the script began. Numbers are rounded to a microsecond.",
+  "trace": [
+    {
+      "completed": false,
+      "connected": true,
+      "control": true,
+      "erg": "released",
+      "freeEffort": false,
+      "freeEffortRelease": "idle",
+      "paused": false,
+      "recording": "none",
+      "step": 0,
+      "t": 0,
+      "waiting": true
+    },
+    {
+      "completed": false,
+      "connected": true,
+      "control": true,
+      "erg": "spinningUp",
+      "freeEffort": false,
+      "freeEffortRelease": "idle",
+      "paused": false,
+      "recording": "recording",
+      "step": 0,
+      "t": 0,
+      "waiting": false
+    },
+    {
+      "completed": false,
+      "connected": true,
+      "control": true,
+      "erg": "active",
+      "freeEffort": false,
+      "freeEffortRelease": "idle",
+      "paused": false,
+      "recording": "recording",
+      "step": 0,
+      "t": 3,
+      "waiting": false
+    },
+    {
+      "completed": false,
+      "connected": true,
+      "control": true,
+      "erg": "released",
+      "freeEffort": false,
+      "freeEffortRelease": "idle",
+      "paused": false,
+      "recording": "recording",
+      "step": 0,
+      "t": 18,
+      "waiting": false
+    },
+    {
+      "completed": false,
+      "connected": true,
+      "control": true,
+      "erg": "released",
+      "freeEffort": false,
+      "freeEffortRelease": "idle",
+      "paused": false,
+      "recording": "saved",
+      "step": 0,
+      "t": 19,
+      "waiting": false
+    }
+  ]
+}

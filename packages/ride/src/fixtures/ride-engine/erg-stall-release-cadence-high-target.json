@@ -1,0 +1,238 @@
+{
+  "about": "On a high target a cadence under 55 rpm for five seconds is a stall: ERG releases, and returns once the rider spins up again.",
+  "covers": ["stall"],
+  "ergRequests": [
+    {"ack": true, "answeredAt": null, "id": 0, "t": 0, "watts": 40},
+    {"ack": true, "answeredAt": null, "id": 1, "t": 0, "watts": 40},
+    {"ack": true, "answeredAt": null, "id": 2, "t": 1, "watts": 101.666667},
+    {"ack": true, "answeredAt": null, "id": 3, "t": 2, "watts": 163.333333},
+    {"ack": true, "answeredAt": null, "id": 4, "t": 3, "watts": 225},
+    {"ack": true, "answeredAt": null, "id": 5, "t": 21, "watts": 40},
+    {"ack": true, "answeredAt": null, "id": 6, "t": 28, "watts": 40},
+    {"ack": true, "answeredAt": null, "id": 7, "t": 29, "watts": 101.666667},
+    {"ack": true, "answeredAt": null, "id": 8, "t": 30, "watts": 163.333333},
+    {"ack": true, "answeredAt": null, "id": 9, "t": 31, "watts": 225}
+  ],
+  "events": [
+    {"elapsed": 0, "kind": "step_entered", "t": 0, "value": 0},
+    {"elapsed": 0, "kind": "spinning_up", "t": 0, "value": null},
+    {"elapsed": 3, "kind": "erg_resumed", "t": 3, "value": null},
+    {"elapsed": 21, "kind": "erg_released", "t": 21, "value": null},
+    {"elapsed": 23, "kind": "spinning_up", "t": 23, "value": null},
+    {"elapsed": 31, "kind": "erg_resumed", "t": 31, "value": null},
+    {"elapsed": 36, "kind": "ended", "t": 36, "value": null}
+  ],
+  "fit": {
+    "bytes": 734,
+    "file": "erg-stall-release-cadence-high-target.fit",
+    "sha256": "6cbed21f9e504258dc1409af5fa093dc16c3405a06aa7622c3c8a342d443164d",
+    "utcOffsetSeconds": 0
+  },
+  "name": "erg-stall-release-cadence-high-target",
+  "releases": [],
+  "samples": {
+    "columns": ["t", "elapsed", "power", "targetPower", "cadence", "heartRate"],
+    "rows": [
+      [0, 0, 200, 225, null, null],
+      [1, 1, 220, 225, 90, 140],
+      [2, 2, 220, 225, 90, 140],
+      [3, 3, 220, 225, 90, 140],
+      [4, 4, 220, 225, 90, 140],
+      [5, 5, 220, 225, 90, 140],
+      [6, 6, 220, 225, 90, 140],
+      [7, 7, 220, 225, 90, 140],
+      [8, 8, 220, 225, 90, 140],
+      [9, 9, 220, 225, 90, 140],
+      [10, 10, 220, 225, 90, 140],
+      [11, 11, 220, 225, 90, 140],
+      [12, 12, 220, 225, 90, 140],
+      [13, 13, 220, 225, 90, 140],
+      [14, 14, 220, 225, 90, 140],
+      [15, 15, 220, 225, 90, 140],
+      [16, 16, 150, 225, 50, 140],
+      [17, 17, 150, 225, 50, 140],
+      [18, 18, 150, 225, 50, 140],
+      [19, 19, 150, 225, 50, 140],
+      [20, 20, 150, 225, 50, 140],
+      [21, 21, 150, 225, 50, 140],
+      [22, 22, 150, 225, 50, 140],
+      [23, 23, 200, 225, 90, 140],
+      [24, 24, 200, 225, 90, 140],
+      [25, 25, 200, 225, 90, 140],
+      [26, 26, 200, 225, 90, 140],
+      [27, 27, 200, 225, 90, 140],
+      [28, 28, 200, 225, 90, 140],
+      [29, 29, 200, 225, 90, 140],
+      [30, 30, 200, 225, 90, 140],
+      [31, 31, 200, 225, 90, 140],
+      [32, 32, 200, 225, 90, 140],
+      [33, 33, 200, 225, 90, 140],
+      [34, 34, 200, 225, 90, 140],
+      [35, 35, 200, 225, 90, 140],
+      [36, 36, 200, 225, 90, 140],
+      [36, 36, 200, 225, 90, 140]
+    ]
+  },
+  "schemaVersion": 1,
+  "script": [
+    {"op": "start", "t": 0},
+    {"op": "pedal", "power": 200, "t": 0},
+    {"cadence": 90, "heartRate": 140, "op": "ride", "power": 220, "seconds": 15, "t": 0},
+    {"cadence": 50, "heartRate": 140, "op": "ride", "power": 150, "seconds": 7, "t": 15},
+    {"cadence": 90, "heartRate": 140, "op": "ride", "power": 200, "seconds": 14, "t": 22},
+    {"op": "savePartialRide", "t": 36},
+    {"op": "end", "t": 36}
+  ],
+  "setup": {
+    "clockOrigin": 1000,
+    "ftpWatts": 250,
+    "savesHeartRate": true,
+    "source": "trainer",
+    "trainer": {
+      "controlGranted": true,
+      "controllable": true,
+      "freeRideRelease": "simulation",
+      "powerRange": {"increment": 1, "maximum": 600, "minimum": 30}
+    },
+    "workout": {
+      "document": {
+        "schemaVersion": 1,
+        "structure": {
+          "steps": [{"seconds": 120, "target": 0.9, "type": "steady"}],
+          "targetMode": "relative",
+          "tolerance": 0.05
+        }
+      },
+      "durationSeconds": 120,
+      "id": "export-hard",
+      "name": "Steady 225 W"
+    }
+  },
+  "summary": {
+    "blocks": [{"elapsedSeconds": 36, "index": 0, "status": "partial"}],
+    "ending": "endedEarly",
+    "engine": {
+      "completed": false,
+      "elapsedSeconds": 36,
+      "error": null,
+      "holdsForRide": false,
+      "kilocalories": 7.120379,
+      "paused": false,
+      "stepIndex": 0,
+      "trainerDisconnects": 2
+    },
+    "ftpWatts": 250,
+    "metrics": {
+      "averageCadence": 82.222222,
+      "averageHeartRate": 140,
+      "averagePower": 198.648649,
+      "durationSeconds": 36,
+      "intensityFactor": {"unavailable": "tooShort"},
+      "kilocalories": 7.120379,
+      "maximumCadence": 90,
+      "maximumHeartRate": 140,
+      "normalizedPower": {"unavailable": "tooShort"},
+      "powerCoverage": 1,
+      "trainingStressScore": {"unavailable": "tooShort"},
+      "workKilojoules": {"value": 7.15}
+    },
+    "recordedSeconds": 36,
+    "rideId": "00000000-0000-4000-8000-000000000006",
+    "saved": true,
+    "startedAt": 0
+  },
+  "timeNote": "Seconds on the scripted monotonic clock since the script began. Numbers are rounded to a microsecond.",
+  "trace": [
+    {
+      "completed": false,
+      "connected": true,
+      "control": true,
+      "erg": "released",
+      "freeEffort": false,
+      "freeEffortRelease": "idle",
+      "paused": false,
+      "recording": "none",
+      "step": 0,
+      "t": 0,
+      "waiting": true
+    },
+    {
+      "completed": false,
+      "connected": true,
+      "control": true,
+      "erg": "spinningUp",
+      "freeEffort": false,
+      "freeEffortRelease": "idle",
+      "paused": false,
+      "recording": "recording",
+      "step": 0,
+      "t": 0,
+      "waiting": false
+    },
+    {
+      "completed": false,
+      "connected": true,
+      "control": true,
+      "erg": "active",
+      "freeEffort": false,
+      "freeEffortRelease": "idle",
+      "paused": false,
+      "recording": "recording",
+      "step": 0,
+      "t": 3,
+      "waiting": false
+    },
+    {
+      "completed": false,
+      "connected": true,
+      "control": true,
+      "erg": "released",
+      "freeEffort": false,
+      "freeEffortRelease": "idle",
+      "paused": false,
+      "recording": "recording",
+      "step": 0,
+      "t": 21,
+      "waiting": false
+    },
+    {
+      "completed": false,
+      "connected": true,
+      "control": true,
+      "erg": "spinningUp",
+      "freeEffort": false,
+      "freeEffortRelease": "idle",
+      "paused": false,
+      "recording": "recording",
+      "step": 0,
+      "t": 23,
+      "waiting": false
+    },
+    {
+      "completed": false,
+      "connected": true,
+      "control": true,
+      "erg": "active",
+      "freeEffort": false,
+      "freeEffortRelease": "idle",
+      "paused": false,
+      "recording": "recording",
+      "step": 0,
+      "t": 31,
+      "waiting": false
+    },
+    {
+      "completed": false,
+      "connected": true,
+      "control": true,
+      "erg": "active",
+      "freeEffort": false,
+      "freeEffortRelease": "idle",
+      "paused": false,
+      "recording": "saved",
+      "step": 0,
+      "t": 36,
+      "waiting": false
+    }
+  ]
+}

@@ -32,6 +32,14 @@ that needs a module not ported yet is an `it.todo` under its Swift name. `sensor
 `TrainerControlSession`) and `engineLoop.test.ts` (the event loop that replaces Combine and
 Dispatch) cover code that had no Swift test of its own.
 
+`rideEngineReplay.test.ts` is the second kind of check on the engine: 36 rides the Swift `RideEngine`
+played once, frozen in `src/fixtures/ride-engine` (its README says where they come from and that
+nothing regenerates them), replayed through the TypeScript engine on the same scripted trainer, ticker
+and clock. Per scenario the target-power requests, the releases from ERG, the engine's trace, the
+journal's events and samples and the end state must equal what Swift did; the summary figures, the
+ride's blocks and the FIT file are skipped tests that name the module they wait for.
+`src/rideEngineReplay.ts` and `src/fixtures/rideEngine.ts` are test support and are not exported.
+
 The engine's tests check the ride, not the screen: what `RideStatus`, `RideBoard` and
 `RideEndSummary` say about it is the UI's, and each such expectation is left out of `engine.test.ts`
 at the place it stood, marked `UI, later slice`. The ride's journal is a `MemoryJournalStore`

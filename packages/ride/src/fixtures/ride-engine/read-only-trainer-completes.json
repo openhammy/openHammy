@@ -1,0 +1,168 @@
+{
+  "about": "A trainer that can't be controlled is never sent a target; the workout still runs and finishes.",
+  "covers": ["readOnly", "completion"],
+  "ergRequests": [],
+  "events": [
+    {"elapsed": 0, "kind": "step_entered", "t": 0, "value": 0},
+    {"elapsed": 12, "kind": "step_exited", "t": 12, "value": 0},
+    {"elapsed": 12, "kind": "step_entered", "t": 12, "value": 1},
+    {"elapsed": 24, "kind": "step_exited", "t": 24, "value": 1},
+    {"elapsed": 24, "kind": "workout_completed", "t": 24, "value": null}
+  ],
+  "fit": {
+    "bytes": 658,
+    "file": "read-only-trainer-completes.fit",
+    "sha256": "a04bbd73e15d9d49db1401c9c0014c7c41d6a16206d9dc0b048eab5a9b104b6b",
+    "utcOffsetSeconds": 0
+  },
+  "name": "read-only-trainer-completes",
+  "releases": [],
+  "samples": {
+    "columns": ["t", "elapsed", "power", "targetPower", "cadence", "heartRate"],
+    "rows": [
+      [0, 0, 180, 125, null, null],
+      [1, 1, 125, 125, 90, 140],
+      [2, 2, 125, 125, 90, 140],
+      [3, 3, 125, 125, 90, 140],
+      [4, 4, 125, 125, 90, 140],
+      [5, 5, 125, 125, 90, 140],
+      [6, 6, 125, 125, 90, 140],
+      [7, 7, 125, 125, 90, 140],
+      [8, 8, 125, 125, 90, 140],
+      [9, 9, 125, 125, 90, 140],
+      [10, 10, 125, 125, 90, 140],
+      [11, 11, 125, 125, 90, 140],
+      [12, 12, 125, 125, 90, 140],
+      [13, 13, 125, 125, 90, 140],
+      [14, 14, 125, 125, 90, 140],
+      [15, 15, 125, 125, 90, 140],
+      [16, 16, 125, 125, 90, 140],
+      [17, 17, 125, 125, 90, 140],
+      [18, 18, 125, 125, 90, 140],
+      [19, 19, 125, 125, 90, 140],
+      [20, 20, 125, 125, 90, 140],
+      [21, 21, 125, 125, 90, 140],
+      [22, 22, 125, 125, 90, 140],
+      [23, 23, 125, 125, 90, 140],
+      [24, 24, 125, null, 90, 140]
+    ]
+  },
+  "schemaVersion": 1,
+  "script": [
+    {"op": "start", "t": 0},
+    {"op": "pedal", "power": 180, "t": 0},
+    {"cadence": 90, "heartRate": 140, "op": "ride", "power": 125, "seconds": 24, "t": 0},
+    {"op": "end", "t": 24}
+  ],
+  "setup": {
+    "clockOrigin": 1000,
+    "ftpWatts": 250,
+    "savesHeartRate": true,
+    "source": "trainer",
+    "trainer": {"controlGranted": true, "controllable": false, "freeRideRelease": null, "powerRange": null},
+    "workout": {
+      "document": {
+        "schemaVersion": 1,
+        "structure": {
+          "steps": [{"seconds": 12, "target": 0.5, "type": "steady"}, {"seconds": 12, "target": 0.5, "type": "steady"}],
+          "targetMode": "relative",
+          "tolerance": 0.05
+        }
+      },
+      "durationSeconds": 24,
+      "id": "export-short",
+      "name": "Two short steps"
+    }
+  },
+  "summary": {
+    "blocks": [
+      {"elapsedSeconds": 12, "index": 0, "status": "completed"},
+      {"elapsedSeconds": 12, "index": 1, "status": "completed"}
+    ],
+    "ending": "completed",
+    "engine": {
+      "completed": true,
+      "elapsedSeconds": 24,
+      "error": null,
+      "holdsForRide": false,
+      "kilocalories": 2.987572,
+      "paused": false,
+      "stepIndex": null,
+      "trainerDisconnects": 2
+    },
+    "ftpWatts": 250,
+    "metrics": {
+      "averageCadence": 90,
+      "averageHeartRate": 140,
+      "averagePower": 127.2,
+      "durationSeconds": 24,
+      "intensityFactor": {"unavailable": "tooShort"},
+      "kilocalories": 2.987572,
+      "maximumCadence": 90,
+      "maximumHeartRate": 140,
+      "normalizedPower": {"unavailable": "tooShort"},
+      "powerCoverage": 1,
+      "trainingStressScore": {"unavailable": "tooShort"},
+      "workKilojoules": {"value": 3}
+    },
+    "recordedSeconds": 24,
+    "rideId": "00000000-0000-4000-8000-000000000032",
+    "saved": true,
+    "startedAt": 0
+  },
+  "timeNote": "Seconds on the scripted monotonic clock since the script began. Numbers are rounded to a microsecond.",
+  "trace": [
+    {
+      "completed": false,
+      "connected": true,
+      "control": true,
+      "erg": null,
+      "freeEffort": false,
+      "freeEffortRelease": "idle",
+      "paused": false,
+      "recording": "none",
+      "step": 0,
+      "t": 0,
+      "waiting": true
+    },
+    {
+      "completed": false,
+      "connected": true,
+      "control": true,
+      "erg": null,
+      "freeEffort": false,
+      "freeEffortRelease": "idle",
+      "paused": false,
+      "recording": "recording",
+      "step": 0,
+      "t": 0,
+      "waiting": false
+    },
+    {
+      "completed": false,
+      "connected": true,
+      "control": true,
+      "erg": null,
+      "freeEffort": false,
+      "freeEffortRelease": "idle",
+      "paused": false,
+      "recording": "recording",
+      "step": 1,
+      "t": 12,
+      "waiting": false
+    },
+    {
+      "completed": true,
+      "connected": true,
+      "control": true,
+      "erg": null,
+      "freeEffort": false,
+      "freeEffortRelease": "idle",
+      "paused": false,
+      "recording": "saved",
+      "step": null,
+      "t": 24,
+      "waiting": false
+    }
+  ]
+}

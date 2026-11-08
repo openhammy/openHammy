@@ -1,0 +1,180 @@
+{
+  "about": "The trainer refuses the release: the effort says so, the release is not retried, and the failure is journalled.",
+  "covers": ["freeEffort"],
+  "ergRequests": [
+    {"ack": true, "answeredAt": null, "id": 0, "t": 0, "watts": 40},
+    {"ack": true, "answeredAt": null, "id": 1, "t": 0, "watts": 40},
+    {"ack": true, "answeredAt": null, "id": 2, "t": 1, "watts": 68.333333},
+    {"ack": true, "answeredAt": null, "id": 3, "t": 2, "watts": 96.666667},
+    {"ack": true, "answeredAt": null, "id": 4, "t": 3, "watts": 125},
+    {"ack": true, "answeredAt": null, "id": 5, "t": 5, "watts": 126}
+  ],
+  "events": [
+    {"elapsed": 0, "kind": "step_entered", "t": 0, "value": 0},
+    {"elapsed": 0, "kind": "spinning_up", "t": 0, "value": null},
+    {"elapsed": 3, "kind": "erg_resumed", "t": 3, "value": null},
+    {"elapsed": 5, "kind": "step_skipped", "t": 5, "value": null},
+    {"elapsed": 5, "kind": "step_exited", "t": 5, "value": 0},
+    {"elapsed": 5, "kind": "step_entered", "t": 5, "value": 8},
+    {"elapsed": 5, "kind": "free_effort_release_failed", "t": 5, "value": null},
+    {"elapsed": 15, "kind": "ended", "t": 15, "value": null}
+  ],
+  "fit": {
+    "bytes": 541,
+    "file": "free-effort-release-refused.fit",
+    "sha256": "05cbc09b8a2f4d09e4327e2c3ba8edabe9036a2ebb408c4d4c00ae2b84dbf03a",
+    "utcOffsetSeconds": 0
+  },
+  "name": "free-effort-release-refused",
+  "releases": [{"answer": false, "kind": "simulation", "t": 5}],
+  "samples": {
+    "columns": ["t", "elapsed", "power", "targetPower", "cadence", "heartRate"],
+    "rows": [
+      [0, 0, 180, 125, null, null],
+      [1, 1, 180, 125.104167, null, 140],
+      [2, 2, 180, 125.208333, null, 140],
+      [3, 3, 180, 125.3125, null, 140],
+      [4, 4, 180, 125.416667, null, 140],
+      [5, 5, 180, 125.520833, null, 140],
+      [6, 6, 180, 250, null, 140],
+      [7, 7, 180, 250, null, 140],
+      [8, 8, 180, 250, null, 140],
+      [9, 9, 180, 250, null, 140],
+      [10, 10, 180, 250, null, 140],
+      [11, 11, 180, 250, null, 140],
+      [12, 12, 180, 250, null, 140],
+      [13, 13, 180, 250, null, 140],
+      [14, 14, 180, 250, null, 140],
+      [15, 15, 180, 250, null, 140],
+      [15, 15, 180, 250, null, 140]
+    ]
+  },
+  "schemaVersion": 1,
+  "script": [
+    {"op": "start", "t": 0},
+    {"op": "pedal", "power": 180, "t": 0},
+    {"cadence": null, "heartRate": 140, "op": "ride", "power": 180, "seconds": 5, "t": 0},
+    {"answer": false, "op": "trainerAnswersRelease", "t": 5},
+    {"op": "skipTo", "step": 8, "t": 5},
+    {"cadence": null, "heartRate": 140, "op": "ride", "power": 180, "seconds": 10, "t": 5},
+    {"op": "savePartialRide", "t": 15},
+    {"op": "end", "t": 15}
+  ],
+  "setup": {
+    "clockOrigin": 1000,
+    "ftpWatts": 250,
+    "savesHeartRate": true,
+    "source": "trainer",
+    "trainer": {
+      "controlGranted": true,
+      "controllable": true,
+      "freeRideRelease": "simulation",
+      "powerRange": {"increment": 1, "maximum": 600, "minimum": 30}
+    },
+    "workout": {"builtInTest": "twentyMinute", "durationSeconds": 3060, "id": "ftp-test-20min", "name": "20-Minute Test"}
+  },
+  "summary": {
+    "blocks": [
+      {"elapsedSeconds": 5, "index": 0, "status": "skipped"},
+      {"elapsedSeconds": 10, "index": 8, "status": "partial"}
+    ],
+    "ending": "endedEarly",
+    "engine": {
+      "completed": false,
+      "elapsedSeconds": 15,
+      "error": null,
+      "holdsForRide": false,
+      "kilocalories": 2.688815,
+      "paused": false,
+      "stepIndex": 8,
+      "trainerDisconnects": 2
+    },
+    "ftpWatts": 250,
+    "metrics": {
+      "averageCadence": null,
+      "averageHeartRate": 140,
+      "averagePower": 180,
+      "durationSeconds": 15,
+      "intensityFactor": {"unavailable": "tooShort"},
+      "kilocalories": 2.688815,
+      "maximumCadence": null,
+      "maximumHeartRate": 140,
+      "normalizedPower": {"unavailable": "tooShort"},
+      "powerCoverage": 1,
+      "trainingStressScore": {"unavailable": "tooShort"},
+      "workKilojoules": {"value": 2.7}
+    },
+    "recordedSeconds": 15,
+    "rideId": "00000000-0000-4000-8000-000000000024",
+    "saved": true,
+    "startedAt": 0
+  },
+  "timeNote": "Seconds on the scripted monotonic clock since the script began. Numbers are rounded to a microsecond.",
+  "trace": [
+    {
+      "completed": false,
+      "connected": true,
+      "control": true,
+      "erg": "released",
+      "freeEffort": false,
+      "freeEffortRelease": "idle",
+      "paused": false,
+      "recording": "none",
+      "step": 0,
+      "t": 0,
+      "waiting": true
+    },
+    {
+      "completed": false,
+      "connected": true,
+      "control": true,
+      "erg": "spinningUp",
+      "freeEffort": false,
+      "freeEffortRelease": "idle",
+      "paused": false,
+      "recording": "recording",
+      "step": 0,
+      "t": 0,
+      "waiting": false
+    },
+    {
+      "completed": false,
+      "connected": true,
+      "control": true,
+      "erg": "active",
+      "freeEffort": false,
+      "freeEffortRelease": "idle",
+      "paused": false,
+      "recording": "recording",
+      "step": 0,
+      "t": 3,
+      "waiting": false
+    },
+    {
+      "completed": false,
+      "connected": true,
+      "control": true,
+      "erg": "active",
+      "freeEffort": true,
+      "freeEffortRelease": "failed",
+      "paused": false,
+      "recording": "recording",
+      "step": 8,
+      "t": 5,
+      "waiting": false
+    },
+    {
+      "completed": false,
+      "connected": true,
+      "control": true,
+      "erg": "active",
+      "freeEffort": true,
+      "freeEffortRelease": "failed",
+      "paused": false,
+      "recording": "saved",
+      "step": 8,
+      "t": 15,
+      "waiting": false
+    }
+  ]
+}

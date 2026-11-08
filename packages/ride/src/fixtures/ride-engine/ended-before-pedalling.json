@@ -1,0 +1,71 @@
+{
+  "about": "Ending before the first pedal stroke records nothing, and nothing reaches History.",
+  "covers": ["endedEarly"],
+  "ergRequests": [{"ack": true, "answeredAt": null, "id": 0, "t": 0, "watts": 40}],
+  "events": [],
+  "fit": null,
+  "name": "ended-before-pedalling",
+  "releases": [],
+  "samples": {"columns": ["t", "elapsed", "power", "targetPower", "cadence", "heartRate"], "rows": []},
+  "schemaVersion": 1,
+  "script": [
+    {"op": "start", "t": 0},
+    {"cadence": null, "heartRate": 140, "op": "ride", "power": null, "seconds": 3, "t": 0},
+    {"op": "savePartialRide", "t": 3},
+    {"op": "end", "t": 3}
+  ],
+  "setup": {
+    "clockOrigin": 1000,
+    "ftpWatts": 250,
+    "savesHeartRate": true,
+    "source": "trainer",
+    "trainer": {
+      "controlGranted": true,
+      "controllable": true,
+      "freeRideRelease": "simulation",
+      "powerRange": {"increment": 1, "maximum": 600, "minimum": 30}
+    },
+    "workout": {
+      "document": {
+        "schemaVersion": 1,
+        "structure": {
+          "steps": [{"seconds": 120, "target": 0.6, "type": "steady"}],
+          "targetMode": "relative",
+          "tolerance": 0.05
+        }
+      },
+      "durationSeconds": 120,
+      "id": "export-steady",
+      "name": "Steady 150 W"
+    }
+  },
+  "summary": {
+    "engine": {
+      "completed": false,
+      "elapsedSeconds": 0,
+      "error": null,
+      "holdsForRide": false,
+      "kilocalories": null,
+      "paused": false,
+      "stepIndex": 0,
+      "trainerDisconnects": 2
+    },
+    "saved": false
+  },
+  "timeNote": "Seconds on the scripted monotonic clock since the script began. Numbers are rounded to a microsecond.",
+  "trace": [
+    {
+      "completed": false,
+      "connected": true,
+      "control": true,
+      "erg": "released",
+      "freeEffort": false,
+      "freeEffortRelease": "idle",
+      "paused": false,
+      "recording": "none",
+      "step": 0,
+      "t": 0,
+      "waiting": true
+    }
+  ]
+}

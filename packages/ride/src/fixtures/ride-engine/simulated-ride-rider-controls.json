@@ -1,0 +1,185 @@
+{
+  "about": "A simulated ride starts at once, records the clock and targets but no readings, and keeps the rider's pause, intensity, extension and skip.",
+  "covers": ["simulated", "pause", "resume", "riderControls", "endedEarly"],
+  "ergRequests": [],
+  "events": [
+    {"elapsed": 0, "kind": "step_entered", "t": 0, "value": 0},
+    {"elapsed": 3, "kind": "paused", "t": 3, "value": null},
+    {"elapsed": 3, "kind": "resumed", "t": 6, "value": null},
+    {"elapsed": 5, "kind": "bias_changed", "t": 8, "value": 1.05},
+    {"elapsed": 5, "kind": "step_extended", "t": 8, "value": 30},
+    {"elapsed": 5, "kind": "step_skipped", "t": 8, "value": null},
+    {"elapsed": 5, "kind": "step_exited", "t": 8, "value": 0},
+    {"elapsed": 5, "kind": "step_entered", "t": 8, "value": 1},
+    {"elapsed": 8, "kind": "ended", "t": 11, "value": null}
+  ],
+  "fit": {
+    "bytes": 420,
+    "file": "simulated-ride-rider-controls.fit",
+    "sha256": "bf89fda22fd8d521598db45b6eeca25b596f8f5fc9c5f35f1d0e4bc5b4c8adaf",
+    "utcOffsetSeconds": 0
+  },
+  "name": "simulated-ride-rider-controls",
+  "releases": [],
+  "samples": {
+    "columns": ["t", "elapsed", "power", "targetPower", "cadence", "heartRate"],
+    "rows": [
+      [1, 1, null, 125, null, null],
+      [2, 2, null, 125, null, null],
+      [3, 3, null, 125, null, null],
+      [4, 3, null, null, null, null],
+      [5, 3, null, null, null, null],
+      [6, 3, null, null, null, null],
+      [7, 4, null, 125, null, null],
+      [8, 5, null, 125, null, null],
+      [9, 6, null, 210, null, null],
+      [10, 7, null, 210, null, null],
+      [11, 8, null, 210, null, null],
+      [11, 8, null, 210, null, null]
+    ]
+  },
+  "schemaVersion": 1,
+  "script": [
+    {"op": "start", "t": 0},
+    {"cadence": null, "heartRate": 140, "op": "ride", "power": null, "seconds": 3, "t": 0},
+    {"op": "pause", "t": 3},
+    {"cadence": null, "heartRate": 140, "op": "ride", "power": null, "seconds": 3, "t": 3},
+    {"op": "resume", "t": 6},
+    {"cadence": null, "heartRate": 140, "op": "ride", "power": null, "seconds": 2, "t": 6},
+    {"bias": 1.05, "op": "intensity", "t": 8},
+    {"op": "extend", "seconds": 30, "t": 8},
+    {"op": "skip", "t": 8},
+    {"cadence": null, "heartRate": 140, "op": "ride", "power": null, "seconds": 3, "t": 8},
+    {"op": "savePartialRide", "t": 11},
+    {"op": "end", "t": 11}
+  ],
+  "setup": {
+    "clockOrigin": 1000,
+    "ftpWatts": 250,
+    "savesHeartRate": true,
+    "source": "simulated",
+    "trainer": {"controlGranted": true, "controllable": false, "freeRideRelease": null, "powerRange": null},
+    "workout": {
+      "document": {
+        "schemaVersion": 1,
+        "structure": {
+          "steps": [
+            {"seconds": 20, "target": 0.5, "type": "steady"},
+            {"seconds": 20, "target": 0.8, "type": "steady"},
+            {"from": 0.8, "seconds": 20, "to": 1, "type": "ramp"},
+            {"seconds": 20, "target": 0.5, "type": "steady"}
+          ],
+          "targetMode": "relative",
+          "tolerance": 0.05
+        }
+      },
+      "durationSeconds": 80,
+      "id": "export-stages",
+      "name": "Four stages"
+    }
+  },
+  "summary": {
+    "blocks": [
+      {"elapsedSeconds": 5, "index": 0, "status": "skipped"},
+      {"elapsedSeconds": 3, "index": 1, "status": "partial"}
+    ],
+    "ending": "endedEarly",
+    "engine": {
+      "completed": false,
+      "elapsedSeconds": 8,
+      "error": null,
+      "holdsForRide": false,
+      "kilocalories": null,
+      "paused": false,
+      "stepIndex": 1,
+      "trainerDisconnects": 0
+    },
+    "ftpWatts": 250,
+    "metrics": {
+      "averageCadence": null,
+      "averageHeartRate": null,
+      "averagePower": null,
+      "durationSeconds": 7,
+      "intensityFactor": {"unavailable": "noPower"},
+      "kilocalories": null,
+      "maximumCadence": null,
+      "maximumHeartRate": null,
+      "normalizedPower": {"unavailable": "noPower"},
+      "powerCoverage": 0,
+      "trainingStressScore": {"unavailable": "noPower"},
+      "workKilojoules": {"unavailable": "noPower"}
+    },
+    "recordedSeconds": 8,
+    "rideId": "00000000-0000-4000-8000-000000000033",
+    "saved": true,
+    "startedAt": 0
+  },
+  "timeNote": "Seconds on the scripted monotonic clock since the script began. Numbers are rounded to a microsecond.",
+  "trace": [
+    {
+      "completed": false,
+      "connected": true,
+      "control": true,
+      "erg": null,
+      "freeEffort": false,
+      "freeEffortRelease": "idle",
+      "paused": false,
+      "recording": "recording",
+      "step": 0,
+      "t": 0,
+      "waiting": false
+    },
+    {
+      "completed": false,
+      "connected": true,
+      "control": true,
+      "erg": null,
+      "freeEffort": false,
+      "freeEffortRelease": "idle",
+      "paused": true,
+      "recording": "recording",
+      "step": 0,
+      "t": 3,
+      "waiting": false
+    },
+    {
+      "completed": false,
+      "connected": true,
+      "control": true,
+      "erg": null,
+      "freeEffort": false,
+      "freeEffortRelease": "idle",
+      "paused": false,
+      "recording": "recording",
+      "step": 0,
+      "t": 6,
+      "waiting": false
+    },
+    {
+      "completed": false,
+      "connected": true,
+      "control": true,
+      "erg": null,
+      "freeEffort": false,
+      "freeEffortRelease": "idle",
+      "paused": false,
+      "recording": "recording",
+      "step": 1,
+      "t": 8,
+      "waiting": false
+    },
+    {
+      "completed": false,
+      "connected": true,
+      "control": true,
+      "erg": null,
+      "freeEffort": false,
+      "freeEffortRelease": "idle",
+      "paused": false,
+      "recording": "saved",
+      "step": 1,
+      "t": 11,
+      "waiting": false
+    }
+  ]
+}

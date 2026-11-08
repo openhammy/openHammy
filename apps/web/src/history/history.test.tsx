@@ -385,7 +385,8 @@ describe('inside the app', () => {
     await act(async () => {
       fireEvent.click(screen.getByRole('link', { name: 'History', current: false }))
     })
-    expect(window.location.pathname).toBe('/history')
+    // Back is the browser's own Back to the list it came from, which the browser runs a moment later.
+    await waitFor(() => expect(window.location.pathname).toBe('/history'))
     expect(await screen.findByRole('heading', { level: 2, name: 'Weekly TSS' })).toBeTruthy()
   })
 })

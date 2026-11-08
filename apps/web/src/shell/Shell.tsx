@@ -1,11 +1,16 @@
-import { useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useAccountState, useStore } from '../app-context'
 import { activeRider } from '../auth/accountStore'
 import { initial } from '@openhammy/domain'
 import { SwitchRiderDialog } from '../riders/SwitchRiderDialog'
 import { Icon, type IconName } from '../ui/Icon'
 import { AppIcon } from '../ui/AppIcon'
-import { type PageId, pages, usePage } from '../router'
+import { type PageId, goBack, navigate, pages, usePage, useSearch } from '../router'
+import { NavContext } from '../nav/NavContext'
+import { TabStacks } from '../nav/stack'
+import { ownsSwipeBack, useEdgeSwipe } from '../nav/useEdgeSwipe'
+import '../nav/transitions.css'
+import { currentPlatform } from '../platform'
 import { HistoryPage } from '../history/HistoryPage'
 import { RideDetailPage } from '../history/RideDetailPage'
 import { LibraryPage } from '../library/LibraryPage'
@@ -29,20 +34,47 @@ const icons: Record<PageId, IconName> = {
  * iPad in portrait) the same list of sections is the tab bar at the bottom: a floating glass bar in the
  * iOS look, a Material 3 navigation bar on Android. The rider, Switch rider and Sign out are then on
  * Profile, and a top bar takes the page's title once its large title has scrolled under it.
+ *
+ * Each section keeps a stack of screens (nav/stack.ts): a workout, a collection or a ride is pushed on
+ * its list and slides in, its Back sits in the top bar, and on iOS's home-screen app a swipe from the
+ * left edge goes back. A tab brings its section back on the screen it was left on; the tab of the
+ * section on show goes back to its first screen.
  */
 export function Shell() {
   const store = useStore()
   const state = useAccountState()
   const { page, go, rideId } = usePage()
+  const search = useSearch()
   const topBar = useRef<HTMLDivElement>(null)
+  const main = useRef<HTMLElement>(null)
   useLargeTitle(topBar, `${page.id}/${rideId ?? ''}`)
+
+  // Each section keeps its own stack of screens, so its tab brings back the screen it was left on.
+  const [stacks] = useState(() => new TabStacks())
+  const path = window.location.pathname + search
+  useEffect(() => stacks.show(path), [stacks, path])
+  // The screen on show says where its Back goes (nav/NavContext's BackButton); the edge swipe uses it too.
+  const [back, setBack] = useState<string | null>(null)
+  const nav = useMemo(() => ({ setBack }), [])
+  useEdgeSwipe(main, back !== null && currentPlatform() === 'ios' && ownsSwipeBack(), () => {
+    if (back !== null) goBack(back, { animate: false })
+  })
+
+  const openTab = (tab: PageId): void => {
+    if (tab !== page.id) return navigate(stacks.top(tab))
+    // The tab on show: back to its first screen, or to the top of it.
+    const root = stacks.popToRoot(tab)
+    if (root !== path) navigate(root)
+    else if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
   const rider = activeRider(state)
   if (rider === null) return null
 
   return (
-    <div className="app">
+    <div className="app" data-has-back={back === null ? undefined : ''}>
       <aside className="sidebar">
-        <a className="wordmark" href="/" onClick={(event) => navigateTo(event, '/', go)}>
+        <a className="wordmark" href="/" onClick={(event) => navigateTo(event, () => go('/'))}>
           <AppIcon />
           openHammy
         </a>
@@ -52,7 +84,7 @@ export function Shell() {
               key={item.id}
               href={item.path}
               aria-current={item.id === page.id ? 'page' : undefined}
-              onClick={(event) => navigateTo(event, item.path, go)}
+              onClick={(event) => navigateTo(event, () => openTab(item.id))}
             >
               <Icon name={icons[item.id]} />
               {item.title}
@@ -82,14 +114,16 @@ export function Shell() {
       <div ref={topBar} className="top-bar" aria-hidden="true">
         <span className="top-bar-title" data-title={page.title} />
       </div>
-      <main className="main">
+      <main ref={main} className="main">
         <div className="main-inner">
+          <NavContext.Provider value={nav}>
           {page.id === 'today' && <TodayPage rider={rider} />}
           {page.id === 'plan' && <PlanPage rider={rider} />}
           {page.id === 'library' && <LibraryPage rider={rider} />}
           {page.id === 'history' && rideId === null && <HistoryPage rider={rider} />}
           {page.id === 'history' && rideId !== null && <RideDetailPage key={rideId} rider={rider} rideId={rideId} />}
           {page.id === 'profile' && <ProfilePage rider={rider} />}
+          </NavContext.Provider>
         </div>
       </main>
       {state.switching && <SwitchRiderDialog />}
@@ -99,8 +133,8 @@ export function Shell() {
 }
 
 /** Plain left-clicks navigate inside the app; anything else (new tab, modifier keys) keeps the browser's behaviour. */
-function navigateTo(event: React.MouseEvent, path: string, go: (path: string) => void): void {
+function navigateTo(event: React.MouseEvent, go: () => void): void {
   if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
   event.preventDefault()
-  go(path)
+  go()
 }

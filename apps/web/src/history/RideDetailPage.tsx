@@ -1,5 +1,5 @@
 import './history.css'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useServices } from '../app-context'
 import type { Rider } from '@openhammy/domain'
 import { zoneCount, zoneNames, zonePercentText } from '@openhammy/domain/powerZones'
@@ -27,21 +27,16 @@ import { RideChart } from './RideChart'
 import type { FtpTestDecision } from './backend'
 import { describeHistoryError } from './errors'
 import { Glyph } from './glyphs'
-import { followInApp } from './links'
+import { BackButton } from '../nav/NavContext'
+import { Alert } from '../ui/sheet/Alert'
 import { useLoad } from './useLoad'
 
 /** One ride: when and what, its figures from the stored summary, power against target, time in each zone, the intervals, and Delete. */
 export function RideDetailPage({ rider, rideId }: { rider: Rider; rideId: string }) {
   const { history } = useServices()
-  const { go } = usePage()
   const [state, retry] = useLoad(() => history.loadRide(rider.id, rideId), [history, rider.id, rideId])
 
-  const back = (
-    <a className="back-link" href="/history" onClick={(event) => followInApp(event, '/history', go)}>
-      <Glyph name="back" size={18} />
-      History
-    </a>
-  )
+  const back = <BackButton to="/history">History</BackButton>
 
   if (state.status === 'loading') {
     return (
@@ -90,8 +85,8 @@ export function RideDetailPage({ rider, rideId }: { rider: Rider; rideId: string
 }
 
 function Ride({ ride, rider, back }: { ride: RideDetail; rider: Rider; back: React.ReactNode }) {
-  const { history } = useServices()
   const { go } = usePage()
+  const { history } = useServices()
   const [confirming, setConfirming] = useState(false)
   const tiles = figures(ride.summary)
 
@@ -383,16 +378,6 @@ function DeleteDialog({
 }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const cancel = useRef<HTMLButtonElement | null>(null)
-
-  useEffect(() => {
-    cancel.current?.focus()
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !busy) onCancel()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [busy, onCancel])
 
   async function confirm(): Promise<void> {
     setBusy(true)
@@ -406,24 +391,23 @@ function DeleteDialog({
   }
 
   return (
-    <div className="scrim" role="presentation">
-      <div className="dialog dialog-stacked" role="alertdialog" aria-modal="true" aria-labelledby="delete-title" aria-describedby="delete-message">
-        <h2 id="delete-title">Delete this ride?</h2>
-        <p id="delete-message" className="muted">
-          {deletionMessage(name, startedAt)}
+    <Alert
+      title="Delete this ride?"
+      confirmLabel="Delete Ride"
+      busyLabel="Deleting…"
+      busy={busy}
+      destructive
+      onConfirm={() => void confirm()}
+      onCancel={() => {
+        if (!busy) onCancel()
+      }}
+    >
+      <p>{deletionMessage(name, startedAt)}</p>
+      {error !== null && (
+        <p className="auth-error" role="alert" data-testid="delete-error">
+          {error}
         </p>
-        {error !== null && (
-          <p className="auth-error" role="alert" data-testid="delete-error">
-            {error}
-          </p>
-        )}
-        <button type="button" className="btn btn-primary danger-fill" disabled={busy} onClick={() => void confirm()}>
-          {busy ? 'Deleting…' : 'Delete Ride'}
-        </button>
-        <button type="button" className="btn btn-ghost" disabled={busy} onClick={onCancel} ref={cancel}>
-          Cancel
-        </button>
-      </div>
-    </div>
+      )}
+    </Alert>
   )
 }

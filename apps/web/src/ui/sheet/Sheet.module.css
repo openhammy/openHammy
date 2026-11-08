@@ -1,0 +1,239 @@
+/* A sheet: a card in the middle of the window at regular widths, a sheet from the bottom on a phone. */
+.root {
+  composes: root from './dialog.module.css';
+  z-index: 60;
+  padding: var(--space-m);
+}
+
+.scrim {
+  composes: scrim from './dialog.module.css';
+}
+
+.panel {
+  position: relative;
+  width: min(100%, 560px);
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 28px;
+  background: var(--surface);
+  /* What an Android text field's label sits on (ui/controls/TextField). */
+  --label-bg: var(--surface);
+  box-shadow: var(--shadow-pop);
+  outline: none;
+  animation: card-in 0.22s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+.wide .panel {
+  width: min(100%, 680px);
+}
+
+.handle {
+  flex: none;
+  padding: 24px 24px 0;
+}
+
+.grabber {
+  display: none;
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-m);
+}
+
+.titles {
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.subtitle {
+  margin: 2px 0 0;
+  color: var(--label-2);
+  font-size: 15px;
+}
+
+.close {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin: -2px -4px 0 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--fill);
+  color: var(--label-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* A bigger target than it looks. */
+.close::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+.close {
+  position: relative;
+}
+
+.close:hover {
+  background: var(--fill-strong);
+}
+
+.body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  padding: var(--space-m) 24px 24px;
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+/* ---------- a phone: the sheet from the bottom, with a grabber and detents ---------- */
+@media (max-width: 920px) {
+  .root {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .panel,
+  .wide .panel {
+    width: 100%;
+    max-width: 700px;
+    max-height: calc(100% - env(safe-area-inset-top, 0px) - 10px);
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+    background: var(--sheet-bg);
+    --label-bg: var(--sheet-bg);
+    /* Rows and fields stand out from the sheet (ui/controls). */
+    --cell-bg: var(--sheet-cell);
+    --field-bg: var(--sheet-cell);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    animation: sheet-up 0.36s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+  }
+
+  .panel[data-detent='medium'] {
+    max-height: 50%;
+  }
+
+  .handle {
+    padding: 0 max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left));
+    touch-action: none;
+    cursor: grab;
+  }
+
+  .grabber {
+    display: block;
+    width: 36px;
+    height: 5px;
+    margin: 5px auto 0;
+    border-radius: 3px;
+    background: var(--fill-strong);
+  }
+
+  .head {
+    padding: 12px 0 2px;
+  }
+
+  .title {
+    font-size: 20px;
+  }
+
+  .body {
+    padding: var(--space-s) max(20px, env(safe-area-inset-right)) var(--space-xl) max(20px, env(safe-area-inset-left));
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+/* ---------- Material 3: the modal bottom sheet, and the dialog at regular widths ---------- */
+:global(html[data-platform='android']) .panel {
+  background: var(--alert-bg);
+  --label-bg: var(--alert-bg);
+  border-radius: 28px;
+}
+
+:global(html[data-platform='android']) .title {
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 32px;
+}
+
+:global(html[data-platform='android']) .close {
+  width: 40px;
+  height: 40px;
+  margin: -6px -10px 0 0;
+  background: transparent;
+  color: var(--label-2);
+}
+
+:global(html[data-platform='android']) .close:hover {
+  background: var(--fill);
+}
+
+@media (max-width: 920px) {
+  :global(html[data-platform='android']) .panel {
+    max-width: 640px;
+    background: var(--sheet-bg);
+    --label-bg: var(--sheet-bg);
+    border-radius: 28px 28px 0 0;
+    animation: m3-sheet-up 0.4s cubic-bezier(0.05, 0.7, 0.1, 1) both;
+  }
+
+  /* Material's drag handle: 32 × 4, in a 48 dp tall band. */
+  :global(html[data-platform='android']) .grabber {
+    width: 32px;
+    height: 4px;
+    margin: 22px auto 0;
+    border-radius: 2px;
+    background: var(--label-2);
+    opacity: 0.4;
+  }
+
+  :global(html[data-platform='android']) .head {
+    padding: 22px 0 4px;
+  }
+
+  :global(html[data-platform='android']) .title {
+    font-size: 22px;
+    line-height: 28px;
+  }
+}
+
+@keyframes m3-sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .wide .panel,
+  :global(html[data-platform='android']) .panel {
+    animation: none;
+  }
+}

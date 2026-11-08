@@ -73,6 +73,12 @@ html[data-platform='android'] {
   /* A fill inside a card, such as a tile or a field */
   --inset: #f2f2f7;
   --row-hover: #f7f9fd;
+  /* Sheets (a grouped page of their own), alerts and menus: the system's materials, near enough */
+  --sheet-bg: #f2f2f7;
+  /* A row or a field on a sheet: white on the grey sheet, a lifted grey in the dark */
+  --sheet-cell: #ffffff;
+  --alert-bg: rgba(242, 242, 247, 0.92);
+  --menu-bg: rgba(249, 249, 249, 0.9);
   --label: #0b0b0f;
   --label-2: rgba(60, 60, 67, 0.74);
   --label-3: rgba(60, 60, 67, 0.4);
@@ -148,49 +154,60 @@ html[data-platform='android'] {
 }
 
 /* ---------- 3. the Material 3 set (Android) ----------
- * The scheme is Material's "fidelity" scheme from the purple of the openHammy logo, #9700FF
- * (apps/web/brand/openhammy-logo.png), made with Material Color Utilities. Material You's colours
- * from the wallpaper are not open to the web, so the palette is fixed. */
+ * Material's "fidelity" scheme, made with Material Color Utilities from one seed colour: --m3-seed
+ * below, openHammy's accent blue (the iOS set's --accent, #1e6fe0), so primaryContainer is that blue.
+ * Material You's colours from the wallpaper are not open to the web, so the palette is fixed.
+ *
+ * To give Android another brand colour, generate the fidelity scheme from the new seed (light and
+ * dark) and replace the values in this block and in its dark twin below; the names on the left, and
+ * every screen's CSS, stay as they are. Each pair that carries text is checked at 4.5:1 or better:
+ * on-brand and on-brand-2 on brand, on-accent on accent, accent-ink on page and surface,
+ * on-secondary-container on secondary-container, label-2 on surface, inverse-accent on inverse. */
 html[data-platform='android'] {
-  --brand: #9700ff; /* primaryContainer */
+  --m3-seed: #1e6fe0;
+  --brand: #1e6fe0; /* primaryContainer */
   --hero: var(--brand);
   --on-brand: #ffffff;
-  --on-brand-2: #f4e1ff; /* onPrimaryContainer */
-  --accent: #7500c8; /* primary */
-  --accent-hover: #6a00b6;
+  --on-brand-2: #faf9ff; /* onPrimaryContainer */
+  --accent: #0057b9; /* primary */
+  --accent-hover: #004faa; /* primary, tone 35 */
   --on-accent: #ffffff;
-  --accent-ink: #7500c8;
-  --accent-tint: rgba(117, 0, 200, 0.08);
-  --accent-tint-strong: rgba(117, 0, 200, 0.14);
-  --cream: #f6eafb;
-  --secondary-container: #c489fd;
-  --on-secondary-container: #531389;
+  --accent-ink: #0057b9;
+  --accent-tint: rgba(0, 87, 185, 0.08);
+  --accent-tint-strong: rgba(0, 87, 185, 0.14);
+  --cream: #ecedf7;
+  --secondary-container: #b6ccfe;
+  --on-secondary-container: #405681;
 
-  --page: #fff7fe; /* surface */
-  --group: #fff7fe;
-  --surface: #f6eafb; /* surfaceContainer */
-  --inset: #ebdeef; /* surfaceContainerHighest */
-  --row-hover: #f0e4f5;
-  --label: #1f1925; /* onSurface */
-  --label-2: #4d4356; /* onSurfaceVariant */
-  --label-3: #7f7388; /* outline */
-  --separator: #d0c1d9; /* outlineVariant */
-  --fill: rgba(31, 25, 37, 0.08);
-  --fill-strong: #7f7388;
+  --page: #f9f9ff; /* surface */
+  --group: #f9f9ff;
+  --surface: #ecedf7; /* surfaceContainer */
+  --sheet-bg: #f2f3fd; /* surfaceContainerLow: bottom sheets */
+  --sheet-cell: #ecedf7;
+  --alert-bg: #e6e8f1; /* surfaceContainerHigh: dialogs */
+  --menu-bg: #ecedf7; /* surfaceContainer: menus */
+  --inset: #e1e2ec; /* surfaceContainerHighest */
+  --row-hover: #e6e8f1;
+  --label: #191b22; /* onSurface */
+  --label-2: #424753; /* onSurfaceVariant */
+  --label-3: #727785; /* outline */
+  --separator: #c2c6d6; /* outlineVariant */
+  --fill: rgba(25, 27, 34, 0.08);
+  --fill-strong: #727785;
   --knob: #ffffff;
 
-  --bar: #f6eafb;
-  --bar-opaque: #f6eafb;
+  --bar: #ecedf7;
+  --bar-opaque: #ecedf7;
   --bar-edge: transparent;
   --bar-selected: var(--secondary-container);
 
-  --inverse: #352e3a; /* inverseSurface */
-  --on-inverse: #f9edfe;
-  --on-inverse-2: rgba(249, 237, 254, 0.8);
-  --inverse-accent: #ddb7ff; /* inversePrimary */
-  --inverse-hover: rgba(249, 237, 254, 0.12);
+  --inverse: #2e3038; /* inverseSurface */
+  --on-inverse: #eff0fa;
+  --on-inverse-2: rgba(239, 240, 250, 0.8);
+  --inverse-accent: #adc6ff; /* inversePrimary */
+  --inverse-hover: rgba(239, 240, 250, 0.12);
 
-  --switch-on: #7500c8;
+  --switch-on: #0057b9;
   --danger-ink: #ba1a1a; /* error */
   --danger-fill: #ba1a1a;
   --danger-hover: #a01515;
@@ -203,8 +220,8 @@ html[data-platform='android'] {
   --shadow-control: 0 1px 2px rgba(0, 0, 0, 0.2);
   --shadow-pop: 0 4px 8px 3px rgba(0, 0, 0, 0.15), 0 1px 3px rgba(0, 0, 0, 0.3);
 
-  --chart-ftp-line: rgba(31, 25, 37, 0.55);
-  --chart-tag: rgba(255, 247, 254, 0.9);
+  --chart-ftp-line: rgba(25, 27, 34, 0.55);
+  --chart-tag: rgba(249, 249, 255, 0.9);
 }
 
 /* ---------- dark ---------- */
@@ -228,6 +245,10 @@ html[data-platform='android'] {
     --surface: #1c1c1e;
     --inset: #2c2c2e;
     --row-hover: #2c2c2e;
+    --sheet-bg: #1c1c1e;
+    --sheet-cell: #2c2c2e;
+    --alert-bg: rgba(44, 44, 46, 0.94);
+    --menu-bg: rgba(37, 37, 39, 0.92);
     --label: #ffffff;
     --label-2: rgba(235, 235, 245, 0.64);
     --label-3: rgba(235, 235, 245, 0.32);
@@ -291,47 +312,51 @@ html[data-platform='android'] {
     --z-unknown: #636366;
   }
 
-  /* The Material 3 set, dark */
+  /* The Material 3 set, dark (the same seed) */
   html[data-platform='android'] {
-    --brand: #9700ff;
+    --brand: #1e6fe0;
     --hero: var(--brand);
     --on-brand: #ffffff;
-    --on-brand-2: #f4e1ff;
-    --accent: #ddb7ff;
-    --accent-hover: #e6c8ff;
-    --on-accent: #490080;
-    --accent-ink: #ddb7ff;
-    --accent-tint: rgba(221, 183, 255, 0.12);
-    --accent-tint-strong: rgba(221, 183, 255, 0.2);
-    --cream: #2e2734;
-    --secondary-container: #612698;
-    --on-secondary-container: #d1a1ff;
+    --on-brand-2: #faf9ff;
+    --accent: #adc6ff;
+    --accent-hover: #c3d4ff;
+    --on-accent: #002e69;
+    --accent-ink: #adc6ff;
+    --accent-tint: rgba(173, 198, 255, 0.12);
+    --accent-tint-strong: rgba(173, 198, 255, 0.2);
+    --cream: #272a31;
+    --secondary-container: #334973;
+    --on-secondary-container: #a3b8e9;
 
-    --page: #17111c;
-    --group: #17111c;
-    --surface: #241d29;
-    --inset: #39323f;
-    --row-hover: #2e2734;
-    --label: #ebdeef;
-    --label-2: #d0c1d9;
-    --label-3: #998ca2;
-    --separator: #4d4356;
-    --fill: rgba(235, 222, 239, 0.1);
-    --fill-strong: #998ca2;
-    --knob: #ebdeef;
+    --page: #10131a;
+    --group: #10131a;
+    --surface: #1d2027;
+    --sheet-bg: #191b22;
+    --sheet-cell: #272a31;
+    --alert-bg: #272a31;
+    --menu-bg: #1d2027;
+    --inset: #32353c;
+    --row-hover: #272a31;
+    --label: #e1e2ec;
+    --label-2: #c2c6d6;
+    --label-3: #8c909f;
+    --separator: #424753;
+    --fill: rgba(225, 226, 236, 0.1);
+    --fill-strong: #8c909f;
+    --knob: #e1e2ec;
 
-    --bar: #241d29;
-    --bar-opaque: #241d29;
+    --bar: #1d2027;
+    --bar-opaque: #1d2027;
     --bar-edge: transparent;
     --bar-selected: var(--secondary-container);
 
-    --inverse: #ebdeef;
-    --on-inverse: #352e3a;
-    --on-inverse-2: rgba(53, 46, 58, 0.8);
-    --inverse-accent: #8a00e9;
-    --inverse-hover: rgba(53, 46, 58, 0.12);
+    --inverse: #e1e2ec;
+    --on-inverse: #2e3038;
+    --on-inverse-2: rgba(46, 48, 56, 0.8);
+    --inverse-accent: #005ac1;
+    --inverse-hover: rgba(46, 48, 56, 0.12);
 
-    --switch-on: #ddb7ff;
+    --switch-on: #adc6ff;
     --danger-ink: #ffb4ab;
     --danger-fill: #93000a;
     --danger-hover: #7a0008;
@@ -344,7 +369,7 @@ html[data-platform='android'] {
     --shadow-control: 0 1px 2px rgba(0, 0, 0, 0.4);
     --shadow-pop: 0 4px 8px 3px rgba(0, 0, 0, 0.3), 0 1px 3px rgba(0, 0, 0, 0.5);
 
-    --chart-ftp-line: rgba(235, 222, 239, 0.6);
-    --chart-tag: rgba(36, 29, 41, 0.9);
+    --chart-ftp-line: rgba(225, 226, 236, 0.6);
+    --chart-tag: rgba(29, 32, 39, 0.9);
   }
 }

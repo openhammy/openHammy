@@ -1,0 +1,66 @@
+/* A filter's capsule: grey with the filter's name; tinted with the chosen value. Material 3's filter chip on Android. */
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  max-width: 100%;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--fill);
+  color: var(--label);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.trigger:hover {
+  background: var(--fill-strong);
+}
+
+.active {
+  background: var(--accent-tint-strong);
+  color: var(--accent-ink);
+}
+
+.active:hover {
+  background: var(--accent-tint-strong);
+}
+
+.text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (pointer: coarse) {
+  .trigger {
+    min-height: var(--hit);
+  }
+}
+
+:global(html[data-platform='android']) .trigger {
+  min-height: 32px;
+  padding: 0 8px 0 16px;
+  border-radius: 8px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--label-3);
+  color: var(--label-2);
+  font-size: 14px;
+  letter-spacing: 0.01em;
+}
+
+:global(html[data-platform='android']) .active {
+  background: var(--secondary-container);
+  box-shadow: none;
+  color: var(--on-secondary-container);
+}
+
+@media (pointer: coarse) {
+  :global(html[data-platform='android']) .trigger {
+    min-height: 40px;
+  }
+}

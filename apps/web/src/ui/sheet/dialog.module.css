@@ -1,0 +1,47 @@
+/* The `<dialog>` every sheet, alert and action sheet is drawn in: the whole window, its own scrim, and the
+   panel placed by each component. The dialog itself has no look; ::backdrop stays clear so the scrim can fade.
+   Each component sets the dialog's padding (and its z-index, for a browser without the top layer) itself:
+   a composed class comes first or last depending on how the CSS is bundled, so it sets neither. */
+.root {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: var(--label);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.root:not([open]) {
+  display: none;
+}
+
+.root::backdrop {
+  background: transparent;
+}
+
+.scrim {
+  position: absolute;
+  inset: 0;
+  background: var(--scrim);
+  animation: scrim-in 0.2s ease-out both;
+}
+
+@keyframes scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scrim {
+    animation: none;
+  }
+}

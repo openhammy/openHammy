@@ -11,13 +11,14 @@ import {
   planViewStorageKey,
   weekStartOf,
 } from '@openhammy/domain'
-import { navigate, replaceAddress, usePathname, useSearch } from '../router'
+import { goBack, navigate, previousEntry, replaceAddress, usePathname, useSearch } from '../router'
+import { SegmentedControl } from '../ui/controls/SegmentedControl'
 import { Icon } from '../ui/Icon'
 import { AddWorkoutDialog, MoveDialog } from './PlanPicker'
 import { MonthView } from './MonthView'
 import { PlannedWorkoutPage } from './PlannedWorkoutPage'
 import { useNotice } from './PlanProvider'
-import { parsePlanPath, planDayFromSearch, planPath } from './planRoutes'
+import { parsePlanPath, planBackPath, planDayFromSearch, planListPath } from './planRoutes'
 import { type PlanView, usePlanView } from './usePlan'
 import { WeekView } from './WeekView'
 
@@ -86,18 +87,19 @@ export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
   const shown = planDayFromSearch(search) ?? view.today
   const showDay = (day: PlanDay): void => {
     setPicked(null)
-    replaceAddress(planPath(weekStartOf(day) === weekStartOf(view.today) && mode === 'week' ? undefined : day))
+    replaceAddress(planListPath(day, view.today, mode))
   }
   const switchMode = (next: PlanViewMode): void => {
     setMode(next)
     storeMode(next)
   }
+  const backFrom = (day: PlanDay): string => planBackPath(day, previousEntry(), view.today, mode)
   const selected = picked !== null && picked.slice(0, 7) === shown.slice(0, 7) ? picked : defaultMonthSelection(shown, view.today)
 
   const remove = async (entry: PlanEntry): Promise<void> => {
     const outcome = await view.store.remove(entry.id)
     if (outcome.kind === 'failed') return
-    if (route.kind === 'workout') navigate(planPath(entry.day))
+    if (route.kind === 'workout') goBack(backFrom(entry.day))
     showNotice(deletedMessage(entry), async () => void (await view.store.reinstate(outcome.value)))
   }
 
@@ -123,13 +125,15 @@ export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
         </div>
         {route.kind === 'list' && (
           <div className="plan-controls">
-            <div className="tabs" role="radiogroup" aria-label="View">
-              {(['week', 'month'] as const).map((key) => (
-                <button key={key} type="button" role="radio" aria-checked={mode === key} onClick={() => switchMode(key)}>
-                  {key === 'week' ? 'Week' : 'Month'}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              label="View"
+              segments={[
+                { value: 'week', label: 'Week' },
+                { value: 'month', label: 'Month' },
+              ]}
+              value={mode}
+              onChange={switchMode}
+            />
             <button type="button" className="btn btn-primary btn-small" onClick={() => actions.add(addDay)}>
               <Icon name="plus" size={18} /> Add workout
             </button>
@@ -145,7 +149,7 @@ export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
       {!view.ready ? (
         <Loading view={view} />
       ) : route.kind === 'workout' ? (
-        <PlannedWorkoutPage view={view} entryId={route.id} onMove={actions.move} onDelete={actions.remove} />
+        <PlannedWorkoutPage view={view} entryId={route.id} backTo={backFrom} onMove={actions.move} onDelete={actions.remove} />
       ) : (
         <>
           {mode === 'week' ? (

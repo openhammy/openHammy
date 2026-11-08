@@ -24,7 +24,7 @@ import {
 } from '@openhammy/domain'
 import { ProfileChart } from '../library/ProfileChart'
 import { safeSegments } from '../library/WorkoutCard'
-import { Modal } from '../ui/Modal'
+import { Sheet } from '../ui/sheet/Sheet'
 import { Icon } from '../ui/Icon'
 import { Chevron, spokenDay } from './PlanRows'
 import type { PlanView } from './usePlan'
@@ -82,7 +82,7 @@ export function AddWorkoutDialog({ view, day, onClose, onAdded }: { view: PlanVi
   }
 
   return (
-    <Modal title="Add a workout" subtitle={dayHeading(day, day === view.today)} onClose={onClose} wide>
+    <Sheet title="Add a workout" subtitle={dayHeading(day, day === view.today)} onClose={onClose} wide>
       <div className="tabs" role="tablist" aria-label="Where to choose from">
         {(Object.keys(sourceTitles) as Source[]).map((key) => (
           <button key={key} type="button" role="tab" aria-selected={key === source} onClick={() => setSource(key)}>
@@ -165,7 +165,7 @@ export function AddWorkoutDialog({ view, day, onClose, onAdded }: { view: PlanVi
           )}
         </ul>
       )}
-    </Modal>
+    </Sheet>
   )
 }
 
@@ -182,7 +182,7 @@ export function MoveDialog({ view, entry, onClose, onMoved }: { view: PlanView; 
     onMoved(day)
   }
   return (
-    <Modal title="Move workout" subtitle={entry.workout.name} onClose={onClose}>
+    <Sheet title="Move workout" subtitle={entry.workout.name} onClose={onClose}>
       <div className="week-step">
         <button type="button" className="icon-button" aria-label="Previous week" onClick={() => setMonday(movingWeeks(monday, -1))}>
           <Chevron direction="left" size={20} />
@@ -215,6 +215,6 @@ export function MoveDialog({ view, entry, onClose, onMoved }: { view: PlanView; 
           )
         })}
       </ul>
-    </Modal>
+    </Sheet>
   )
 }

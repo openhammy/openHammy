@@ -1,0 +1,201 @@
+/* An action sheet: grouped buttons over glass on iOS, Cancel in a group of its own; Material's list on Android. */
+.root {
+  composes: root from './dialog.module.css';
+  z-index: 70;
+  padding: var(--space-m);
+}
+
+.scrim {
+  composes: scrim from './dialog.module.css';
+}
+
+.panel {
+  position: relative;
+  width: min(100%, 340px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  outline: none;
+  animation: action-in 0.22s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 20px;
+  background: var(--menu-bg);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  backdrop-filter: blur(30px) saturate(180%);
+  box-shadow: var(--shadow-pop);
+}
+
+.header {
+  padding: 14px 16px 12px;
+  text-align: center;
+  border-bottom: 0.5px solid var(--separator);
+}
+
+.title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--label-2);
+}
+
+.message {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--label-2);
+}
+
+.action {
+  min-height: 56px;
+  padding: 0 16px;
+  border: 0;
+  border-top: 0.5px solid var(--separator);
+  background: transparent;
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 19px;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.header + .action,
+.group > .action:first-child {
+  border-top: 0;
+}
+
+.action:hover:not(:disabled),
+.action:active:not(:disabled) {
+  background: var(--fill);
+}
+
+.destructive {
+  color: var(--danger-ink);
+}
+
+.cancel {
+  font-weight: 600;
+}
+
+@keyframes action-in {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@media (max-width: 920px) {
+  .root {
+    align-items: flex-end;
+    padding: 0 max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  }
+
+  .panel {
+    width: 100%;
+    max-width: 500px;
+    animation-name: action-up;
+  }
+
+  .group {
+    border-radius: 26px;
+  }
+}
+
+@keyframes action-up {
+  from {
+    transform: translateY(110%);
+  }
+}
+
+@media (prefers-contrast: more) {
+  .group {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--label-3);
+  }
+}
+
+/* ---------- Material 3: a list in a modal bottom sheet ---------- */
+:global(html[data-platform='android']) .panel {
+  gap: 0;
+  padding: 8px 0;
+  border-radius: 28px;
+  background: var(--alert-bg);
+  box-shadow: var(--shadow-pop);
+}
+
+:global(html[data-platform='android']) .group {
+  border-radius: 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+:global(html[data-platform='android']) .header {
+  padding: 16px 24px 8px;
+  text-align: left;
+  border: 0;
+}
+
+:global(html[data-platform='android']) .title {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+:global(html[data-platform='android']) .action {
+  min-height: 56px;
+  padding: 0 24px;
+  border: 0;
+  text-align: left;
+  color: var(--label);
+  font-size: 16px;
+  letter-spacing: 0.03em;
+}
+
+:global(html[data-platform='android']) .destructive {
+  color: var(--danger-ink);
+}
+
+:global(html[data-platform='android']) .cancel {
+  font-weight: 400;
+  color: var(--label-2);
+}
+
+@media (max-width: 920px) {
+  :global(html[data-platform='android']) .root {
+    padding: 0;
+  }
+
+  :global(html[data-platform='android']) .panel {
+    max-width: 640px;
+    padding: 0 0 calc(8px + env(safe-area-inset-bottom, 0px));
+    border-radius: 28px 28px 0 0;
+    background: var(--sheet-bg);
+    animation: action-up 0.4s cubic-bezier(0.05, 0.7, 0.1, 1) both;
+  }
+
+  /* Material's drag handle, for the look; the sheet closes with a tap outside or back. */
+  :global(html[data-platform='android']) .panel::before {
+    content: '';
+    align-self: center;
+    width: 32px;
+    height: 4px;
+    margin: 22px 0 6px;
+    border-radius: 2px;
+    background: var(--label-2);
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  :global(html[data-platform='android']) .panel {
+    animation: none;
+  }
+}

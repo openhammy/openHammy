@@ -1,8 +1,9 @@
-import { type PlanEntry, dayHeading, entryCaption, findEntry, isDeleted, libraryWorkoutOf, statusOf } from '@openhammy/domain'
+import { type PlanDay, type PlanEntry, dayHeading, entryCaption, findEntry, isDeleted, libraryWorkoutOf, statusOf } from '@openhammy/domain'
 import { followInApp } from '../history/links'
 import { WorkoutDetail } from '../library/WorkoutDetail'
 import { navigate, ridePath } from '../router'
 import { Icon } from '../ui/Icon'
+import { BackButton } from '../nav/NavContext'
 import { planPath } from './planRoutes'
 import type { PlanView } from './usePlan'
 
@@ -10,24 +11,18 @@ import type { PlanView } from './usePlan'
 export function PlannedWorkoutPage({
   view,
   entryId,
+  backTo,
   onMove,
   onDelete,
 }: {
   view: PlanView
   entryId: string
+  backTo: (day: PlanDay) => string
   onMove: (entry: PlanEntry) => void
   onDelete: (entry: PlanEntry) => void
 }) {
   const entry = findEntry(view.state.plan, entryId)
-  const back = (
-    <a
-      className="back-link"
-      href={planPath(entry === undefined ? undefined : entry.day)}
-      onClick={(event) => followInApp(event, planPath(entry === undefined ? undefined : entry.day), navigate)}
-    >
-      <Icon name="back" size={18} /> Plan
-    </a>
-  )
+  const back = <BackButton to={entry === undefined ? planPath() : backTo(entry.day)}>Plan</BackButton>
   if (entry === undefined || isDeleted(entry)) {
     return (
       <>

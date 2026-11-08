@@ -1,0 +1,124 @@
+/* iOS's segmented control: equal segments on a track, the chosen one under a white thumb that slides. */
+.group {
+  position: relative;
+  display: inline-grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-self: flex-start;
+  min-width: 0;
+  max-width: 100%;
+  padding: 2px;
+  border-radius: 100px;
+  background: var(--fill);
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.thumb {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 2px;
+  width: calc((100% - 4px) / var(--segments));
+  border-radius: 100px;
+  background: var(--knob);
+  box-shadow: var(--shadow-control);
+  transform: translateX(calc(100% * var(--chosen)));
+  transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+
+.segment {
+  position: relative;
+  z-index: 1;
+  min-height: 36px;
+  min-width: 0;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 100px;
+  background: transparent;
+  color: var(--label);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.segment[aria-checked='true'] {
+  font-weight: 600;
+}
+
+.segment:disabled {
+  color: var(--label-3);
+}
+
+.check {
+  display: none;
+}
+
+/* In dark mode the thumb is the lifted grey of iOS, not white. */
+@media (prefers-color-scheme: dark) {
+  .thumb {
+    background: var(--fill-strong);
+  }
+}
+
+@media (pointer: coarse) {
+  .segment {
+    min-height: 40px;
+  }
+}
+
+/* ---------- Material 3: segmented buttons ---------- */
+:global(html[data-platform='android']) .group {
+  gap: 0;
+  padding: 0;
+  border-radius: 20px;
+  background: transparent;
+  outline: 1px solid var(--label-3);
+  outline-offset: -1px;
+  overflow: hidden;
+}
+
+:global(html[data-platform='android']) .thumb {
+  display: none;
+}
+
+:global(html[data-platform='android']) .segment {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 0;
+  border-left: 1px solid var(--label-3);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+:global(html[data-platform='android']) .segment:first-of-type {
+  border-left: 0;
+}
+
+:global(html[data-platform='android']) .segment[aria-checked='true'] {
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+}
+
+:global(html[data-platform='android']) .segment[aria-checked='true'] .check {
+  display: block;
+}
+
+:global(html[data-platform='android']) .segment:hover:not([aria-checked='true']):not(:disabled) {
+  background: var(--fill);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .thumb {
+    transition: none;
+  }
+}

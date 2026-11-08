@@ -19,8 +19,9 @@ import { AddToPlanDialog } from '../plan/AddToPlanDialog'
 import { useNotice } from '../plan/PlanProvider'
 import { planPath } from '../plan/planRoutes'
 import { usePlanView } from '../plan/usePlan'
+import { BackButton } from '../nav/NavContext'
 import { navigate, usePathname } from '../router'
-import { ConfirmDialog } from '../ui/ConfirmDialog'
+import { Alert } from '../ui/sheet/Alert'
 import { Icon } from '../ui/Icon'
 import { CollectionDetail, type CollectionPlanning, findCollectionWorkout } from './CollectionViews'
 import { LibraryList, tabTitles } from './LibraryList'
@@ -33,19 +34,7 @@ import { type EditorRequest, WorkoutEditor } from './WorkoutEditor'
 const go = (route: LibraryRoute): void => navigate(libraryPath(route))
 
 function BackLink({ to, children }: { to: LibraryRoute; children: string }) {
-  return (
-    <a
-      className="back-link"
-      href={libraryPath(to)}
-      onClick={(event) => {
-        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-        event.preventDefault()
-        go(to)
-      }}
-    >
-      <Icon name="back" size={18} /> {children}
-    </a>
-  )
+  return <BackButton to={libraryPath(to)}>{children}</BackButton>
 }
 
 function Notice({ title, children }: { title: string; children?: React.ReactNode }) {
@@ -308,7 +297,7 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
       )}
 
       {pendingDelete !== null && (
-        <ConfirmDialog
+        <Alert
           title={deletionTitle(pendingDelete)}
           confirmLabel={deleting ? 'Deleting…' : 'Delete'}
           destructive
@@ -322,13 +311,13 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
               {deleteError}
             </p>
           )}
-        </ConfirmDialog>
+        </Alert>
       )}
 
       {adding !== null && <AddToPlanDialog view={plan} collection={adding.collection} week={adding.week} onClose={() => setAdding(null)} onAdded={addedToThePlan} />}
 
       {removing !== null && (
-        <ConfirmDialog
+        <Alert
           title={removalTitle(upcomingEntries(removing, plan.state.plan, plan.today, plan.state.deletedRides).length)}
           confirmLabel="Remove"
           destructive
@@ -341,7 +330,7 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
               {removeError}
             </p>
           )}
-        </ConfirmDialog>
+        </Alert>
       )}
 
       {toast !== null && (

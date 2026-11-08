@@ -14,6 +14,7 @@ import { TodayPage } from '../shell/TodayPage'
 import { FakePlan } from './fakePlan'
 import { NoticeBar } from './NoticeBar'
 import { PlanPage } from './PlanPage'
+import { planBackPath } from './planRoutes'
 import { entryId, seedEntry } from './testPlan'
 import { PlanTestProviders } from './testProviders'
 
@@ -236,6 +237,19 @@ describe('the Plan week', () => {
     expect(screen.queryByRole('button', { name: /^Ride/u })).toBeNull()
   })
 
+  it('goes Back with the browser’s own Back to the week it came from, this week’s plain /plan too', async () => {
+    seedEntry(plan, profileId, 1, '2026-10-15', th)
+    showPlan('/plan')
+    const link = await waitFor(() => within(rowOn('2026-10-15')).getByRole('link'))
+    const entries = window.history.length
+    await click(link)
+    expect(window.location.pathname).toBe(`/plan/workout/${entryId(1)}`)
+    expect(window.history.length).toBe(entries + 1)
+    await click(await screen.findByRole('link', { name: 'Plan' }))
+    await waitFor(() => expect(window.location.pathname + window.location.search).toBe('/plan'))
+    expect(window.history.length).toBe(entries + 1)
+  })
+
   it('says a planned workout is gone when another device deleted it', async () => {
     showPlan(`/plan/workout/${entryId(9)}`)
     expect(await screen.findByText('Workout not found')).toBeTruthy()
@@ -405,5 +419,19 @@ describe('a collection on the Plan', () => {
     await waitFor(() => expect(live().map((row) => row.id).sort()).toEqual([entryId(2), entryId(3)]))
     expect(screen.getByTestId('collection-plan-status').textContent).toBe('Not on your Plan yet')
     expect(screen.getByTestId('undo-bar').textContent).toContain('Removed 1 workout from your Plan')
+  })
+})
+
+describe('a planned workout’s Back', () => {
+  it('goes to the Plan address it came from when that shows the workout’s week or month', () => {
+    expect(planBackPath('2026-10-15', '/plan', '2026-10-14', 'week')).toBe('/plan')
+    expect(planBackPath('2026-10-21', '/plan?day=2026-10-19', '2026-10-14', 'week')).toBe('/plan?day=2026-10-19')
+    expect(planBackPath('2026-11-20', '/plan?day=2026-11-02', '2026-10-14', 'month')).toBe('/plan?day=2026-11-02')
+  })
+
+  it('falls back to the Plan’s own address for the workout’s day', () => {
+    expect(planBackPath('2026-10-15', undefined, '2026-10-14', 'week')).toBe('/plan')
+    expect(planBackPath('2026-10-21', '/plan', '2026-10-14', 'week')).toBe('/plan?day=2026-10-21')
+    expect(planBackPath('2026-10-21', '/library', '2026-10-14', 'month')).toBe('/plan?day=2026-10-21')
   })
 })

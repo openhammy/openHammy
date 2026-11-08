@@ -1,8 +1,8 @@
 import { mkdirSync } from 'node:fs'
-import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { type Browser, type BrowserContext, type BrowserContextOptions, type Page, chromium } from 'playwright-core'
+import { type Browser, type BrowserContext, type Page, chromium } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { devices, screenshots } from './devices'
 import { type RunningServer, startBuiltServer } from './server'
 import { waitForWrites, watchForProblems } from './watch'
 
@@ -13,30 +13,6 @@ import { waitForWrites, watchForProblems } from './watch'
 // is wider than the screen.
 
 const PASSWORD = 'a household password'
-
-const agents = {
-  iPhone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1',
-  iPad: 'Mozilla/5.0 (iPad; CPU OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1',
-  pixel: 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Mobile Safari/537.36',
-} as const
-
-interface Device {
-  readonly name: string
-  readonly platform: 'ios' | 'android' | 'web'
-  /** Compact devices show the tab bar at the bottom; regular ones the sidebar. */
-  readonly compact: boolean
-  readonly options: BrowserContextOptions
-}
-
-const devices: readonly Device[] = [
-  { name: 'iphone', platform: 'ios', compact: true, options: { viewport: { width: 393, height: 852 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, userAgent: agents.iPhone } },
-  { name: 'pixel', platform: 'android', compact: true, options: { viewport: { width: 412, height: 915 }, deviceScaleFactor: 2.625, isMobile: true, hasTouch: true, userAgent: agents.pixel } },
-  { name: 'ipad-portrait', platform: 'ios', compact: true, options: { viewport: { width: 820, height: 1180 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: agents.iPad } },
-  { name: 'ipad-landscape', platform: 'ios', compact: false, options: { viewport: { width: 1180, height: 820 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: agents.iPad } },
-  { name: 'desktop', platform: 'web', compact: false, options: { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 } },
-]
-
-const screenshots = process.env['E2E_SCREENSHOT_DIR'] ?? join(tmpdir(), 'openhammy-screens')
 
 let server: RunningServer
 let browser: Browser
@@ -137,6 +113,64 @@ describe('Today in each look', () => {
           await page.waitForTimeout(250)
           await page.screenshot({ path: join(screenshots, `today-${device.name}-${colorScheme}-scrolled.png`) })
         }
+
+        await context.close()
+        expect(problems.list).toEqual([])
+      })
+    }
+  }
+})
+
+describe('Navigation and sheets in each look', () => {
+  for (const device of devices) {
+    for (const colorScheme of ['light', 'dark'] as const) {
+      it(`${device.name}, ${colorScheme}`, async () => {
+        // Less motion: the slides and the sheets' rise are left out, so each screenshot is the screen at rest.
+        const context = await browser.newContext({ ...device.options, baseURL: server.origin, colorScheme, reducedMotion: 'reduce', storageState: session })
+        const problems = await watchForProblems(context, server.origin)
+        const page = await context.newPage()
+        const { width, height } = device.options.viewport!
+        await openToday(page)
+
+        // A workout pushed on the Library: its Back is in the top bar on a phone, above the page otherwise.
+        await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Library', exact: true }).click()
+        await page.getByRole('main').getByRole('link', { name: /2×20 Threshold/u }).first().click()
+        await page.waitForURL(/\/library\/workout\//u)
+        const back = page.getByRole('main').getByRole('link', { name: 'Library', exact: true })
+        const backBox = (await back.boundingBox())!
+        expect(Math.min(backBox.width, backBox.height)).toBeGreaterThanOrEqual(44)
+        if (device.compact) expect(backBox.y).toBeLessThan(80)
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+        await page.screenshot({ path: join(screenshots, `workout-${device.name}-${colorScheme}.png`) })
+        await back.click()
+        await page.waitForURL((url) => url.pathname === '/library')
+
+        // A sheet: from the bottom with a grabber on a phone, a card in the middle otherwise.
+        await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Plan', exact: true }).click()
+        await page.getByRole('button', { name: /^Add a workout on/u }).first().click()
+        const sheet = page.getByRole('dialog', { name: 'Add a workout' })
+        await sheet.waitFor()
+        const panel = (await sheet.locator('[data-detent]').boundingBox())!
+        if (device.compact) {
+          expect(Math.abs(panel.y + panel.height - height)).toBeLessThan(2)
+        } else {
+          expect(Math.abs(panel.x + panel.width / 2 - width / 2)).toBeLessThan(2)
+          expect(panel.y).toBeGreaterThan(8)
+        }
+        // The page under it is inert: the dialog is in the top layer, opened with showModal().
+        expect(await page.evaluate(() => document.querySelector('dialog')?.matches(':modal'))).toBe(true)
+        await page.screenshot({ path: join(screenshots, `add-sheet-${device.name}-${colorScheme}.png`) })
+        await page.keyboard.press('Escape')
+        await sheet.waitFor({ state: 'detached' })
+
+        // An alert: a question before something is lost.
+        await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Profile', exact: true }).click()
+        await page.getByRole('button', { name: 'Sign out everywhere' }).click()
+        const alert = page.getByRole('alertdialog', { name: 'Sign out everywhere?' })
+        await alert.waitFor()
+        await page.screenshot({ path: join(screenshots, `alert-${device.name}-${colorScheme}.png`) })
+        await alert.getByRole('button', { name: 'Cancel' }).click()
+        await alert.waitFor({ state: 'detached' })
 
         await context.close()
         expect(problems.list).toEqual([])

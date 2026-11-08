@@ -1,0 +1,130 @@
+/*
+ * Push and pop between screens (router.ts marks <html> data-nav-direction while a View Transition runs).
+ * Only the page slides: the tab bar, the top bar and the sidebar stay where they are. A browser without
+ * View Transitions, or a system asking for less motion, swaps the screen at once.
+ */
+.main-inner {
+  view-transition-name: page;
+}
+
+/* Nothing but the page moves. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+/* iOS: the new screen slides in from the right edge over the old one, which drifts left and dims. */
+html[data-nav-direction='push']::view-transition-old(page) {
+  animation: 0.38s cubic-bezier(0.2, 0.9, 0.3, 1) both nav-out-left;
+}
+
+html[data-nav-direction='push']::view-transition-new(page) {
+  animation: 0.38s cubic-bezier(0.2, 0.9, 0.3, 1) both nav-in-right;
+}
+
+html[data-nav-direction='pop']::view-transition-old(page) {
+  animation: 0.34s cubic-bezier(0.2, 0.9, 0.3, 1) both nav-out-right;
+}
+
+html[data-nav-direction='pop']::view-transition-new(page) {
+  animation: 0.34s cubic-bezier(0.2, 0.9, 0.3, 1) both nav-in-left;
+}
+
+html[data-nav-direction='pop']::view-transition-group(page),
+html[data-nav-direction='push']::view-transition-group(page) {
+  animation: none;
+}
+
+html[data-nav-direction='pop']::view-transition-old(page) {
+  z-index: 1;
+}
+
+@keyframes nav-in-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes nav-out-left {
+  to {
+    transform: translateX(-30%);
+    opacity: 0.6;
+  }
+}
+
+@keyframes nav-out-right {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes nav-in-left {
+  from {
+    transform: translateX(-30%);
+    opacity: 0.6;
+  }
+}
+
+/* Material 3: the shared axis on X, a short slide with a fade through. */
+html[data-platform='android'][data-nav-direction]::view-transition-old(page),
+html[data-platform='android'][data-nav-direction]::view-transition-new(page) {
+  animation-duration: 0.3s;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+html[data-platform='android'][data-nav-direction='push']::view-transition-old(page) {
+  animation-name: axis-out-left;
+}
+
+html[data-platform='android'][data-nav-direction='push']::view-transition-new(page) {
+  animation-name: axis-in-right;
+}
+
+html[data-platform='android'][data-nav-direction='pop']::view-transition-old(page) {
+  animation-name: axis-out-right;
+}
+
+html[data-platform='android'][data-nav-direction='pop']::view-transition-new(page) {
+  animation-name: axis-in-left;
+}
+
+@keyframes axis-in-right {
+  from {
+    transform: translateX(30px);
+    opacity: 0;
+  }
+}
+
+@keyframes axis-out-left {
+  to {
+    transform: translateX(-30px);
+    opacity: 0;
+  }
+}
+
+@keyframes axis-in-left {
+  from {
+    transform: translateX(-30px);
+    opacity: 0;
+  }
+}
+
+@keyframes axis-out-right {
+  to {
+    transform: translateX(30px);
+    opacity: 0;
+  }
+}
+
+/* The iOS swipe back (nav/useEdgeSwipe.ts) drags the page: give its leading edge the shadow UIKit draws. */
+.main[data-swiping] {
+  box-shadow: -8px 0 24px -12px rgba(0, 0, 0, 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

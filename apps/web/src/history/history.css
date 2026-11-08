@@ -687,8 +687,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Opt-in: this file loads app-wide, so a bare `.dialog .btn` would stretch the buttons in every dialog. */
-.dialog.dialog-stacked .btn {
+/* Opt-in (a sheet's bodyClassName): this file loads app-wide, so a bare `.btn` rule would stretch every button. */
+.dialog-stacked .btn {
   width: 100%;
 }
 

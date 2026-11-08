@@ -472,33 +472,7 @@
   padding-inline: 0;
 }
 
-/* ---------- pickers over the page ---------- */
-.dialog.modal {
-  max-width: 560px;
-  gap: var(--space-s);
-  padding: 24px;
-}
-
-.dialog.modal.wide {
-  max-width: 680px;
-}
-
-.modal-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-m);
-}
-
-.modal-head h2 {
-  text-align: left;
-  font-size: 22px;
-}
-
-.modal-head p {
-  margin: 2px 0 0;
-}
-
+/* ---------- pickers over the page (in a ui/sheet/Sheet) ---------- */
 .modal-actions {
   display: flex;
   justify-content: flex-end;

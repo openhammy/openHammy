@@ -1,0 +1,111 @@
+/* iOS: a filled field, the label above it. */
+.field {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--label-2);
+}
+
+.input {
+  height: var(--button-height);
+  min-width: 0;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 14px;
+  /* On a card, the card's inset grey; on a sheet or the grouped page, what the container sets. */
+  background: var(--field-bg, var(--inset));
+  color: var(--label);
+  font: inherit;
+  font-size: 17px;
+}
+
+.input::placeholder {
+  color: var(--label-3);
+}
+
+.input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+}
+
+.field[data-problem] .input {
+  box-shadow: inset 0 0 0 1.5px var(--danger-ink);
+}
+
+.hint,
+.problem {
+  font-size: 13px;
+  color: var(--label-2);
+}
+
+.problem {
+  color: var(--danger-ink);
+}
+
+/* ---------- Material 3: the outlined text field ---------- */
+:global(html[data-platform='android']) .field {
+  gap: 4px;
+  padding-top: 8px;
+}
+
+:global(html[data-platform='android']) .label {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 12px;
+  padding: 0 4px;
+  background: var(--label-bg, var(--page));
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--label-2);
+}
+
+:global(html[data-platform='android']) .input {
+  height: 56px;
+  padding: 0 16px;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--label-3);
+  font-size: 16px;
+}
+
+:global(html[data-platform='android']) .input:hover {
+  box-shadow: inset 0 0 0 1px var(--label);
+}
+
+:global(html[data-platform='android']) .input:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+:global(html[data-platform='android']) .field:focus-within .label {
+  color: var(--accent-ink);
+}
+
+:global(html[data-platform='android']) .field[data-problem] .input {
+  box-shadow: inset 0 0 0 2px var(--danger-ink);
+}
+
+:global(html[data-platform='android']) .field[data-problem] .label {
+  color: var(--danger-ink);
+}
+
+:global(html[data-platform='android']) .hint,
+:global(html[data-platform='android']) .problem {
+  padding: 0 16px;
+  font-size: 12px;
+}
+
+@media (pointer: coarse) {
+  .input {
+    font-size: max(16px, 1em);
+  }
+}

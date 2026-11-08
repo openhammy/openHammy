@@ -1,8 +1,9 @@
 import { type FormEvent, useState } from 'react'
 import { useAccountState, useServices, useStore } from '../app-context'
 import { MINIMUM_PASSWORD_LENGTH } from '@openhammy/domain'
-import { ConfirmDialog } from '../ui/ConfirmDialog'
-import { Dialog } from '../ui/Dialog'
+import { TextField } from '../ui/controls/TextField'
+import { Alert } from '../ui/sheet/Alert'
+import { Sheet } from '../ui/sheet/Sheet'
 import { rowTint } from '../ui/colors'
 import { TileIcon } from '../ui/TileIcon'
 import { buildAccountExport, exportFileName } from './accountExport'
@@ -21,23 +22,25 @@ function ChangePasswordDialog({ onDone, onClose }: { onDone: () => void; onClose
   }
 
   return (
-    <Dialog title="Change household password" onClose={onClose}>
+    <Sheet title="Change household password" onClose={onClose} closeButton={false} initialFocus="first" dirty={current !== '' || next !== ''}>
       <form className="dialog-form" onSubmit={(event) => void submit(event)} noValidate>
-        <div className="field">
-          <label htmlFor="current-password">Current household password</label>
-          <input id="current-password" type="password" autoComplete="current-password" value={current} onChange={(event) => setCurrent(event.target.value)} />
-        </div>
-        <div className="field">
-          <label htmlFor="new-password-profile">New password</label>
-          <input
-            id="new-password-profile"
-            type="password"
-            autoComplete="new-password"
-            placeholder={`At least ${MINIMUM_PASSWORD_LENGTH} characters`}
-            value={next}
-            onChange={(event) => setNext(event.target.value)}
-          />
-        </div>
+        <TextField
+          id="current-password"
+          label="Current household password"
+          type="password"
+          autoComplete="current-password"
+          value={current}
+          onChange={(event) => setCurrent(event.target.value)}
+        />
+        <TextField
+          id="new-password-profile"
+          label="New password"
+          type="password"
+          autoComplete="new-password"
+          placeholder={`At least ${MINIMUM_PASSWORD_LENGTH} characters`}
+          value={next}
+          onChange={(event) => setNext(event.target.value)}
+        />
         <p className="form-error" role="alert" hidden={error === null}>
           {error}
         </p>
@@ -50,7 +53,7 @@ function ChangePasswordDialog({ onDone, onClose }: { onDone: () => void; onClose
           </button>
         </div>
       </form>
-    </Dialog>
+    </Sheet>
   )
 }
 
@@ -143,7 +146,7 @@ export function AccountSection() {
         </button>
       </div>
       {dialog === 'everywhere' && (
-        <ConfirmDialog
+        <Alert
           title="Sign out everywhere?"
           confirmLabel="Sign out everywhere"
           destructive
@@ -151,7 +154,7 @@ export function AccountSection() {
           onConfirm={() => void signOutEverywhere()}
         >
           Every phone, tablet and computer signed in to this household, this one too, will need the household password again.
-        </ConfirmDialog>
+        </Alert>
       )}
       {dialog === 'password' && (
         <ChangePasswordDialog

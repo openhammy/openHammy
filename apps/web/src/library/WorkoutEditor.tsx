@@ -20,7 +20,7 @@ import {
   clock,
   zoneName,
 } from '@openhammy/domain'
-import { ConfirmDialog } from '../ui/ConfirmDialog'
+import { Alert } from '../ui/sheet/Alert'
 import { Icon } from '../ui/Icon'
 import type { SaveOutcome } from './libraryStore'
 import { ProfileChart, ZoneLegend } from './ProfileChart'
@@ -290,7 +290,7 @@ export function WorkoutEditor({
         </footer>
       </aside>
       {confirmDiscard && (
-        <ConfirmDialog
+        <Alert
           title="Discard your changes?"
           confirmLabel="Discard"
           cancelLabel="Keep editing"
@@ -299,7 +299,7 @@ export function WorkoutEditor({
           onConfirm={onClose}
         >
           <p>Your changes to this workout haven&apos;t been saved.</p>
-        </ConfirmDialog>
+        </Alert>
       )}
     </>
   )

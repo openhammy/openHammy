@@ -1,0 +1,112 @@
+/* A menu next to its button: iOS's rounded glass menu; Material 3's menu (a plain list on a container) on Android. */
+.menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  z-index: 90;
+  min-width: 220px;
+  max-width: min(320px, calc(100vw - 16px));
+  max-height: min(70vh, 480px);
+  overflow-y: auto;
+  padding: 6px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--menu-bg);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  backdrop-filter: blur(30px) saturate(180%);
+  box-shadow:
+    0 0 0 0.5px var(--bar-edge),
+    var(--shadow-pop);
+  color: var(--label);
+  flex-direction: column;
+}
+
+.menu:popover-open,
+.menu:not([popover]):not([hidden]) {
+  display: flex;
+  animation: menu-in 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px 0 8px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 17px;
+  text-align: left;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.item:hover:not(:disabled),
+.item:focus-visible {
+  background: var(--fill);
+  outline: none;
+}
+
+.destructive {
+  color: var(--danger-ink);
+}
+
+.check {
+  flex: none;
+  width: 20px;
+  display: flex;
+  justify-content: center;
+  color: var(--accent-ink);
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+
+@media (prefers-contrast: more) {
+  .menu {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--label-3);
+  }
+}
+
+/* ---------- Material 3 ---------- */
+:global(html[data-platform='android']) .menu {
+  min-width: 200px;
+  padding: 8px 0;
+  border-radius: 4px;
+  background: var(--menu-bg);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: var(--shadow-pop);
+}
+
+:global(html[data-platform='android']) .item {
+  min-height: 48px;
+  padding: 0 12px;
+  gap: 12px;
+  border-radius: 0;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+:global(html[data-platform='android']) .check {
+  width: 24px;
+  color: var(--label-2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu:popover-open,
+  .menu:not([popover]):not([hidden]) {
+    animation: none;
+  }
+}

@@ -1,0 +1,229 @@
+/* An inset grouped list: a rounded card of rows with hairline separators (iOS); Material 3's list on Android. */
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.header {
+  margin: 0;
+  padding: 0 16px;
+  font-size: 13px;
+  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--label-2);
+}
+
+.footer {
+  margin: 0;
+  padding: 0 16px;
+  font-size: 13px;
+  color: var(--label-2);
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 26px;
+  background: var(--cell-bg, var(--surface));
+}
+
+.row {
+  position: relative;
+  overflow: hidden;
+}
+
+/* The hairline under every row but the last, starting where the text starts. */
+.row + .row::before {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  left: 16px;
+  right: 0;
+  height: 0.5px;
+  background: var(--separator);
+}
+
+.row:has(.leading) + .row::before {
+  left: 62px;
+}
+
+.content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: stretch;
+  background: var(--cell-bg, var(--surface));
+  touch-action: pan-y;
+}
+
+.main {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--label);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+
+a.main,
+button.main {
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+a.main:active,
+button.main:active,
+a.main:hover,
+button.main:hover {
+  background: var(--row-hover);
+}
+
+.leading {
+  flex: none;
+  display: flex;
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.title {
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+.subtitle {
+  font-size: 15px;
+  color: var(--label-2);
+  overflow-wrap: anywhere;
+}
+
+.detail {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 17px;
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.chevron {
+  flex: none;
+  color: var(--label-3);
+}
+
+/* The swipe actions sit behind the row, at its trailing edge. */
+.actions {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: flex;
+  /* Hidden at rest, so no sliver of it shows past the row's edge. */
+  visibility: hidden;
+}
+
+.row[data-open] .actions,
+.row:has(.content[style*='translateX']) .actions {
+  visibility: visible;
+}
+
+.action {
+  min-width: 76px;
+  padding: 0 14px;
+  border: 0;
+  background: var(--tint-gray);
+  color: var(--on-tint);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.destructive {
+  background: var(--danger-fill);
+  color: var(--on-danger);
+}
+
+/* The keyboard's and the mouse's way to the swipe actions. */
+.more {
+  flex: none;
+  width: var(--hit);
+  border: 0;
+  background: transparent;
+  color: var(--label-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.more:hover {
+  color: var(--accent-ink);
+}
+
+/* A touch screen swipes; the button stays for VoiceOver and TalkBack but isn't drawn. */
+@media (pointer: coarse) {
+  .more {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}
+
+/* ---------- Material 3: a list on a surface container, 56 dp rows, no hairlines ---------- */
+:global(html[data-platform='android']) .header {
+  padding: 0 16px;
+  text-transform: none;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--accent-ink);
+}
+
+:global(html[data-platform='android']) .list {
+  border-radius: var(--radius-group);
+}
+
+:global(html[data-platform='android']) .row + .row::before {
+  left: 0;
+  background: transparent;
+}
+
+:global(html[data-platform='android']) .main {
+  min-height: 56px;
+  gap: 16px;
+}
+
+:global(html[data-platform='android']) .title {
+  font-size: 16px;
+  letter-spacing: 0.03em;
+}
+
+:global(html[data-platform='android']) .subtitle,
+:global(html[data-platform='android']) .detail {
+  font-size: 14px;
+  letter-spacing: 0.016em;
+}
+
+:global(html[data-platform='android']) .action {
+  font-size: 14px;
+  font-weight: 500;
+}

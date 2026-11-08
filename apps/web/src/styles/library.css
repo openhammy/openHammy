@@ -929,34 +929,6 @@
   gap: var(--space-s);
 }
 
-.confirm {
-  max-width: 440px;
-}
-
-.scrim.confirm-scrim {
-  z-index: 80;
-}
-
-.confirm h2 {
-  text-align: left;
-  font-size: 22px;
-}
-
-.confirm-body {
-  color: var(--label-2);
-  font-size: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-s);
-}
-
-.confirm-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-s);
-  flex-wrap: wrap;
-}
-
 .toast {
   position: fixed;
   left: 50%;

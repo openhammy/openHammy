@@ -1,0 +1,102 @@
+/* The Back of a pushed screen. A link above the page at regular widths; in the top bar on a phone. */
+.back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--hit);
+  font-weight: 600;
+  color: var(--accent-ink);
+  text-decoration: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.back:hover .label {
+  text-decoration: underline;
+}
+
+.arrow {
+  display: none;
+}
+
+@media (max-width: 920px) {
+  /* In the top bar, over its leading edge: the bar itself lets taps through. */
+  .back {
+    position: fixed;
+    z-index: 35;
+    top: calc(env(safe-area-inset-top, 0px) + max(4px, (var(--top-bar) - var(--hit)) / 2));
+    left: max(12px, env(safe-area-inset-left));
+    width: var(--hit);
+    height: var(--hit);
+    justify-content: center;
+    gap: 0;
+    border-radius: 50%;
+    color: var(--label);
+    background: var(--bar);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+    box-shadow:
+      0 0 0 0.5px var(--bar-edge),
+      var(--shadow-control);
+  }
+
+  .back:active {
+    background: var(--bar-selected);
+  }
+
+  .chevron {
+    width: 22px;
+    height: 22px;
+    margin-left: -2px;
+  }
+
+  .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .back:hover .label {
+    text-decoration: none;
+  }
+
+  /* Material 3: the top app bar's navigation icon, a 48 dp target with no container. */
+  :global(html[data-platform='android']) .back {
+    top: calc(env(safe-area-inset-top, 0px) + (var(--top-bar) - 48px) / 2);
+    left: max(4px, env(safe-area-inset-left));
+    width: 48px;
+    height: 48px;
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+    color: var(--label);
+  }
+
+  :global(html[data-platform='android']) .back:active,
+  :global(html[data-platform='android']) .back:hover {
+    background: var(--fill);
+  }
+
+  :global(html[data-platform='android']) .chevron {
+    display: none;
+  }
+
+  :global(html[data-platform='android']) .arrow {
+    display: block;
+  }
+}
+
+@media (max-width: 920px) and (prefers-contrast: more) {
+  .back {
+    background: var(--bar-opaque);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: 0 0 0 1px var(--label-3);
+  }
+}

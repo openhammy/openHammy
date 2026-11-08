@@ -64,8 +64,8 @@ describe('applyPlatform', () => {
     expect(applyPlatform(document, { userAgent: agents.pixelChrome, maxTouchPoints: 5 })).toBe('android')
     expect(document.documentElement.getAttribute('data-platform')).toBe('android')
     expect(currentPlatform()).toBe('android')
-    expect(light.content).toBe('#fff7fe')
-    expect(dark.content).toBe('#17111c')
+    expect(light.content).toBe('#f9f9ff')
+    expect(dark.content).toBe('#10131a')
 
     applyPlatform(document, { userAgent: agents.iPhoneSafari, maxTouchPoints: 5 })
     expect(document.documentElement.getAttribute('data-platform')).toBe('ios')

@@ -10,7 +10,8 @@ import {
   RiderError,
   sortedBySlot,
 } from '@openhammy/domain'
-import { Dialog } from '../ui/Dialog'
+import { TextField } from '../ui/controls/TextField'
+import { Sheet } from '../ui/sheet/Sheet'
 import { rowTint } from '../ui/colors'
 import { TileIcon } from '../ui/TileIcon'
 import { Footnote } from './parts'
@@ -38,12 +39,9 @@ function RenameDialog({ rider, onClose }: { rider: Rider; onClose: () => void })
   }
 
   return (
-    <Dialog title="Rename rider" onClose={onClose}>
+    <Sheet title="Rename rider" onClose={onClose} closeButton={false} initialFocus="first" dirty={name !== rider.name}>
       <form className="dialog-form" onSubmit={(event) => void submit(event)} noValidate>
-        <div className="field">
-          <label htmlFor="rename-rider">Name</label>
-          <input id="rename-rider" autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} />
-        </div>
+        <TextField id="rename-rider" label="Name" autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} />
         <p className="form-error" role="alert" hidden={(problem ?? error) === null}>
           {problem ?? error}
         </p>
@@ -56,7 +54,7 @@ function RenameDialog({ rider, onClose }: { rider: Rider; onClose: () => void })
           </button>
         </div>
       </form>
-    </Dialog>
+    </Sheet>
   )
 }
 
@@ -89,27 +87,22 @@ function AddRiderDialog({ onClose }: { onClose: () => void }) {
   }
 
   const field = (id: keyof NewRiderEntry, label: string, placeholder: string, mode: 'numeric' | 'decimal') => (
-    <div className="field">
-      <label htmlFor={`new-rider-${id}`}>{label}</label>
-      <input
-        id={`new-rider-${id}`}
-        inputMode={mode}
-        autoComplete="off"
-        placeholder={placeholder}
-        value={entry[id]}
-        onChange={(event) => setEntry({ ...entry, [id]: event.target.value })}
-      />
-      {problems[id] !== undefined && <small className="field-problem">{problems[id]}</small>}
-    </div>
+    <TextField
+      id={`new-rider-${id}`}
+      label={label}
+      inputMode={mode}
+      autoComplete="off"
+      placeholder={placeholder}
+      problem={problems[id]}
+      value={entry[id]}
+      onChange={(event) => setEntry({ ...entry, [id]: event.target.value })}
+    />
   )
 
   return (
-    <Dialog title="Add a rider" onClose={onClose} wide>
+    <Sheet title="Add a rider" onClose={onClose} closeButton={false} initialFocus="first" dirty={name !== '' || entry.ftp !== '' || entry.weight !== '' || entry.age !== ''}>
       <form className="dialog-form" onSubmit={(event) => void submit(event)} noValidate>
-        <div className="field">
-          <label htmlFor="new-rider-name">Name</label>
-          <input id="new-rider-name" autoComplete="off" placeholder="Their name" value={name} onChange={(event) => setName(event.target.value)} />
-        </div>
+        <TextField id="new-rider-name" label="Name" autoComplete="off" placeholder="Their name" value={name} onChange={(event) => setName(event.target.value)} />
         {field('ftp', 'FTP (optional)', 'Watts', 'numeric')}
         {field('weight', `Weight in ${unit === 'metric' ? 'kg' : 'lb'} (optional)`, unit === 'metric' ? '72.5' : '160', 'decimal')}
         {field('age', 'Age (optional)', 'Years', 'numeric')}
@@ -130,7 +123,7 @@ function AddRiderDialog({ onClose }: { onClose: () => void }) {
           </button>
         </div>
       </form>
-    </Dialog>
+    </Sheet>
   )
 }
 

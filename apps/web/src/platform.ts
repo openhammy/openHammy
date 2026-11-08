@@ -34,7 +34,7 @@ export function detectPlatform(info: BrowserInfo): Platform {
 export const themeColors: Record<Platform, { light: string; dark: string }> = {
   ios: { light: '#f2f2f7', dark: '#000000' },
   web: { light: '#f2f2f7', dark: '#000000' },
-  android: { light: '#fff7fe', dark: '#17111c' },
+  android: { light: '#f9f9ff', dark: '#10131a' },
 }
 
 /** Marks `<html>` with the platform (`data-platform`) and sets the browser bar's colours to match it. */

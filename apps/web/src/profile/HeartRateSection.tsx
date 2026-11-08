@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { savesHeartRate } from '@openhammy/domain'
 import { rowTint } from '../ui/colors'
-import { ConfirmDialog } from '../ui/Dialog'
+import { Switch } from '../ui/controls/Switch'
+import { Alert } from '../ui/sheet/Alert'
 import { TileIcon } from '../ui/TileIcon'
 import { Footnote, Status } from './parts'
 import { useProfileState, useProfileStore } from './profile-context'
@@ -33,20 +34,15 @@ export function HeartRateSection({ riderName }: { riderName: string }) {
       </div>
       <div className="switch-row">
         <label htmlFor="save-heart-rate">Save heart rate</label>
-        <button
+        <Switch
           id="save-heart-rate"
-          type="button"
-          role="switch"
-          className="switch"
-          aria-checked={on}
+          checked={on}
           disabled={busy}
-          onClick={() => {
-            if (on) setConfirming('off')
+          onChange={(next) => {
+            if (!next) setConfirming('off')
             else void store.answerHeartRate(true)
           }}
-        >
-          <span aria-hidden="true" />
-        </button>
+        />
       </div>
       {consent !== null && !on && (
         <button type="button" className="btn btn-danger-soft btn-small" disabled={busy} onClick={() => setConfirming('delete')}>
@@ -68,22 +64,28 @@ export function HeartRateSection({ riderName }: { riderName: string }) {
       </Footnote>
 
       {confirming === 'off' && (
-        <ConfirmDialog
+        <Alert
+          role="dialog"
+          destructive
           title={`Turn off saving ${riderName}’s heart rate?`}
-          message="openHammy stops saving heart rate and deletes the heart rate already saved in past rides, in your account and so on your other devices. It can’t be brought back. Strava keeps what it already has."
           confirmLabel="Turn off and delete"
           onConfirm={() => void run(() => store.withdrawHeartRate())}
           onCancel={() => setConfirming(null)}
-        />
+        >
+          <p>openHammy stops saving heart rate and deletes the heart rate already saved in past rides, in your account and so on your other devices. It can’t be brought back. Strava keeps what it already has.</p>
+        </Alert>
       )}
       {confirming === 'delete' && (
-        <ConfirmDialog
+        <Alert
+          role="dialog"
+          destructive
           title={`Delete ${riderName}’s heart rate from past rides?`}
-          message="It is removed from the rides in your account, and so from your other devices, and can’t be brought back. Strava keeps what it already has."
           confirmLabel="Delete heart rate"
           onConfirm={() => void run(() => store.deleteHeartRate())}
           onCancel={() => setConfirming(null)}
-        />
+        >
+          <p>It is removed from the rides in your account, and so from your other devices, and can’t be brought back. Strava keeps what it already has.</p>
+        </Alert>
       )}
     </section>
   )

@@ -1,0 +1,192 @@
+/* An alert: iOS's centred card with capsule buttons side by side; Material 3's dialog on Android. */
+.root {
+  composes: root from './dialog.module.css';
+  z-index: 80;
+  padding: var(--space-m);
+}
+
+.scrim {
+  composes: scrim from './dialog.module.css';
+}
+
+.panel {
+  position: relative;
+  width: min(100%, 320px);
+  max-height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 22px 18px 18px;
+  border-radius: 34px;
+  background: var(--alert-bg);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  backdrop-filter: blur(30px) saturate(180%);
+  box-shadow: var(--shadow-pop);
+  text-align: center;
+  outline: none;
+  animation: alert-in 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+.title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.message {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--label-2);
+}
+
+.message p {
+  margin: 0;
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-xs);
+  margin-top: 14px;
+}
+
+.actions[data-stacked] {
+  flex-direction: column-reverse;
+}
+
+.button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 24px;
+  font: inherit;
+  font-size: 17px;
+  font-weight: 600;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.cancel {
+  background: var(--fill);
+  color: var(--label);
+}
+
+.confirm {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.destructive {
+  background: var(--danger-fill);
+  color: var(--on-danger);
+}
+
+.cancel:hover:not(:disabled) {
+  background: var(--fill-strong);
+}
+
+.confirm:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.destructive:hover:not(:disabled) {
+  background: var(--danger-hover);
+}
+
+.button:disabled {
+  opacity: 0.55;
+}
+
+@keyframes alert-in {
+  from {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+
+@media (prefers-contrast: more) {
+  .panel {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: 0 0 0 1px var(--label-3);
+  }
+}
+
+/* ---------- Material 3: the basic dialog ---------- */
+:global(html[data-platform='android']) .panel {
+  width: auto;
+  min-width: min(100%, 280px);
+  max-width: min(100%, 560px);
+  gap: 16px;
+  padding: 24px;
+  border-radius: 28px;
+  background: var(--alert-bg);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: var(--shadow-pop);
+  text-align: left;
+  animation: m3-dialog-in 0.25s cubic-bezier(0.05, 0.7, 0.1, 1) both;
+}
+
+:global(html[data-platform='android']) .title {
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 32px;
+}
+
+:global(html[data-platform='android']) .message {
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0.016em;
+}
+
+:global(html[data-platform='android']) .actions {
+  flex-flow: row wrap;
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+:global(html[data-platform='android']) .button {
+  flex: none;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 20px;
+  background: transparent;
+  color: var(--accent-ink);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+:global(html[data-platform='android']) .destructive {
+  color: var(--danger-ink);
+}
+
+:global(html[data-platform='android']) .button:hover:not(:disabled) {
+  background: var(--accent-tint);
+}
+
+:global(html[data-platform='android']) .destructive:hover:not(:disabled) {
+  background: var(--danger-tint);
+}
+
+@keyframes m3-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(-16px) scale(0.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  :global(html[data-platform='android']) .panel {
+    animation: none;
+  }
+}

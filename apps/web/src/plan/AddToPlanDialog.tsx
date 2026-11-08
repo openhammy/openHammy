@@ -24,7 +24,8 @@ import {
   weekStartOf,
   willAdd,
 } from '@openhammy/domain'
-import { Modal } from '../ui/Modal'
+import { SegmentedControl } from '../ui/controls/SegmentedControl'
+import { Sheet } from '../ui/sheet/Sheet'
 import type { PlanView } from './usePlan'
 
 const weekdayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
@@ -75,17 +76,18 @@ export function AddToPlanDialog({
   }
 
   return (
-    <Modal title={additionTitle(choices)} subtitle={collection.name} onClose={onClose} wide>
+    <Sheet title={additionTitle(choices)} subtitle={collection.name} onClose={onClose} wide>
       <fieldset className="field-group">
         <legend>Start</legend>
-        <div className="tabs" role="radiogroup" aria-label="Start">
-          <button type="button" role="radio" aria-checked={choices.start === 'thisWeek'} disabled={!thisWeekAllowed(choices, today)} onClick={() => setChoices({ ...choices, start: 'thisWeek' })}>
-            This week
-          </button>
-          <button type="button" role="radio" aria-checked={choices.start === 'nextWeek'} onClick={() => setChoices({ ...choices, start: 'nextWeek' })}>
-            Next week
-          </button>
-        </div>
+        <SegmentedControl
+          label="Start"
+          segments={[
+            { value: 'thisWeek', label: 'This week', disabled: !thisWeekAllowed(choices, today) },
+            { value: 'nextWeek', label: 'Next week' },
+          ]}
+          value={choices.start}
+          onChange={(start) => setChoices({ ...choices, start })}
+        />
         <p className="muted small">Starts {dayHeading(monday, monday === today)}.</p>
       </fieldset>
 
@@ -156,6 +158,6 @@ export function AddToPlanDialog({
           {busy ? 'Adding…' : additionButtonTitle(choices, placements)}
         </button>
       </div>
-    </Modal>
+    </Sheet>
   )
 }

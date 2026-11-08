@@ -1,0 +1,756 @@
+/* History and the ride page. Colours, spacing and radii are the shell's tokens (styles/tokens.css). */
+:root {
+  --chart-heart: #c2255c;
+  --warning-ink: #8a4b00;
+  --warning-tint: rgba(255, 159, 10, 0.16);
+  --danger-tint: rgba(173, 0, 17, 0.1);
+}
+
+.small {
+  font-size: 14px;
+}
+
+.none {
+  color: var(--label-3);
+}
+
+/* ---------- Weekly TSS ---------- */
+.tss-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-m);
+}
+
+.tss-head h2 {
+  font-size: 20px;
+}
+
+.tss-total {
+  text-align: right;
+}
+
+.tss-total p:first-child {
+  font-size: 15px;
+  color: var(--label-2);
+}
+
+.tss-total b {
+  font-size: 30px;
+  letter-spacing: -0.02em;
+  color: var(--label);
+  font-variant-numeric: tabular-nums;
+}
+
+.tss-plot {
+  position: relative;
+  height: 190px;
+  padding-right: 34px;
+}
+
+.tss-grid {
+  position: absolute;
+  inset: 0 0 26px 0;
+  pointer-events: none;
+}
+
+.tss-grid span {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--at);
+  border-top: 1px solid var(--separator);
+}
+
+.tss-grid i {
+  position: absolute;
+  right: 0;
+  top: -9px;
+  font-style: normal;
+  font-size: 12px;
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.tss-bars {
+  position: absolute;
+  inset: 0 34px 0 0;
+  display: grid;
+  grid-template-columns: repeat(var(--weeks), minmax(0, 1fr));
+  gap: 6px;
+}
+
+.tss-col {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  cursor: pointer;
+  border-radius: 8px;
+}
+
+.tss-col:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.tss-slot {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.tss-bar,
+.tss-plan {
+  position: absolute;
+  bottom: 0;
+  width: 60%;
+  border-radius: 6px;
+}
+
+.tss-bar {
+  background: var(--accent);
+  opacity: 0.45;
+  min-height: 2px;
+}
+
+.tss-bar.on {
+  opacity: 1;
+}
+
+.tss-bar em {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translate(-50%, -3px);
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--label);
+  font-variant-numeric: tabular-nums;
+}
+
+.tss-plan {
+  border: 1.5px dashed var(--label-2);
+}
+
+.tss-label {
+  height: 26px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--label-2);
+  white-space: nowrap;
+}
+
+.tss-label.current {
+  font-weight: 600;
+  color: var(--label);
+}
+
+/* ---------- ride list ---------- */
+.week {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.week-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--label-2);
+  padding: 0 var(--space-xs);
+}
+
+.ride-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--surface);
+  border-radius: var(--radius-group);
+  overflow: hidden;
+}
+
+.ride-list li + li {
+  border-top: 1px solid var(--separator);
+}
+
+.ride-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+  min-height: 68px;
+  padding: 10px var(--space-m);
+  color: var(--label);
+  text-decoration: none;
+}
+
+.ride-row:hover {
+  background: var(--accent-tint);
+}
+
+.ride-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.ride-date {
+  width: 40px;
+  flex: none;
+  text-align: center;
+  line-height: 1.1;
+}
+
+.ride-date small {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--label-2);
+}
+
+.ride-date b {
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ride-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ride-main > b {
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+.ride-sub {
+  font-size: 15px;
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.ride-sub .warn {
+  color: var(--warning-ink);
+}
+
+.ride-load {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  flex: none;
+}
+
+.ride-load b {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ride-load small {
+  font-size: 13px;
+  color: var(--label-2);
+}
+
+.ride-chevron {
+  color: var(--label-3);
+  display: flex;
+}
+
+/* ---------- the ride page ---------- */
+.back-link {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: var(--hit);
+  color: var(--accent-ink);
+  font-weight: 600;
+  font-size: 17px;
+  text-decoration: none;
+  margin-bottom: calc(var(--space-m) * -1);
+}
+
+.back-link:hover {
+  text-decoration: underline;
+}
+
+.ride-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ride-head .sub {
+  font-size: 17px;
+  color: var(--label-2);
+  font-weight: 600;
+}
+
+.ride-head h1 {
+  font-size: 40px;
+  letter-spacing: -0.025em;
+  line-height: 1.08;
+  overflow-wrap: anywhere;
+}
+
+.ride-ending {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+}
+
+.ending {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.ending.completed {
+  color: var(--success-ink);
+}
+
+.ending.ended_early,
+.ending.interrupted {
+  color: var(--label-2);
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--group);
+  color: var(--label-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ride-actions {
+  margin-top: var(--space-xs);
+}
+
+.btn.danger {
+  background: var(--danger-tint);
+  color: var(--danger-ink);
+}
+
+.btn.danger:hover:not(:disabled) {
+  background: rgba(173, 0, 17, 0.18);
+}
+
+.btn.danger-fill {
+  background: var(--danger-ink);
+}
+
+.btn.danger-fill:hover:not(:disabled) {
+  background: #8a000e;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+}
+
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--space-xs);
+}
+
+.tile {
+  background: var(--surface);
+  border-radius: 16px;
+  padding: 14px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tile-label {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--label-2);
+}
+
+.tile b {
+  font-size: 26px;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.tile b small {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--label-2);
+}
+
+.tile > small {
+  font-size: 13px;
+  color: var(--label-2);
+  line-height: 1.25;
+}
+
+.card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-m);
+  flex-wrap: wrap;
+}
+
+.section-title {
+  font-size: 20px;
+  margin-bottom: var(--space-xs);
+  padding: 0 var(--space-xs);
+}
+
+.ftp-card .ftp-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 19px;
+}
+
+/* ---------- the chart ---------- */
+.ride-chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.chart-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 14px;
+  color: var(--label-2);
+}
+
+.chart-key span::before {
+  content: '';
+  display: inline-block;
+  width: 18px;
+  height: 3px;
+  border-radius: 2px;
+  margin-right: 6px;
+  vertical-align: middle;
+  background: var(--accent);
+}
+
+.chart-key .key-target::before {
+  background: var(--label-3);
+}
+
+.chart-key .key-heart::before {
+  background: var(--chart-heart);
+}
+
+.chart-readout {
+  min-height: 44px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  font-size: 15px;
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-readout b {
+  color: var(--label);
+}
+
+.chart-focus {
+  border-radius: 12px;
+  touch-action: pan-y;
+  overflow: hidden;
+}
+
+.chart-focus:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.chart-focus svg {
+  display: block;
+  max-width: 100%;
+}
+
+.chart-focus .grid {
+  stroke: var(--separator);
+  stroke-width: 1;
+}
+
+.chart-focus .axis {
+  font-size: 12px;
+  fill: var(--label-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-focus .axis.heart {
+  fill: var(--chart-heart);
+}
+
+.chart-focus .span.released {
+  fill: var(--warning-tint);
+}
+
+.chart-focus .span.dropout {
+  fill: var(--danger-tint);
+}
+
+.chart-focus .target {
+  fill: none;
+  stroke: var(--label-3);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.chart-focus .line {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.chart-focus .line.power {
+  stroke: var(--accent);
+}
+
+.chart-focus .line.heart {
+  stroke: var(--chart-heart);
+  stroke-width: 1.5;
+}
+
+.chart-focus .dot.power,
+.chart-focus .cursor circle.power {
+  fill: var(--accent);
+}
+
+.chart-focus .dot.heart,
+.chart-focus .cursor circle.heart {
+  fill: var(--chart-heart);
+}
+
+.chart-focus .cursor circle {
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.chart-focus .cursor line {
+  stroke: var(--label-2);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.span-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  color: var(--label-2);
+}
+
+.span-legend .swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  margin-right: 8px;
+  vertical-align: -1px;
+}
+
+.span-legend .erg_released .swatch {
+  background: var(--warning-tint);
+  border: 1px solid var(--warning-ink);
+}
+
+.span-legend .sensor_dropout .swatch {
+  background: var(--danger-tint);
+  border: 1px solid var(--danger-ink);
+}
+
+/* ---------- time in zone ---------- */
+.zones {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.zones li {
+  display: grid;
+  grid-template-columns: minmax(150px, 220px) minmax(0, 1fr) 76px;
+  align-items: center;
+  gap: var(--space-m);
+}
+
+.zone-name {
+  display: flex;
+  flex-direction: column;
+  font-size: 15px;
+  line-height: 1.2;
+}
+
+.zone-name small,
+.zone-value small {
+  font-size: 13px;
+  color: var(--label-2);
+}
+
+.zone-bar {
+  height: 12px;
+  border-radius: 6px;
+  background: var(--group);
+  overflow: hidden;
+}
+
+.zone-bar span {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 6px;
+  background: var(--accent);
+}
+
+.zone-value {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- intervals ---------- */
+.interval-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  background: var(--surface);
+  border-radius: var(--radius-group);
+  overflow: hidden;
+}
+
+.interval-list li {
+  padding: var(--space-m);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.interval-list li + li {
+  border-top: 1px solid var(--separator);
+}
+
+.interval-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.interval-head b {
+  font-size: 17px;
+}
+
+.interval-time {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.interval-figures {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: var(--space-xs);
+}
+
+.interval-figures dt {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--label-2);
+}
+
+.interval-figures dd {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.dialog .btn {
+  width: 100%;
+}
+
+@media (max-width: 920px) {
+  .stat-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .ride-head h1 {
+    font-size: 32px;
+  }
+
+  .tss-total b {
+    font-size: 26px;
+  }
+
+  .tss-plot {
+    height: 170px;
+  }
+
+  .tss-bars {
+    gap: 3px;
+  }
+
+  .tss-label {
+    font-size: 11px;
+  }
+
+  /* Eight "14 Sep" labels run together on a phone: label every other week, counted back from this one. */
+  .tss-col:nth-last-child(2n) .tss-label {
+    visibility: hidden;
+  }
+
+  .ride-row {
+    gap: var(--space-s);
+    padding-inline: var(--space-s);
+  }
+
+  .zones li {
+    grid-template-columns: minmax(0, 1fr) 70px;
+    grid-template-areas:
+      'name value'
+      'bar bar';
+    row-gap: 4px;
+  }
+
+  .zone-name {
+    grid-area: name;
+  }
+
+  .zone-value {
+    grid-area: value;
+  }
+
+  .zone-bar {
+    grid-area: bar;
+  }
+}

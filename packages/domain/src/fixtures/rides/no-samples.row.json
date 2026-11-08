@@ -1,0 +1,32 @@
+{
+  "calc_version" : 1,
+  "duration_seconds" : 0,
+  "ending" : "ended_early",
+  "events" : [
+    {
+      "elapsed" : 0,
+      "kind" : "ended",
+      "t" : 813693000.1259999
+    }
+  ],
+  "ftp_watts" : 250,
+  "id" : "00000004-0000-4000-8000-000000000004",
+  "profile_id" : "0B0B0B0B-0000-4000-8000-00000000B001",
+  "sample_count" : 0,
+  "schema_version" : 1,
+  "started_at" : "2026-10-17T17:50:00.123000Z",
+  "step_results" : {
+    "controlledResistance" : false,
+    "spans" : [
+
+    ],
+    "steps" : [
+
+    ],
+    "tolerance" : 0.05
+  },
+  "summary" : {
+    "duration" : 0,
+    "ftpWatts" : 250
+  }
+}

@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      # Fails on any mention of the hosted services openHammy replaced, the old ids and address,
+      # a third-party sign-in button, or the owner's personal name.
+      - name: Forbidden text
+        run: npm run check:forbidden
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      # There is no lint step: the client this was copied from had none.
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build

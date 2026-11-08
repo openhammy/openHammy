@@ -1,0 +1,7 @@
+{
+  "name": "@openhammy/ride",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "Placeholder. The ride engine, Bluetooth parsers and FIT encoders arrive with Phase 2."
+}

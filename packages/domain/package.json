@@ -1,0 +1,19 @@
+{
+  "name": "@openhammy/domain",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "description": "The shared rules: workout model, outline, metrics, plan, details merge, validation. Runs in the browser and, from Phase 1B, on the server.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@openhammy/catalog": "0.0.0"
+  }
+}

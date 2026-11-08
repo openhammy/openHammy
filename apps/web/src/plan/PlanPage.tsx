@@ -1,0 +1,178 @@
+import { useState } from 'react'
+import {
+  type PlanDay,
+  type PlanEntry,
+  type PlanViewMode,
+  type Rider,
+  defaultMonthSelection,
+  deletedMessage,
+  firstAddDay,
+  planViewMode,
+  planViewStorageKey,
+  weekStartOf,
+} from '@openhammy/domain'
+import { navigate, replaceAddress, usePathname, useSearch } from '../router'
+import { Icon } from '../ui/Icon'
+import { AddWorkoutDialog, MoveDialog } from './PlanPicker'
+import { MonthView } from './MonthView'
+import { PlannedWorkoutPage } from './PlannedWorkoutPage'
+import { useNotice } from './PlanProvider'
+import { parsePlanPath, planDayFromSearch, planPath } from './planRoutes'
+import { type PlanView, usePlanView } from './usePlan'
+import { WeekView } from './WeekView'
+
+function storedMode(): PlanViewMode {
+  try {
+    return planViewMode(window.localStorage.getItem(planViewStorageKey))
+  } catch {
+    return 'week'
+  }
+}
+
+function storeMode(mode: PlanViewMode): void {
+  try {
+    window.localStorage.setItem(planViewStorageKey, mode)
+  } catch {
+    // The choice just isn't remembered.
+  }
+}
+
+type Dialog = { readonly kind: 'add'; readonly day: PlanDay } | { readonly kind: 'move'; readonly entry: PlanEntry } | null
+
+function Loading({ view }: { view: PlanView }) {
+  if (view.state.status === 'failed' || view.catalogFailed) {
+    return (
+      <section className="card empty-card" aria-label="The plan couldn't be loaded">
+        <h2>Couldn&apos;t load your plan</h2>
+        <p className="muted" role="alert">
+          {view.state.error ?? "The curated workouts didn't load. Check your connection and try again."}
+        </p>
+        <div className="empty-actions">
+          <button
+            type="button"
+            className="btn btn-primary btn-small"
+            onClick={() => {
+              view.retryCatalog()
+              view.reload()
+            }}
+          >
+            Try again
+          </button>
+        </div>
+      </section>
+    )
+  }
+  return (
+    <p className="muted" role="status">
+      Loading your plan…
+    </p>
+  )
+}
+
+/**
+ * The Plan: one week at a time (Monday to Sunday) with its load, or the month as a calendar. Workouts
+ * move between days by dragging or by Move to…, are deleted with Undo, and are added to a rest day from
+ * the Library.
+ */
+export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
+  const view = usePlanView(rider, now)
+  const route = parsePlanPath(usePathname())
+  const search = useSearch()
+  const { showNotice } = useNotice()
+  const [mode, setMode] = useState<PlanViewMode>(storedMode)
+  const [dialog, setDialog] = useState<Dialog>(null)
+  const [picked, setPicked] = useState<PlanDay | null>(null)
+
+  const shown = planDayFromSearch(search) ?? view.today
+  const showDay = (day: PlanDay): void => {
+    setPicked(null)
+    replaceAddress(planPath(weekStartOf(day) === weekStartOf(view.today) && mode === 'week' ? undefined : day))
+  }
+  const switchMode = (next: PlanViewMode): void => {
+    setMode(next)
+    storeMode(next)
+  }
+  const selected = picked !== null && picked.slice(0, 7) === shown.slice(0, 7) ? picked : defaultMonthSelection(shown, view.today)
+
+  const remove = async (entry: PlanEntry): Promise<void> => {
+    const outcome = await view.store.remove(entry.id)
+    if (outcome.kind === 'failed') return
+    if (route.kind === 'workout') navigate(planPath(entry.day))
+    showNotice(deletedMessage(entry), async () => void (await view.store.reinstate(outcome.value)))
+  }
+
+  const actions = {
+    add: (day: PlanDay) => setDialog({ kind: 'add', day }),
+    move: (entry: PlanEntry) => setDialog({ kind: 'move', entry }),
+    remove: (entry: PlanEntry) => void remove(entry),
+    drop: (id: string, day: PlanDay) => void view.store.drop(id, day),
+    copyLastWeek: (monday: PlanDay) => void view.store.copyLastWeek(monday),
+    browseCollections: () => navigate('/library/collections'),
+    showDay,
+    select: setPicked,
+  }
+
+  const addDay = mode === 'week' || route.kind === 'workout' ? firstAddDay(weekStartOf(shown), view.today) : selected
+
+  return (
+    <>
+      <header className="page-head plan-head">
+        <div>
+          <p className="sub">Your weeks</p>
+          <h1>Plan</h1>
+        </div>
+        {route.kind === 'list' && (
+          <div className="plan-controls">
+            <div className="tabs" role="radiogroup" aria-label="View">
+              {(['week', 'month'] as const).map((key) => (
+                <button key={key} type="button" role="radio" aria-checked={mode === key} onClick={() => switchMode(key)}>
+                  {key === 'week' ? 'Week' : 'Month'}
+                </button>
+              ))}
+            </div>
+            <button type="button" className="btn btn-primary btn-small" onClick={() => actions.add(addDay)}>
+              <Icon name="plus" size={18} /> Add workout
+            </button>
+          </div>
+        )}
+      </header>
+
+      {view.state.error !== null && view.state.status === 'ready' && (
+        <p className="field-error" role="alert" data-testid="plan-error">
+          {view.state.error}
+        </p>
+      )}
+      {!view.ready ? (
+        <Loading view={view} />
+      ) : route.kind === 'workout' ? (
+        <PlannedWorkoutPage view={view} entryId={route.id} onMove={actions.move} onDelete={actions.remove} />
+      ) : (
+        <>
+          {mode === 'week' ? (
+            <WeekView view={view} day={shown} actions={actions} />
+          ) : (
+            <MonthView view={view} day={shown} selected={selected} actions={actions} />
+          )}
+          {view.state.hidden > 0 && (
+            <p className="muted small">
+              {view.state.hidden === 1 ? '1 planned workout' : `${view.state.hidden} planned workouts`} can&apos;t be shown by this version of openHammy.
+            </p>
+          )}
+        </>
+      )}
+
+      {dialog?.kind === 'add' && (
+        <AddWorkoutDialog
+          view={view}
+          day={dialog.day}
+          onClose={() => setDialog(null)}
+          onAdded={(message, undo) => {
+            setDialog(null)
+            if (message !== null && undo !== null) showNotice(message, undo)
+          }}
+        />
+      )}
+      {dialog?.kind === 'move' && <MoveDialog view={view} entry={dialog.entry} onClose={() => setDialog(null)} onMoved={() => setDialog(null)} />}
+    </>
+  )
+}

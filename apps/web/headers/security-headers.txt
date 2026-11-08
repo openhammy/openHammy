@@ -1,0 +1,26 @@
+# The security headers openHammy's server sends with every page (Phase 1B reads this file).
+# One origin serves everything. The page may talk only to itself: connect-src is 'self' and nothing
+# else, so no analytics, tracking, CDN or other third party can be reached from the browser.
+# No third-party scripts, fonts or images: everything is bundled.
+#
+# Format: a path pattern on its own line, then indented `Name: value` lines. The `/*` rule applies
+# to every response; `src/headers.test.ts` checks it.
+#
+# Not applied by `npm run dev` or `npm run preview`.
+
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'; upgrade-insecure-requests
+  Strict-Transport-Security: max-age=31536000
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: strict-origin-when-cross-origin
+  Cross-Origin-Opener-Policy: same-origin
+  Permissions-Policy: bluetooth=(self), screen-wake-lock=(self), camera=(), microphone=(), geolocation=()
+
+# Hashed build files never change under the same name.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# The worker and the page shell must be re-checked, or an update would never arrive.
+/sw.js
+  Cache-Control: no-cache

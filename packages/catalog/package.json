@@ -1,0 +1,10 @@
+{
+  "name": "@openhammy/catalog",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "The curated workout library and collections (catalog.json). openHammy owns this file; edit it here.",
+  "exports": {
+    "./catalog.json": "./catalog.json"
+  }
+}

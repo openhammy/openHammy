@@ -1,0 +1,174 @@
+{
+  "calc_version" : 1,
+  "duration_seconds" : 1499,
+  "ending" : "completed",
+  "events" : [
+    {
+      "elapsed" : 0,
+      "kind" : "step_entered",
+      "t" : 813693000.1259999,
+      "value" : 0
+    },
+    {
+      "elapsed" : 300,
+      "kind" : "step_exited",
+      "t" : 813693300.1259999,
+      "value" : 0
+    },
+    {
+      "elapsed" : 300,
+      "kind" : "step_entered",
+      "t" : 813693300.1259999,
+      "value" : 1
+    },
+    {
+      "elapsed" : 540,
+      "kind" : "step_exited",
+      "t" : 813693540.1259999,
+      "value" : 1
+    },
+    {
+      "elapsed" : 540,
+      "kind" : "step_entered",
+      "t" : 813693540.1259999,
+      "value" : 2
+    },
+    {
+      "elapsed" : 560,
+      "kind" : "erg_released",
+      "t" : 813693560.1259999
+    },
+    {
+      "elapsed" : 620,
+      "kind" : "erg_resumed",
+      "t" : 813693620.1259999
+    },
+    {
+      "elapsed" : 660,
+      "kind" : "step_exited",
+      "t" : 813693660.1259999,
+      "value" : 2
+    },
+    {
+      "elapsed" : 660,
+      "kind" : "step_entered",
+      "t" : 813693660.1259999,
+      "value" : 3
+    },
+    {
+      "elapsed" : 700,
+      "kind" : "bias_changed",
+      "t" : 813693700.1259999,
+      "value" : 1.05
+    },
+    {
+      "elapsed" : 900,
+      "kind" : "step_exited",
+      "t" : 813693900.1259999,
+      "value" : 3
+    },
+    {
+      "elapsed" : 1500,
+      "kind" : "workout_completed",
+      "t" : 813694500.1259999
+    }
+  ],
+  "ftp_watts" : 250,
+  "id" : "00000001-0000-4000-8000-000000000001",
+  "planned_seconds" : 1500,
+  "profile_id" : "0B0B0B0B-0000-4000-8000-00000000B001",
+  "sample_count" : 1500,
+  "samples_bytes" : 7962,
+  "samples_path" : "0a0a0a0a-0000-4000-8000-00000000a001/0b0b0b0b-0000-4000-8000-00000000b001/00000001-0000-4000-8000-000000000001-103c7c807b259867e0c3c556497b1d0f4fa31aac596b0933f48573fd731a763b.json.gz",
+  "samples_sha256" : "103c7c807b259867e0c3c556497b1d0f4fa31aac596b0933f48573fd731a763b",
+  "schema_version" : 1,
+  "source" : "trainer",
+  "started_at" : "2026-10-14T17:50:00.123000Z",
+  "step_results" : {
+    "controlledResistance" : true,
+    "spans" : [
+      {
+        "endSeconds" : 620,
+        "isOpen" : false,
+        "kind" : "erg_released",
+        "startSeconds" : 560
+      }
+    ],
+    "steps" : [
+      {
+        "averagePower" : 150.30333333333334,
+        "endSeconds" : 300,
+        "extendedSeconds" : 0,
+        "index" : 0,
+        "normalizedPower" : 150.01697864155236,
+        "recordedPowerSeconds" : 300,
+        "releasedSeconds" : 0,
+        "startSeconds" : 0,
+        "status" : "completed",
+        "targetEndWatts" : 150,
+        "targetStartWatts" : 150,
+        "timeInBand" : 0.9966666666666667
+      },
+      {
+        "averagePower" : 249.4695652173913,
+        "endSeconds" : 540,
+        "extendedSeconds" : 0,
+        "index" : 1,
+        "normalizedPower" : 249.96902045781437,
+        "recordedPowerSeconds" : 230,
+        "releasedSeconds" : 0,
+        "startSeconds" : 300,
+        "status" : "completed",
+        "targetEndWatts" : 250,
+        "targetStartWatts" : 250,
+        "timeInBand" : 0.9956521739130435
+      },
+      {
+        "averagePower" : 126.075,
+        "endSeconds" : 660,
+        "extendedSeconds" : 0,
+        "index" : 2,
+        "normalizedPower" : 125.05829238307638,
+        "recordedPowerSeconds" : 120,
+        "releasedSeconds" : 60,
+        "startSeconds" : 540,
+        "status" : "completed",
+        "targetEndWatts" : 125,
+        "targetStartWatts" : 125,
+        "timeInBand" : 0.9833333333333333
+      },
+      {
+        "averagePower" : 249.47916666666666,
+        "endSeconds" : 900,
+        "extendedSeconds" : 0,
+        "index" : 3,
+        "normalizedPower" : 249.98105213225412,
+        "recordedPowerSeconds" : 240,
+        "releasedSeconds" : 0,
+        "startSeconds" : 660,
+        "status" : "completed",
+        "targetEndWatts" : 250,
+        "targetStartWatts" : 250,
+        "timeInBand" : 0.9958333333333333
+      }
+    ],
+    "tolerance" : 0.05
+  },
+  "summary" : {
+    "averageCadence" : 89.99999999999996,
+    "averageHeartRate" : 146.60000000000002,
+    "averagePower" : 190.39194630872493,
+    "duration" : 1499,
+    "ftpWatts" : 250,
+    "intensityFactor" : 0.8582704361528589,
+    "maximumCadence" : 92,
+    "maximumHeartRate" : 172,
+    "normalizedPower" : 214.56760903821473,
+    "powerCoverage" : 0.9933288859239493,
+    "trainingStressScore" : 30.672377339429275,
+    "workKilojoules" : 283.539
+  },
+  "tolerance" : 0.05,
+  "workout_id" : "sweet-spot-3x10",
+  "workout_name" : "Sweet Spot 3×10"
+}

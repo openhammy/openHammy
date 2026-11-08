@@ -1,0 +1,415 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { App } from '../App'
+import { AppContext } from '../app-context'
+import { AccountStore } from '../auth/accountStore'
+import { FakeBackend } from '../auth/fakeBackend'
+import { type ProfileDetails, type Rider, emptyDetails, newWeightEntry, withGoals, withWeight } from '@openhammy/domain'
+import { FakeHistory } from '../history/fakeHistory'
+import { FakePlan } from '../plan/fakePlan'
+import { PlanProvider } from '../plan/PlanProvider'
+import { inMemoryRiderMemory } from '../riders/memory'
+import { type TestProfileServices, testProfileServices } from './testServices'
+import { packSamples } from './samples'
+
+const anna: Rider = { id: 'rider-a', slot: 1, name: 'Anna' }
+const ben: Rider = { id: 'rider-b', slot: 2, name: 'Ben' }
+
+let backend: FakeBackend
+let store: AccountStore
+let server: TestProfileServices
+
+async function mount(options: { riders?: Rider[] } = {}): Promise<void> {
+  backend.session = { id: 'household-1' }
+  backend.password = 'correct horse'
+  backend.ridersByHousehold.set('household-1', options.riders ?? [anna])
+  store = new AccountStore({
+    backend,
+    memory: inMemoryRiderMemory({ 'household-1': 'rider-a' }),
+    newId: () => 'created-rider',
+    now: () => new Date('2026-10-30T10:00:00Z'),
+  })
+  render(
+    <AppContext.Provider value={{ store, history: new FakeHistory(), profile: server.services }}>
+      <PlanProvider services={{ backend: new FakePlan() }}>
+        <App />
+      </PlanProvider>
+    </AppContext.Provider>,
+  )
+  await act(async () => {
+    await store.start()
+  })
+  await screen.findByRole('heading', { level: 1, name: 'Profile' })
+  await screen.findByRole('heading', { name: 'FTP and zones' })
+}
+
+const type = (label: string | RegExp, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+
+async function press(name: string | RegExp, within_: HTMLElement = document.body, role = 'button'): Promise<void> {
+  await act(async () => {
+    fireEvent.click(within(within_).getByRole(role, { name }))
+  })
+}
+
+const pressSwitch = (name: string) => press(name, document.body, 'switch')
+
+const card = (name: string): HTMLElement => screen.getByRole('region', { name })
+const dialog = (): HTMLElement => screen.getByRole('dialog')
+
+beforeEach(() => {
+  backend = new FakeBackend()
+  server = testProfileServices()
+  window.history.replaceState(null, '', '/profile')
+})
+
+afterEach(() => {
+  cleanup()
+})
+
+describe('Profile for a new rider', () => {
+  it('shows nothing that wasn’t entered, and no mascot', async () => {
+    await mount()
+    expect(screen.getByTestId('figure-ftp').textContent).toBe('FTP—')
+    expect(screen.getByTestId('figure-weight').textContent).toBe('Weight—')
+    expect(screen.getByTestId('figure-wkg').textContent).toBe('W/kg—')
+    expect(screen.getByTestId('current-ftp').textContent).toBe('Not entered')
+    expect(screen.getByTestId('current-weight').textContent).toBe('Not entered')
+    expect(screen.getByTestId('goals-summary').textContent).toBe('Not set')
+    expect(screen.getByText('Z1')).toBeTruthy()
+    expect(within(card('FTP and zones')).getAllByText('FTP not entered')).toHaveLength(7)
+    const main = screen.getByRole('main')
+    expect(main.querySelector('img[alt*="ammy" i], .mascot')).toBeNull()
+  })
+
+  it('reads the rider’s own details and FTP history from the account', async () => {
+    server.backend.rows.set('rider-a', {
+      revision: 3,
+      details: withGoals(withWeight(emptyDetails, newWeightEntry(70, '2026-09-01T08:00:00.000000Z', 'w1')), ['climb_better', 'raise_ftp']),
+    })
+    server.backend.ftp.set('rider-a', [
+      { id: 'f1', date: '2026-03-01T08:00:00.000000Z', watts: 220 },
+      { id: 'f2', date: '2026-09-01T08:00:00.000000Z', watts: 250 },
+    ])
+    await mount()
+    await waitFor(() => expect(screen.getByTestId('current-ftp').textContent).toBe('250 W'))
+    expect(screen.getByTestId('figure-wkg').textContent).toMatch(/3\.57/u)
+    expect(screen.getByTestId('goals-summary').textContent).toBe('Raise my FTP, Climb better')
+    expect(within(card('FTP and zones')).getByText('Coggan zones · FTP 250 W')).toBeTruthy()
+    expect(within(card('FTP and zones')).getByText('138–187 W')).toBeTruthy()
+    expect(within(card('FTP and zones')).getByText('+30 W since March')).toBeTruthy()
+    expect(within(card('FTP and zones')).getByRole('list', { name: 'FTP entries' }).children).toHaveLength(2)
+  })
+
+  it('says it could not load the details, and still offers the household actions', async () => {
+    server.backend.failNext.set('fetchDetails', new (await import('./backend')).ProfileBackendError('network'))
+    backend.session = { id: 'household-1' }
+    backend.password = 'x'
+    backend.ridersByHousehold.set('household-1', [anna])
+    store = new AccountStore({ backend, memory: inMemoryRiderMemory(), newId: () => 'x' })
+    render(
+      <AppContext.Provider value={{ store, history: new FakeHistory(), profile: server.services }}>
+        <PlanProvider services={{ backend: new FakePlan() }}>
+          <App />
+        </PlanProvider>
+      </AppContext.Provider>,
+    )
+    await act(async () => {
+      await store.start()
+    })
+    expect(await screen.findByText('Couldn’t load Anna’s details')).toBeTruthy()
+    expect(screen.getAllByRole('button', { name: 'Sign out' }).length).toBeGreaterThan(0)
+  })
+})
+
+describe('FTP', () => {
+  it('saves a measured FTP dated now and the zones follow it', async () => {
+    await mount()
+    const save = screen.getByRole('button', { name: 'Save FTP' }) as HTMLButtonElement
+    expect(save.disabled).toBe(true)
+    type('Enter measured FTP', '49')
+    expect(save.disabled).toBe(true)
+    type('Enter measured FTP', '250')
+    expect(save.disabled).toBe(false)
+    await press('Save FTP')
+    await waitFor(() => expect(screen.getByTestId('current-ftp').textContent).toBe('250 W'))
+    expect((screen.getByLabelText('Enter measured FTP') as HTMLInputElement).value).toBe('')
+    expect(screen.getByTestId('figure-ftp').textContent).toBe('FTP250 W')
+    const zones = within(screen.getByRole('table', { name: 'Power zones' }))
+    expect(zones.getByText('0–137 W')).toBeTruthy()
+    expect(zones.getByText('above 375 W')).toBeTruthy()
+    expect(server.backend.ftp.get('rider-a')?.[0]?.watts).toBe(250)
+  })
+
+  it('shows why a save failed, under the FTP field', async () => {
+    await mount()
+    server.backend.failNext.set('addFtp', new (await import('./backend')).ProfileBackendError('network'))
+    type('Enter measured FTP', '250')
+    await press('Save FTP')
+    expect((await within(card('FTP and zones')).findByRole('alert')).textContent).toBe("openHammy can't be reached. Check your connection.")
+    expect(screen.getByTestId('current-ftp').textContent).toBe('Not entered')
+  })
+})
+
+describe('weight and units', () => {
+  it('saves a weight in the rider’s unit and works out W/kg with the FTP', async () => {
+    server.backend.ftp.set('rider-a', [{ id: 'f', date: '2026-03-01T08:00:00.000000Z', watts: 250 }])
+    server.backend.rows.set('rider-a', { revision: 1, details: { ...emptyDetails, unit: 'metric' } })
+    await mount()
+    type('Enter weight', '68,75')
+    await press('Save weight')
+    await waitFor(() => expect(screen.getByTestId('current-weight').textContent).toBe('68.8 kg'))
+    expect(screen.getByTestId('figure-wkg').textContent).toMatch(/3\.6/u)
+    expect(server.backend.rows.get('rider-a')?.details.weights).toHaveLength(1)
+  })
+
+  it('switches units and reads the same weight back in pounds', async () => {
+    server.backend.rows.set('rider-a', {
+      revision: 1,
+      details: { ...withWeight(emptyDetails, newWeightEntry(72, '2026-09-01T08:00:00.000000Z', 'w1')), unit: 'metric' },
+    })
+    await mount()
+    expect(screen.getByTestId('current-weight').textContent).toBe('72 kg')
+    await press('Imperial', document.body, 'radio')
+    await waitFor(() => expect(screen.getByTestId('current-weight').textContent).toBe('158.7 lb'))
+    expect(server.backend.rows.get('rider-a')?.details.unit).toBe('imperial')
+    expect(screen.getByRole('radio', { name: 'Imperial' }).getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('removes a wrong entry from the history', async () => {
+    server.backend.rows.set('rider-a', {
+      revision: 1,
+      details: { ...withWeight(withWeight(emptyDetails, newWeightEntry(72, '2026-09-01T08:00:00.000000Z', 'old')), newWeightEntry(90, '2026-09-02T08:00:00.000000Z', 'typo')), unit: 'metric' },
+    })
+    await mount()
+    expect(screen.getByTestId('current-weight').textContent).toBe('90 kg')
+    await press(/^Remove 90 kg/u)
+    await waitFor(() => expect(screen.getByTestId('current-weight').textContent).toBe('72 kg'))
+  })
+
+  it('refuses a weight that isn’t one before sending anything', async () => {
+    await mount()
+    type('Enter weight', '12')
+    expect((screen.getByRole('button', { name: 'Save weight' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
+describe('goals', () => {
+  it('shows the app’s seven goals and saves the picks', async () => {
+    await mount()
+    const goals = within(screen.getByRole('list', { name: 'Goals' }))
+    expect(goals.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Raise my FTP',
+      'Get faster',
+      'Climb better',
+      'Race',
+      'Long rides and events',
+      'Stay fit through winter',
+      'Come back after a break',
+    ])
+    const save = screen.getByRole('button', { name: 'Save goals' }) as HTMLButtonElement
+    expect(save.disabled).toBe(true)
+    await press('Race', screen.getByRole('list', { name: 'Goals' }))
+    await press('Climb better', screen.getByRole('list', { name: 'Goals' }))
+    expect(goals.getByRole('button', { name: 'Race' }).getAttribute('aria-pressed')).toBe('true')
+    expect(save.disabled).toBe(false)
+    await press('Save goals')
+    await waitFor(() => expect(screen.getByTestId('goals-summary').textContent).toBe('Climb better, Race'))
+    expect(server.backend.rows.get('rider-a')?.details.goals).toEqual(['climb_better', 'race'])
+  })
+
+  it('keeps a goal a later version added when the others are changed', async () => {
+    server.backend.rows.set('rider-a', { revision: 1, details: withGoals(emptyDetails, ['race', 'from_the_future']) })
+    await mount()
+    await press('Race', screen.getByRole('list', { name: 'Goals' }))
+    await press('Save goals')
+    await waitFor(() => expect(server.backend.rows.get('rider-a')?.details.goals).toEqual(['from_the_future']))
+  })
+})
+
+describe('heart rate', () => {
+  it('turns on with one click and says what it saves', async () => {
+    await mount()
+    const toggle = screen.getByRole('switch', { name: 'Save heart rate' })
+    expect(toggle.getAttribute('aria-checked')).toBe('false')
+    expect(within(card('Heart rate')).getByText(/openHammy asks the first time a heart rate strap connects/u)).toBeTruthy()
+    expect(within(card('Heart rate')).queryByRole('button', { name: /Delete heart rate/u })).toBeNull()
+    await pressSwitch('Save heart rate')
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'))
+    expect(server.backend.rows.get('rider-a')?.details.heartRateConsent?.isGranted).toBe(true)
+  })
+
+  it('turning it off asks first, then deletes from the past rides in the account', async () => {
+    server.backend.rows.set('rider-a', {
+      revision: 1,
+      details: { ...emptyDetails, heartRateConsent: { isGranted: true, answeredAt: '2026-10-01T00:00:00.000000Z', erasedThrough: null } },
+    })
+    await server.backend.addRide('household-1', 'rider-a', {
+      id: 'ride-1',
+      startedAt: '2026-10-05T08:00:00.000000Z',
+      samples: { version: 1, count: 2, t: [1, 2], heartRate: [130, 131] },
+      summary: { averageHeartRate: 130 },
+    })
+    await mount()
+    const toggle = screen.getByRole('switch', { name: 'Save heart rate' })
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
+    await pressSwitch('Save heart rate')
+    expect(within(dialog()).getByRole('heading', { name: 'Turn off saving Anna’s heart rate?' })).toBeTruthy()
+    expect(dialog().textContent).toContain('deletes the heart rate already saved in past rides')
+    expect(dialog().textContent).toContain('It can’t be brought back. Strava keeps what it already has.')
+    // Cancelling changes nothing.
+    await press('Cancel', dialog())
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(server.backend.rows.get('rider-a')?.details.heartRateConsent?.isGranted).toBe(true)
+
+    await pressSwitch('Save heart rate')
+    await press('Turn off and delete', dialog())
+    await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('false'))
+    await waitFor(() => expect(within(card('Heart rate')).getByRole('status').textContent).toBe('Heart rate was deleted from 1 ride.'))
+    const consent = server.backend.rows.get('rider-a')?.details.heartRateConsent
+    expect(consent?.isGranted).toBe(false)
+    expect(consent?.erasedThrough).not.toBeNull()
+    expect(server.backend.rides.get('rider-a')?.[0]?.erasedAt).not.toBeNull()
+    // Now the delete button for rides saved before the rider was asked is there.
+    expect(within(card('Heart rate')).getByRole('button', { name: 'Delete heart rate from past rides' })).toBeTruthy()
+  })
+
+  it('offers to delete from past rides while saving is off, after asking', async () => {
+    server.backend.rows.set('rider-a', {
+      revision: 1,
+      details: { ...emptyDetails, heartRateConsent: { isGranted: false, answeredAt: '2026-10-01T00:00:00.000000Z', erasedThrough: null } },
+    })
+    const { object } = await packSamples({ version: 1, count: 1, t: [1], heartRate: [140] })
+    void object
+    await server.backend.addRide('household-1', 'rider-a', {
+      id: 'ride-1',
+      startedAt: '2026-09-05T08:00:00.000000Z',
+      samples: { version: 1, count: 1, t: [1], heartRate: [140] },
+      summary: { averageHeartRate: 140 },
+    })
+    await mount()
+    await press('Delete heart rate from past rides')
+    expect(within(dialog()).getByRole('heading', { name: 'Delete Anna’s heart rate from past rides?' })).toBeTruthy()
+    await press('Delete heart rate', dialog())
+    await waitFor(() => expect(server.backend.rides.get('rider-a')?.[0]?.erasedAt).not.toBeNull())
+    await waitFor(() => expect(within(card('Heart rate')).getByRole('status').textContent).toBe('Heart rate was deleted from 1 ride.'))
+  })
+})
+
+describe('riders', () => {
+  it('renames a rider with the app’s name rules', async () => {
+    await mount({ riders: [anna, ben] })
+    await press('Rename Anna')
+    type('Name', 'Ben')
+    expect(within(dialog()).getByRole('alert').textContent).toBe('Another rider already has that name.')
+    expect((within(dialog()).getByRole('button', { name: 'Save name' }) as HTMLButtonElement).disabled).toBe(true)
+    type('Name', 'Anne')
+    await press('Save name', dialog())
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(within(card('Riders')).getByText('Anne')).toBeTruthy()
+    expect(screen.getByTestId('active-rider').textContent).toBe('Anne')
+    expect(backend.ridersByHousehold.get('household-1')?.[0]?.name).toBe('Anne')
+  })
+
+  it('adds a second rider in the free slot with the FTP, weight and age typed, and stays on the rider riding', async () => {
+    await mount()
+    await press('Add rider')
+    type('Name', 'Ben')
+    type('FTP (optional)', '180')
+    type(/^Weight in/u, '75')
+    type('Age (optional)', '12')
+    expect(within(dialog()).getByText("An age has to be between 13 and 100.")).toBeTruthy()
+    expect((within(dialog()).getByRole('button', { name: 'Add rider' }) as HTMLButtonElement).disabled).toBe(true)
+    type('Age (optional)', '34')
+    await press('Add rider', dialog())
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(backend.saved.at(-1)).toMatchObject({ slot: 2, name: 'Ben' })
+    expect(server.backend.ftp.get('created-rider')?.[0]?.watts).toBe(180)
+    const details = server.backend.rows.get('created-rider')?.details as ProfileDetails
+    expect(details.age).toBe(34)
+    expect(details.weights[0]?.kilograms).toBeGreaterThan(30)
+    expect(screen.getByTestId('active-rider').textContent).toBe('Anna')
+    expect(within(card('Riders')).getByRole('button', { name: /Switch/u })).toBeTruthy()
+    expect(within(card('Riders')).queryByRole('button', { name: 'Add rider' })).toBeNull()
+    expect(within(card('Riders')).getByText('A household has room for 2 riders, and both are in use.')).toBeTruthy()
+  })
+
+  it('switches rider and loads that rider’s details', async () => {
+    server.backend.ftp.set('rider-b', [{ id: 'f', date: '2026-03-01T08:00:00.000000Z', watts: 300 }])
+    await mount({ riders: [anna, ben] })
+    expect(screen.getByTestId('current-ftp').textContent).toBe('Not entered')
+    await press(/^Switch/u, card('Riders'))
+    await waitFor(() => expect(screen.getByTestId('active-rider').textContent).toBe('Ben'))
+    await waitFor(() => expect(screen.getByTestId('current-ftp').textContent).toBe('300 W'))
+  })
+})
+
+describe('Strava', () => {
+  it('says Strava isn’t set up in this version', async () => {
+    await mount()
+    expect(within(card('Strava')).getByTestId('strava-status').textContent).toBe('Not connected')
+    expect(within(card('Strava')).getByText('Strava isn’t set up in this version yet.')).toBeTruthy()
+    expect(within(card('Strava')).queryByRole('button')).toBeNull()
+  })
+})
+
+describe('household', () => {
+  it('shows the household password row and no email, plan or sign-in provider', async () => {
+    await mount()
+    const household = card('Household')
+    expect(within(household).getByText('Household password')).toBeTruthy()
+    expect(within(household).queryByText('Email')).toBeNull()
+    expect(within(household).queryByText(/Hammy Pro/u)).toBeNull()
+    expect(within(household).queryByRole('button', { name: /Delete account/u })).toBeNull()
+  })
+
+  it('changes the password after checking the current one', async () => {
+    await mount()
+    await press('Change password')
+    type('Current household password', 'wrong one')
+    type('New password', 'a different horse')
+    await press('Change password', dialog())
+    expect((await within(dialog()).findByRole('alert')).textContent).toBe("That isn't the current household password.")
+    type('Current household password', 'correct horse')
+    await press('Change password', dialog())
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(within(card('Household')).getByRole('status').textContent).toBe('Your password was changed.')
+    expect(backend.password).toBe('a different horse')
+  })
+
+  it('builds the export in the browser and hands it over as a download', async () => {
+    server.backend.tables.set('workouts:rider-a', [{ profile_id: 'rider-a', id: 'w1', name: 'Sweet spot' }])
+    await mount()
+    await press('Export')
+    await waitFor(() => expect(server.downloads).toHaveLength(1))
+    const [download] = server.downloads
+    expect(download?.filename).toMatch(/^openhammy-export-\d{4}-\d{2}-\d{2}\.json$/u)
+    const file = JSON.parse((await download?.blob.text()) ?? '{}') as { format: string; riders: { name: string; workouts: unknown[] }[] }
+    expect(file.format).toBe('openhammy-export')
+    expect(file.riders[0]?.name).toBe('Anna')
+    expect(file.riders[0]?.workouts).toEqual([{ id: 'w1', name: 'Sweet spot' }])
+    expect(await within(card('Household')).findByText(`Saved ${download?.filename} to your downloads.`)).toBeTruthy()
+  })
+
+  it('says when the export could not be read in full, and downloads nothing', async () => {
+    server.backend.tables.set('rides:rider-a', [{ profile_id: 'rider-a', id: 'r', started_at: '2026-10-01T00:00:00+00:00', samples_path: 'missing' }])
+    await mount()
+    await press('Export')
+    expect((await within(card('Household')).findByRole('alert')).textContent).toBe("openHammy couldn't read all your data. Try again.")
+    expect(server.downloads).toEqual([])
+  })
+
+  it('signs out from the household card', async () => {
+    await mount()
+    await press('Sign out', card('Household'))
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy()
+  })
+})
+
+describe('privacy', () => {
+  it('has no analytics switch: openHammy shares nothing', async () => {
+    await mount()
+    expect(screen.queryByRole('switch', { name: 'Share usage data' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Privacy' })).toBeNull()
+  })
+})

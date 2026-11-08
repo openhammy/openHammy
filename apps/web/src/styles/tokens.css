@@ -1,0 +1,65 @@
+/*
+ * openHammy's light look: colours, radii and spacing as custom properties. Light only: no dark
+ * values are defined on purpose.
+ */
+:root {
+  color-scheme: light;
+
+  /* Brand blues */
+  --brand: #3c8bfa;
+  --accent: #1e6fe0;
+  --accent-hover: #1557b5;
+  /* Accent text on white: 4.5:1 or better */
+  --accent-ink: #1557b5;
+  --accent-tint: rgba(30, 111, 224, 0.1);
+  --accent-tint-strong: rgba(30, 111, 224, 0.18);
+  --cream: #edf4ff;
+
+  /* Neutrals (systemGroupedBackground, secondarySystemGroupedBackground, label, secondaryLabel) */
+  --page: #ffffff;
+  --group: #f2f2f7;
+  --surface: #ffffff;
+  --label: #0b0b0f;
+  --label-2: rgba(60, 60, 67, 0.74);
+  --label-3: rgba(60, 60, 67, 0.4);
+  --separator: rgba(60, 60, 67, 0.16);
+  --on-brand: #ffffff;
+  --on-brand-2: rgba(255, 255, 255, 0.88);
+
+  /* State (successInk, dangerInk) */
+  --success-ink: #176029;
+  --danger-ink: #ad0011;
+
+  /* Power zones, Z1 first (the app's Zone1 to Zone7 colours). Fills only, never text, and always with a Z label. */
+  --z1: #8e8e93;
+  --z2: #007aff;
+  --z3: #34c759;
+  --z4: #ffcc00;
+  --z5: #ff9500;
+  --z6: #ff3b30;
+  --z7: #af52de;
+  /* A block whose zone isn't known (fixed watts without an FTP) */
+  --z-unknown: #aeaeb2;
+  --ink-on-yellow: #3a2e00;
+
+  /* Spacing */
+  --space-xxs: 4px;
+  --space-xs: 8px;
+  --space-s: 12px;
+  --space-m: 16px;
+  --space-l: 20px;
+  --space-xl: 24px;
+  --space-xxl: 32px;
+  --hit: 44px;
+  --button-height: 52px;
+
+  /* Radii: field 12, group 20, sheet 32 */
+  --radius-field: 12px;
+  --radius-group: 20px;
+  --radius-sheet: 32px;
+
+  /* Type: the system font. Nothing is downloaded. */
+  --font: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', sans-serif;
+
+  --shadow: 0 24px 48px -24px rgba(16, 40, 90, 0.32);
+}

@@ -1,0 +1,84 @@
+{
+  "calc_version" : 1,
+  "duration_seconds" : 589,
+  "ending" : "ended_early",
+  "events" : [
+    {
+      "elapsed" : 0,
+      "kind" : "step_entered",
+      "t" : 813693000.1259999,
+      "value" : 0
+    },
+    {
+      "elapsed" : 199,
+      "kind" : "paused",
+      "t" : 813693199.1259999
+    },
+    {
+      "elapsed" : 215,
+      "kind" : "resumed",
+      "t" : 813693215.1259999
+    },
+    {
+      "elapsed" : 300,
+      "kind" : "dropout",
+      "t" : 813693300.1259999
+    },
+    {
+      "elapsed" : 306,
+      "kind" : "reconnect",
+      "t" : 813693306.1259999
+    },
+    {
+      "elapsed" : 590,
+      "kind" : "ended",
+      "t" : 813693590.1259999
+    }
+  ],
+  "ftp_watts" : 280,
+  "id" : "00000002-0000-4000-8000-000000000002",
+  "planned_seconds" : 3600,
+  "profile_id" : "0B0B0B0B-0000-4000-8000-00000000B001",
+  "sample_count" : 603,
+  "samples_bytes" : 2931,
+  "samples_path" : "0a0a0a0a-0000-4000-8000-00000000a001/0b0b0b0b-0000-4000-8000-00000000b001/00000002-0000-4000-8000-000000000002-2f65c9be94af0ca11095c82957755498f65f8001e88525edb0f6c2ca0c527678.json.gz",
+  "samples_sha256" : "2f65c9be94af0ca11095c82957755498f65f8001e88525edb0f6c2ca0c527678",
+  "schema_version" : 1,
+  "source" : "simulated",
+  "started_at" : "2026-10-15T17:50:00.123000Z",
+  "step_results" : {
+    "controlledResistance" : false,
+    "spans" : [
+      {
+        "endSeconds" : 306,
+        "isOpen" : false,
+        "kind" : "sensor_dropout",
+        "startSeconds" : 300
+      }
+    ],
+    "steps" : [
+      {
+        "averagePower" : 210.75830258302582,
+        "endSeconds" : 590,
+        "extendedSeconds" : 0,
+        "index" : 0,
+        "normalizedPower" : 210.8404977674666,
+        "recordedPowerSeconds" : 542,
+        "startSeconds" : 0,
+        "status" : "partial",
+        "targetEndWatts" : 190,
+        "targetStartWatts" : 190,
+        "timeInBand" : 0.15313653136531366
+      }
+    ],
+    "tolerance" : 0.05
+  },
+  "summary" : {
+    "averagePower" : 210.58791208791197,
+    "duration" : 589,
+    "ftpWatts" : 280,
+    "powerCoverage" : 0.9202037351443124
+  },
+  "workout_id" : "endurance-60",
+  "workout_name" : "Endurance 60"
+}

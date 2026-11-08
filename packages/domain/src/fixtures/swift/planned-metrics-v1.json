@@ -1,0 +1,767 @@
+{
+  "_comment": "Planned workout metrics at a given FTP. Displayed values for the curated workouts at FTP 262 W are the numbers on the Hammy v1 Library, Workout detail and Today boards; precise values are the exact time-weighted fourth-power mean of the targets.",
+  "cases": [
+    {
+      "name": "Endurance 60",
+      "ftpWatts": 262,
+      "durationSeconds": 3600,
+      "intensityFactor": 0.6615341948439825,
+      "trainingStressScore": 43.762749094787615,
+      "peakWatts": 178.16000000000003,
+      "trainerMaximumWatts": 600,
+      "aboveTrainerMaximum": {
+        "count": 0,
+        "sourcePaths": []
+      },
+      "displayed": {
+        "duration": 3600,
+        "intensityFactor": 0.66,
+        "trainingStressScore": 44,
+        "peakWatts": 178
+      },
+      "workout": {
+        "schemaVersion": 1,
+        "structure": {
+          "targetMode": "relative",
+          "tolerance": 0.05,
+          "steps": [
+            {
+              "type": "ramp",
+              "seconds": 300,
+              "from": 0.45,
+              "to": 0.65
+            },
+            {
+              "type": "steady",
+              "seconds": 3000,
+              "target": 0.68
+            },
+            {
+              "type": "steady",
+              "seconds": 300,
+              "target": 0.5
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "3×12 Sweet Spot",
+      "ftpWatts": 262,
+      "durationSeconds": 3840,
+      "intensityFactor": 0.8030174765216821,
+      "trainingStressScore": 68.78262054392003,
+      "peakWatts": 235.8,
+      "trainerMaximumWatts": 600,
+      "aboveTrainerMaximum": {
+        "count": 0,
+        "sourcePaths": []
+      },
+      "displayed": {
+        "duration": 3840,
+        "intensityFactor": 0.8,
+        "trainingStressScore": 69,
+        "peakWatts": 236
+      },
+      "workout": {
+        "schemaVersion": 1,
+        "structure": {
+          "targetMode": "relative",
+          "tolerance": 0.05,
+          "steps": [
+            {
+              "type": "ramp",
+              "seconds": 600,
+              "from": 0.5,
+              "to": 0.75
+            },
+            {
+              "type": "repeat",
+              "times": 3,
+              "steps": [
+                {
+                  "type": "steady",
+                  "seconds": 720,
+                  "target": 0.9
+                },
+                {
+                  "type": "steady",
+                  "seconds": 240,
+                  "target": 0.55
+                }
+              ]
+            },
+            {
+              "type": "steady",
+              "seconds": 360,
+              "target": 0.45
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "2×20 Threshold",
+      "ftpWatts": 262,
+      "durationSeconds": 4200,
+      "intensityFactor": 0.8620170013693254,
+      "trainingStressScore": 86.6918862424724,
+      "peakWatts": 254.14,
+      "trainerMaximumWatts": 600,
+      "aboveTrainerMaximum": {
+        "count": 0,
+        "sourcePaths": []
+      },
+      "displayed": {
+        "duration": 4200,
+        "intensityFactor": 0.86,
+        "trainingStressScore": 87,
+        "peakWatts": 254
+      },
+      "workout": {
+        "schemaVersion": 1,
+        "structure": {
+          "targetMode": "relative",
+          "tolerance": 0.05,
+          "steps": [
+            {
+              "type": "ramp",
+              "seconds": 600,
+              "from": 0.5,
+              "to": 0.75
+            },
+            {
+              "type": "steady",
+              "seconds": 180,
+              "target": 0.6
+            },
+            {
+              "type": "repeat",
+              "times": 2,
+              "steps": [
+                {
+                  "type": "steady",
+                  "seconds": 1200,
+                  "target": 0.97
+                },
+                {
+                  "type": "steady",
+                  "seconds": 300,
+                  "target": 0.55
+                }
+              ]
+            },
+            {
+              "type": "steady",
+              "seconds": 420,
+              "target": 0.45
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "5×4 VO₂ Max",
+      "ftpWatts": 262,
+      "durationSeconds": 3780,
+      "intensityFactor": 0.88618727206838,
+      "trainingStressScore": 82.45942752347969,
+      "peakWatts": 301.29999999999995,
+      "trainerMaximumWatts": 600,
+      "aboveTrainerMaximum": {
+        "count": 0,
+        "sourcePaths": []
+      },
+      "displayed": {
+        "duration": 3780,
+        "intensityFactor": 0.89,
+        "trainingStressScore": 82,
+        "peakWatts": 301
+      },
+      "workout": {
+        "schemaVersion": 1,
+        "structure": {
+          "targetMode": "relative",
+          "tolerance": 0.05,
+          "steps": [
+            {
+              "type": "ramp",
+              "seconds": 600,
+              "from": 0.5,
+              "to": 0.75
+            },
+            {
+              "type": "steady",
+              "seconds": 300,
+              "target": 0.6
+            },
+            {
+              "type": "repeat",
+              "times": 5,
+              "steps": [
+                {
+                  "type": "steady",
+                  "seconds": 240,
+                  "target": 1.15
+                },
+                {
+                  "type": "steady",
+                  "seconds": 240,
+                  "target": 0.5
+                }
+              ]
+            },
+            {
+              "type": "steady",
+              "seconds": 480,
+              "target": 0.45
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "3×9 Over-Unders",
+      "ftpWatts": 262,
+      "durationSeconds": 3540,
+      "intensityFactor": 0.8459361283954764,
+      "trainingStressScore": 70.36811344359823,
+      "peakWatts": 282.96000000000004,
+      "trainerMaximumWatts": 600,
+      "aboveTrainerMaximum": {
+        "count": 0,
+        "sourcePaths": []
+      },
+      "displayed": {
+        "duration": 3540,
+        "intensityFactor": 0.85,
+        "trainingStressScore": 70,
+        "peakWatts": 283
+      },
+      "workout": {
+        "schemaVersion": 1,
+        "structure": {
+          "targetMode": "relative",
+          "tolerance": 0.05,
+          "steps": [
+            {
+              "type": "ramp",
+              "seconds": 600,
+              "from": 0.5,
+              "to": 0.75
+            },
+            {
+              "type": "repeat",
+              "times": 3,
+              "steps": [
+                {
+                  "type": "repeat",
+                  "times": 3,
+                  "steps": [
+                    {
+                      "type": "steady",
+                      "seconds": 120,
+                      "target": 0.95
+                    },
+                    {
+                      "type": "steady",
+                      "seconds": 60,
+                      "target": 1.08
+                    }
+                  ]
+                },
+                {
+                  "type": "steady",
+                  "seconds": 300,
+                  "target": 0.55
+                }
+              ]
+            },
+            {
+              "type": "steady",
+              "seconds": 420,
+              "target": 0.45
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "6×30 s Sprints",
+      "ftpWatts": 262,
+      "durationSeconds": 2700,
+      "intensityFactor": 1.2302231933014007,
+      "trainingStressScore": 113.50868290025218,
+      "peakWatts": 628.8,
+      "trainerMaximumWatts": 600,
+      "aboveTrainerMaximum": {
+        "count": 6,
+        "sourcePaths": [
+          [
+            1,
+            0
+          ]
+        ]
+      },
+      "displayed": {
+        "duration": 2700,
+        "intensityFactor": 1.23,
+        "trainingStressScore": 114,
+        "peakWatts": 629
+      },
+      "workout": {
+        "schemaVersion": 1,
+        "structure": {
+          "targetMode": "relative",
+          "tolerance": 0.05,
+          "steps": [
+            {
+              "type": "ramp",
+              "seconds": 600,
+              "from": 0.5,
+              "to": 0.75
+            },
+            {
+              "type": "repeat",
+              "times": 6,
+              "steps": [
+                {
+                  "type": "steady",
+                  "seconds": 30,
+                  "target": 2.4
+                },
+                {
+                  "type": "steady",
+                  "seconds": 270,
+                  "target": 0.5
+                }
+              ]
+            },
+            {
+              "type": "steady",
+              "seconds": 300,
+              "target": 0.45
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "2×20 Threshold",
+      "ftpWatts": null,
+      "durationSeconds": 4200,
+      "intensityFactor": 0.8620170013693254,
+      "trainingStressScore": 86.6918862424724,
+      "peakWatts": null,
+      "trainerMaximumWatts": 600,
+      "aboveTrainerMaximum": null,
+      "displayed": {
+        "duration": 4200,
+        "intensityFactor": 0.86,
+        "trainingStressScore": 87,
+        "peakWatts": null
+      },
+      "workout": {
+        "schemaVersion": 1,
+        "structure": {
+          "targetMode": "relative",
+          "tolerance": 0.05,
+          "steps": [
+            {
+              "type": "ramp",
+              "seconds": 600,
+              "from": 0.5,
+              "to": 0.75
+            },
+            {
+              "type": "steady",
+              "seconds": 180,
+              "target": 0.6
+            },
+            {
+              "type": "repeat",
+              "times": 2,
+              "steps": [
+                {
+                  "type": "steady",
+                  "seconds": 1200,
+                  "target": 0.97
+                },
+                {
+                  "type": "steady",
+                  "seconds": 300,
+                  "target": 0.55
+                }
+              ]
+            },
+            {
+              "type": "steady",
+              "seconds": 420,
+              "target": 0.45
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Ramp Test",
+      "ftpWatts": null,
+      "durationSeconds": 1800,
+      "intensityFactor": null,
+      "trainingStressScore": null,
+      "peakWatts": 500,
+      "trainerMaximumWatts": 400,
+      "aboveTrainerMaximum": {
+        "count": 5,
+        "sourcePaths": [
+          [
+            16
+          ],
+          [
+            17
+          ],
+          [
+            18
+          ],
+          [
+            19
+          ],
+          [
+            20
+          ]
+        ]
+      },
+      "displayed": {
+        "duration": 1800,
+        "intensityFactor": null,
+        "trainingStressScore": null,
+        "peakWatts": 500
+      },
+      "workout": {
+        "schemaVersion": 1,
+        "structure": {
+          "targetMode": "absolute",
+          "tolerance": 0.05,
+          "steps": [
+            {
+              "type": "steady",
+              "seconds": 300,
+              "target": 100
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 120
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 140
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 160
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 180
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 200
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 220
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 240
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 260
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 280
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 300
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 320
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 340
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 360
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 380
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 400
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 420
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 440
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 460
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 480
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 500
+            },
+            {
+              "type": "steady",
+              "seconds": 300,
+              "target": 80
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Ramp Test",
+      "ftpWatts": 262,
+      "durationSeconds": 1800,
+      "intensityFactor": 1.2500129166821456,
+      "trainingStressScore": 78.12661459361024,
+      "peakWatts": 500,
+      "trainerMaximumWatts": 400,
+      "aboveTrainerMaximum": {
+        "count": 5,
+        "sourcePaths": [
+          [
+            16
+          ],
+          [
+            17
+          ],
+          [
+            18
+          ],
+          [
+            19
+          ],
+          [
+            20
+          ]
+        ]
+      },
+      "displayed": {
+        "duration": 1800,
+        "intensityFactor": 1.25,
+        "trainingStressScore": 78,
+        "peakWatts": 500
+      },
+      "workout": {
+        "schemaVersion": 1,
+        "structure": {
+          "targetMode": "absolute",
+          "tolerance": 0.05,
+          "steps": [
+            {
+              "type": "steady",
+              "seconds": 300,
+              "target": 100
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 120
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 140
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 160
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 180
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 200
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 220
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 240
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 260
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 280
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 300
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 320
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 340
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 360
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 380
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 400
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 420
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 440
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 460
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 480
+            },
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 500
+            },
+            {
+              "type": "steady",
+              "seconds": 300,
+              "target": 80
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Whole-watt edge",
+      "ftpWatts": null,
+      "durationSeconds": 180,
+      "intensityFactor": null,
+      "trainingStressScore": null,
+      "peakWatts": 601,
+      "trainerMaximumWatts": 600,
+      "aboveTrainerMaximum": {
+        "count": 2,
+        "sourcePaths": [
+          [
+            1
+          ],
+          [
+            2
+          ]
+        ]
+      },
+      "displayed": {
+        "duration": 180,
+        "intensityFactor": null,
+        "trainingStressScore": null,
+        "peakWatts": 601
+      },
+      "workout": {
+        "schemaVersion": 1,
+        "structure": {
+          "targetMode": "absolute",
+          "tolerance": 0.05,
+          "steps": [
+            {
+              "type": "steady",
+              "seconds": 60,
+              "target": 600.4
+            },
+            {
+              "type": "ramp",
+              "seconds": 60,
+              "from": 300,
+              "to": 600.5
+            },
+            {
+              "type": "ramp",
+              "seconds": 60,
+              "from": 601,
+              "to": 200
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

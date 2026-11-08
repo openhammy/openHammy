@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "structure": {
+    "targetMode": "relative",
+    "tolerance": 0.05,
+    "steps": [
+      { "type": "ramp", "seconds": 10, "from": 0.5, "to": 1, "cadence": null },
+      { "type": "repeat", "times": 2, "steps": [
+        { "type": "steady", "seconds": 5, "target": 0.9, "cadence": 90 },
+        { "type": "repeat", "times": 2, "steps": [
+          { "type": "steady", "seconds": 2.5, "target": 0.5, "cadence": { "min": 80, "max": 95 } }
+        ] }
+      ] },
+      { "type": "steady", "seconds": 5, "target": 0 }
+    ]
+  }
+}

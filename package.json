@@ -1,0 +1,28 @@
+{
+  "name": "openhammy",
+  "version": "0.0.0",
+  "private": true,
+  "description": "openHammy: a self-hosted copy of Hammy that a household runs on its own computer.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace @openhammy/web",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
+    "check:forbidden": "node scripts/check-forbidden.mjs",
+    "check": "npm run check:forbidden && npm run typecheck && npm run test && npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "typescript": "7.0.2",
+    "vitest": "5.0.5"
+  }
+}

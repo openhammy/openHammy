@@ -1,0 +1,186 @@
+/* Today's cards: the planned workout, the rest day, what to ride instead, This week and the last rides. */
+.today-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+  min-width: 0;
+}
+
+.card.planned-card {
+  padding: 28px;
+}
+
+.planned-link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  color: var(--label);
+  text-decoration: none;
+}
+
+.planned-link h2 {
+  font-size: 30px;
+  letter-spacing: -0.015em;
+}
+
+.planned-link:hover h2 {
+  text-decoration: underline;
+}
+
+.card.rest-card {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-m);
+}
+
+.rest-card h2 {
+  font-size: 20px;
+}
+
+.next-link,
+.next-line {
+  color: var(--label-2);
+  text-decoration: none;
+  font-size: 15px;
+}
+
+.next-link:hover,
+.next-line:hover {
+  text-decoration: underline;
+}
+
+.tile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-xs);
+}
+
+.tile-row {
+  display: flex;
+  gap: var(--space-xs);
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--group);
+  color: var(--label);
+  text-decoration: none;
+  min-width: 0;
+}
+
+.tile:hover {
+  background: var(--accent-tint);
+}
+
+.tile:focus-visible,
+.week-link:focus-visible,
+.planned-link:focus-visible,
+.next-line:focus-visible,
+.next-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 12px;
+}
+
+.tile b {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.tile span {
+  font-size: 14px;
+}
+
+.collection-tile {
+  flex: 0 0 min(260px, 80%);
+}
+
+.card.this-week {
+  gap: var(--space-s);
+}
+
+.week-link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  color: var(--label);
+  text-decoration: none;
+}
+
+.day-bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.day-bars li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.day-bars small {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--label-2);
+}
+
+.bar-track {
+  width: 100%;
+  height: 72px;
+  display: flex;
+  align-items: flex-end;
+}
+
+.bar-track i {
+  display: block;
+  width: 100%;
+  border-radius: 6px;
+  background: var(--group);
+}
+
+.bar-ridden .bar-track i {
+  background: var(--accent);
+}
+
+.bar-planned .bar-track i {
+  background: repeating-linear-gradient(135deg, var(--accent-tint-strong) 0 4px, transparent 4px 8px);
+  box-shadow: inset 0 0 0 1px var(--accent-tint-strong);
+}
+
+.bar-today .bar-track i {
+  background: var(--accent-tint-strong);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.bar-missed .bar-track i {
+  background: var(--warning-tint);
+  box-shadow: inset 0 0 0 1px var(--warning-ink);
+}
+
+.bar-rest .bar-track i {
+  background: var(--separator);
+}
+
+.next-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+  padding: 4px 8px;
+}
+
+.next-line svg {
+  transform: rotate(180deg);
+  color: var(--label-3);
+}

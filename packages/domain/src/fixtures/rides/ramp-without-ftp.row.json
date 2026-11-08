@@ -1,0 +1,63 @@
+{
+  "calc_version" : 1,
+  "duration_seconds" : 599,
+  "ending" : "ended_early",
+  "events" : [
+    {
+      "elapsed" : 0,
+      "kind" : "step_entered",
+      "t" : 813693000.1259999,
+      "value" : 0
+    },
+    {
+      "elapsed" : 600,
+      "kind" : "ended",
+      "t" : 813693600.1259999
+    }
+  ],
+  "id" : "00000003-0000-4000-8000-000000000003",
+  "planned_seconds" : 1800,
+  "profile_id" : "0B0B0B0B-0000-4000-8000-00000000B001",
+  "sample_count" : 600,
+  "samples_bytes" : 3003,
+  "samples_path" : "0a0a0a0a-0000-4000-8000-00000000a001/0b0b0b0b-0000-4000-8000-00000000b001/00000003-0000-4000-8000-000000000003-1ca0d068ae62b795b9610bc7f4d189c0efaf5c34ce8df6cd82b356e49ab9df74.json.gz",
+  "samples_sha256" : "1ca0d068ae62b795b9610bc7f4d189c0efaf5c34ce8df6cd82b356e49ab9df74",
+  "schema_version" : 2,
+  "source" : "trainer",
+  "started_at" : "2026-10-16T17:50:00.123000Z",
+  "step_results" : {
+    "controlledResistance" : false,
+    "spans" : [
+
+    ],
+    "steps" : [
+      {
+        "averagePower" : 210.14190317195326,
+        "endSeconds" : 600,
+        "extendedSeconds" : 0,
+        "index" : 0,
+        "normalizedPower" : 229.33253038235014,
+        "recordedPowerSeconds" : 599,
+        "startSeconds" : 0,
+        "status" : "partial",
+        "targetEndWatts" : 300,
+        "targetStartWatts" : 120,
+        "timeInBand" : 0.9849749582637729
+      }
+    ],
+    "tolerance" : 0.05
+  },
+  "summary" : {
+    "averageCadence" : 87.50000000000003,
+    "averageHeartRate" : 136.99999999999994,
+    "averagePower" : 209.98500000000004,
+    "duration" : 599,
+    "maximumCadence" : 90,
+    "maximumHeartRate" : 174,
+    "normalizedPower" : 229.33253038235014,
+    "powerCoverage" : 1,
+    "workKilojoules" : 125.875
+  },
+  "workout_id" : "ftp-test-ramp",
+  "workout_name" : "Ramp Test"
+}

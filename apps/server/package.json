@@ -1,0 +1,7 @@
+{
+  "name": "@openhammy/server",
+  "version": "0.0.0",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "description": "Placeholder. The Node, Hono and SQLite server arrives with Phase 1B."
+}

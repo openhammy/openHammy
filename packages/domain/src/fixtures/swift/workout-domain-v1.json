@@ -1,0 +1,51 @@
+{
+  "status": "Normative fixed examples executed by the development contract consumer and intended for native parity tests",
+  "units": {
+    "time": "seconds from workout start",
+    "ftp": "watts",
+    "resolvedTarget": "watts before trainer adjustment",
+    "relativeTarget": "FTP fraction, 1.0 = 100%",
+    "stepPath": "zero-based indices in nested steps arrays; repeated occurrences retain their source path"
+  },
+  "cases": [
+    {
+      "workout": "relative-nested.json",
+      "ftpWatts": 200,
+      "totalSeconds": 35,
+      "flattened": [
+        { "sourcePath": [0], "startSeconds": 0, "seconds": 10, "fromWatts": 100, "toWatts": 200 },
+        { "sourcePath": [1, 0], "startSeconds": 10, "seconds": 5, "targetWatts": 180 },
+        { "sourcePath": [1, 1, 0], "startSeconds": 15, "seconds": 2.5, "targetWatts": 100 },
+        { "sourcePath": [1, 1, 0], "startSeconds": 17.5, "seconds": 2.5, "targetWatts": 100 },
+        { "sourcePath": [1, 0], "startSeconds": 20, "seconds": 5, "targetWatts": 180 },
+        { "sourcePath": [1, 1, 0], "startSeconds": 25, "seconds": 2.5, "targetWatts": 100 },
+        { "sourcePath": [1, 1, 0], "startSeconds": 27.5, "seconds": 2.5, "targetWatts": 100 },
+        { "sourcePath": [2], "startSeconds": 30, "seconds": 5, "targetWatts": 0 }
+      ],
+      "targetProbes": [
+        { "workoutSeconds": 0, "watts": 100 },
+        { "workoutSeconds": 5, "watts": 150 },
+        { "workoutSeconds": 10, "watts": 180 },
+        { "workoutSeconds": 17.5, "watts": 100 },
+        { "workoutSeconds": 20, "watts": 180 },
+        { "workoutSeconds": 30, "watts": 0 }
+      ]
+    },
+    {
+      "workout": "absolute-ramp.json",
+      "ftpWatts": 250,
+      "totalSeconds": 20,
+      "flattened": [
+        { "sourcePath": [0], "startSeconds": 0, "seconds": 5, "targetWatts": 700 },
+        { "sourcePath": [1], "startSeconds": 5, "seconds": 10, "fromWatts": 300, "toWatts": 100 },
+        { "sourcePath": [2], "startSeconds": 15, "seconds": 5, "targetWatts": 0 }
+      ],
+      "targetProbes": [
+        { "workoutSeconds": 0, "watts": 700 },
+        { "workoutSeconds": 5, "watts": 300 },
+        { "workoutSeconds": 10, "watts": 200 },
+        { "workoutSeconds": 15, "watts": 0 }
+      ]
+    }
+  ]
+}

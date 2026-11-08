@@ -1,0 +1,19 @@
+openHammy
+Copyright (C) openHammy contributors
+
+openHammy is free software, licensed under the GNU Affero General Public License, version 3. See the
+LICENSE file. It comes with no warranty.
+
+Not covered by that licence
+---------------------------
+
+1. The Hammy name, mascot, icon and logo artwork. See TRADEMARK.md. (This repository contains only
+   a neutral placeholder icon.)
+
+Other material
+--------------
+
+- The curated workout library and collections in packages/catalog/catalog.json were written by hand
+  and reviewed by a coach, who agreed to their publication.
+- Third-party software that openHammy depends on (React, Vite, and others) is not stored in this
+  repository. It is installed by npm and stays under its own licence.

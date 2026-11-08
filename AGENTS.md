@@ -50,7 +50,9 @@ Run `npm run check` before you finish. Run one workspace with `npm test --worksp
 - **Keep it dependency-light.** Do not add a dependency without a reason that you state, and not at
   all for bigger changes that have not been discussed (see CONTRIBUTING.md).
 - **Shared rules live in `packages/domain`,** once, not in both the client and the server.
-- **Do not add the Hammy name or mascot,** or copy artwork in. See TRADEMARK.md.
+- **The openHammy icon is the one sanctioned use of the Hammy mascot:** the committed master
+  `apps/web/brand/openhammy-logo.png` and the files generated from it. Do not alter that icon, and do
+  not add the Hammy name or any other Hammy artwork. See TRADEMARK.md.
 - **Leave `CHANGELOG.md` alone.** Release notes are written at release time.
 - **Never commit secrets or a data folder** (`openhammy-data/`, `.env`).
 

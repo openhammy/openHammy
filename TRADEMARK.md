@@ -12,8 +12,10 @@ You may use, change and share the code under the AGPL. If you publish a fork or 
 use a different name and different icon artwork, and do not suggest that it is made or endorsed by
 the Hammy project.
 
-This repository ships a neutral placeholder icon, not the Hammy mascot. The icon openHammy will use
-has not been chosen yet.
+This repository ships the openHammy icon, which is the Hammy mascot on a purple background
+(`apps/web/brand/openhammy-logo.png`, and the icons and README images made from it). The mascot was
+drawn by the owner of the Hammy project, and the icon is covered by the paragraph above, like the
+rest of the artwork: the AGPL does not give you the right to use it for a fork under another name.
 
 Whether and how the name "openHammy" itself is protected is still to be decided, and this file will
 say so once it is.

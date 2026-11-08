@@ -37,13 +37,16 @@ that everyone in the household signs in with it before the "Who's riding?" picke
 
 ## Installable app
 
-`public/manifest.webmanifest`, the placeholder icons in `public/` and `sw/sw.js` make the app
+`public/manifest.webmanifest`, the icons in `public/` and `sw/sw.js` make the app
 installable. `vite build` emits the service worker as `dist/sw.js` with the list of built files; it
 is registered only in production builds. It caches the app shell and the catalog and tries the network
 first for page loads. It leaves `/api/*` alone, so nothing the server answers is kept in the browser.
 
-The icons are neutral placeholders written by `scripts/make-placeholder-icons.mjs`, not the openHammy
-icon, which is not chosen yet.
+The icons are made from one master, `brand/openhammy-logo.png` (1024 x 1024, the Hammy mascot on
+purple; see [TRADEMARK.md](../../TRADEMARK.md)). To change the icon, replace the master and run
+`node apps/web/scripts/make-icons.mjs` from the repository root. It rewrites the icons in `public/`
+(including the maskable ones, which keep the mascot inside the safe circle), `src/assets/app-icon.png`
+and the README hero images in `docs/assets/`. Commit the results.
 
 ## Security headers
 

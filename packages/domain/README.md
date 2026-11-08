@@ -1,6 +1,6 @@
 # packages/domain
 
-The rules the client and, from Phase 1B, the server share: the workout model and its metrics, the
+The rules the client and the server share: the workout model and its metrics, the
 outline and editor, the Plan, collections, the details merge, validation and the words the screens
 use. Nothing here touches the DOM, the network or storage, so it runs in plain Node tests.
 

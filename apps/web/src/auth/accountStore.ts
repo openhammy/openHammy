@@ -198,6 +198,16 @@ export class AccountStore {
     this.dropSession()
   }
 
+  /** Ends every browser's sign-in, this one included. */
+  async signOutEverywhere(): Promise<boolean> {
+    const ended = await this.perform(async () => {
+      await this.backend.signOutEverywhere()
+      return true
+    })
+    if (ended === true) this.dropSession()
+    return ended === true
+  }
+
   /** Sets a new household password; the server checks the current one. */
   async changePassword(current: string, next: string): Promise<boolean> {
     const changed = await this.perform(async () => {

@@ -9,22 +9,31 @@ npm run typecheck
 npm run build        # type-checks, then writes dist/ (including sw.js)
 ```
 
-## Five ports, in-memory fakes
+## Five ports: the server, and in-memory fakes for tests
 
-Every screen talks to the outside world through five ports. Until the server exists (Phase 1B)
-`src/main.tsx` wires each to its in-memory fake, so the app runs with no backend and a reload starts
-over. The fakes are also what the screen tests use.
+Every screen talks to the outside world through five ports. `src/main.tsx` wires each to an adapter
+that talks to the openHammy server that served the page; the in-memory fakes stay for the screen tests.
 
-| Port | Fake | What it carries |
-|---|---|---|
-| `auth/backend.ts` | `auth/fakeBackend.ts` | the household password, the session, the riders |
-| `library/backend.ts` | `library/fakeLibrary.ts` | the rider's saved workouts |
-| `plan/backend.ts` | `plan/fakePlan.ts` | the Plan |
-| `history/backend.ts` | `history/fakeHistory.ts` | rides and their samples |
-| `profile/backend.ts` | `profile/fakeProfileBackend.ts` | details, FTP, heart rate, export |
+| Port | Server adapter | Fake (tests) | What it carries |
+|---|---|---|---|
+| `auth/backend.ts` | `auth/httpBackend.ts` | `auth/fakeBackend.ts` | the household password, the session, the riders |
+| `library/backend.ts` | `library/httpLibrary.ts` | `library/fakeLibrary.ts` | the rider's saved workouts |
+| `plan/backend.ts` | `plan/httpPlan.ts` | `plan/fakePlan.ts` | the Plan |
+| `history/backend.ts` | `history/httpHistory.ts` | `history/fakeHistory.ts` | rides and their samples (rides arrive in Phase 2) |
+| `profile/backend.ts` | `profile/httpProfileBackend.ts` | `profile/fakeProfileBackend.ts` | details, FTP, heart rate, export |
 
-The household password screen in this build is a placeholder: the fake accepts whatever the first
-visitor types, and forgets it on reload.
+The adapters share `src/http/`: a same-origin `fetch` wrapper and a cache that keeps each rider's data
+up to date from the server's changes feed (`GET /api/profiles/:p/changes`, see
+[`docs/server-api.md`](../../docs/server-api.md)). Reads go through the feed; writes go to their own
+endpoints and show up in the next pull. There is no push channel: the screens pull when the window gets
+focus, after each of their own writes, and every 60 seconds while the page is visible
+(`src/sync/pulse.ts`). A 401 sends the app back to the household password screen, and sign-out drops
+everything pulled.
+
+The household password screen is real: on a server's first run it asks to create the password, and after
+that everyone in the household signs in with it before the "Who's riding?" picker.
+
+`npm run dev` forwards `/api` to a server on `127.0.0.1:8080` (`npm run dev` in `apps/server`).
 
 ## Installable app
 

@@ -20,9 +20,9 @@
   <a href="docs/README.md">Docs</a> · <a href="https://github.com/openhammy/openHammy/discussions">Discussions</a> · <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-> **Status: pre-release.** Nothing here is ready to install yet. The web client exists and runs in a
-> browser against in-memory stand-ins for the server; the server, the Docker image and riding are
-> still to come. See [Roadmap](#roadmap).
+> **Status: pre-release.** Nothing here is ready to install yet. The web client and the server it
+> runs against exist (Phases 1A and 1B); the Docker image and riding are still to come. See
+> [Roadmap](#roadmap).
 
 ## Why openHammy
 
@@ -43,13 +43,16 @@ openHammy is for you.
 
 ## Features
 
-What exists today (the client, against in-memory stand-ins, so nothing is saved yet):
+What exists today (the server keeps the household's data in one SQLite file in its data folder and
+serves the web client, which syncs with it):
 
+- **Household login.** One household password, created on the first visit and entered once per
+  device (sessions last a year); there is no setting that turns it off.
 - **Library and editor.** The curated workouts and collections, and an editor for your own workouts
   with a profile chart.
 - **Plan.** Week and month views, adding workouts and collections to days, planned load.
 - **History.** Rides with a power chart, details and weekly training load.
-- **Profiles.** Up to two riders in this build, each with FTP and power zones, weight, goals, units
+- **Profiles.** "Who's riding?", with up to eight riders, each with FTP and power zones, weight, goals, units
   and heart rate consent.
 - **Installable.** A web app manifest and a service worker keep the app shell available offline.
 
@@ -68,7 +71,9 @@ Not available yet. The Docker image and the install guide arrive with Phase 1C, 
 [docs/install.md](docs/install.md) will hold the steps. The plan is short: Docker, plus a Tailscale
 container that gives the app an HTTPS address your devices can reach from anywhere.
 
-To look at the client today, see [Develop](CONTRIBUTING.md#develop).
+To look at it today, see [Develop](CONTRIBUTING.md#develop). The dev client forwards `/api` to a
+server on port 8080; [apps/server/README.md](apps/server/README.md) covers running it, its settings
+and the household password.
 
 ## Devices and browsers
 

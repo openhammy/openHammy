@@ -295,6 +295,24 @@ export function mergeDetails(base: ProfileDetails, local: ProfileDetails, remote
   }
 }
 
+// MARK: What the server stores
+
+/**
+ * The heart rate answer the server keeps when a push brings `sent` and the stored one is `stored`
+ * (its rules for `push_profile_details`). A push without an answer leaves the stored one alone; an
+ * answer older than the stored one is ignored; and the deletion boundary only ever moves later.
+ */
+export function storedConsentAfterPush(stored: HeartRateConsent | null, sent: HeartRateConsent | null): HeartRateConsent | null {
+  if (sent === null) return stored
+  const newer = stored === null || compareTimestamps(sent.answeredAt, stored.answeredAt) >= 0
+  if (newer) {
+    const boundaries = [stored?.erasedThrough ?? null, sent.erasedThrough].filter((value): value is Timestamp => value !== null)
+    return { ...sent, erasedThrough: boundaries.length === 0 ? null : boundaries.reduce(laterOf) }
+  }
+  if (sent.erasedThrough === null) return stored
+  return { ...stored, erasedThrough: stored.erasedThrough === null ? sent.erasedThrough : laterOf(stored.erasedThrough, sent.erasedThrough) }
+}
+
 // MARK: The row on the wire
 
 /** The newest row layout this version reads; a newer one is never misread. */

@@ -1,4 +1,4 @@
-import type { AccountIdentity, Rider } from '@openhammy/domain'
+import type { AccountIdentity, Rider, Slot } from '@openhammy/domain'
 
 /** What a failed backend call carries: a machine-readable code, never anything the rider typed. */
 export class BackendError extends Error {
@@ -19,7 +19,7 @@ export type AuthEvent = 'signedIn' | 'signedOut' | 'other'
 
 export interface RiderRecord {
   readonly id: string
-  readonly slot: 1 | 2
+  readonly slot: Slot
   readonly name: string
   readonly createdAt: Date
 }
@@ -27,7 +27,7 @@ export interface RiderRecord {
 /**
  * Everything the account store needs from the server, so the store can be tested without a network.
  * One household has one login, a password; the riders in it ("profiles") have none of their own.
- * Phase 1B adds an HTTP adapter behind this port; until then the app runs on `FakeBackend`.
+ * The running app uses `HttpAccountBackend`; the tests use `FakeBackend`.
  */
 export interface AccountBackend {
   /** The restored session's household, or null when signed out. */
@@ -42,6 +42,8 @@ export interface AccountBackend {
   /** Sets a new household password; the server checks `current` first. */
   changePassword(current: string, next: string): Promise<void>
   signOut(): Promise<void>
+  /** Ends every browser's sign-in, this one included ("Sign out everywhere"). */
+  signOutEverywhere(): Promise<void>
   /** Renames a rider: only the name is sent, so the slot and creation time stay as they are. */
   renameRider(riderId: string, name: string): Promise<void>
   fetchRiders(householdId: string): Promise<Rider[]>

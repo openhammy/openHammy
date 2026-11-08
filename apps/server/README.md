@@ -1,5 +1,92 @@
 # apps/server
 
-Placeholder. The server (Node, Hono and SQLite) arrives with Phase 1B: household login, profiles,
-the sync endpoints, and the HTTP adapters the web client uses behind its five ports. It will also
-serve the built `apps/web`.
+The openHammy server: one Node process that serves `/api/*` and the built web app (`apps/web/dist`),
+with everything the household owns in one SQLite file.
+
+Node 24 LTS, TypeScript, [Hono](https://hono.dev) and `better-sqlite3`. The shared rules in
+`packages/domain` validate what the server stores, with the same code the client uses to write it.
+
+```sh
+npm run build --workspace @openhammy/web     # the web app the server serves (once, and after client changes)
+npm run dev --workspace @openhammy/server    # tsx watch: http://127.0.0.1:8080, data in ./data
+npm test --workspace @openhammy/server
+npm run build --workspace @openhammy/server  # type-checks, then bundles dist/openhammy.mjs
+node apps/server/dist/openhammy.mjs          # run the bundle (the `openhammy` command)
+```
+
+`npm run dev` in `apps/web` (port 5173) forwards `/api` to this server, so the client can be worked on
+with hot reload against real data.
+
+## Settings
+
+All optional. They come from the environment.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `OPENHAMMY_DATA_DIR` | `./data` | The data folder. `openhammy.sqlite` lives in it, and `backups/` next to it. In the container this is `/data`. |
+| `PORT` | `8080` | Port to listen on. |
+| `HOST` | `127.0.0.1` | Address to listen on. The container image will use `0.0.0.0`. |
+| `OPENHAMMY_WEB_DIR` | `apps/web/dist` | The built web app. It must contain the `_headers` file `vite build` writes. |
+| `OPENHAMMY_ORIGIN` | none | Extra origins (comma separated, such as `https://openhammy.example.ts.net`) that writes are accepted from, for a proxy that rewrites the `Host` header. Normally not needed. |
+| `OPENHAMMY_TRUSTED_PROXIES` | `loopback` | Addresses of reverse proxies whose `X-Forwarded-For` and `X-Forwarded-Proto` are believed. `loopback` is `127.0.0.1` and `::1`. |
+
+## The household password
+
+- On a first run the web app shows **Create your household password** and the API refuses everything
+  else (`401 household_required`) until it is set. There is no setting that turns the password off and
+  no signed-out mode.
+- The password is hashed with scrypt (`node:crypto`; the cost is stored with the hash). It has to be
+  8 to 256 characters, the same rule the client shows.
+- Signing in sets one cookie, `__Host-openhammy-session`: `HttpOnly; Secure; SameSite=Lax; Path=/`,
+  valid for a year and renewed whenever the browser uses it (at most every 6 hours). The database keeps
+  only a SHA-256 of the token. The `Secure` flag means a browser stores it only for an HTTPS address or
+  for `localhost` / `127.0.0.1`.
+- **Sign out everywhere** (`POST /api/auth/sign-out-everywhere`) ends every session. Changing the
+  password ends every other one.
+- Sign-in, first-run creation and the current-password check of a change share a limit of **5 attempts a
+  minute per address**. Behind a trusted proxy the address it put last in `X-Forwarded-For` counts.
+- A forgotten password is reset on the machine that runs the server, with no email:
+
+  ```sh
+  docker compose exec openhammy openhammy reset-password     # in the container
+  node apps/server/dist/openhammy.mjs reset-password          # from a checkout
+  ```
+
+  It asks for the new password twice (or reads one line with `--password-stdin`), then signs every
+  browser out. The server can keep running.
+
+The first visitor to a brand-new server sets the password, so create it before sharing the address.
+
+## Writes only from the server's own pages
+
+Every request that is not `GET`, `HEAD` or `OPTIONS` has to carry `Sec-Fetch-Site: same-origin`, or an
+`Origin` header exactly equal to the server's own origin; anything else gets `403 cross_site_request`.
+`SameSite=Lax` alone would not be enough: `ts.net` is a public suffix, so another machine on the same
+tailnet is "same-site". Scripts that call the API (`curl`) therefore send `-H "Origin: https://<the address>"`.
+
+## Data folder
+
+```
+data/
+  openhammy.sqlite     everything: the password hash, sessions, profiles, workouts, the Plan, ...
+  backups/             a copy taken before a schema step runs on existing data
+```
+
+The schema is a list of numbered steps in `src/db/migrations.ts`, applied on start. A step that has run
+is never edited. Rides, ride samples and the Strava tables arrive as later steps. Every table that sync
+reads has a `seq` column, stamped from one counter (`counters.seq`) inside the write's transaction.
+
+## What is in `src/`
+
+| Path | |
+|---|---|
+| `cli.ts`, `server.ts` | the `openhammy` command and the listener |
+| `app.ts` | the Hono app: headers, CSRF, the sign-in gate, the routes |
+| `auth/` | scrypt, sessions, the guess limit, the auth routes |
+| `security/` | the CSRF rule, the header file, the client address |
+| `sync/` | profiles, details, FTP, workouts, plan entries, collections and the changes feed |
+| `db/` | opening the file, the migrations, the `seq` counter |
+| `static.ts` | serves `apps/web/dist`, falling back to `index.html` for the app's pages |
+| `resetPassword.ts` | the `reset-password` command |
+
+The wire format is described in [`docs/server-api.md`](../../docs/server-api.md).

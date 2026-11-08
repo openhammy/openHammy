@@ -68,7 +68,7 @@ describe('renaming a rider', () => {
   })
 })
 
-describe('adding a second rider', () => {
+describe('adding a rider', () => {
   it('takes the free slot and leaves who is riding as it was', async () => {
     await signedIn([anna])
     expect(activeRider(store.getState())).toEqual(anna)
@@ -80,10 +80,10 @@ describe('adding a second rider', () => {
     expect(backend.saved.at(-1)?.slot).toBe(2)
   })
 
-  it('refuses a third rider', async () => {
-    await signedIn([anna, ben])
+  it('refuses a ninth rider', async () => {
+    await signedIn(([1, 2, 3, 4, 5, 6, 7, 8] as const).map((slot) => ({ id: `rider-${slot}`, slot, name: `Rider ${slot}` })))
     expect(await store.addRider('Cleo')).toBeNull()
-    expect(store.getState().error).toBe('A household has room for 2 riders, and both are in use.')
+    expect(store.getState().error).toBe('A household has room for 8 riders, and all are in use.')
     expect(backend.saved).toEqual([])
   })
 

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 type Listener = (event: unknown) => void
 
 /** Runs the worker's source against a stand-in for the service worker scope and returns its listeners. */
-function loadWorker(options: { stored?: Map<string, Response>; fetch?: () => Promise<Response> } = {}) {
+function loadWorker(options: { stored?: Map<string, Response>; fetch?: () => Promise<Response>; onPut?: (key: string) => void } = {}) {
   const listeners = new Map<string, Listener>()
   const cached: string[][] = []
   const stored = options.stored ?? new Map<string, Response>()
@@ -14,7 +14,7 @@ function loadWorker(options: { stored?: Map<string, Response>; fetch?: () => Pro
     const key = typeof request === 'string' ? request : new URL(request.url).pathname
     return Promise.resolve(matchOptions?.ignoreVary === true ? stored.get(key) : undefined)
   }
-  const cache = { addAll: (urls: string[]) => Promise.resolve(void cached.push(urls)), match, put: () => Promise.resolve() }
+  const cache = { addAll: (urls: string[]) => Promise.resolve(void cached.push(urls)), match, put: (key: string | { url: string }) => Promise.resolve(options.onPut?.(typeof key === 'string' ? key : key.url)) }
   const scope = {
     location: new URL('https://openhammy.example.test/'),
     addEventListener: (type: string, listener: Listener) => void listeners.set(type, listener),
@@ -69,6 +69,15 @@ describe('the service worker', () => {
     expect(handles('https://openhammy.example.test/api/profiles')).toBe(false)
     expect(handles('https://openhammy.example.test/api/export')).toBe(false)
     expect(handles('https://openhammy.example.test/api')).toBe(false)
+  })
+
+  it('never stores an API answer, so there is nothing to clear at sign-out or when the rider changes', async () => {
+    const puts: string[] = []
+    const { listeners } = loadWorker({ onPut: (key) => puts.push(key) })
+    for (const url of ['https://openhammy.example.test/api/profiles', 'https://openhammy.example.test/api/profiles/p/changes?after=0']) {
+      listeners.get('fetch')?.({ request: { url, method: 'GET', mode: 'cors' }, respondWith: () => undefined })
+    }
+    expect(puts).toEqual([])
   })
 
   it('leaves writes and other origins alone', () => {

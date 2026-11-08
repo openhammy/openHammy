@@ -22,6 +22,15 @@ export function describeError(error: unknown): string {
         return "You're not signed in any more. Sign in again."
       case 'network':
         return "openHammy can't be reached. Check your connection."
+      case 'household_missing':
+        return 'This household has no password yet. Reload the page to create one.'
+      case 'household_required':
+        return 'This household has no password yet. Reload the page to create one.'
+      case 'cross_site_request':
+        return 'openHammy refused that request because it did not come from its own page. Reload the page and try again.'
+      case 'server_error':
+      case 'internal_error':
+        return 'openHammy ran into a problem. Try again in a moment.'
       case 'riders_failed':
         return "openHammy couldn't load your riders. Try again."
       case 'wrong_current_password':

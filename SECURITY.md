@@ -41,8 +41,8 @@ below), and a Tailscale, Docker or browser problem that is not caused by openHam
 
 ## Security model
 
-> **Draft.** This describes what the server is built to do. It is written ahead of the server
-> (Phase 1B) and will be checked against the code, with the handlers named, before the first release.
+> **Draft.** This describes what the server is built to do. The server exists since Phase 1B; this
+> section will be checked against its code, with the handlers named, before the first release.
 
 openHammy is meant for **one household on a private network**: your own computer, reached over
 Tailscale. It is not meant to be put on the open internet.
@@ -53,8 +53,8 @@ Tailscale. It is not meant to be put on the open internet.
   reachable until it is set. There is no way to turn the password off. It is stored only as a salted
   scrypt hash (from Node's `node:crypto`).
 - **Sessions.** A successful sign-in sets a cookie that is `HttpOnly`, `Secure` and
-  `SameSite=Lax`. A session lasts one year and is renewed when used. "Sign out everywhere" in
-  Settings revokes all sessions at once. There is no way to revoke one.
+  `SameSite=Lax`. A session lasts one year and is renewed when used. "Sign out everywhere" on the
+  Profile page revokes all sessions at once. There is no way to revoke one.
 - **Login attempts are limited**, to 5 a minute per IP address.
 - **Cross-site write protection.** `SameSite=Lax` is not enough on its own: `ts.net` is on the Public
   Suffix List, so every service on your tailnet (`something.<tailnet>.ts.net`) counts as the *same

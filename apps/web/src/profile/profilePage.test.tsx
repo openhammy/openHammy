@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { App } from '../App'
 import { AppContext } from '../app-context'
 import { AccountStore } from '../auth/accountStore'
+import { BackendError } from '../auth/backend'
 import { FakeBackend } from '../auth/fakeBackend'
 import { type ProfileDetails, type Rider, emptyDetails, newWeightEntry, withGoals, withWeight } from '@openhammy/domain'
 import { FakeHistory } from '../history/fakeHistory'
@@ -330,8 +331,14 @@ describe('riders', () => {
     expect(details.weights[0]?.kilograms).toBeGreaterThan(30)
     expect(screen.getByTestId('active-rider').textContent).toBe('Anna')
     expect(within(card('Riders')).getByRole('button', { name: /Switch/u })).toBeTruthy()
+    expect(within(card('Riders')).getByRole('button', { name: 'Add rider' })).toBeTruthy()
+  })
+
+  it('offers no ninth rider', async () => {
+    const eight: Rider[] = ([1, 2, 3, 4, 5, 6, 7, 8] as const).map((slot) => ({ id: slot === 1 ? 'rider-a' : `rider-${slot}`, slot, name: slot === 1 ? 'Anna' : `Rider ${slot}` }))
+    await mount({ riders: eight })
     expect(within(card('Riders')).queryByRole('button', { name: 'Add rider' })).toBeNull()
-    expect(within(card('Riders')).getByText('A household has room for 2 riders, and both are in use.')).toBeTruthy()
+    expect(within(card('Riders')).getByText('A household has room for 8 riders, and all are in use.')).toBeTruthy()
   })
 
   it('switches rider and loads that rider’s details', async () => {
@@ -403,6 +410,29 @@ describe('household', () => {
     await mount()
     await press('Sign out', card('Household'))
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy()
+  })
+
+  it('signs out everywhere after asking, and the call reaches the server', async () => {
+    await mount()
+    await press('Sign out everywhere', card('Household'))
+    expect(backend.calls).not.toContain('signOutEverywhere')
+    await press('Cancel', screen.getByRole('alertdialog'))
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    await press('Sign out everywhere', card('Household'))
+    await press('Sign out everywhere', screen.getByRole('alertdialog'))
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy()
+    expect(backend.calls).toContain('signOutEverywhere')
+  })
+
+  it('stays signed in and says so when signing out everywhere fails', async () => {
+    await mount()
+    backend.failNext.set('signOutEverywhere', new BackendError('network'))
+    await press('Sign out everywhere', card('Household'))
+    await press('Sign out everywhere', screen.getByRole('alertdialog'))
+    expect(await within(card('Household')).findByRole('alert')).toBeTruthy()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect(screen.queryByRole('heading', { name: 'Sign in' })).toBeNull()
+    expect(backend.calls).toContain('signOutEverywhere')
   })
 })
 

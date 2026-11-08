@@ -1,4 +1,4 @@
-# The security headers openHammy's server sends with every page (Phase 1B reads this file).
+# The security headers openHammy's server sends with every page (`vite build` copies this file to dist/_headers and the server reads it there).
 # One origin serves everything. The page may talk only to itself: connect-src is 'self' and nothing
 # else, so no analytics, tracking, CDN or other third party can be reached from the browser.
 # No third-party scripts, fonts or images: everything is bundled.

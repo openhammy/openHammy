@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react'
 import { useAccountState, useServices, useStore } from '../app-context'
 import { MINIMUM_PASSWORD_LENGTH } from '@openhammy/domain'
+import { ConfirmDialog } from '../ui/ConfirmDialog'
 import { Dialog } from '../ui/Dialog'
 import { rowTint } from '../ui/colors'
 import { TileIcon } from '../ui/TileIcon'
@@ -58,7 +59,7 @@ export function AccountSection() {
   const store = useStore()
   const { profile } = useServices()
   const { identity, riders } = useAccountState()
-  const [dialog, setDialog] = useState<'password' | null>(null)
+  const [dialog, setDialog] = useState<'password' | 'everywhere' | null>(null)
   const [message, setMessage] = useState<{ kind: 'notice' | 'error'; text: string } | null>(null)
   const [exporting, setExporting] = useState<string | null>(null)
 
@@ -83,6 +84,12 @@ export function AccountSection() {
       setMessage({ kind: 'error', text: describeProfileError(failure) })
     }
     setExporting(null)
+  }
+
+  async function signOutEverywhere(): Promise<void> {
+    if (await store.signOutEverywhere()) return
+    setDialog(null)
+    setMessage({ kind: 'error', text: store.getState().error ?? 'Nobody was signed out. Try again.' })
   }
 
   return (
@@ -124,7 +131,28 @@ export function AccountSection() {
         <button type="button" className="btn btn-ghost btn-small" onClick={() => void store.signOut()}>
           Sign out
         </button>
+        <button
+          type="button"
+          className="btn btn-ghost btn-small"
+          onClick={() => {
+            store.clearError()
+            setDialog('everywhere')
+          }}
+        >
+          Sign out everywhere
+        </button>
       </div>
+      {dialog === 'everywhere' && (
+        <ConfirmDialog
+          title="Sign out everywhere?"
+          confirmLabel="Sign out everywhere"
+          destructive
+          onCancel={() => setDialog(null)}
+          onConfirm={() => void signOutEverywhere()}
+        >
+          Every phone, tablet and computer signed in to this household, this one too, will need the household password again.
+        </ConfirmDialog>
+      )}
       {dialog === 'password' && (
         <ChangePasswordDialog
           onClose={() => setDialog(null)}

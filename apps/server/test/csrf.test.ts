@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest'
+import { PASSWORD, harness, signedInHarness } from './helpers'
+
+const OWN = 'http://openhammy.test'
+
+describe('writes must come from the server’s own pages', () => {
+  it('accepts Sec-Fetch-Site: same-origin', async () => {
+    const h = await signedInHarness()
+    const reply = await h.call('POST', '/api/profiles', { cookie: h.cookie, body: { name: 'Anna' }, headers: { 'sec-fetch-site': 'same-origin' } })
+    expect(reply.status).toBe(201)
+  })
+
+  it('accepts an Origin that is exactly the server’s own', async () => {
+    const h = await signedInHarness()
+    const reply = await h.call('POST', '/api/profiles', { cookie: h.cookie, body: { name: 'Anna' }, headers: { origin: OWN }, bare: true })
+    expect(reply.status).toBe(201)
+  })
+
+  it.each([
+    ['no header at all', {}],
+    ['Sec-Fetch-Site: cross-site', { 'sec-fetch-site': 'cross-site' }],
+    ['Sec-Fetch-Site: same-site (a tailnet sibling)', { 'sec-fetch-site': 'same-site' }],
+    ['Sec-Fetch-Site: none', { 'sec-fetch-site': 'none' }],
+    ['another origin', { origin: 'https://evil.example' }],
+    ['a sibling on the same site', { origin: 'http://other.openhammy.test' }],
+    ['the same host on another port', { origin: `${OWN}:8081` }],
+    ['the same host over https when the server saw http', { origin: 'https://openhammy.test' }],
+    ['Origin: null', { origin: 'null' }],
+    ['an origin that only starts like ours', { origin: `${OWN}.evil.example` }],
+  ])('refuses %s', async (_name, headers) => {
+    const h = await signedInHarness()
+    const reply = await h.call('POST', '/api/profiles', { cookie: h.cookie, body: { name: 'Anna' }, headers, bare: true })
+    expect(reply.status).toBe(403)
+    expect(reply.body).toEqual({ error: { code: 'cross_site_request' } })
+    expect(h.db.prepare('SELECT COUNT(*) AS n FROM profiles').get()).toEqual({ n: 0 })
+  })
+
+  it('checks every kind of write, signing in and out included', async () => {
+    const h = await signedInHarness()
+    const rider = await h.rider()
+    const cross = { cookie: h.cookie, headers: { origin: 'https://evil.example' }, bare: true }
+    const attempts: [string, string][] = [
+      ['POST', '/api/auth/sign-in'],
+      ['POST', '/api/auth/sign-out'],
+      ['POST', '/api/auth/sign-out-everywhere'],
+      ['POST', '/api/auth/password'],
+      ['PATCH', `/api/profiles/${rider}`],
+      ['PUT', `/api/profiles/${rider}/details`],
+      ['POST', `/api/profiles/${rider}/ftp-entries`],
+      ['POST', `/api/profiles/${rider}/ftp-test-decisions/ride-1`],
+      ['PUT', `/api/profiles/${rider}/workouts/w1`],
+      ['PUT', `/api/profiles/${rider}/plan-entries/p1`],
+      ['PUT', `/api/profiles/${rider}/collections/c1`],
+      ['DELETE', `/api/profiles/${rider}`],
+    ]
+    for (const [method, path] of attempts) {
+      const reply = await h.call(method, path, { ...cross, body: { password: PASSWORD } })
+      expect(reply.status, `${method} ${path}`).toBe(403)
+    }
+    // Still signed in: the refused sign-out ended nothing.
+    expect((await h.as('GET', '/api/profiles')).status).toBe(200)
+  })
+
+  it('does not stop reading', async () => {
+    const h = await signedInHarness()
+    const reply = await h.call('GET', '/api/profiles', { cookie: h.cookie, bare: true })
+    expect(reply.status).toBe(200)
+    expect((await h.call('GET', '/api/health', { bare: true })).status).toBe(200)
+  })
+
+  it('judges the first-run password the same way', async () => {
+    const h = harness()
+    const refused = await h.call('POST', '/api/auth/household', { body: { password: PASSWORD }, headers: { origin: 'https://evil.example' }, bare: true })
+    expect(refused.status).toBe(403)
+    expect(h.db.prepare('SELECT COUNT(*) AS n FROM household').get()).toEqual({ n: 0 })
+  })
+})
+
+describe('behind a reverse proxy that ends HTTPS', () => {
+  it('takes the scheme from a trusted proxy’s X-Forwarded-Proto', async () => {
+    const h = await signedInHarness()
+    const headers = { origin: 'https://openhammy.test', 'x-forwarded-proto': 'https' }
+    const reply = await h.call('POST', '/api/profiles', { cookie: h.cookie, body: { name: 'Anna' }, headers, bare: true, peer: '127.0.0.1' })
+    expect(reply.status).toBe(201)
+  })
+
+  it('ignores X-Forwarded-Proto from anywhere else', async () => {
+    const h = await signedInHarness()
+    const headers = { origin: 'https://openhammy.test', 'x-forwarded-proto': 'https' }
+    const reply = await h.call('POST', '/api/profiles', { cookie: h.cookie, body: { name: 'Anna' }, headers, bare: true, peer: '198.51.100.7' })
+    expect(reply.status).toBe(403)
+  })
+
+  it('accepts the origins the settings list, and only those', async () => {
+    const h = await signedInHarness({ config: { allowedOrigins: ['https://openhammy.example.ts.net'] } })
+    const ok = await h.call('POST', '/api/profiles', { cookie: h.cookie, body: { name: 'Anna' }, headers: { origin: 'https://openhammy.example.ts.net' }, bare: true })
+    expect(ok.status).toBe(201)
+    const no = await h.call('POST', '/api/profiles', { cookie: h.cookie, body: { name: 'Ben' }, headers: { origin: 'https://other.example.ts.net' }, bare: true })
+    expect(no.status).toBe(403)
+  })
+})

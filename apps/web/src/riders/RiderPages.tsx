@@ -52,7 +52,7 @@ export function CreateRiderPage() {
   )
 }
 
-/** The two riders as choices. Used full-screen after sign-in and as a dialog from the shell. */
+/** The household's riders as choices. Used full-screen after sign-in and as a dialog from the shell. */
 export function RiderChoices({ riders, preselected, onChoose }: {
   riders: readonly Rider[]
   preselected: string | null
@@ -82,7 +82,7 @@ export function RiderChoices({ riders, preselected, onChoose }: {
   )
 }
 
-/** "Who's riding?" after sign-in, when the account has two riders. */
+/** "Who's riding?" after sign-in, when the household has more than one rider. */
 export function ChooseRiderPage() {
   const store = useStore()
   const { riders, preselectedRiderId } = useAccountState()

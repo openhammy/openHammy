@@ -38,8 +38,8 @@ export type PlanPushResult =
 /**
  * What the Plan and Today need from the server, so they can be tested without a network. The plan is
  * written only through `push`, a compare-and-set against the revision last seen, so the server assigns
- * every revision and the web can never overwrite a change it hasn't seen. Until the server exists
- * (Phase 1B) the app runs on `FakePlan`.
+ * every revision and the web can never overwrite a change it hasn't seen. The app runs on `HttpPlan`;
+ * `FakePlan` is for tests.
  */
 export interface PlanBackend {
   /** The rider's live plan entries, oldest first (the order the app keeps them in). */

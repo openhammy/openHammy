@@ -3,18 +3,20 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { AppContext } from './app-context'
 import { AccountStore } from './auth/accountStore'
-import { FakeBackend } from './auth/fakeBackend'
-import { FakeHistory } from './history/fakeHistory'
-import { FakeLibrary } from './library/fakeLibrary'
+import { HttpAccountBackend } from './auth/httpBackend'
+import { HttpHistory } from './history/httpHistory'
+import { createHttp } from './http'
+import { HttpLibrary } from './library/httpLibrary'
 import { loadBundledCatalog } from './library/bundledCatalog'
 import { LibraryProvider } from './library/LibraryProvider'
-import { FakePlan } from './plan/fakePlan'
+import { HttpPlan } from './plan/httpPlan'
 import { PlanProvider } from './plan/PlanProvider'
-import { FakeProfileBackend } from './profile/fakeProfileBackend'
+import { HttpProfileBackend } from './profile/httpProfileBackend'
 import { createProfileServices } from './profile/services'
 import { registerServiceWorker } from './pwa'
 import { browserRiderMemory } from './riders/memory'
 import './styles/app.css'
+import { syncPulse } from './sync/pulse'
 import { Splash } from './ui/Splash'
 
 const container = document.getElementById('root')
@@ -22,23 +24,25 @@ if (container === null) throw new Error('index.html has no #root element.')
 const root = createRoot(container)
 
 try {
-  // Phase 1A runs on the in-memory fakes behind the five ports, so nothing is stored anywhere and a
-  // reload starts over. Phase 1B swaps each for an adapter that talks to the openHammy server.
-  const store = new AccountStore({ backend: new FakeBackend(), memory: browserRiderMemory() })
-  const library = { backend: new FakeLibrary(), loadCatalog: loadBundledCatalog }
-  const profile = createProfileServices(new FakeProfileBackend())
+  // Every port talks to the openHammy server that served this page. The session is its HttpOnly
+  // cookie; what is pulled from the server is kept in memory only and dropped at sign-out.
+  const http = createHttp()
+  const store = new AccountStore({ backend: new HttpAccountBackend(http), memory: browserRiderMemory() })
+  const library = { backend: new HttpLibrary(http), loadCatalog: loadBundledCatalog }
+  const profile = createProfileServices(new HttpProfileBackend(http))
   void store.start()
   root.render(
     <StrictMode>
-      <AppContext.Provider value={{ store, history: new FakeHistory(), profile }}>
+      <AppContext.Provider value={{ store, history: new HttpHistory(http), profile }}>
         <LibraryProvider services={library}>
-          <PlanProvider services={{ backend: new FakePlan() }}>
+          <PlanProvider services={{ backend: new HttpPlan(http) }}>
             <App />
           </PlanProvider>
         </LibraryProvider>
       </AppContext.Provider>
     </StrictMode>,
   )
+  syncPulse.start()
   registerServiceWorker()
 } catch {
   root.render(

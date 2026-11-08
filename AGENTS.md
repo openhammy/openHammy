@@ -11,7 +11,7 @@ server with SQLite, and a ride engine for Web Bluetooth. It is licensed AGPL-3.0
 ```
 apps/web/          the web client (React, Vite). Talks to the outside through five ports
                    (auth, library, plan, history, profile: each has a backend.ts and a fake*.ts)
-apps/server/       the server (Node, Hono, SQLite). Placeholder until Phase 1B
+apps/server/       the server (Node, Hono, SQLite)
 packages/domain/   rules shared by client and server: workout model, plan, validation, wording
 packages/ride/     the ride engine (FTMS, ERG, recording). Placeholder until Phase 2
 packages/catalog/  the curated workout library (catalog.json)

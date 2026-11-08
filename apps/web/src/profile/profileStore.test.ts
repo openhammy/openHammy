@@ -53,6 +53,42 @@ describe('loading', () => {
   })
 })
 
+describe('refreshing', () => {
+  it('shows what another device wrote, without a loading state', async () => {
+    await store.load()
+    const seen: string[] = []
+    store.subscribe(() => seen.push(store.getState().status))
+    backend.rows.set(profile, { revision: 3, details: withAge(emptyDetails, 52) })
+    backend.ftp.set(profile, [{ id: 'f', date: '2026-03-01T08:00:00.000000Z', watts: 280 }])
+    await store.refresh()
+    expect(store.getState().details.age).toBe(52)
+    expect(store.getState().revision).toBe(3)
+    expect(store.getState().ftp).toHaveLength(1)
+    expect(seen.every((status) => status === 'loaded')).toBe(true)
+  })
+
+  it('does nothing before the first load, and keeps what is shown when the refresh fails', async () => {
+    await store.refresh()
+    expect(backend.calls).toEqual([])
+    backend.rows.set(profile, { revision: 2, details: withAge(emptyDetails, 41) })
+    await store.load()
+    backend.failNext.set('fetchDetails', new ProfileBackendError('network'))
+    await store.refresh()
+    expect(store.getState().status).toBe('loaded')
+    expect(store.getState().details.age).toBe(41)
+    expect(store.getState().error).toBeNull()
+  })
+
+  it('waits for a change under way instead of overwriting it', async () => {
+    await store.load()
+    const saved = store.setUnit('imperial')
+    const refreshed = store.refresh()
+    await Promise.all([saved, refreshed])
+    expect(store.getState().details.unit).toBe('imperial')
+    expect(backend.rows.get(profile)?.details.unit).toBe('imperial')
+  })
+})
+
 describe('changing details', () => {
   it('creates the row on the first change (base 0), then writes against the revision it read back', async () => {
     await store.load()

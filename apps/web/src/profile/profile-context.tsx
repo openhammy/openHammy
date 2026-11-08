@@ -1,6 +1,7 @@
 import { type ReactNode, createContext, useContext, useEffect, useMemo, useSyncExternalStore } from 'react'
 import { useAccountState, useServices } from '../app-context'
 import type { Rider } from '@openhammy/domain'
+import { usePulse } from '../sync/pulse'
 import { type ProfileState, ProfileStore } from './profileStore'
 
 const ProfileContext = createContext<ProfileStore | null>(null)
@@ -17,6 +18,13 @@ export function ProfileProvider({ rider, children }: { rider: Rider; children: R
   useEffect(() => {
     void store.load()
   }, [store])
+  // Pull what other devices changed: when the window is back in front, and on the clock.
+  useEffect(() => {
+    const refresh = (): void => void store.refresh()
+    window.addEventListener('focus', refresh)
+    return () => window.removeEventListener('focus', refresh)
+  }, [store])
+  usePulse(() => void store.refresh())
   return <ProfileContext.Provider value={store}>{children}</ProfileContext.Provider>
 }
 

@@ -5,8 +5,8 @@ type Listener = (event: AuthEvent, identity: AccountIdentity | null) => void
 
 /**
  * An in-memory backend: one household with one password, its riders, a session and a log of what was
- * called. The tests use it, and until the server exists (Phase 1B) so does the running app: nothing
- * survives a page reload, and the household password is whatever the first visitor typed.
+ * called. The tests use it: nothing survives, and the household password is whatever
+ * the first visitor typed.
  */
 export class FakeBackend implements AccountBackend {
   session: AccountIdentity | null = null
@@ -94,6 +94,13 @@ export class FakeBackend implements AccountBackend {
 
   signOut(): Promise<void> {
     this.record('signOut')
+    this.session = null
+    this.emit('signedOut', null)
+    return Promise.resolve()
+  }
+
+  signOutEverywhere(): Promise<void> {
+    this.record('signOutEverywhere')
     this.session = null
     this.emit('signedOut', null)
     return Promise.resolve()

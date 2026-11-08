@@ -3,6 +3,7 @@ import { type Catalog, type PlanDay, type PlanInputs, type Rider, planDayOf } fr
 import { useCatalog, useLibraryStore } from '../library/LibraryProvider'
 import type { LibraryState, LibraryStore } from '../library/libraryStore'
 import type { PlanState, PlanStore } from './planStore'
+import { usePulse } from '../sync/pulse'
 import { usePlanStore } from './PlanProvider'
 
 /** The rider's day now, kept current: it moves at midnight, with a new time zone, and when the window comes back to the front. */
@@ -63,6 +64,7 @@ export function usePlanView(rider: Rider, fixedNow?: Date, { library: ownLibrary
     window.addEventListener('focus', reload)
     return () => window.removeEventListener('focus', reload)
   }, [reload])
+  usePulse(reload)
 
   const catalog = catalogState.status === 'ready' ? catalogState.catalog : null
   return {

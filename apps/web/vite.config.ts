@@ -23,7 +23,9 @@ function serviceWorker(): Plugin {
     apply: 'build',
     generateBundle(_options, bundle) {
       const contents = new Map<string, string | Uint8Array>([
-        ...Object.values(bundle).map((output): [string, string | Uint8Array] => [`/${output.fileName}`, output.type === 'chunk' ? output.code : output.source]),
+        ...Object.values(bundle)
+          .filter((output) => output.fileName !== '_headers')
+          .map((output): [string, string | Uint8Array] => [`/${output.fileName}`, output.type === 'chunk' ? output.code : output.source]),
         ...publicFiles().map(([url, path]): [string, Uint8Array] => [url, readFileSync(path)]),
       ])
       const hash = createHash('sha256')
@@ -41,9 +43,26 @@ function serviceWorker(): Plugin {
   }
 }
 
+/**
+ * Emits `_headers` into dist from headers/security-headers.txt. The server reads it from the web
+ * folder and sends those headers (the CSP and the rest) with every response. It is the server's own
+ * file: it is never served, and never precached by the service worker (listed after that plugin, and
+ * left out of its list on purpose).
+ */
+function securityHeadersFile(): Plugin {
+  return {
+    name: 'openhammy-security-headers',
+    apply: 'build',
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: '_headers', source: readFileSync(new URL('./headers/security-headers.txt', import.meta.url), 'utf8') })
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [react(), serviceWorker()],
-  server: { host: '127.0.0.1', port: 5173, strictPort: true },
+  plugins: [react(), serviceWorker(), securityHeadersFile()],
+  // `npm run dev` serves the page itself; the API is the server started with `npm run dev` in apps/server.
+  server: { host: '127.0.0.1', port: 5173, strictPort: true, proxy: { '/api': 'http://127.0.0.1:8080' } },
   preview: { host: '127.0.0.1', port: 4173, strictPort: true },
   build: { target: 'es2022', sourcemap: false },
   test: {

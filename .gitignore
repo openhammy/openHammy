@@ -8,3 +8,6 @@ coverage/
 .DS_Store
 # A data folder from a local run of the server (Phase 1B).
 openhammy-data/
+# The default data folder of a local run of the server (OPENHAMMY_DATA_DIR).
+/data/
+/apps/server/data/

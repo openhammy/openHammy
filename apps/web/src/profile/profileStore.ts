@@ -124,6 +124,26 @@ export class ProfileStore {
 
 
 
+  /**
+   * Reads the details and FTP again without showing a loading state, after the changes already under
+   * way, so what another device wrote shows up and nothing being typed is overwritten. A failed
+   * refresh keeps what is shown. Does nothing until the first load has finished.
+   */
+  refresh(): Promise<void> {
+    return this.serial(async () => {
+      if (this.state.status !== 'loaded') return
+      try {
+        const [row, ftp] = await Promise.all([this.backend.fetchDetails(this.profileId), this.backend.fetchFtp(this.profileId)])
+        const details = row?.details ?? emptyDetails
+        const revision = row?.revision ?? 0
+        const changed = revision !== this.state.revision || !detailsEqual(details, this.state.details) || ftp.length !== this.state.ftp.length
+        if (changed) this.set({ details, revision, ftp })
+      } catch {
+        // The next pull tries again.
+      }
+    })
+  }
+
   // MARK: Details
 
   /**

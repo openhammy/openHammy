@@ -1,0 +1,113 @@
+import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
+import { randomUUID } from 'node:crypto'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
+import { RateLimiter } from './auth/rateLimit'
+import { registerAuthRoutes } from './auth/routes'
+import { type Session } from './auth/sessions'
+import { readSession } from './auth/context'
+import type { Config } from './config'
+import { type Db, headSeq, schemaVersion } from './db'
+import { ApiError } from './errors'
+import { csrf } from './security/csrf'
+import { type HeaderRule, loadHeaderRules, securityHeaders } from './security/headers'
+import { serveWebApp } from './static'
+import { registerProfileRoutes } from './sync/routes'
+import { VERSION } from './version'
+import type { Clock } from './time'
+
+export interface AppEnv {
+  Variables: { session: Session }
+}
+
+/** What every route works with. */
+export interface Services {
+  readonly db: Db
+  readonly config: Config
+  readonly clock: Clock
+  /** The sign-in guess limit: 5 attempts a minute per address. */
+  readonly limiter: RateLimiter
+  readonly newId: () => string
+}
+
+export interface AppOptions {
+  readonly db: Db
+  readonly config: Config
+  readonly clock?: Clock
+  readonly limiter?: RateLimiter
+  /** Header rules for the web app; read from the web folder's _headers when left out. */
+  readonly headerRules?: readonly HeaderRule[]
+}
+
+/** The largest request body the API takes: a 1 MB document plus its envelope. */
+const MAXIMUM_BODY_BYTES = 1_500_000
+
+export function createApp(options: AppOptions): Hono<AppEnv> {
+  const services: Services = {
+    db: options.db,
+    config: options.config,
+    clock: options.clock ?? (() => new Date()),
+    limiter: options.limiter ?? new RateLimiter(5, 60_000),
+    newId: randomUUID,
+  }
+  const hasWebApp = existsSync(join(options.config.webDir, 'index.html'))
+  const rules = options.headerRules ?? loadHeaderRules(options.config.webDir)
+  // The security headers (CSP and the rest) travel with the built web app. Serving it without them would be a quiet downgrade.
+  if (hasWebApp && rules === null) throw new Error(`${join(options.config.webDir, '_headers')} is missing: build apps/web again.`)
+  const app = new Hono<AppEnv>()
+
+  app.use('*', securityHeaders(rules ?? []))
+
+  const api = new Hono<AppEnv>()
+  api.use('*', async (c, next) => {
+    await next()
+    c.res.headers.set('Cache-Control', 'no-store')
+  })
+  api.use('*', csrf(services.config))
+  api.use('*', bodyLimit({ maxSize: MAXIMUM_BODY_BYTES, onError: () => new Response(JSON.stringify({ error: { code: 'body_too_large' } }), { status: 413, headers: { 'Content-Type': 'application/json' } }) }))
+
+  // Reachable by anyone who can reach the server, signed in or not.
+  api.get('/health', (c) => {
+    try {
+      headSeq(services.db)
+    } catch {
+      throw new ApiError(503, 'database_unavailable')
+    }
+    return c.json({ ok: true })
+  })
+  registerAuthRoutes(api, services)
+
+  // Everything below needs the household's sign-in. Until the password exists, nothing is reachable.
+  api.use('*', async (c, next) => {
+    const session = readSession(c, services)
+    if (session === null) {
+      const exists = services.db.prepare('SELECT 1 FROM household').get() !== undefined
+      throw new ApiError(401, exists ? 'not_signed_in' : 'household_required')
+    }
+    c.set('session', session)
+    await next()
+  })
+
+  api.get('/system', (c) => c.json({ name: 'openHammy', version: VERSION, schema: schemaVersion(services.db) }))
+  registerProfileRoutes(api, services)
+  api.all('*', () => {
+    throw new ApiError(404, 'not_found')
+  })
+
+  app.route('/api', api)
+
+  if (hasWebApp) app.get('*', serveWebApp(options.config.webDir))
+  else app.get('*', (c) => c.text('openHammy has no web app to show: build apps/web first.', 404))
+
+  app.onError((error, c) => {
+    if (error instanceof ApiError) {
+      for (const [name, value] of Object.entries(error.headers)) c.header(name, value)
+      return c.json({ error: { code: error.code } }, error.status)
+    }
+    console.error('openHammy: unexpected error', error instanceof Error ? error.message : 'unknown')
+    return c.json({ error: { code: 'internal_error' } }, 500)
+  })
+  app.notFound((c) => c.json({ error: { code: 'not_found' } }, 404))
+  return app
+}

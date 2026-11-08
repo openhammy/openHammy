@@ -27,7 +27,7 @@ export type PushResult =
   | { readonly status: 'ok'; readonly revision: number }
   | { readonly status: 'conflict'; readonly current: CloudWorkout }
 
-/** What the Library needs from the server, so the store can be tested without a network. Until the server exists (Phase 1B) the app runs on `FakeLibrary`. */
+/** What the Library needs from the server, so the store can be tested without a network. The app runs on `HttpLibrary`; `FakeLibrary` is for tests. */
 export interface LibraryBackend {
   /** The rider's live saved workouts, oldest first (the order the app keeps them in). */
   fetchWorkouts(profileId: string): Promise<CloudWorkout[]>

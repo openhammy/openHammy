@@ -1,0 +1,140 @@
+import { workoutToJSON, makeWorkout, steady } from '@openhammy/domain'
+import type { Hono } from 'hono'
+import { type AppEnv, createApp } from '../src/app'
+import { RateLimiter } from '../src/auth/rateLimit'
+import { SESSION_COOKIE } from '../src/auth/sessions'
+import type { Config } from '../src/config'
+import { type Db, openMemoryDatabase } from '../src/db'
+
+export const PASSWORD = 'correct horse battery'
+
+export class TestClock {
+  now = new Date('2026-11-08T10:00:00.000Z')
+  readonly read = (): Date => new Date(this.now.getTime())
+  advance(milliseconds: number): void {
+    this.now = new Date(this.now.getTime() + milliseconds)
+  }
+}
+
+export interface Harness {
+  readonly app: Hono<AppEnv>
+  readonly db: Db
+  readonly clock: TestClock
+  readonly config: Config
+  /** Sends a request as a same-origin page would (Sec-Fetch-Site: same-origin) unless `headers` say otherwise. */
+  readonly call: (method: string, path: string, options?: CallOptions) => Promise<Reply>
+  /** Creates the household and returns the signed-in cookie. */
+  readonly signedUp: () => Promise<string>
+  /** Signs in with the household password and returns a new cookie. */
+  readonly signIn: (address?: string) => Promise<string>
+}
+
+export interface CallOptions {
+  readonly body?: unknown
+  readonly cookie?: string
+  readonly headers?: Record<string, string>
+  /** The socket address of the connection. */
+  readonly peer?: string
+  /** Leave Sec-Fetch-Site and Origin out, as a script or a foreign page would. */
+  readonly bare?: boolean
+}
+
+export interface Reply {
+  readonly status: number
+  readonly body: any
+  readonly headers: Headers
+  readonly setCookies: string[]
+}
+
+export function testConfig(overrides: Partial<Config> = {}): Config {
+  return {
+    dataDir: '/nonexistent',
+    webDir: '/nonexistent',
+    host: '127.0.0.1',
+    port: 0,
+    allowedOrigins: [],
+    trustedProxies: ['loopback'],
+    // A tiny cost keeps the tests fast; the format carries its own cost.
+    scryptCost: 16,
+    ...overrides,
+  }
+}
+
+export function harness(options: { config?: Partial<Config>; headerRules?: Parameters<typeof createApp>[0]['headerRules'] } = {}): Harness {
+  const db = openMemoryDatabase()
+  const clock = new TestClock()
+  const config = testConfig(options.config)
+  const app = createApp({
+    db,
+    config,
+    clock: clock.read,
+    limiter: new RateLimiter(5, 60_000, () => clock.now.getTime()),
+    headerRules: options.headerRules ?? [],
+  })
+
+  const call: Harness['call'] = async (method, path, callOptions = {}) => {
+    const headers = new Headers(callOptions.headers)
+    if (!callOptions.bare && !headers.has('sec-fetch-site') && !headers.has('origin')) headers.set('sec-fetch-site', 'same-origin')
+    if (callOptions.cookie !== undefined) headers.set('cookie', callOptions.cookie)
+    let body: string | undefined
+    if (callOptions.body !== undefined) {
+      body = JSON.stringify(callOptions.body)
+      headers.set('content-type', 'application/json')
+    }
+    const env = { incoming: { socket: { remoteAddress: callOptions.peer ?? '198.51.100.7' } } }
+    const response = await app.request(`http://openhammy.test${path}`, { method, headers, ...(body === undefined ? {} : { body }) }, env)
+    const text = await response.text()
+    let parsed: unknown = text
+    try {
+      parsed = text === '' ? null : JSON.parse(text)
+    } catch {
+      // not JSON
+    }
+    return { status: response.status, body: parsed, headers: response.headers, setCookies: response.headers.getSetCookie() }
+  }
+
+  const cookieOf = (reply: Reply): string => {
+    const set = reply.setCookies.find((line) => line.startsWith(`${SESSION_COOKIE}=`))
+    if (set === undefined) throw new Error(`no session cookie in reply (${reply.status} ${JSON.stringify(reply.body)})`)
+    return set.split(';')[0]!
+  }
+
+  return {
+    app,
+    db,
+    clock,
+    config,
+    call,
+    signedUp: async () => cookieOf(await call('POST', '/api/auth/household', { body: { password: PASSWORD } })),
+    signIn: async (address) => cookieOf(await call('POST', '/api/auth/sign-in', { body: { password: PASSWORD }, ...(address === undefined ? {} : { peer: address }) })),
+  }
+}
+
+/** A harness whose household exists, with one signed-in browser and a helper that sends its cookie. */
+export interface SignedIn extends Harness {
+  readonly cookie: string
+  /** A request from the signed-in browser. */
+  readonly as: (method: string, path: string, body?: unknown) => Promise<Reply>
+  /** Adds a rider and returns its id. */
+  readonly rider: (name?: string) => Promise<string>
+}
+
+export async function signedInHarness(options: Parameters<typeof harness>[0] = {}): Promise<SignedIn> {
+  const h = harness(options)
+  const cookie = await h.signedUp()
+  const as: SignedIn['as'] = (method, path, body) => h.call(method, path, { cookie, ...(body === undefined ? {} : { body }) })
+  return {
+    ...h,
+    cookie,
+    as,
+    rider: async (name = 'Anna') => {
+      const id = crypto.randomUUID()
+      const reply = await as('POST', '/api/profiles', { id, name })
+      if (reply.status !== 201) throw new Error(`could not add a rider: ${reply.status} ${JSON.stringify(reply.body)}`)
+      return id
+    },
+  }
+}
+
+/** A workout document the server accepts. */
+export const workoutDocument = (seconds = 600): unknown => workoutToJSON(makeWorkout([steady(seconds, 0.6)], 'relative'))

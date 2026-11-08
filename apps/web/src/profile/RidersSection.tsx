@@ -135,7 +135,7 @@ function AddRiderDialog({ onClose }: { onClose: () => void }) {
 }
 
 /**
- * The household's riders: who is riding now, switching, renaming, and adding the second.
+ * The household's riders: who is riding now, switching, renaming, and adding another.
  */
 export function RidersSection() {
   const store = useStore()

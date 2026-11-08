@@ -24,6 +24,7 @@ import { ConfirmDialog } from '../ui/ConfirmDialog'
 import { Icon } from '../ui/Icon'
 import { CollectionDetail, type CollectionPlanning, findCollectionWorkout } from './CollectionViews'
 import { LibraryList, tabTitles } from './LibraryList'
+import { usePulse } from '../sync/pulse'
 import { useCatalog, useLibraryStore } from './LibraryProvider'
 import { type LibraryRoute, libraryPath, parseLibraryPath } from './routes'
 import { WorkoutDetail } from './WorkoutDetail'
@@ -88,6 +89,9 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
     window.addEventListener('focus', refresh)
     return () => window.removeEventListener('focus', refresh)
   }, [editing, refresh])
+  usePulse(() => {
+    if (editing === null) refresh()
+  })
 
   // A search or chip belongs to the list it was made on.
   const tab = route.kind === 'list' ? route.tab : null

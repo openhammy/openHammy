@@ -38,7 +38,7 @@ Issues are for work that is already agreed: bugs, and features that were discuss
 
 ```
 apps/web/          the web client (React, Vite)
-apps/server/       the server (Node, Hono, SQLite); a placeholder until Phase 1B
+apps/server/       the server (Node, Hono, SQLite)
 packages/domain/   the rules shared by the client and the server: workout model, plan, validation
 packages/ride/     the ride engine; a placeholder until Phase 2
 packages/catalog/  the curated workout library and collections (catalog.json)

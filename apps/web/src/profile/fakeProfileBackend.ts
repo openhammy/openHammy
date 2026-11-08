@@ -4,8 +4,8 @@ import {
   type ProfileDetails,
   type Timestamp,
   compareTimestamps,
-  laterOf,
   pushArguments,
+  storedConsentAfterPush,
 } from '@openhammy/domain'
 import {
   EXPORT_PAGE_SIZE,
@@ -87,17 +87,7 @@ export class FakeProfileBackend implements ProfileBackend {
 
   /** push_profile_details' rules for the heart rate answer. */
   private applyServerRules(cur: ProfileDetails, next: ProfileDetails): ProfileDetails {
-    const curConsent = cur.heartRateConsent
-    const sent = next.heartRateConsent
-    const newer = sent !== null && (curConsent === null || compareTimestamps(sent.answeredAt, curConsent.answeredAt) >= 0)
-    let consent = curConsent
-    if (newer && sent !== null) {
-      const boundary = [curConsent?.erasedThrough ?? null, sent.erasedThrough].filter((value): value is Timestamp => value !== null)
-      consent = { ...sent, erasedThrough: boundary.length === 0 ? null : boundary.reduce(laterOf) }
-    } else if (curConsent !== null && sent?.erasedThrough != null) {
-      consent = { ...curConsent, erasedThrough: curConsent.erasedThrough === null ? sent.erasedThrough : laterOf(curConsent.erasedThrough, sent.erasedThrough) }
-    }
-    return { ...next, heartRateConsent: consent }
+    return { ...next, heartRateConsent: storedConsentAfterPush(cur.heartRateConsent, next.heartRateConsent) }
   }
 
   fetchFtp(profileId: string): Promise<FtpEntry[]> {

@@ -29,7 +29,7 @@ export type ExportRow = Record<string, unknown>
 
 export type ExportTable = 'workouts' | 'plan_entries' | 'rides'
 
-/** Everything Profile needs from the server, so it can be tested without a network. Until the server exists (Phase 1B) the app runs on `FakeProfileBackend`. */
+/** Everything Profile needs from the server, so it can be tested without a network. The app runs on `HttpProfileBackend`; `FakeProfileBackend` is for tests. */
 export interface ProfileBackend {
   /** The rider's details row, or null when the rider has none yet (the app creates it on first change). */
   fetchDetails(profileId: string): Promise<DetailsRow | null>

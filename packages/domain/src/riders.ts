@@ -1,13 +1,13 @@
-// The riders on an account, ported from the app's ProfileRegistry
-// (Sources/WorkoutDomain/Profile.swift). The database stores them as `profiles` rows: a slot of 1
-// or 2 that is unique per account, and a name of 1 to 40 characters. The two-rider limit lives
-// here as well as in the database, so no screen can offer a third.
+// The riders in a household, ported from the app's ProfileRegistry
+// (Sources/WorkoutDomain/Profile.swift). The server stores them as `profiles` rows: a slot from 1 to
+// `MAXIMUM_RIDERS` that is unique in the household, and a name of 1 to 40 characters. The limit
+// lives here and on the server (which reads this constant), so no screen can offer one more.
 
-export const MAXIMUM_RIDERS = 2
+export const MAXIMUM_RIDERS = 8
 /** Counted in Unicode code points, as the database counts it, so a name accepted here is never refused there. */
 export const MAXIMUM_NAME_LENGTH = 40
 
-export type Slot = 1 | 2
+export type Slot = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
 
 export interface Rider {
   readonly id: string
@@ -36,7 +36,7 @@ export function riderMessage(kind: RiderErrorKind): string {
     case 'nameTaken':
       return 'Another rider already has that name.'
     case 'limitReached':
-      return `A household has room for ${MAXIMUM_RIDERS} riders, and both are in use.`
+      return `A household has room for ${MAXIMUM_RIDERS} riders, and all are in use.`
   }
 }
 
@@ -75,12 +75,14 @@ export function canAddRider(riders: readonly Rider[]): boolean {
   return riders.length < MAXIMUM_RIDERS
 }
 
-/** The lowest free slot, the one a new rider takes, or null when both are in use. */
+export const SLOTS: readonly Slot[] = [1, 2, 3, 4, 5, 6, 7, 8]
+
+export const isSlot = (value: unknown): value is Slot => SLOTS.includes(value as Slot)
+
+/** The lowest free slot, the one a new rider takes, or null when all are in use. */
 export function freeSlot(riders: readonly Rider[]): Slot | null {
   const used = new Set(riders.map((rider) => rider.slot))
-  if (!used.has(1)) return 1
-  if (!used.has(2)) return 2
-  return null
+  return SLOTS.find((slot) => !used.has(slot)) ?? null
 }
 
 /** A new rider for `riders`, with its name checked and the free slot taken. */
@@ -95,6 +97,6 @@ export function riderFromRow(row: unknown): Rider | null {
   if (typeof row !== 'object' || row === null) return null
   const { id, slot, name } = row as Record<string, unknown>
   if (typeof id !== 'string' || typeof name !== 'string') return null
-  if (slot !== 1 && slot !== 2) return null
+  if (!isSlot(slot)) return null
   return { id, slot, name }
 }

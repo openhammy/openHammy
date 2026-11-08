@@ -3,5 +3,27 @@
   "version": "0.0.0",
   "private": true,
   "license": "AGPL-3.0-only",
-  "description": "Placeholder. The Node, Hono and SQLite server arrives with Phase 1B."
+  "type": "module",
+  "description": "The openHammy server: one Node process that serves the API and the built web app, with the household's data in one SQLite file.",
+  "bin": {
+    "openhammy": "./dist/openhammy.mjs"
+  },
+  "scripts": {
+    "dev": "tsx watch src/cli.ts",
+    "start": "node dist/openhammy.mjs",
+    "build": "tsc --noEmit && node scripts/build.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.6",
+    "@openhammy/domain": "0.0.0",
+    "better-sqlite3": "13.0.3",
+    "hono": "4.13.17"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "9.6.0",
+    "esbuild": "0.28.2",
+    "tsx": "4.23.15"
+  }
 }

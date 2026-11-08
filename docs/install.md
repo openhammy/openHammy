@@ -235,14 +235,49 @@ Docker needs a small Linux machine on a Mac. Pick one:
   colima start
   ```
 
-  If `docker compose` then answers "unknown command", tell Docker where Homebrew put the plugin by adding
-  `"cliPluginsExtraDirs": ["/opt/homebrew/lib/docker/cli-plugins"]` to `~/.docker/config.json`. Run
-  `brew services start colima` to bring it back after a restart.
+  Homebrew installs the Compose plugin, but the Docker command does not look in its folder, so
+  `docker compose up -d` fails with "unknown shorthand flag: d" (or "unknown command"). Tell Docker where
+  the plugin is: add this line to `~/.docker/config.json`, inside the outer braces (create the file with
+  `{ ... }` around it if it does not exist), then try again:
+
+  ```json
+  "cliPluginsExtraDirs": ["/opt/homebrew/lib/docker/cli-plugins"]
+  ```
+
+  The file usually has other entries already (Colima adds `"currentContext": "colima"`), so put a comma
+  between the new line and the entry before it. Without the comma Docker cannot read the file at all. A
+  finished file looks like this:
+
+  ```json
+  {
+    "currentContext": "colima",
+    "cliPluginsExtraDirs": ["/opt/homebrew/lib/docker/cli-plugins"]
+  }
+  ```
+
+  `brew install docker-compose` prints the same hint. If you would rather not edit the file, the
+  separate `docker-compose` command does the same job: type `docker-compose up -d` wherever this guide
+  says `docker compose up -d`. Run `brew services start colima` to bring Colima back after a restart.
 
 Three things are specific to a Mac:
 
 - **Keep the clone inside your home folder.** Colima and Docker Desktop share it with the Linux machine by
   default, and a data folder somewhere else may silently end up inside the machine instead of on your disk.
+  Colima shares nothing but your home folder, so a clone on another disk (for example under `/Volumes/...`)
+  is the usual trap: `serve.json` and `openhammy-data` turn into empty folders inside the machine, and
+  nothing is saved on the Mac. If you want the clone elsewhere, share that folder with Colima, then start
+  openHammy again:
+
+  ```sh
+  colima stop
+  colima start --mount $HOME:w --mount /Volumes/MyDisk/dev:w
+  ```
+
+  Use your own folder in place of `/Volumes/MyDisk/dev`. Keep `--mount $HOME:w` in the command: `--mount`
+  replaces Colima's default list of shared folders, so without it your home folder stops being shared.
+  Paths are case-sensitive inside Colima: spell the folder exactly as macOS shows it (for example
+  `/Volumes/MyDisk`, not `/volumes/mydisk`). If an earlier try left an empty `serve.json` or
+  `openhammy-data` folder in the clone, delete it before you start again.
 - **The Mac has to be awake.** While it sleeps, openHammy cannot be reached. In System Settings, under
   Energy (or Battery), allow it to stay awake when the display is off. A Mac that is also your everyday
   laptop is fine for trying it out; a Mac mini or a Raspberry Pi is better for good.
@@ -263,6 +298,16 @@ Three things are specific to a Mac:
   line about permissions on `/data` means the folder cannot be written; restart with
   `docker compose up -d` so the helper container can set the owner, or on a share that refuses that, make
   the folder writable for user 1000.
+- **`unknown shorthand flag: 'd' in -d` (or `docker: unknown command: docker compose`).** Docker cannot find
+  the Compose plugin. See [On a Mac](#on-a-mac): add `cliPluginsExtraDirs` to `~/.docker/config.json`, or
+  use `docker-compose` instead of `docker compose`.
+- **The Tailscale log says `read /config/serve.json: is a directory`, or starts with `ERROR: /config/serve.json
+  is a folder`.** Docker's Linux machine cannot see the openHammy folder, so it made empty folders in
+  place of `serve.json` and `openhammy-data`. This is Colima with a clone outside your home folder. Run
+  `docker compose down`, then either move the clone under your home folder or share its folder with
+  `colima stop; colima start --mount $HOME:w --mount <folder>:w` (see [On a Mac](#on-a-mac); `--mount`
+  replaces the default list, so keep `$HOME:w` in it). Check that the folder name is spelled exactly,
+  capitals included, and delete an empty `serve.json` folder if one was left in the clone.
 - **The Tailscale log says `TS_AUTHKEY is empty`, or keeps showing a sign-in link.** There is no key in
   `.env`, or the key has expired or was used up. Make a new one (step 3c) and run `docker compose up -d`.
 

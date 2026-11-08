@@ -21,10 +21,21 @@ services:
     # after a minute and the container restarts, and the app (which uses this container's network)
     # would be left on a network that is gone. So with no key the container just holds the network
     # for the app, and openHammy answers on http://127.0.0.1:8080 only.
+    # The first check is for Colima (and any Docker whose Linux machine cannot see this folder): when
+    # the machine cannot see ./serve.json, Docker makes an empty folder of that name inside the machine
+    # instead, and Tailscale then fails with an unhelpful "is a directory" error. The same goes for the
+    # data folder, whose contents would then never reach your disk. So it says what is wrong, up front.
     entrypoint:
       - sh
       - -c
       - |
+        if [ -d /config/serve.json ]; then
+          echo "ERROR: /config/serve.json is a folder, not a file. Docker's Linux machine cannot see this"
+          echo "folder, so openhammy-data is not reaching your disk either. With Colima, keep the openHammy"
+          echo 'folder under your home folder, or run: colima stop; colima start --mount $$HOME:w --mount <this folder>:w'
+          echo "(--mount replaces the default list, so keep your home folder in it; see 'On a Mac' in docs/install.md)."
+          echo "Paths are case-sensitive inside Colima: spell the folder exactly as macOS shows it (for example /Volumes/MyDisk, not /volumes/mydisk)."
+        fi
         if [ -n "$$TS_AUTHKEY" ]; then exec /usr/local/bin/containerboot; fi
         echo "TS_AUTHKEY is empty, so Tailscale stays off. openHammy answers on http://127.0.0.1:8080 only."
         trap 'exit 0' TERM INT

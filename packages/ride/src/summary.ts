@@ -24,9 +24,6 @@ import type { RideContext, RideEventEntry, RideEventKind, RideSampleEntry } from
 
 // MARK: The ride
 
-/** The journal header's context; a journal written before the tolerance was recorded has none. */
-export type RideRecordContext = Omit<RideContext, 'tolerance'> & { readonly tolerance?: number }
-
 /** One saved ride as the summary reads it (`RideRecord`): the journal's header, samples and events. */
 export interface RideRecord {
   /** The ride's UUID. */
@@ -35,7 +32,7 @@ export interface RideRecord {
   /** The real, ride-time FTP; null only for a test ridden without one. */
   readonly ftpWatts: number | null
   /** Absent in journals written before it existed. */
-  readonly context?: RideRecordContext | undefined
+  readonly context?: RideContext | undefined
   readonly samples: readonly RideSampleEntry[]
   readonly events: readonly RideEventEntry[]
 }

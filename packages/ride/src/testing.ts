@@ -1,7 +1,7 @@
 // A scripted clock for tests and for the simulated trainer: timers run when time is moved on.
 // No DOM, no real timers. A journal in memory for the ride engine's tests.
 
-import type { RideContext, RideEventEntry, RideJournal, RideJournalStore, RideSampleEntry } from './recorder'
+import type { RecordingJournal, RideContext, RideEventEntry, RideJournalStore, RideSampleEntry } from './recorder'
 
 export class ScriptedTimers {
   private now = 0
@@ -90,7 +90,7 @@ function average(readings: readonly number[]): number | undefined {
 
 const defined = (values: readonly (number | undefined)[]): number[] => values.filter((value): value is number => value !== undefined)
 
-export class MemoryJournal implements RideJournal {
+export class MemoryJournal implements RecordingJournal {
   readonly id: string
   outcome: 'finalized' | 'discarded' | undefined
   readonly samples: RideSampleEntry[] = []
@@ -154,7 +154,7 @@ export class MemoryJournalStore implements RideJournalStore {
   /** Set to make the next `create` fail, as a missing folder would. */
   failure: Error | undefined
 
-  create(startedAt: Date, ftpWatts: number | null, context: RideContext): RideJournal {
+  create(startedAt: Date, ftpWatts: number | null, context: RideContext): RecordingJournal {
     if (this.failure !== undefined) throw this.failure
     const journal = new MemoryJournal(`ride-${this.journals.length + 1}`, startedAt, ftpWatts, context)
     this.journals.push(journal)

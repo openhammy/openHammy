@@ -3,7 +3,9 @@
 // field. The rig is the Swift one: a scripted trainer that answers at once unless the script says
 // otherwise and writes down every command, a ticker the script fires by hand, a scripted monotonic
 // clock that starts at the scenario's `clockOrigin`, and the engine's deferred work run when the
-// script settles. Test support only: nothing in the app imports it.
+// script settles. The ride is journalled through the real `RideJournal` over `MemoryJournalStorage`,
+// so what is compared is what the journal's frames hold when they are read back. Test support only:
+// nothing in the app imports it.
 import catalogFile from '@openhammy/catalog/catalog.json'
 import { parseCatalog } from '@openhammy/domain/catalog'
 import { type LibraryWorkout, durationOf } from '@openhammy/domain/libraryWorkout'
@@ -21,10 +23,12 @@ import { type RideTrainer, RideEngine, Signal } from './engine'
 import { type Capabilities, type FreeRideRelease, parseFeatures, parsePowerRange, parseResistanceRange } from './ftms'
 import { createHash } from 'node:crypto'
 import { encodeFitActivity, fitBlocker } from './fit'
+import { RideJournal, type StoredRide, rideEventRawValue, rideRecord } from './journal'
+import { StorageJournalStore } from './journalRecording'
+import { MemoryJournalStorage } from './journalStorage'
 import type { RideEventKind } from './recorder'
 import { type SensorReadings, sensorReadings } from './sensors'
-import { type RideRecord, RideSummaryMetrics, rideBlocks } from './summary'
-import { type MemoryRide, MemoryJournalStore } from './testing'
+import { type RideRecord, RideSummaryMetrics, endingOf, recordedSecondsOf, rideBlocks } from './summary'
 
 /** Swift rounds every number it writes to a microsecond (half away from zero); so does the replay. */
 export function round6(value: number): number {
@@ -32,9 +36,6 @@ export function round6(value: number): number {
 }
 
 export const roundOrNull = (value: number | undefined | null): number | null => (value === undefined || value === null ? null : round6(value))
-
-/** The Swift raw value of a journal kind: `stepEntered` is written `step_entered`. */
-export const snakeCase = (kind: string): string => kind.replace(/[A-Z]/gu, (letter) => `_${letter.toLowerCase()}`)
 
 const catalog = parseCatalog(catalogFile).library
 
@@ -191,10 +192,12 @@ export interface Replay {
   readonly samples: (number | null)[][]
   /** The parts of the summary the engine and the journal's ride produce; the figures and blocks are `summaryFigures` of the `ride`. */
   readonly summary: ReplaySummary
-  /** The ride the journal saved, as the journal holds it. */
-  readonly savedRide: MemoryRide | undefined
+  /** The ride the journal saved, read back from its file. */
+  readonly savedRide: StoredRide | undefined
   /** The saved ride as the Swift export dated it, for the modules that read it (summary, FIT): the scripted times on a fixed date, under the id the frozen file names. */
   readonly ride: RideRecord | undefined
+  /** The ride in the journal's storage, saved or not, read back from its frames. */
+  readonly stored: StoredRide | undefined
 }
 
 /** The date the scripted clock's zero is mapped to in the frozen FIT files: 2026-10-14 17:30:00 UTC. */
@@ -235,13 +238,14 @@ export function fitFile(ride: RideRecord, utcOffsetSeconds: number): Uint8Array 
 export const fitDigest = (bytes: Uint8Array): { readonly bytes: number; readonly sha256: string } => ({ bytes: bytes.length, sha256: createHash('sha256').update(bytes).digest('hex') })
 
 /** Plays the scenario's script on the engine and returns what the engine did. */
-export function replay(scenario: RideEngineScenario): Replay {
+export async function replay(scenario: RideEngineScenario): Promise<Replay> {
   const { setup } = scenario
   const origin = setup.clockOrigin
   let clock = origin
   const time = (): number => round6(clock - origin)
 
-  const journal = new MemoryJournalStore()
+  const storage = new MemoryJournalStorage()
+  const journal = new StorageJournalStore(storage)
   const deferred: (() => void)[] = []
   let ticker: (() => void) | undefined
   let engine: RideEngine | undefined
@@ -312,7 +316,7 @@ export function replay(scenario: RideEngineScenario): Replay {
     const recorder = rideEngine.recorder
     if (recorder === null) return
     rideStartedAt ??= now
-    const record = recorder.soFar() as MemoryRide | undefined
+    const record = recorder.soFar() as StoredRide | undefined
     if (record === undefined) return
     for (const sample of record.samples.slice(samples.length)) {
       sampleTimes.push(now)
@@ -320,7 +324,7 @@ export function replay(scenario: RideEngineScenario): Replay {
     }
     for (const event of record.events.slice(events.length)) {
       eventTimes.push(now)
-      events.push({ t: now, elapsed: roundOrNull(event.elapsed), kind: snakeCase(event.kind), value: roundOrNull(event.value) })
+      events.push({ t: now, elapsed: roundOrNull(event.elapsed), kind: rideEventRawValue(event.kind), value: roundOrNull(event.value) })
     }
   }
 
@@ -447,28 +451,32 @@ export function replay(scenario: RideEngineScenario): Replay {
     holdsForRide: trainer.holdsForRide,
     error: rideEngine.error,
   }
-  const savedRide = journal.saved()[0]
+  // Everything the engine handed the journal is in storage before it is read back.
+  await journal.flush()
+  const savedRide = (await RideJournal.saved(storage)).rides[0]
+  const storedName = (await storage.list()).find((name) => name.endsWith('.ride') || name.endsWith('.ridejournal'))
+  const stored = storedName === undefined ? undefined : await RideJournal.load(storage, storedName)
+  const saved = savedRide === undefined ? undefined : rideRecord(savedRide)
   const summary: ReplaySummary =
-    savedRide === undefined
+    saved === undefined
       ? { saved: false, engine: engineState }
       : {
           saved: true,
-          ending: savedRide.ending,
+          ending: endingOf(saved),
           startedAt: rideStartedAt ?? 0,
-          ftpWatts: savedRide.ftpWatts,
-          recordedSeconds: roundOrNull(savedRide.recordedSeconds),
+          ftpWatts: saved.ftpWatts,
+          recordedSeconds: roundOrNull(recordedSecondsOf(saved)),
           engine: engineState,
         }
   const ride: RideRecord | undefined =
-    savedRide === undefined || scenario.summary.saved === false
+    saved === undefined || scenario.summary.saved === false
       ? undefined
       : {
+          ...saved,
           id: scenario.summary.rideId,
           startedAt: wall(rideStartedAt ?? 0),
-          ftpWatts: savedRide.ftpWatts,
-          context: savedRide.context,
-          samples: savedRide.samples.map((sample, index) => ({ ...sample, t: wall(sampleTimes[index] as number) })),
-          events: savedRide.events.map((event, index) => ({ ...event, t: wall(eventTimes[index] as number) })),
+          samples: saved.samples.map((sample, index) => ({ ...sample, t: wall(sampleTimes[index] as number) })),
+          events: saved.events.map((event, index) => ({ ...event, t: wall(eventTimes[index] as number) })),
         }
   return {
     ergRequests: trainer.requests.map((request) => ({
@@ -485,5 +493,6 @@ export function replay(scenario: RideEngineScenario): Replay {
     summary,
     savedRide,
     ride,
+    stored,
   }
 }

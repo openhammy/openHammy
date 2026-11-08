@@ -1,12 +1,16 @@
 // Ported one to one from the Swift suites BluetoothMeasurementsTests (14 cases) and
 // SensorRecoveryHintTests (1 case). Each case keeps its Swift name and its scripted inputs.
 //
-// Two BluetoothMeasurementsTests cases drive modules that arrive in a later slice (RideJournal,
-// and ReadOnlyRideDriver with it). They are listed as `it.todo` under their Swift names so the gap
-// stays visible; they are not counted as ported. The third, which needs ErgBailout, was ported
-// with the ERG slice.
+// The two BluetoothMeasurementsTests cases that write a ride to the journal (testMeasuredJournal...
+// and testIndependentStreams...) are ported with the journal; the Swift temporary folder becomes a
+// `MemoryJournalStorage`. The one that needs ErgBailout was ported with the ERG slice.
+import { flatten, makeWorkout, steady } from '@openhammy/domain/workout'
 import { describe, expect, it } from 'vitest'
 import { ErgBailout } from './erg'
+import { RideJournal, averageCadence, averageHeartRate, averagePower, rideSample } from './journal'
+import { MemoryJournalStorage } from './journalStorage'
+import { ReadOnlyRideDriver } from './runtime'
+import { TestClock } from './testing'
 import {
   BluetoothMeasurements,
   BluetoothParseError,
@@ -212,11 +216,76 @@ describe('BluetoothMeasurementsTests', () => {
     expect(machine.events.at(-1)?.kind).toStrictEqual({ type: 'released', reason: 'stalled' })
   })
 
-  // Needs RideJournal (a later slice).
-  it.todo('testMeasuredJournalKeepsGapsAndAveragesOnlyReceivedSamples')
+  it('testMeasuredJournalKeepsGapsAndAveragesOnlyReceivedSamples', async () => {
+    const storage = new MemoryJournalStorage()
+    const journal = await RideJournal.create(storage, {
+      startedAt: 10,
+      ftpWatts: 250,
+      context: { workoutId: 'fixture', workoutName: 'Measured fixture', plannedSeconds: 3, source: 'trainer' },
+    })
+    const buffer = new SensorObservationBuffer()
+    for (let tick = 0; tick < 3; tick += 1) {
+      if (tick === 0) buffer.receive({ power: 100, cadence: 80, heartRate: 120 }, tick)
+      if (tick === 2) buffer.receive({ power: 200, heartRate: 140 }, tick)
+      const value = buffer.consume(tick)
+      await journal.recordSample(
+        rideSample(tick + 10, { power: value.power ?? null, targetPower: 250, cadence: value.cadence ?? null, heartRate: value.heartRate ?? null, elapsed: tick }),
+      )
+    }
+    await journal.finalize()
+    const ride = await RideJournal.load(storage, journal.name)
+    expect(ride.context?.source).toBe('trainer')
+    expect(ride.samples[1]!.power).toBeNull()
+    expect(ride.samples[2]!.cadence).toBeNull()
+    expect(averagePower(ride)).toBe(150)
+    expect(averageCadence(ride)).toBe(80)
+    expect(averageHeartRate(ride)).toBe(130)
+  })
 
-  // Needs ReadOnlyRideDriver and RideJournal (a later slice).
-  it.todo('testIndependentStreamsKeepTimingTargetsAndMeasuredAverageWithoutCadence')
+  it('testIndependentStreamsKeepTimingTargetsAndMeasuredAverageWithoutCadence', async () => {
+    const clock = new TestClock()
+    const driver = new ReadOnlyRideDriver(flatten(makeWorkout([steady(3, 0.5), steady(3, 0.75)])), 250, clock.source)
+    const buffer = new SensorObservationBuffer()
+    const storage = new MemoryJournalStorage()
+    const journal = await RideJournal.create(storage, { startedAt: 0, ftpWatts: 250 })
+    const elapsed: number[] = []
+    const steps: (number | undefined)[] = []
+    for (let tick = 1; tick <= 6; tick += 1) {
+      // Several irregular trainer notifications and one separate HR notification per tick.
+      for (const offset of [0.15, 0.42, 0.77]) {
+        const watts = tick <= 3 ? 180 : 0
+        const packet = BluetoothMeasurements.indoorBike([0x41, 0, watts, 0])
+        buffer.receive(packet.power === undefined ? {} : { power: packet.power }, tick - 1 + offset)
+      }
+      const heartRate = BluetoothMeasurements.heartRate([0, 138 + tick * 2])
+      buffer.receive(heartRate === undefined ? {} : { heartRate }, tick - 1 + 0.91)
+      clock.time = tick
+      const state = driver.poll().workout
+      elapsed.push(state.elapsedSeconds)
+      steps.push(state.stepIndex ?? undefined)
+      const measured = buffer.consume(clock.time)
+      expect(measured.cadence).toBeUndefined()
+      await journal.recordSample(
+        rideSample(clock.time, {
+          power: measured.power ?? null,
+          targetPower: state.currentTarget?.watts ?? null,
+          cadence: measured.cadence ?? null,
+          heartRate: measured.heartRate ?? null,
+          elapsed: state.elapsedSeconds,
+        }),
+      )
+    }
+    await journal.finalize()
+    const ride = await RideJournal.load(storage, journal.name)
+    expect(elapsed).toEqual([1, 2, 3, 4, 5, 6])
+    expect(steps).toEqual([0, 0, 1, 1, 1, undefined])
+    expect(ride.samples).toHaveLength(6)
+    expect(ride.samples.map((sample) => sample.targetPower).filter((target) => target !== null)).toEqual([125, 125, 187.5, 187.5, 187.5])
+    expect(averagePower(ride)).toBe(90) // Three received 180 W and three received 0 W samples.
+    expect(averageHeartRate(ride)).toBe(145)
+    expect(averageCadence(ride)).toBeNull()
+    expect(driver.poll().workout.completed).toBe(true)
+  })
 
   it('testObservationFreshnessConsumptionAndIndependentDisconnect', () => {
     const buffer = new SensorObservationBuffer()

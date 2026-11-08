@@ -1,6 +1,7 @@
 // Writes one ride's runtime events and 1 Hz samples to its journal as they happen. Ported from the
-// Swift RideRecorder. The journal itself (file format, atomic writes, recovery) is a later slice:
-// the recorder writes through the small `RideJournal` port below, and a journal store implements it.
+// Swift RideRecorder. The journal itself (file format, atomic writes, recovery) is `journal.ts`: the
+// recorder writes through the small `RecordingJournal` port below, and a journal store implements it
+// (`StorageJournalStore` for the real journal, `MemoryJournalStore` in the engine's tests).
 // Samples carry the target and workout clock plus only received sensor observations.
 
 import type { RuntimeEvent, RuntimeState } from './runtime'
@@ -45,8 +46,8 @@ export interface RideContext {
   readonly plannedSeconds: number
   /** `simulated` rides carry no sensor readings. */
   readonly source: RideSource
-  /** The workout's tolerance band (a fraction of the target). */
-  readonly tolerance: number
+  /** The workout's tolerance band (a fraction of the target); absent for a ride recorded before it was. */
+  readonly tolerance?: number
   /** The plan entry the ride was started from (Today or Plan); linked to the ride once it is saved. */
   readonly planEntryId?: string
 }
@@ -72,7 +73,7 @@ export interface RideSampleEntry {
 }
 
 /** One ride's journal, as the recorder writes it. A write that fails throws. */
-export interface RideJournal {
+export interface RecordingJournal {
   readonly id: string
   /** Set once the ride was saved or thrown away. */
   readonly outcome: 'finalized' | 'discarded' | undefined
@@ -87,7 +88,7 @@ export interface RideJournal {
 
 /** Where rides are journalled: creates the journal of a ride that starts. Throws when it cannot. */
 export interface RideJournalStore {
-  create(startedAt: Date, ftpWatts: number | null, context: RideContext): RideJournal
+  create(startedAt: Date, ftpWatts: number | null, context: RideContext): RecordingJournal
 }
 
 const describeError = (error: unknown): string => (error instanceof Error ? error.message : String(error))
@@ -102,7 +103,7 @@ export interface RideRecorderOptions {
 }
 
 export class RideRecorder {
-  private readonly journal: RideJournal | null = null
+  private readonly journal: RecordingJournal | null = null
   private handledEvents = 0
   private message: string | null = null
   private readonly failsRecording: boolean
@@ -238,7 +239,7 @@ export class RideRecorder {
     this.write((journal) => journal.discard())
   }
 
-  private write(operation: (journal: RideJournal) => void): void {
+  private write(operation: (journal: RecordingJournal) => void): void {
     if (this.journal === null || this.message !== null) return
     if (this.failsRecording) {
       this.message = 'Recording stopped: simulated write failure'

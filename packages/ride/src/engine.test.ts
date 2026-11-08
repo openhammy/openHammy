@@ -6,7 +6,7 @@
 // Mapping from Swift:
 // - `PassthroughSubject` is `Signal`; `await settle()` (one main-queue turn) is `settle()`, which
 //   runs the work the engine deferred to the next turn through the injected `nextTurn`.
-// - The rider's rides folder is a `MemoryJournalStore` (the journal is a later slice); the figures
+// - The rider's rides folder is a `MemoryJournalStore` (the replay runs on the real journal); the figures
 //   a Swift test reads off the saved `RideRecord` (`ending`, `averagePower`, …) are derived from
 //   what the engine wrote, with the same definitions.
 // - A Swift `nil` reading is an absent key.

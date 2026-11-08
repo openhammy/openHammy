@@ -4,6 +4,10 @@
 
 export type Reading = number | null
 
+// The platform's own parameter types, named without the DOM library so the ride package (which has none) can read this file too.
+type ResponseBody = ConstructorParameters<typeof Response>[0]
+type DigestInput = Parameters<typeof crypto.subtle.digest>[1]
+
 /** One second of a ride. Missing readings are null, never filled in. `t` is Unix seconds. */
 export interface RideSample {
   readonly t: number
@@ -82,7 +86,7 @@ export function parseSamplesDocument(document: unknown): RideSample[] {
 export async function gunzip(bytes: Uint8Array): Promise<Uint8Array> {
   if (bytes.length < 18 || bytes[0] !== 0x1f || bytes[1] !== 0x8b || bytes[2] !== 0x08) throw new SamplesError('malformed')
   try {
-    const stream = new Response(bytes as BodyInit).body!.pipeThrough(new DecompressionStream('gzip'))
+    const stream = new Response(bytes as ResponseBody).body!.pipeThrough(new DecompressionStream('gzip'))
     return new Uint8Array(await new Response(stream).arrayBuffer())
   } catch {
     throw new SamplesError('malformed')
@@ -90,7 +94,7 @@ export async function gunzip(bytes: Uint8Array): Promise<Uint8Array> {
 }
 
 export async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', bytes as BufferSource)
+  const digest = await crypto.subtle.digest('SHA-256', bytes as DigestInput)
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')
 }
 

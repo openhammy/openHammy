@@ -7,9 +7,9 @@ import { parseCatalog } from '@openhammy/domain/catalog'
 import { openEndedTestId } from '@openhammy/domain/planWeek'
 import { flatten, makeWorkout, steady } from '@openhammy/domain/workout'
 import { describe, expect, it } from 'vitest'
-import type { RideEventKind, RideSampleEntry } from './recorder'
+import type { RideContext, RideEventKind, RideSampleEntry } from './recorder'
 import { type Optional, rideEvent, rideOf, rideSample } from './rideFixtures'
-import { type RideRecord, type RideRecordContext, RideCompletion } from './summary'
+import { type RideRecord, RideCompletion } from './summary'
 
 const plan = flatten(makeWorkout([steady(60, 0.5), steady(60, 1)]))
 
@@ -20,7 +20,7 @@ const event = (kind: RideEventKind, second: number, value?: number) => rideEvent
 const enter = (index: number, second: number) => event('stepEntered', second, index)
 const exit = (index: number, second: number) => event('stepExited', second, index)
 
-const ride = (samples: readonly RideSampleEntry[], events: ReturnType<typeof event>[], ftp: number | null = 250, context?: RideRecordContext): RideRecord => rideOf({ samples, events, ftpWatts: ftp, context })
+const ride = (samples: readonly RideSampleEntry[], events: ReturnType<typeof event>[], ftp: number | null = 250, context?: RideContext): RideRecord => rideOf({ samples, events, ftpWatts: ftp, context })
 
 /** Steady readings for seconds `0...end` against the plan's targets at 250 W; `null` is no reading at all. */
 function steadyRide(end: number, power: number | null = 200, heartRate: number | null = 140): RideSampleEntry[] {
@@ -67,7 +67,7 @@ describe('RideCompletionTests', () => {
     // The FTP-based ramp lists steps up to its ceiling; ending it early after 2 minutes must not
     // read as a tiny share of a two-hour plan, nor draw the unridden rest of it.
     const rampTest = testNamed('ftpRamp')
-    const context: RideRecordContext = { workoutId: openEndedTestId, workoutName: rampTest.name, plannedSeconds: 6_300, source: 'trainer' }
+    const context: RideContext = { workoutId: openEndedTestId, workoutName: rampTest.name, plannedSeconds: 6_300, source: 'trainer' }
     const record = ride(steadyRide(120), [enter(0, 0), event('ended', 120)], 250, context)
     const completion = new RideCompletion(record, flatten(rampTest.document))
     expect(completion.planShare).toBeUndefined()
@@ -79,7 +79,7 @@ describe('RideCompletionTests', () => {
 
   it('theClassicRampStillMeasuresTheRideAgainstItsPlan', () => {
     const rampTest = testNamed('ramp')
-    const context: RideRecordContext = { workoutId: rampTest.id, workoutName: rampTest.name, plannedSeconds: 1_920, source: 'trainer' }
+    const context: RideContext = { workoutId: rampTest.id, workoutName: rampTest.name, plannedSeconds: 1_920, source: 'trainer' }
     const record = ride(steadyRide(120), [enter(0, 0), event('ended', 120)], 250, context)
     const completion = new RideCompletion(record, flatten(rampTest.document))
     expect(completion.planShare).not.toBeUndefined()

@@ -10,7 +10,7 @@
 // refused.
 //
 // This is not the Swift `DebugSimulatedTrainer`. That one scripts the ERG bail-out planner and
-// the workout runtime (now `erg.ts` and `runtime.ts`); it is ported in a later slice.
+// the workout runtime together; it is `debugSimulatedTrainer.ts`.
 
 import type { Schedule } from './sensors'
 

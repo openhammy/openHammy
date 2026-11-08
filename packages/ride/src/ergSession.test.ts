@@ -1,6 +1,6 @@
 // Not a Swift port: the Swift suites test the ERG planner (ErgBailout, ErgRideControl) on its own,
-// and RideEngine, which wires it to the trainer, is a later slice. These cases wire it to the
-// merged TrainerControlSession and the scripted FTMS trainer the way the engine will: the
+// and RideEngine (engine.ts) wires it to the trainer. These cases wire it to the
+// merged TrainerControlSession and the scripted FTMS trainer without the engine: the
 // planner's requests are sent as Set Target Power, and only the trainer's response acknowledges
 // them. They check the pieces fit; the rules themselves are tested in ergBailout.test.ts,
 // ergHeldOff.test.ts and ergRideControl.test.ts.

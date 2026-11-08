@@ -213,6 +213,25 @@ export function isFreeEffort(workout: LibraryWorkout, row: OutlineRow): boolean 
   return rowDepth(row) === 0 && workout.test === 'twentyMinute' && row.path[0] === 3
 }
 
+/**
+ * The flattened steps whose resistance is the rider's (`LibraryWorkout.freeEffortSteps`): the
+ * 20-minute test's effort, which is the top-level step 3. Empty for every other workout.
+ */
+export function freeEffortSteps(workout: LibraryWorkout): ReadonlySet<number> {
+  if (workout.test !== 'twentyMinute') return new Set()
+  const steps = profileOf(workout).steps
+  return new Set(steps.flatMap((step, index) => (step.sourcePath.length === 1 && step.sourcePath[0] === 3 ? [index] : [])))
+}
+
+/**
+ * The cool-down to jump to when the rider ends the open-ended test's effort during the flattened
+ * step at `index` (`FTPTest.coolDownStep(endingEffortAt:)`); undefined in the warm-up, the
+ * cool-down and every other workout.
+ */
+export function coolDownStep(workout: LibraryWorkout, index: number): number | undefined {
+  return workout.test === 'ftpRamp' && index >= effortStart && index < effortEnd ? effortEnd : undefined
+}
+
 /** The structure outline of a workout at `ftpWatts`; null for a document that can't be ridden. */
 export function outlineOf(workout: LibraryWorkout, ftpWatts: number | null): OutlineRow[] | null {
   try {

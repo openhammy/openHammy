@@ -2,7 +2,7 @@
 // name and its scripted inputs.
 //
 // The three FTP Ramp Test cases use the Ramp Test (FTP-based) workout from the catalog, flattened;
-// the Swift `FTPTest` type itself (and its `coolDownFlatIndex`/`coolDownStep`) is a later slice, so
+// the Swift `FTPTest` calculator is a later slice, and `coolDownStep` is in `@openhammy/domain` (libraryWorkout.ts), so
 // the two indices the cases need are read off the flattened workout here.
 import catalogFile from '@openhammy/catalog/catalog.json'
 import { parseCatalog } from '@openhammy/domain/catalog'

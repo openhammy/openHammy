@@ -1,5 +1,5 @@
 // Tests for the scripted FTMS trainer, driven through a real TrainerControlSession. The Swift
-// DebugSimulatedTrainer suite (10 cases) is not part of this slice; see simulatedTrainer.ts.
+// DebugSimulatedTrainer suite is in debugSimulatedTrainer.test.ts; see simulatedTrainer.ts.
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   type Capabilities,

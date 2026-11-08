@@ -21,7 +21,7 @@ export function SwitchRiderDialog() {
     <div className="scrim" onClick={() => store.cancelSwitch()}>
       <div
         ref={dialog}
-        className="dialog"
+        className="dialog dialog-stacked"
         role="dialog"
         aria-modal="true"
         aria-labelledby="switch-title"

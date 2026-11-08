@@ -407,7 +407,7 @@ function DeleteDialog({
 
   return (
     <div className="scrim" role="presentation">
-      <div className="dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-title" aria-describedby="delete-message">
+      <div className="dialog dialog-stacked" role="alertdialog" aria-modal="true" aria-labelledby="delete-title" aria-describedby="delete-message">
         <h2 id="delete-title">Delete this ride?</h2>
         <p id="delete-message" className="muted">
           {deletionMessage(name, startedAt)}

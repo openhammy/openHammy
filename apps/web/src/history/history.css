@@ -693,7 +693,8 @@
   font-variant-numeric: tabular-nums;
 }
 
-.dialog .btn {
+/* Opt-in: this file loads app-wide, so a bare `.dialog .btn` would stretch the buttons in every dialog. */
+.dialog.dialog-stacked .btn {
   width: 100%;
 }
 

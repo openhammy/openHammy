@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { type Rider, makeWorkout, steady, workoutToJSON } from '@openhammy/domain'
@@ -188,6 +189,25 @@ describe('the Plan week', () => {
     await click(within(third).getByRole('button', { name: 'Add My spin' }))
     await waitFor(() => expect(live()).toHaveLength(3))
     expect(live().find((row) => row.day === '2026-10-17')).toMatchObject({ workoutSource: 'mine', name: 'My spin' })
+  })
+
+  it('keeps the Add buttons in the add dialog at their own size, so the workout names have room', async () => {
+    const sheets = Object.keys(import.meta.glob('../**/*.css'))
+    const styles = sheets.map((sheet) => {
+      const style = document.createElement('style')
+      style.textContent = readFileSync(new URL(sheet, import.meta.url), 'utf8')
+      document.head.append(style)
+      return style
+    })
+    try {
+      showPlan()
+      await screen.findByTestId('week-range')
+      await click(within(rowOn('2026-10-15')).getByRole('button', { name: /Add a workout on Thursday 15 October/u }))
+      const dialog = screen.getByRole('dialog', { name: 'Add a workout' })
+      for (const button of within(dialog).getAllByRole('button', { name: /^Add / })) expect(getComputedStyle(button).width).not.toBe('100%')
+    } finally {
+      for (const style of styles) style.remove()
+    }
   })
 
   it('offers Copy last week on an empty week only when last week had a plan, and copying twice adds nothing', async () => {

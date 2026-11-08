@@ -27,7 +27,7 @@ All optional. They come from the environment.
 | `PORT` | `8080` | Port to listen on. |
 | `HOST` | `127.0.0.1` | Address to listen on. The container image uses `0.0.0.0`; compose publishes it on the host's `127.0.0.1` only. |
 | `OPENHAMMY_WEB_DIR` | `apps/web/dist` | The built web app. It must contain the `_headers` file `vite build` writes. |
-| `OPENHAMMY_ORIGIN` | none | Extra origins (comma separated, such as `https://openhammy.example.ts.net`) that writes are accepted from, for a proxy that rewrites the `Host` header. Normally not needed. |
+| `OPENHAMMY_ORIGIN` | none | The server's own public address(es), comma separated, such as `https://openhammy.example.ts.net`: writes whose `Origin` is exactly one of them are accepted. Set it when HTTPS is ended by a proxy that is not trusted (the Docker compose and Tailscale Serve setups), where the server cannot see its own address. Must be `http://` or `https://`; the server refuses to start on anything else. |
 | `OPENHAMMY_TRUSTED_PROXIES` | `loopback` | Addresses of reverse proxies whose `X-Forwarded-For` and `X-Forwarded-Proto` are believed. `loopback` is `127.0.0.1` and `::1`. Set it empty to believe no proxy; the Docker compose setup does. |
 
 ## The household password
@@ -64,6 +64,8 @@ Every request that is not `GET`, `HEAD` or `OPTIONS` has to carry `Sec-Fetch-Sit
 `Origin` header exactly equal to the server's own origin; anything else gets `403 cross_site_request`.
 `SameSite=Lax` alone would not be enough: `ts.net` is a public suffix, so another machine on the same
 tailnet is "same-site". Scripts that call the API (`curl`) therefore send `-H "Origin: https://<the address>"`.
+Browsers that do not send `Sec-Fetch-Site` (before 2023) rely on the `Origin` rule, so a server behind HTTPS it
+does not terminate itself and does not trust (`OPENHAMMY_TRUSTED_PROXIES` empty) needs `OPENHAMMY_ORIGIN`.
 
 ## Data folder
 

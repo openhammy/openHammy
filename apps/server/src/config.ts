@@ -8,7 +8,7 @@ export interface Config {
   readonly webDir: string
   readonly host: string
   readonly port: number
-  /** Origins the server accepts writes from, besides the one it is reached at; usually empty. Set it when a proxy rewrites the Host header. */
+  /** The addresses the server is reached at from outside, such as https://openhammy.example.ts.net: writes carrying exactly this Origin are accepted. Set it when HTTPS is ended by a proxy the server does not trust (Tailscale Serve), where it cannot tell its own address. */
   readonly allowedOrigins: readonly string[]
   /** Addresses of the reverse proxies whose X-Forwarded-For is believed. "loopback" stands for 127.0.0.1 and ::1. */
   readonly trustedProxies: readonly string[]
@@ -23,6 +23,25 @@ function list(value: string | undefined): string[] {
     .split(',')
     .map((item) => item.trim())
     .filter((item) => item !== '')
+}
+
+/**
+ * An origin written the way a browser sends it in the Origin header: scheme and host in lower case,
+ * no path, no trailing slash, no default port. Typing the address into `.env` the way it appears in the
+ * address bar (a capital letter, a trailing slash) must still match. Anything that is not an http(s)
+ * address is a mistake worth stopping for: a silent miss would lock the household out.
+ */
+function origin(value: string): string {
+  let parsed: URL
+  try {
+    parsed = new URL(value)
+  } catch {
+    throw new Error(`OPENHAMMY_ORIGIN must be web addresses such as https://openhammy.example.ts.net, not "${value}".`)
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
+    throw new Error(`OPENHAMMY_ORIGIN must start with https:// or http://, not "${value}".`)
+  }
+  return parsed.origin
 }
 
 function port(value: string | undefined): number {
@@ -41,7 +60,7 @@ export function configFromEnv(env: Readonly<Record<string, string | undefined>> 
     webDir: isAbsolute(webDir) ? webDir : resolve(process.cwd(), webDir),
     host: env['HOST'] ?? '127.0.0.1',
     port: port(env['PORT']),
-    allowedOrigins: list(env['OPENHAMMY_ORIGIN']).map((origin) => origin.replace(/\/+$/u, '')),
+    allowedOrigins: list(env['OPENHAMMY_ORIGIN']).map(origin),
     trustedProxies: list(env['OPENHAMMY_TRUSTED_PROXIES'] ?? 'loopback'),
     scryptCost: 32768,
   }

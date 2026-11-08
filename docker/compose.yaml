@@ -104,8 +104,10 @@ services:
       # behind Serve shares one sign-in limit, and writes are checked by Sec-Fetch-Site, which every
       # current browser sends (see docs/install.md).
       OPENHAMMY_TRUSTED_PROXIES: ""
-      # Only for older browsers that do not send Sec-Fetch-Site: the HTTPS address, such as
-      # https://openhammy.<your-tailnet>.ts.net. Set it in .env; empty is the normal case.
+      # The server's own HTTPS address, such as https://openhammy.<your-tailnet>.ts.net. Set it in
+      # .env after the first start (docs/install.md, step 3f). Since no forwarded header is believed,
+      # the server cannot learn its address from the request, and without it a browser that does not
+      # send Sec-Fetch-Site (before 2023) is refused. Current browsers work with it empty.
       OPENHAMMY_ORIGIN: ${OPENHAMMY_ORIGIN:-}
     volumes:
       # EVERYTHING the household owns is in this one folder: back it up. The database is the file

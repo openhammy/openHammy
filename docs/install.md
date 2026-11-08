@@ -105,13 +105,33 @@ after the key's expiry date, usually 180 days, and the address stops working unt
 shown in the admin console, and in `docker compose logs tailscale`. The first visit can take up to half a
 minute while Tailscale gets the certificate. Sign in with your household password.
 
+**f. Tell openHammy its own address.** Put the address from step e in `.env`, in the `docker` folder:
+
+```
+OPENHAMMY_ORIGIN=https://openhammy.<your-tailnet>.ts.net
+```
+
+Then run `docker compose up -d` again. openHammy only accepts changes (signing in, saving a workout) that
+come from its own pages, and it has to know its own address to tell: it does not believe the address
+that Tailscale passes on, because anyone on your tailnet could forge that. Current browsers prove where
+a request comes from by themselves, so everything seems to work without this line. A browser from before
+2023 (iOS before 16.4, some in-app browsers) does not, and it cannot even sign in until the line is set.
+It is safe to set: only requests that name exactly this address are added, nothing else is let in.
+Write the address as it is in the address bar, with `https://` and without a path.
+
+To check it, this prints `401` (wrong password, as it should be) and not `403`:
+
+```sh
+curl -s -o /dev/null -w '%{http_code}\n' -X POST http://127.0.0.1:8080/api/auth/sign-in \
+  -H 'Content-Type: application/json' -H 'Origin: https://openhammy.<your-tailnet>.ts.net' \
+  -d '{"password":"wrong password"}'
+```
+
 Use the `https://` address. The app's own port is also reachable on your tailnet as
 `http://openhammy:8080`, without HTTPS. It asks for the same password, but a browser cannot stay signed
 in there, because the sign-in cookie is only sent over HTTPS. Behind Tailscale openHammy cannot tell your
 devices apart, so the sign-in limit (5 tries a minute) is shared: a few wrong passwords on one phone make
-the others wait a minute too. Saving changes works in every browser from 2023 on (Safari 16.4, Chrome 76,
-Firefox 90 and newer). An older browser is refused with `cross_site_request`; for it, set
-`OPENHAMMY_ORIGIN=https://openhammy.<your-tailnet>.ts.net` in `.env` and run `docker compose up -d`.
+the others wait a minute too.
 
 If you already run Tailscale on this computer and do not want a second machine, see
 [If Tailscale is already on this computer](#if-tailscale-is-already-on-this-computer).
@@ -196,8 +216,9 @@ docker run -d --name openhammy --restart unless-stopped \
 tailscale serve --bg 8080
 ```
 
-`OPENHAMMY_ORIGIN` is the HTTPS address the browsers use. It lets the server accept changes that arrive
-through Tailscale from older browsers. `OPENHAMMY_TRUSTED_PROXIES=` (empty) makes it believe no
+`OPENHAMMY_ORIGIN` is the HTTPS address the browsers use. Without it the server does not know its own
+address and refuses changes from browsers that do not send `Sec-Fetch-Site` (see step 3f).
+`OPENHAMMY_TRUSTED_PROXIES=` (empty) makes it believe no
 forwarded headers, as in the compose setup, so here too the household shares one sign-in limit.
 Update by building the image again and re-creating the container with the same command. Run `tailscale serve status` to see the address.
 
@@ -235,6 +256,9 @@ Three things are specific to a Mac:
 - **A certificate or "not private" warning.** The same: HTTPS certificates are not enabled yet, or
   Tailscale is still getting the certificate. Wait a minute and reload. Check
   `docker compose logs tailscale` for the reason.
+- **Saving or signing in fails with "did not come from its own page" (`cross_site_request`) on one device.**
+  That browser is older and does not say where a request comes from. Set `OPENHAMMY_ORIGIN` in `.env`
+  (step 3f) and run `docker compose up -d`.
 - **`openhammy` is not `healthy` in `docker compose ps`.** Read `docker compose logs openhammy`. A
   line about permissions on `/data` means the folder cannot be written; restart with
   `docker compose up -d` so the helper container can set the owner, or on a share that refuses that, make

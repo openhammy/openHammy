@@ -9,7 +9,8 @@ The code is in `apps/server/src/` and the tests in `apps/server/test/`.
   never repeats anything the rider typed.
 - Every API answer carries `Cache-Control: no-store`.
 - A write (`POST`, `PUT`, `PATCH`, `DELETE`) needs `Sec-Fetch-Site: same-origin` or an `Origin` equal to
-  the server's own, or it is refused with `403 cross_site_request`.
+  the server's own (the address it is reached at, or one listed in `OPENHAMMY_ORIGIN`), or it is refused
+  with `403 cross_site_request`.
 - Nothing except `/api/health`, `/api/session` and `/api/auth/*` answers before the household is signed
   in. Until the password exists the answer is `401 household_required`; afterwards `401 not_signed_in`.
 

@@ -17,8 +17,9 @@ export interface RunningServer {
 /**
  * Starts the server the way the Docker image does: the bundle `npm run build` makes, serving the
  * built web app, with its data in a new empty folder. Not the dev server and not an in-process copy.
+ * `settings` are extra environment variables, such as the ones docker/compose.yaml passes.
  */
-export async function startBuiltServer(): Promise<RunningServer> {
+export async function startBuiltServer(settings: Readonly<Record<string, string>> = {}): Promise<RunningServer> {
   for (const file of [bundle, webApp]) {
     if (!existsSync(file)) throw new Error(`${file} does not exist. Run "npm run build" first: the end-to-end tests use the built server and web app.`)
   }
@@ -26,7 +27,7 @@ export async function startBuiltServer(): Promise<RunningServer> {
   const child: ChildProcess = spawn(process.execPath, [bundle], {
     cwd: root,
     // Port 0 lets the system pick a free one; the server prints the one it got.
-    env: { ...process.env, OPENHAMMY_DATA_DIR: dataDir, OPENHAMMY_WEB_DIR: join(root, 'apps/web/dist'), HOST: '127.0.0.1', PORT: '0' },
+    env: { ...process.env, OPENHAMMY_DATA_DIR: dataDir, OPENHAMMY_WEB_DIR: join(root, 'apps/web/dist'), HOST: '127.0.0.1', PORT: '0', ...settings },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   const exited = new Promise<void>((resolve) => child.once('exit', () => resolve()))

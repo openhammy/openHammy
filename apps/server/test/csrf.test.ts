@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { configFromEnv } from '../src/config'
 import { PASSWORD, harness, signedInHarness } from './helpers'
 
 const OWN = 'http://openhammy.test'
@@ -105,5 +106,56 @@ describe('behind a reverse proxy that ends HTTPS', () => {
     expect(ok.status).toBe(201)
     const no = await h.call('POST', '/api/profiles', { cookie: h.cookie, body: { name: 'Ben' }, headers: { origin: 'https://other.example.ts.net' }, bare: true })
     expect(no.status).toBe(403)
+  })
+})
+
+describe('in the compose setup: Tailscale Serve in front, no proxy believed, OPENHAMMY_ORIGIN set', () => {
+  const ADDRESS = 'https://openhammy.example.ts.net'
+  // What docker/compose.yaml passes in, with the address a household writes in .env.
+  const fromEnv = (env: Record<string, string>) => {
+    const { allowedOrigins, trustedProxies } = configFromEnv(env)
+    return { allowedOrigins, trustedProxies }
+  }
+  const compose = () => fromEnv({ OPENHAMMY_TRUSTED_PROXIES: '', OPENHAMMY_ORIGIN: ADDRESS })
+  // Serve reaches the app from loopback over plain HTTP, and the app is called openhammy:8080 or 127.0.0.1:8080 there.
+  const viaServe = { peer: '127.0.0.1', bare: true } as const
+
+  it('accepts a write that carries only the Origin, as browsers without Sec-Fetch-Site send it', async () => {
+    const h = await signedInHarness({ config: compose() })
+    const reply = await h.call('POST', '/api/profiles', { cookie: h.cookie, body: { name: 'Anna' }, headers: { origin: ADDRESS }, ...viaServe })
+    expect(reply.status).toBe(201)
+  })
+
+  it('lets an older browser sign in with only the Origin', async () => {
+    const h = harness({ config: compose() })
+    expect((await h.call('POST', '/api/auth/household', { body: { password: PASSWORD }, headers: { origin: ADDRESS }, ...viaServe })).status).toBe(201)
+    const wrong = await h.call('POST', '/api/auth/sign-in', { body: { password: 'not the password' }, headers: { origin: ADDRESS }, ...viaServe })
+    expect(wrong.status).toBe(401)
+    const right = await h.call('POST', '/api/auth/sign-in', { body: { password: PASSWORD }, headers: { origin: ADDRESS }, ...viaServe })
+    expect(right.status).toBe(200)
+  })
+
+  it.each([
+    ['no Origin and no Sec-Fetch-Site', {}],
+    ['another machine on the tailnet', { origin: 'https://other.example.ts.net' }],
+    ['the same name over http', { origin: 'http://openhammy.example.ts.net' }],
+    ['the same name on another port', { origin: `${ADDRESS}:8443` }],
+    ['an origin that only starts like ours', { origin: `${ADDRESS}.evil.example` }],
+    ['Origin: null', { origin: 'null' }],
+    ['a forged forwarded host and protocol', { origin: 'https://evil.example', 'x-forwarded-host': 'evil.example', 'x-forwarded-proto': 'https' }],
+    ['Sec-Fetch-Site: same-site', { origin: 'https://other.example.ts.net', 'sec-fetch-site': 'same-site' }],
+  ])('still refuses %s', async (_name, headers) => {
+    const h = await signedInHarness({ config: compose() })
+    const reply = await h.call('POST', '/api/profiles', { cookie: h.cookie, body: { name: 'Anna' }, headers, ...viaServe })
+    expect(reply.status).toBe(403)
+    expect(reply.body).toEqual({ error: { code: 'cross_site_request' } })
+  })
+
+  it('still takes Sec-Fetch-Site: same-origin, with or without the setting', async () => {
+    for (const config of [compose(), fromEnv({ OPENHAMMY_TRUSTED_PROXIES: '' })]) {
+      const h = await signedInHarness({ config })
+      const reply = await h.call('POST', '/api/profiles', { cookie: h.cookie, body: { name: 'Anna' }, headers: { 'sec-fetch-site': 'same-origin' }, ...viaServe })
+      expect(reply.status).toBe(201)
+    }
   })
 })

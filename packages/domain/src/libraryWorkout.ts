@@ -30,16 +30,19 @@ export type FtpTestKind = 'ramp' | 'ftpRamp' | 'twentyMinute'
 
 // The FTP-based ramp has no planned top: its list of one-minute steps runs to 4× FTP, which is never
 // shown as a target or a length.
-const ftpRampStartShare = 0.5
-const ftpRampStepShare = 0.04
-const ftpRampCeilingShare = 4
-const ftpRampStepCount = Math.floor((ftpRampCeilingShare - ftpRampStartShare) / ftpRampStepShare) + 1
-const ftpRampPreviewStepCount = 20
+export const ftpRampStartShare = 0.5
+export const ftpRampStepShare = 0.04
+export const ftpRampCeilingShare = 4
+/** How many one-minute steps the FTP-based ramp lists, up to the ceiling. */
+export const ftpRampStepCount = Math.floor((ftpRampCeilingShare - ftpRampStartShare) / ftpRampStepShare) + 1
+/** How many of the ramp's first steps a preview draws: 50% to 126% of FTP, past where a rider typically fails. */
+export const ftpRampPreviewStepCount = 20
 
 /** The open-ended effort's rising steps (flattened indices); step 0 is the warm-up. */
-const effortStart = 1
-const effortEnd = 1 + ftpRampStepCount
-const riseDescription = `+${roundHalfAway(ftpRampStepShare * 100)}% of FTP every minute`
+export const effortStart = 1
+export const effortEnd = 1 + ftpRampStepCount
+/** What the open-ended test's steps do, for a row in Structure and for VoiceOver. */
+export const riseDescription = `+${roundHalfAway(ftpRampStepShare * 100)}% of FTP every minute`
 
 export interface LibraryWorkout {
   readonly id: string

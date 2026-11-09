@@ -1,10 +1,11 @@
 // Ported one to one from the Swift suites RideSyncCodecTests (15 cases) and SyncLocalAdoptionTests
-// (4 cases), 19 in all, each under its Swift name with its figures. Four need the sync client, which is
+// (4 cases), 19 in all, each under its Swift name with its figures. Two need the sync client, which is
 // not in this slice, and are `it.todo` where they stood, naming what they wait for: the server page
-// (`PullPage`, two cases) and the FTP stores (`FTPProfileStore`, `FTPSuggestionStore`, two cases).
+// (`PullPage`, two cases).
 // Times are Unix seconds. After the Swift cases come the tests of what only this port has:
 // the frozen objects the Swift encoder wrote read, and write back to the same JSON.
 import { gzipSync, gunzipSync } from 'node:zlib'
+import { FtpProfile, timestampOf } from '@openhammy/domain'
 import { parseRideDetail } from '@openhammy/domain/rideRows'
 import { loadFixture } from '@openhammy/domain/fixtures/rides'
 import { describe, expect, it } from 'vitest'
@@ -21,6 +22,7 @@ import {
   sortedJson,
   summarizeRide,
 } from './codec'
+import { FtpSuggestionStore, FtpTest, MemoryFtpDecisionStorage } from './ftpTest'
 import { RideJournal, type RideEvent, type StoredRide, type RideSample, rideEvent, rideSample } from './journal'
 import { MemoryJournalStorage } from './journalStorage'
 import type { RideContext } from './recorder'
@@ -281,9 +283,41 @@ describe('SyncLocalAdoptionTests', () => {
     expect(await rides.list()).toEqual([])
   })
 
-  // Need the FTP stores of the FTP slice (FTPProfileStore, FTPSuggestionStore).
-  it.todo('adoptingFTPEntriesKeepsIdsIsIdempotentAndNeverRemoves')
-  it.todo('adoptingDecisionsKeepsTheLocalAnswerAndOnlyFillsAMissingEntry')
+  // The Swift case also reopens the store from its file; the entries live on the server here, so the
+  // history is read back from the profile itself.
+  it('adoptingFTPEntriesKeepsIdsIsIdempotentAndNeverRemoves', () => {
+    const profile = new FtpProfile()
+    const local = profile.addManual(240, new Date(1_780_000_000_000))
+    const remote = { id: crypto.randomUUID(), date: timestampOf(new Date(1_785_000_000_000)), watts: 260 }
+    expect(profile.adopt([remote, remote, local])).toBe(1)
+    expect(profile.adopt([remote])).toBe(0)
+    expect(profile.history().map((entry) => entry.id)).toEqual([remote.id, local.id]) // newest first
+    expect(profile.currentFtp(new Date(1_790_000_000_000))?.watts).toBe(260)
+    expect(profile.history()).toHaveLength(2)
+  })
+
+  it('adoptingDecisionsKeepsTheLocalAnswerAndOnlyFillsAMissingEntry', async () => {
+    const profile = new FtpProfile()
+    const store = await FtpSuggestionStore.open(new MemoryFtpDecisionStorage(), { addManual: (watts, date) => Promise.resolve(profile.addManual(watts, date)) })
+    const ride = crypto.randomUUID()
+    const other = crypto.randomUUID()
+    const when = new Date(1_790_000_000_000)
+    await store.dismiss({ test: FtpTest.ramp, watts: 200, measuredWatts: 300, windowStart: 0, coverage: 1 }, ride, when)
+    const incoming = [
+      { rideId: ride, choice: 'accepted' as const, watts: 999, date: when, entryId: crypto.randomUUID() },
+      { rideId: other, choice: 'accepted' as const, watts: 250, date: when, entryId: null },
+    ]
+    expect(await store.adopt(incoming)).toBe(1) // only the ride the rider had not answered
+    expect(store.decision(ride)?.choice).toBe('dismissed')
+    expect(store.decision(other)?.watts).toBe(250)
+    // The entry id of an acceptance arrives later and is filled in.
+    const entry = crypto.randomUUID()
+    expect(await store.adopt([{ rideId: other, choice: 'accepted' as const, watts: 250, date: when, entryId: entry }])).toBe(1)
+    expect(store.decision(other)?.entryId).toBe(entry)
+    expect(await store.adopt(incoming)).toBe(0)
+    expect(store.all()).toHaveLength(2)
+    expect(profile.history()).toEqual([]) // adopting never touches the FTP profile
+  })
 })
 
 describe('the rides the Swift encoder wrote', () => {

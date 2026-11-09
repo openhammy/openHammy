@@ -13,6 +13,7 @@
 // and the storage makes `create` and `replace` atomic itself, so there are no staging files.
 // Frames carry times as seconds since 2001-01-01 (Foundation's reference date), like Swift's.
 import { type RideSample, referenceDateOffset } from '@openhammy/domain/rideSamples'
+import { FtpTest } from './ftpTest'
 import { type JournalStorage, StorageError, concatBytes } from './journalStorage'
 import type { RideContext, RideEventKind } from './recorder'
 import { type RideRecord, stepIndex } from './summary'
@@ -189,7 +190,7 @@ export type RideJournalErrorKind =
 const noFtpHeaderVersion = 2
 
 /** Workout ids of the FTP tests ridden without an FTP (`FTPTest.ridesWithoutFTP`: the Ramp Test). */
-const ridesWithoutFtp = (workoutId: string): boolean => workoutId === 'ftp-test-ramp'
+const ridesWithoutFtp = (workoutId: string): boolean => FtpTest.withWorkoutId(workoutId)?.ridesWithoutFtp === true
 
 /** A ride needs a real, positive FTP, except a test that rides without one, which may have none. */
 export function validateFtp(ftpWatts: number | null, context: RideContext | null | undefined): void {

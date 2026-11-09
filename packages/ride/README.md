@@ -25,6 +25,7 @@ clock is a number or an injected scheduler, and that adapter does the I/O and dr
 | `src/webBluetooth.ts` | `WebBluetoothSensors`, the `navigator.bluetooth` adapter that implements the engine's `RideTrainer` and the control session's `TrainerControlLink`: pairing through the chooser (`pair(role)`), connecting with the 12 s timeout, the services and characteristics of the table in the plan (Indoor Bike Data, Cycling Power, Heart Rate and CSC notifications, Feature and range reads, Control Point write with response plus indications, Machine Status), one command in flight, `gattserverdisconnected` handling and the 3 s reconnect to the same `BluetoothDevice` with no chooser, a remembered device found again with `getDevices()` where the browser has it, Bluetooth switched off and on. `webBluetoothSupport()` reports "not available" for Safari, Firefox, iPhone browsers other than Bluefy and insecure addresses | `App/BluetoothSensors.swift` (the policy it follows is in `sensors.ts` and `ftms.ts`) |
 | `src/fakeBluetooth.ts` | `FakeBluetooth`, a fake `navigator.bluetooth` over `SimulatedFtmsTrainer`, a heart rate strap and a cadence sensor, for Vitest and for Playwright (`installFakeBluetooth` puts it on a page's `navigator`). Coast 0 W, stall 30 W, pedal 180 W; refused, refused three times, failed, late and unanswered control; dropouts, out-of-range and hanging connects; Bluetooth off. It answers as a browser does (a service the chooser did not allow is a `SecurityError`, a call on a dropped link a `NetworkError`). Not exported from the package index | The scripted trainer of the iOS test builds |
 | `src/fit.ts` | The FIT activity file of a saved ride (`encodeFitActivity`), hand-written with no FIT SDK, and its `FitWriter`; byte for byte what the Swift encoder writes given its product name (the default names openHammy). `fitFileName` and `fitBlocker` | `FITActivityEncoder`, `FITWriter` |
+| `src/ftpTest.ts` | `FtpTest` (the built-in FTP tests as workouts: the Ramp Test, the FTP-based Ramp Test and the 20-minute test), the result worked out from the power recorded on a saved ride (`evaluateFtpTest`, `FtpTestOutcome`, `FtpTestSuggestion`), `readyForRide`, and `FtpSuggestionStore`: the rider's accept or dismiss answer per ride, through the `FtpDecisionStorage` and `FtpProfileWriter` ports (`MemoryFtpDecisionStorage` for tests). FTP never changes without an explicit accept | `FTPTest`, `FTPTestSuggestion`, `FTPTestOutcome`, `FTPTestCalculator`, `FTPSuggestionStore`, `FTPProfile.readyForRide` |
 | `src/haptics.ts` | `RideHapticMoment` and the two rules that pick one (a step change, an ERG event) | `RideHaptics` |
 | `src/recovery.ts` | `RideRecovery`: which interrupted ride is offered at the next visit, and its words | `RideRecovery` |
 | `src/testing.ts` | A scripted clock for timers, a settable `TestClock`, the `expectKind` helper, the in-memory journal (`MemoryJournal`, `MemoryJournalStore`) and `MemoryCapabilityStorage` | |
@@ -40,13 +41,14 @@ SensorPairingTests), `debugSimulatedTrainer.test.ts` (DebugSimulatedTrainerTests
 (RideJournalTests), `codec.test.ts` (RideSyncCodecTests and SyncLocalAdoptionTests), `energy.test.ts`
 (RideEnergyTests), `summaryMetrics.test.ts` (RideSummaryMetricsTests), `timeInZone.test.ts`
 (TimeInZoneTests), `intervalResults.test.ts` (RideIntervalResultsTests), `completion.test.ts`
-(RideCompletionTests) and `fit.test.ts` (FITActivityEncoderTests: 23 of its 27 cases; the three
+(RideCompletionTests), `ftpTest.test.ts` (FTPTestTests), `rampTestWithoutFtp.test.ts`
+(RampTestWithoutFTPTests) and `fit.test.ts` (FITActivityEncoderTests: 23 of its 27 cases; the three
 share-file cases belong to the app's share sheet and heart rate consent, and the fourth writes the
 fixtures that `fitRoundTrip.test.ts` writes here). Two cases differ in how the ride is saved: the
 Swift ones write a journal file and read it back, and the summary tests build the record directly,
 so the record stands in for the saved ride. A Swift test that needs a module not ported yet is an
-`it.todo` (or an `it.skip` with its expectation in place) under its Swift name; the codec's four
-are the sync client's server page and the FTP stores. `sensorPolicy.test.ts`,
+`it.todo` (or an `it.skip` with its expectation in place) under its Swift name; the codec's two
+are the sync client's server page. `sensorPolicy.test.ts`,
 `simulatedTrainer.test.ts`, `ergSession.test.ts`, `engineSession.test.ts` (the engine over a real
 `TrainerControlSession`), `engineLoop.test.ts` (the event loop that replaces Combine and
 Dispatch), `indexedDbStorage.test.ts` (the journal's storage contract, in memory and over IndexedDB)
@@ -77,4 +79,4 @@ What the adapter does not do: it has no UI (pairing and the Preflight and ride s
 app's native-feel navigation), no Wake Lock, and it keeps what it remembers in a `CapabilityStorage`
 that the app supplies (IndexedDB there, a map in tests).
 
-Still to come in this package: the FTP test and the FIT workout export.
+Still to come in this package: the FIT workout export.

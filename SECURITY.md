@@ -34,7 +34,7 @@ This is a hobby project. There is no service-level agreement and no bug bounty.
 openHammy runs on a computer you control and keeps its data in one folder there. Problems that matter
 most: reaching data without the household password, bypassing the cross-site write check, the server
 or browser sending data to a third party, and anything that exposes the password hash, session
-cookies or (from Phase 4) Strava tokens.
+cookies or the Strava client secret and tokens.
 
 Not in scope: problems that need access to the computer or the data folder in the first place (see
 below), and a Tailscale, Docker or browser problem that is not caused by openHammy.
@@ -66,18 +66,20 @@ Tailscale. It is not meant to be put on the open internet.
 - **The browser talks to its own server and nothing else.** The page's Content-Security-Policy has
   `connect-src 'self'`.
 - **No analytics, no tracking, no accounts elsewhere.** The only outbound calls are an optional
-  once-a-day check for a new release on GitHub (it can be turned off) and, from Phase 4, uploads to the
-  Strava app you create yourself.
+  once-a-day check for a new release on GitHub (it can be turned off) and, once a rider connects, the
+  server's calls to the Strava app you create yourself (connecting, uploading rides, disconnecting).
+  The browser never talks to Strava and is never sent a token or the client secret.
 - **Forgotten password.** It is reset by a command run on the host computer. There is no email and no
   recovery link.
-- **Strava tokens** (from Phase 4) are stored in the SQLite file, so protect that file like the
-  password.
+- **The Strava client secret and each rider's Strava tokens** are stored in the SQLite file, in plain
+  text, so protect that file (and its backups) like the password. Disconnecting a rider revokes their
+  authorization at Strava and deletes their tokens. See [docs/strava.md](docs/strava.md).
 
 ### What it does not do
 
 - **It does not encrypt the data folder.** `openhammy.sqlite`, `backups/` and the other files are
-  plain files. Anyone who can read them can read every rider's rides, heart rate and (from Phase 4)
-  Strava tokens. Use full-disk encryption on the computer if that matters to you. Backups hold
+  plain files. Anyone who can read them can read every rider's rides, heart rate and Strava tokens
+  and secret. Use full-disk encryption on the computer if that matters to you. Backups hold
   everything, too.
 - **The plain port is reachable on the tailnet too.** Tailscale's container runs in userspace mode,
   so a tailnet device can open `http://openhammy:8080` directly, without HTTPS. It meets the same

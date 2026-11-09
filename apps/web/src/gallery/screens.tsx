@@ -22,6 +22,7 @@ import intervalsRow from '../../../../packages/domain/src/fixtures/rides/structu
 import intervalsSamples from '../../../../packages/domain/src/fixtures/rides/structured-intervals.samples.json.gz?inline'
 import rampRow from '../../../../packages/domain/src/fixtures/rides/ramp-without-ftp.row.json'
 import rampSamples from '../../../../packages/domain/src/fixtures/rides/ramp-without-ftp.samples.json.gz?inline'
+import { FakeStrava } from '../strava/fakeStrava'
 
 // The screens page (screens.html): development only, never built into the app. It runs the whole app on
 // in-memory data so the screens the server can't show yet (rides) and the ones a person passes through once
@@ -89,7 +90,7 @@ for (const rider of riders) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <AppContext.Provider value={{ store, history, profile: profile.services }}>
+    <AppContext.Provider value={{ store, history, profile: profile.services, strava: new FakeStrava() }}>
       <LibraryProvider services={{ backend: new FakeLibrary(), loadCatalog: loadBundledCatalog }}>
         <PlanProvider services={{ backend: new FakePlan() }}>
           <App />

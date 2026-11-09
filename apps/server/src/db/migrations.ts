@@ -1,6 +1,5 @@
 // The schema, as numbered steps. A step that has run is never edited: change the schema with a new
-// step at the end. 0002 adds `rides` and `ride_samples`; Phase 4 adds the Strava tables as a step
-// after it; nothing here has to change for them.
+// step at the end. 0002 adds `rides` and `ride_samples`; 0003 adds the Strava tables.
 //
 // Every table that sync reads has a `seq` column. One counter (`counters.seq`) hands out the next
 // number to every write in the house, so a pull can say "everything after seq N" for one profile.
@@ -223,6 +222,52 @@ export const MIGRATIONS: readonly Migration[] = [
         PRIMARY KEY (profile_id, ride_id, sha256)
       ) STRICT, WITHOUT ROWID;
       CREATE INDEX ride_sample_uploads_at ON ride_sample_uploads (uploaded_at);
+    `,
+  },
+  {
+    id: '0003_strava',
+    sql: `
+      -- A rider's Strava connection. The tokens are the rider's key to their Strava account and live only
+      -- here: the browser never sees them. One Strava athlete belongs to one rider.
+      CREATE TABLE strava_connection (
+        profile_id    TEXT PRIMARY KEY REFERENCES profiles (id) ON DELETE CASCADE,
+        athlete_id    INTEGER NOT NULL UNIQUE,
+        athlete_name  TEXT NOT NULL,
+        access_token  TEXT NOT NULL,
+        refresh_token TEXT NOT NULL,
+        expires_at    INTEGER NOT NULL,
+        time_zone     TEXT,
+        connected_at  TEXT NOT NULL,
+        updated_at    TEXT NOT NULL
+      ) STRICT;
+
+      -- The queue and the receipts in one table: a ride's row says where its upload stands. A row that is
+      -- waiting or processing has a next_attempt_at; one that is done or held has none.
+      CREATE TABLE strava_uploads (
+        profile_id      TEXT NOT NULL REFERENCES profiles (id) ON DELETE CASCADE,
+        ride_id         TEXT NOT NULL,
+        state           TEXT NOT NULL CHECK (state IN ('queued', 'processing', 'uploaded', 'failed', 'reconnect')),
+        upload_id       INTEGER,
+        activity_id     INTEGER,
+        attempts        INTEGER NOT NULL DEFAULT 0,
+        next_attempt_at TEXT,
+        detail          TEXT,
+        created_at      TEXT NOT NULL,
+        updated_at      TEXT NOT NULL,
+        PRIMARY KEY (profile_id, ride_id)
+      ) STRICT, WITHOUT ROWID;
+      CREATE INDEX strava_uploads_due ON strava_uploads (next_attempt_at) WHERE next_attempt_at IS NOT NULL;
+
+      -- A sign-in to Strava that has started and not come back. The id is the SHA-256 of the random state
+      -- the browser carries to Strava and back; it is good once, for ten minutes, and only for the browser
+      -- session that started it.
+      CREATE TABLE strava_oauth_states (
+        state_hash TEXT PRIMARY KEY,
+        profile_id TEXT NOT NULL REFERENCES profiles (id) ON DELETE CASCADE,
+        session_id TEXT NOT NULL,
+        time_zone  TEXT,
+        expires_at TEXT NOT NULL
+      ) STRICT;
     `,
   },
 ]

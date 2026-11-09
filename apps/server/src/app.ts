@@ -11,6 +11,8 @@ import type { Config } from './config'
 import { type Db, headSeq, schemaVersion } from './db'
 import { ApiError } from './errors'
 import { csrf } from './security/csrf'
+import { registerStravaRoutes } from './strava/routes'
+import { StravaService } from './strava/service'
 import { type HeaderRule, loadHeaderRules, securityHeaders } from './security/headers'
 import { serveWebApp } from './static'
 import { MAXIMUM_SAMPLES_BYTES } from './sync/rides'
@@ -30,6 +32,8 @@ export interface Services {
   /** The sign-in guess limit: 5 attempts a minute per address. */
   readonly limiter: RateLimiter
   readonly newId: () => string
+  /** The household's Strava app, each rider's connection and the upload queue. */
+  readonly strava: StravaService
 }
 
 export interface AppOptions {
@@ -37,6 +41,8 @@ export interface AppOptions {
   readonly config: Config
   readonly clock?: Clock
   readonly limiter?: RateLimiter
+  /** The Strava service; the server hands in the one whose worker it starts, and tests one that talks to a stand-in. */
+  readonly strava?: StravaService
   /** Header rules for the web app; read from the web folder's _headers when left out. */
   readonly headerRules?: readonly HeaderRule[]
 }
@@ -50,12 +56,14 @@ const SAMPLES_UPLOAD = /^\/api\/profiles\/[^/]+\/rides\/[^/]+\/samples$/u
 const RIDE_UPLOAD = /^\/api\/profiles\/[^/]+\/rides\/[^/]+$/u
 
 export function createApp(options: AppOptions): Hono<AppEnv> {
+  const clock = options.clock ?? (() => new Date())
   const services: Services = {
     db: options.db,
     config: options.config,
-    clock: options.clock ?? (() => new Date()),
+    clock,
     limiter: options.limiter ?? new RateLimiter(5, 60_000),
     newId: randomUUID,
+    strava: options.strava ?? new StravaService({ db: options.db, clock, url: options.config.stravaUrl }),
   }
   const hasWebApp = existsSync(join(options.config.webDir, 'index.html'))
   const rules = options.headerRules ?? loadHeaderRules(options.config.webDir)
@@ -104,11 +112,25 @@ export function createApp(options: AppOptions): Hono<AppEnv> {
 
   api.get('/system', (c) => c.json({ name: 'openHammy', version: VERSION, schema: schemaVersion(services.db) }))
   registerProfileRoutes(api, services)
+  registerStravaRoutes(api, services)
   api.all('*', () => {
     throw new ApiError(404, 'not_found')
   })
 
   app.route('/api', api)
+
+  // Strava sends the rider's browser back here with a one-time code. It is a page address, not an API call:
+  // the server trades the code for tokens itself and sends the browser on to the app.
+  app.get('/strava/callback', async (c) => {
+    c.header('Cache-Control', 'no-store')
+    const session = readSession(c, services)
+    if (session === null) return c.redirect('/', 303)
+    const outcome = await services.strava.completeAuthorize(
+      { state: c.req.query('state'), code: c.req.query('code'), scope: c.req.query('scope'), error: c.req.query('error') },
+      session.id,
+    )
+    return c.redirect(`/profile/strava?strava=${outcome}`, 303)
+  })
 
   if (hasWebApp) app.get('*', serveWebApp(options.config.webDir))
   else app.get('*', (c) => c.text('openHammy has no web app to show: build apps/web first.', 404))

@@ -16,7 +16,12 @@ export interface Problems {
 
 const BLUETOOTH_UNKNOWN_TO_THIS_CHROME = "Error with Permissions-Policy header: Unrecognized feature: 'bluetooth'."
 
-export async function watchForProblems(context: BrowserContext, origin: string): Promise<Problems> {
+export interface WatchOptions {
+  /** Other origins the browser may be sent to as a page (not fetched from): the stand-in for Strava's authorize page. */
+  readonly navigateTo?: readonly string[]
+}
+
+export async function watchForProblems(context: BrowserContext, origin: string, options: WatchOptions = {}): Promise<Problems> {
   const problems: Problems = { list: [], writesInFlight: new Set() }
   await context.addInitScript(() => {
     document.addEventListener('securitypolicyviolation', (event) => {
@@ -43,7 +48,8 @@ export async function watchForProblems(context: BrowserContext, origin: string):
       const url = new URL(request.url())
       if (url.origin === origin && url.pathname.startsWith('/api/') && request.method() !== 'GET') problems.writesInFlight.add(request)
       // data: and blob: URLs never leave the page.
-      if (url.protocol !== 'data:' && url.protocol !== 'blob:' && url.origin !== origin) problems.list.push(`request to another origin: ${request.url()}`)
+      const allowedPage = request.isNavigationRequest() && (options.navigateTo ?? []).includes(url.origin)
+      if (url.protocol !== 'data:' && url.protocol !== 'blob:' && url.origin !== origin && !allowedPage) problems.list.push(`request to another origin: ${request.url()}`)
     })
   }
   for (const page of context.pages()) watch(page)

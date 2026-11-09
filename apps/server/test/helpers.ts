@@ -5,6 +5,8 @@ import { RateLimiter } from '../src/auth/rateLimit'
 import { SESSION_COOKIE } from '../src/auth/sessions'
 import type { Config } from '../src/config'
 import { type Db, openMemoryDatabase } from '../src/db'
+import { StravaService } from '../src/strava/service'
+import { FakeStrava } from './fakeStrava'
 
 export const PASSWORD = 'correct horse battery'
 
@@ -21,6 +23,10 @@ export interface Harness {
   readonly db: Db
   readonly clock: TestClock
   readonly config: Config
+  /** The Strava service, talking to `strava` below instead of to Strava. */
+  readonly stravaService: StravaService
+  /** The stand-in for Strava the server's calls go to. */
+  readonly strava: FakeStrava
   /** Sends a request as a same-origin page would (Sec-Fetch-Site: same-origin) unless `headers` say otherwise. */
   readonly call: (method: string, path: string, options?: CallOptions) => Promise<Reply>
   /** Creates the household and returns the signed-in cookie. */
@@ -60,6 +66,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     trustedProxies: ['loopback'],
     // A tiny cost keeps the tests fast; the format carries its own cost.
     scryptCost: 16,
+    stravaUrl: 'https://strava.test',
     ...overrides,
   }
 }
@@ -68,10 +75,13 @@ export function harness(options: { config?: Partial<Config>; headerRules?: Param
   const db = openMemoryDatabase()
   const clock = new TestClock()
   const config = testConfig(options.config)
+  const strava = new FakeStrava({ now: () => Math.floor(clock.now.getTime() / 1000) })
+  const stravaService = new StravaService({ db, clock: clock.read, url: config.stravaUrl, send: strava.fetch })
   const app = createApp({
     db,
     config,
     clock: clock.read,
+    strava: stravaService,
     limiter: new RateLimiter(5, 60_000, () => clock.now.getTime()),
     headerRules: options.headerRules ?? [],
   })
@@ -111,6 +121,8 @@ export function harness(options: { config?: Partial<Config>; headerRules?: Param
     db,
     clock,
     config,
+    stravaService,
+    strava,
     call,
     signedUp: async () => cookieOf(await call('POST', '/api/auth/household', { body: { password: PASSWORD } })),
     signIn: async (address) => cookieOf(await call('POST', '/api/auth/sign-in', { body: { password: PASSWORD }, ...(address === undefined ? {} : { peer: address }) })),

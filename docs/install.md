@@ -116,6 +116,7 @@ come from its own pages, and it has to know its own address to tell: it does not
 that Tailscale passes on, because anyone on your tailnet could forge that. Current browsers prove where
 a request comes from by themselves, so everything seems to work without this line. A browser from before
 2023 (iOS before 16.4, some in-app browsers) does not, and it cannot even sign in until the line is set.
+Strava needs the line too: it is the address Strava sends a rider's browser back to ([strava.md](strava.md)).
 It is safe to set: only requests that name exactly this address are added, nothing else is let in.
 Write the address as it is in the address bar, with `https://` and without a path.
 

@@ -43,7 +43,7 @@ describe('the running server', () => {
     expect(created.status).toBe(201)
     const rider = await call('POST', '/api/profiles', { name: 'Anna' }, created.cookie!)
     expect(rider.status).toBe(201)
-    expect((await call('GET', '/api/system', undefined, created.cookie!)).body).toMatchObject({ name: 'openHammy', schema: '0002_rides' })
+    expect((await call('GET', '/api/system', undefined, created.cookie!)).body).toMatchObject({ name: 'openHammy', schema: '0003_strava' })
   })
 
   it('refuses a write from a page that is not its own, over a real socket', async () => {

@@ -13,6 +13,7 @@ import { PlanProvider } from '../plan/PlanProvider'
 import { inMemoryRiderMemory } from '../riders/memory'
 import { type TestProfileServices, testProfileServices } from './testServices'
 import { packSamples } from './samples'
+import { FakeStrava } from '../strava/fakeStrava'
 
 const anna: Rider = { id: 'rider-a', slot: 1, name: 'Anna' }
 const ben: Rider = { id: 'rider-b', slot: 2, name: 'Ben' }
@@ -32,7 +33,7 @@ async function mount(options: { riders?: Rider[] } = {}): Promise<void> {
     now: () => new Date('2026-10-30T10:00:00Z'),
   })
   render(
-    <AppContext.Provider value={{ store, history: new FakeHistory(), profile: server.services }}>
+    <AppContext.Provider value={{ store, history: new FakeHistory(), profile: server.services, strava: new FakeStrava() }}>
       <PlanProvider services={{ backend: new FakePlan() }}>
         <App />
       </PlanProvider>
@@ -109,7 +110,7 @@ describe('Profile for a new rider', () => {
     backend.ridersByHousehold.set('household-1', [anna])
     store = new AccountStore({ backend, memory: inMemoryRiderMemory(), newId: () => 'x' })
     render(
-      <AppContext.Provider value={{ store, history: new FakeHistory(), profile: server.services }}>
+      <AppContext.Provider value={{ store, history: new FakeHistory(), profile: server.services, strava: new FakeStrava() }}>
         <PlanProvider services={{ backend: new FakePlan() }}>
           <App />
         </PlanProvider>
@@ -352,11 +353,11 @@ describe('riders', () => {
 })
 
 describe('Strava', () => {
-  it('says Strava isn’t set up in this version', async () => {
+  it('says Strava is not connected and offers to set the household’s app up', async () => {
     await mount()
     expect(within(card('Strava')).getByTestId('strava-status').textContent).toBe('Not connected')
-    expect(within(card('Strava')).getByText('Strava isn’t set up in this version yet.')).toBeTruthy()
-    expect(within(card('Strava')).queryByRole('button')).toBeNull()
+    expect(within(card('Strava')).getByRole('button', { name: 'Set up Strava' })).toBeTruthy()
+    expect(within(card('Strava')).queryByRole('button', { name: 'Connect with Strava' })).toBeNull()
   })
 })
 

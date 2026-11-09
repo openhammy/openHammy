@@ -71,6 +71,10 @@ describe('the service worker', () => {
     expect(handles('https://openhammy.example.test/api')).toBe(false)
   })
 
+  it('leaves the Strava callback to the server, which answers it with a redirect and never with the app shell', () => {
+    expect(handles('https://openhammy.example.test/strava/callback?state=x&code=y', { mode: 'navigate' })).toBe(false)
+  })
+
   it('never stores an API answer, so there is nothing to clear at sign-out or when the rider changes', async () => {
     const puts: string[] = []
     const { listeners } = loadWorker({ onPut: (key) => puts.push(key) })

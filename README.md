@@ -55,6 +55,9 @@ serves the web client, which syncs with it):
 - **History.** Rides with a power chart, details and weekly training load.
 - **Profiles.** "Who's riding?", with up to eight riders, each with FTP and power zones, weight, goals, units
   and heart rate consent.
+- **Strava, with an app of your own.** Connect each rider to Strava through an app you create on
+  your own Strava account (a Strava subscription is needed to create one). Rides upload from the
+  server, with a note of what is waiting; see [docs/strava.md](docs/strava.md).
 - **Installable.** A web app manifest and a service worker keep the app shell available offline.
 - **One command to run.** `docker compose up -d` starts the server and, if you want phone access, a
   Tailscale container that provides the HTTPS address.
@@ -66,7 +69,6 @@ Coming, in the order of the [roadmap](#roadmap):
   server as soon as it answers (a ride finished while the server is out of reach waits, and survives a
   reload), and shows in History on every device; deleting it there deletes it on the server.
 - **After the ride** (Phase 3): FIT export, FTP tests, your own collections.
-- **Strava** (Phase 4): upload rides through a Strava app you create yourself.
 - **Data** (Phase 5): export everything, an optional nightly backup, an update notice.
 
 ## Quick start
@@ -127,13 +129,14 @@ Everything lives in one folder that you choose, mounted at `/data` in the contai
 
 Back this folder up. It holds every rider's rides and heart rate, and it is not encrypted; see
 [SECURITY.md](SECURITY.md). Nothing leaves the computer except an optional once-a-day check for a new
-release on GitHub and, from Phase 4, uploads to the Strava app you set up yourself.
+release on GitHub and, if you turn it on, uploads to the Strava app you set up yourself.
 
 ## Docs
 
 | I want to | Read |
 |---|---|
 | Install it | [docs/install.md](docs/install.md) |
+| Connect Strava | [docs/strava.md](docs/strava.md) |
 | See all the docs | [docs/README.md](docs/README.md) |
 | Report a security problem | [SECURITY.md](SECURITY.md) |
 | Fix something or add something | [CONTRIBUTING.md](CONTRIBUTING.md) |
@@ -187,7 +190,7 @@ openHammy is licensed under the [GNU Affero General Public License, version 3](L
 >
 > - The **Hammy name, mascot and icon artwork** are not under the AGPL. If you publish a fork, give
 >   it another name and other artwork. See [TRADEMARK.md](TRADEMARK.md).
-> - The **Strava brand assets** (when the Strava connection arrives in Phase 4) belong to Strava and
->   are used under Strava's brand guidelines. See [NOTICE](NOTICE).
+> - The **Strava brand assets** (the Connect with Strava button and the Powered by Strava logos)
+>   belong to Strava and are used under Strava's brand guidelines. See [NOTICE](NOTICE).
 
 To report a security problem, see [SECURITY.md](SECURITY.md).

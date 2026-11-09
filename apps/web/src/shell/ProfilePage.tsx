@@ -13,6 +13,7 @@ import { UnitsSection } from '../profile/UnitsSection'
 import { WeightSection } from '../profile/WeightSection'
 import { ProfileProvider, useProfileState } from '../profile/profile-context'
 import { type ProfilePageId, profilePageFor, profilePath } from '../profile/routes'
+import { useStravaState } from '../strava/useStrava'
 import { navigate, usePathname } from '../router'
 import { rowTint } from '../ui/colors'
 import { InsetSection, Row } from '../ui/controls/InsetList'
@@ -22,7 +23,7 @@ import '../styles/profile.css'
 
 /**
  * Profile: the riding rider's details, FTP and zones, weight, goals, units and heart rate, then what the
- * household shares: riders, Strava (not set up yet), the household password, the data export and signing out.
+ * household shares: riders, Strava, the household password, the data export and signing out.
  *
  * At regular widths (a computer, an iPad in landscape) every section is on the page, in two columns. On a
  * phone, or an iPad in portrait, Profile is Hammy's: a large title with ⚙, the rider card, the figures,
@@ -88,7 +89,7 @@ function WideProfile({ rider }: { rider: Rider }) {
           </div>
           <div className="profile-column">
             <HeartRateSection riderName={rider.name} />
-            <StravaSection riderName={rider.name} />
+            <StravaSection rider={rider} />
             <RidersSection />
             <AccountSection />
           </div>
@@ -110,6 +111,9 @@ function PhoneProfile({ rider }: { rider: Rider }) {
   const { riders } = useAccountState()
   const { status, details } = useProfileState()
   const notice = useDetailsNotice(rider)
+  const { state: stravaState } = useStravaState(rider.id)
+  const stravaDetail =
+    stravaState.status !== 'loaded' ? undefined : stravaState.value.status.connected ? 'Connected' : stravaState.value.app.configured ? 'Not connected' : 'Set up'
   const open = (page: ProfilePageId) => (event: React.MouseEvent) => {
     event.preventDefault()
     navigate(profilePath(page))
@@ -167,7 +171,7 @@ function PhoneProfile({ rider }: { rider: Rider }) {
             />
             <Row
               title="Strava"
-              detail="Not connected"
+              detail={<span data-testid="strava-row-status">{stravaDetail}</span>}
               leading={<TileIcon glyph="link" color={rowTint.strava} />}
               href={profilePath('strava')}
               onSelect={open('strava')}
@@ -209,7 +213,7 @@ function PushedScreen({ page, rider }: { page: ProfilePageId; rider: Rider }) {
       <h1 className="sr-only">Profile</h1>
       {page === 'riders' && <RidersSection />}
       {page === 'account' && <AccountSection />}
-      {page === 'strava' && <StravaSection riderName={rider.name} />}
+      {page === 'strava' && <StravaSection rider={rider} />}
       {needsDetails && status !== 'loaded' && notice}
       {page === 'units' && status === 'loaded' && <UnitsSection riderName={rider.name} />}
       {page === 'goals' && status === 'loaded' && <GoalsSection />}

@@ -35,3 +35,15 @@ describe('the server’s own origin from the environment', () => {
     expect(() => configFromEnv({ OPENHAMMY_ORIGIN: value })).toThrow(/OPENHAMMY_ORIGIN/u)
   })
 })
+
+describe('where Strava is', () => {
+  it('is strava.com unless a test points it at a stand-in', () => {
+    expect(configFromEnv({}).stravaUrl).toBe('https://www.strava.com')
+    expect(configFromEnv({ OPENHAMMY_STRAVA_URL: '' }).stravaUrl).toBe('https://www.strava.com')
+    expect(configFromEnv({ OPENHAMMY_STRAVA_URL: 'http://127.0.0.1:9999/' }).stravaUrl).toBe('http://127.0.0.1:9999')
+  })
+
+  it.each(['www.strava.com', 'ftp://strava.test'])('refuses %s', (value) => {
+    expect(() => configFromEnv({ OPENHAMMY_STRAVA_URL: value })).toThrow(/OPENHAMMY_STRAVA_URL/u)
+  })
+})

@@ -2,12 +2,15 @@ import { createContext, useContext, useSyncExternalStore } from 'react'
 import type { AccountState, AccountStore } from './auth/accountStore'
 import type { HistoryBackend } from './history/backend'
 import type { ProfileServices } from './profile/services'
+import type { StravaBackend } from './strava/backend'
 
 export interface AppServices {
   readonly store: AccountStore
   /** The rider's rides: History and the ride page. */
   readonly history: HistoryBackend
   readonly profile: ProfileServices
+  /** The household's Strava app, each rider's connection and their uploads, all held by the server. */
+  readonly strava: StravaBackend
 }
 
 export const AppContext = createContext<AppServices | null>(null)

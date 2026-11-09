@@ -30,6 +30,7 @@ import { Glyph } from './glyphs'
 import { BackButton } from '../nav/NavContext'
 import { InsetSection, Row } from '../ui/controls/InsetList'
 import { Alert } from '../ui/sheet/Alert'
+import { StravaRideRow } from './StravaRideRow'
 import { useLoad } from './useLoad'
 
 /** One ride: when and what, its figures from the stored summary, power against target, time in each zone, the intervals, and Delete. */
@@ -130,6 +131,8 @@ function Ride({ ride, rider, back }: { ride: RideDetail; rider: Rider; back: Rea
         </h2>
         <IntervalTable steps={ride.intervals.steps} />
       </section>
+
+      <StravaRideRow profileId={rider.id} rideId={ride.id} />
 
       <InsetSection>
         <Row title="Delete ride" destructive onSelect={() => setConfirming(true)} />

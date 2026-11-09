@@ -20,6 +20,7 @@ import { inMemoryRiderMemory } from '../riders/memory'
 import { RideHost } from './rideHost'
 import { RideHostProvider } from './RideProvider'
 import { FakeRideEngine, FakeSensors, FakeWakeLock } from './testRide'
+import { FakeStrava } from '../strava/fakeStrava'
 
 // The ride in the real shell: Today's planned card starts Preflight at the FTP the rider's profile holds,
 // the ride screen goes away to a strip above the tab bar and comes back, and an interrupted ride is offered
@@ -68,7 +69,7 @@ async function mount(options: { storage?: MemoryJournalStorage; sensors?: FakeSe
     clearInterval: () => undefined,
   })
   render(
-    <AppContext.Provider value={{ store, history: new FakeHistory(), profile: profile.services }}>
+    <AppContext.Provider value={{ store, history: new FakeHistory(), profile: profile.services, strava: new FakeStrava() }}>
       <LibraryProvider services={{ backend: new FakeLibrary(), loadCatalog: () => Promise.resolve(catalog) }}>
         <PlanProvider services={{ backend: plan }}>
           <RideHostProvider host={host}>
@@ -161,7 +162,7 @@ describe('riding from the app', () => {
     const plan = new FakePlan()
     plan.seed(anna.id, { id: entryId, day: new Date().toLocaleDateString('en-CA'), workoutSource: 'library', workoutId: 'ss', name: sweetSpot.name, document: workoutToJSON(sweetSpot.document) })
     render(
-      <AppContext.Provider value={{ store, history: new FakeHistory(), profile: testProfileServices().services }}>
+      <AppContext.Provider value={{ store, history: new FakeHistory(), profile: testProfileServices().services, strava: new FakeStrava() }}>
         <LibraryProvider services={{ backend: new FakeLibrary(), loadCatalog: () => Promise.resolve(catalog) }}>
           <PlanProvider services={{ backend: plan }}>
             <App />

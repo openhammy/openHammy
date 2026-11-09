@@ -49,6 +49,31 @@ The code is in `apps/server/src/` and the tests in `apps/server/test/`.
 A household holds at most 8 riders (`MAXIMUM_RIDERS` in `packages/domain/src/riders.ts`). A profile id
 the household doesn't have is `404 not_your_profile`.
 
+## Strava
+
+The household's own Strava app, each rider's connection and the upload queue (`apps/server/src/strava/`,
+the guide for the household is [strava.md](strava.md)). All of it needs a sign-in. No answer ever carries a
+token or the client secret.
+
+| Request | |
+|---|---|
+| `GET /api/strava/app` | `{ configured, client_id, callback_domain, redirect_uri }`: what the household must tell Strava. The domain and address come from `OPENHAMMY_ORIGIN` when it matches the host the request came to, else from the request itself. |
+| `PUT /api/strava/app` `{ client_id, client_secret }` | Saves the app. `400 invalid_client_id / invalid_client_secret`. Another client id while a rider is connected is `409 riders_connected`. |
+| `DELETE /api/strava/app` | Forgets the id and secret. `409 riders_connected` while any rider is connected. |
+| `GET /api/strava/profiles/:profile` | `{ configured, connected, athlete_name, connected_at, reconnect_needed, others_connected }` |
+| `POST /api/strava/profiles/:profile/authorize` `{ time_zone? }` | `{ url }`: Strava's authorize address (scope `activity:write`, a random single-use `state` good for ten minutes and for this browser session). `409 strava_not_set_up / disconnect_first`. |
+| `GET /strava/callback?state&code&scope` | Not an API call: where Strava sends the browser back. The server trades the code for tokens itself, then answers `303` to `/profile/strava?strava=<outcome>` with `connected`, `denied`, `scope`, `expired`, `taken`, `rejected` or `unavailable`. Signed out, it answers `303` to `/`. |
+| `DELETE /api/strava/profiles/:profile/connection` | Revokes at Strava (`POST oauth/revoke`), then deletes the tokens and the upload records. `503 strava_unavailable` when Strava can't be reached, with nothing deleted. |
+| `GET /api/strava/profiles/:profile/uploads` | `{ uploads: [{ ride_id, state, activity_id, attempts, next_attempt_at, detail }] }`; `state` is `queued`, `processing`, `uploaded`, `failed` or `reconnect`. |
+| `POST /api/strava/profiles/:profile/rides/:ride/upload` `{ time_zone? }` | The rider's Upload to Strava, or Retry: `{ upload }`. `409 not_connected / reconnect_required`, `404 ride_not_found`, `400 ride_has_no_samples`. |
+
+A ride stored by `PUT …/rides/:id` while its rider is connected, ridden after they connected, with
+samples and not simulated, joins the queue by itself. The server works the queue: it posts the FIT file
+(`data_type=fit`, `trainer=1`, the workout's name, `external_id=openhammy-<ride id>.fit`), asks Strava
+about the upload ten seconds later, and counts a "duplicate" answer as done. A failure waits 15 s,
+30 s, 60 s and so on, up to an hour. A 401 that a renewal confirms drops the connection and holds the
+rides (`reconnect`). Deleting a ride removes its record.
+
 ## Compare-and-set
 
 A write names the revision the device last saw, `base_revision` (0 for a document it made).

@@ -82,11 +82,24 @@ export function registerProfileRoutes(api: Hono<AppEnv>, services: Services): vo
 
   api.put('/profiles/:profile/rides/:id', async (c) => {
     const profile = requireProfile(db, c.req.param('profile'))
-    return c.json(putRide(db, clock(), profile, rideIdParam(c.req.param('id')), await readObject(c)))
+    const rideId = rideIdParam(c.req.param('id'))
+    const outcome = putRide(db, clock(), profile, rideId, await readObject(c))
+    // A ride ridden since the rider connected Strava goes up by itself. Strava's trouble never fails a save.
+    if (outcome.status === 'ok') {
+      try {
+        services.strava.enqueueNew(profile, rideId)
+      } catch {
+        // the rider can still use Upload to Strava
+      }
+    }
+    return c.json(outcome)
   })
 
   api.delete('/profiles/:profile/rides/:id', (c) => {
     const profile = requireProfile(db, c.req.param('profile'))
-    return c.json(deleteRide(db, clock(), profile, rideIdParam(c.req.param('id'))))
+    const rideId = rideIdParam(c.req.param('id'))
+    const outcome = deleteRide(db, clock(), profile, rideId)
+    services.strava.forgetRide(profile, rideId)
+    return c.json(outcome)
   })
 }

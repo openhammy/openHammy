@@ -480,3 +480,75 @@ a.btn {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ---------- Strava ---------- */
+.strava-connect {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  line-height: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.strava-connect:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.strava-connect img,
+.strava-powered img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.strava-powered {
+  align-self: flex-start;
+}
+
+.strava-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  margin: 0;
+  padding-left: 1.4em;
+  line-height: 1.45;
+}
+
+.strava-steps li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+}
+
+.strava-steps li::marker {
+  font-weight: 700;
+}
+
+.strava-domain {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+}
+
+.strava-domain input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--fill, rgba(120, 120, 128, 0.12));
+  color: inherit;
+  font: 600 15px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* Strava's brand rules: a link back to Strava is bold and Strava orange. */
+a.strava-link,
+.strava-link {
+  color: var(--tint-strava);
+  font-weight: 700;
+  text-decoration: none;
+}

@@ -10,9 +10,11 @@ Not covered by that licence
 1. The Hammy name, mascot, icon and logo artwork. See TRADEMARK.md. (The openHammy icon in this
    repository is the mascot, so it and the icons and images made from it are covered too.)
 
-2. Strava brand assets. When the Strava connection arrives (Phase 4), any Strava logo, button or
-   wording the app shows belongs to Strava and is used under Strava's brand guidelines. It is not
-   licensed to you by this project.
+2. Strava brand assets. The "Connect with Strava" button and the "Powered by Strava" logos in
+   apps/web/src/assets/third-party/strava/ (and the images built from them), and any Strava name,
+   logo or wording the app shows, belong to Strava. They are Strava's official, unmodified files and
+   are used under Strava's brand guidelines (https://developers.strava.com/guidelines/). They are
+   excluded from the AGPL grant and are not licensed to you by this project.
 
 Other material
 --------------

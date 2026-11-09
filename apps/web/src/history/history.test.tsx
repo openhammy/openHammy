@@ -16,6 +16,7 @@ import { RideDetailPage } from './RideDetailPage'
 import { FakeHistory } from './fakeHistory'
 import { syncPulse } from '../sync/pulse'
 import { addRide, profileId } from './testRides'
+import { FakeStrava } from '../strava/fakeStrava'
 
 const rider: Rider = { id: profileId, slot: 1, name: 'Anna' }
 // Thursday 29 October 2026.
@@ -27,7 +28,7 @@ let store: AccountStore
 function services(ui: React.ReactNode) {
   store = new AccountStore({ backend: new FakeBackend(), memory: inMemoryRiderMemory() })
   return (
-    <AppContext.Provider value={{ store, history, profile: testProfileServices().services }}>{ui}</AppContext.Provider>
+    <AppContext.Provider value={{ store, history, profile: testProfileServices().services, strava: new FakeStrava() }}>{ui}</AppContext.Provider>
   )
 }
 
@@ -408,7 +409,7 @@ describe('inside the app', () => {
     addRide(history, 'structured-intervals', { id: 'r1', startedAt: yesterday })
     window.history.replaceState(null, '', '/history')
     render(
-      <AppContext.Provider value={{ store, history, profile: testProfileServices().services }}>
+      <AppContext.Provider value={{ store, history, profile: testProfileServices().services, strava: new FakeStrava() }}>
         <PlanProvider services={{ backend: new FakePlan() }}>
           <App />
         </PlanProvider>

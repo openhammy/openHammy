@@ -19,6 +19,7 @@ import { browserJournalStorage, createBrowserRideHost } from './ride/rideHost'
 import { RideUploader } from './ride/rideUploader'
 import { HttpProfileBackend } from './profile/httpProfileBackend'
 import { createProfileServices } from './profile/services'
+import { HttpStrava } from './strava/httpStrava'
 import { applyPlatform } from './platform'
 import { registerServiceWorker } from './pwa'
 import { browserRiderMemory } from './riders/memory'
@@ -69,7 +70,7 @@ try {
   void store.start()
   root.render(
     <StrictMode>
-      <AppContext.Provider value={{ store, history: new HttpHistory(http, browserLocalRides(uploader, browserJournalStorage)), profile }}>
+      <AppContext.Provider value={{ store, history: new HttpHistory(http, browserLocalRides(uploader, browserJournalStorage)), profile, strava: new HttpStrava(http) }}>
         <LibraryProvider services={library}>
           <PlanProvider services={{ backend: new HttpPlan(http) }}>
             <RideHostProvider host={rides}>

@@ -11,6 +11,7 @@ import { FakePlan } from '../plan/fakePlan'
 import { PlanProvider } from '../plan/PlanProvider'
 import { inMemoryRiderMemory } from '../riders/memory'
 import { type TestProfileServices, testProfileServices } from './testServices'
+import { FakeStrava } from '../strava/fakeStrava'
 
 // Profile on a phone (and an iPad in portrait): the compact layout, where each settings row pushes a screen.
 
@@ -29,7 +30,7 @@ async function mount(options: { riders?: Rider[]; path?: string } = {}): Promise
   backend.ridersByHousehold.set('household-1', options.riders ?? [anna, ben])
   const store = new AccountStore({ backend, memory: inMemoryRiderMemory({ 'household-1': 'rider-a' }), newId: () => 'created-rider' })
   render(
-    <AppContext.Provider value={{ store, history: new FakeHistory(), profile: server.services }}>
+    <AppContext.Provider value={{ store, history: new FakeHistory(), profile: server.services, strava: new FakeStrava() }}>
       <PlanProvider services={{ backend: new FakePlan() }}>
         <App />
       </PlanProvider>

@@ -9,12 +9,12 @@ const tables = (db: ReturnType<typeof openMemoryDatabase>): string[] =>
   (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all() as { name: string }[]).map((row) => row.name)
 
 describe('the database', () => {
-  it('has a table for everything but Strava, which a later step adds', () => {
+  it('has a table for everything', () => {
     const db = openMemoryDatabase()
     expect(tables(db)).toEqual(
-      ['collections', 'counters', 'ftp_entries', 'ftp_test_decisions', 'household', 'plan_entries', 'profile_details', 'profiles', 'ride_sample_uploads', 'ride_samples', 'rides', 'schema_migrations', 'sessions', 'settings', 'workouts'].sort(),
+      ['collections', 'counters', 'ftp_entries', 'ftp_test_decisions', 'household', 'plan_entries', 'profile_details', 'profiles', 'ride_sample_uploads', 'ride_samples', 'rides', 'schema_migrations', 'sessions', 'settings', 'strava_connection', 'strava_oauth_states', 'strava_uploads', 'workouts'].sort(),
     )
-    expect(schemaVersion(db)).toBe('0002_rides')
+    expect(schemaVersion(db)).toBe('0003_strava')
   })
 
   it('creates the data folder and the file on first run, in WAL mode with foreign keys on', () => {
@@ -41,24 +41,24 @@ describe('the database', () => {
     first.prepare("INSERT INTO settings (key, value, updated_at) VALUES ('kept', 'yes', 'now')").run()
     first.close()
 
-    const next = { id: '0003_later', sql: 'CREATE TABLE later (id TEXT PRIMARY KEY) STRICT;' }
+    const next = { id: '0004_later', sql: 'CREATE TABLE later (id TEXT PRIMARY KEY) STRICT;' }
     const upgraded = openDatabase(dir, { migrations: [...MIGRATIONS, next], now: () => new Date('2026-12-01T10:00:00Z') })
-    expect(schemaVersion(upgraded)).toBe('0003_later')
+    expect(schemaVersion(upgraded)).toBe('0004_later')
     expect(tables(upgraded)).toContain('later')
     upgraded.close()
 
     const copies = readdirSync(join(dir, 'backups'))
-    expect(copies).toEqual(['openhammy-before-0003_later-2026-12-01.sqlite'])
+    expect(copies).toEqual(['openhammy-before-0004_later-2026-12-01.sqlite'])
   })
 
   it('a failed step leaves no half-applied schema', () => {
     const dir = mkdtempSync(join(tmpdir(), 'openhammy-data-'))
     openDatabase(dir).close()
-    const broken = { id: '0003_broken', sql: 'CREATE TABLE half (id TEXT); THIS IS NOT SQL;' }
+    const broken = { id: '0004_broken', sql: 'CREATE TABLE half (id TEXT); THIS IS NOT SQL;' }
     expect(() => openDatabase(dir, { migrations: [...MIGRATIONS, broken] })).toThrow()
     const db = openDatabase(dir)
     expect(tables(db)).not.toContain('half')
-    expect(schemaVersion(db)).toBe('0002_rides')
+    expect(schemaVersion(db)).toBe('0003_strava')
     db.close()
   })
 

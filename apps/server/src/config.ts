@@ -14,6 +14,8 @@ export interface Config {
   readonly trustedProxies: readonly string[]
   /** scrypt's cost (N); a power of two. Tests lower it. */
   readonly scryptCost: number
+  /** Where Strava is: https://www.strava.com. Only a test of the Strava connection points it elsewhere, at a stand-in. */
+  readonly stravaUrl: string
 }
 
 const DEFAULT_WEB_DIR = fileURLToPath(new URL('../../web/dist', import.meta.url))
@@ -44,6 +46,18 @@ function origin(value: string): string {
   return parsed.origin
 }
 
+function stravaUrl(value: string | undefined): string {
+  if (value === undefined || value === '') return 'https://www.strava.com'
+  let parsed: URL
+  try {
+    parsed = new URL(value)
+  } catch {
+    throw new Error(`OPENHAMMY_STRAVA_URL must be a web address, not "${value}".`)
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') throw new Error(`OPENHAMMY_STRAVA_URL must start with https:// or http://, not "${value}".`)
+  return parsed.origin
+}
+
 function port(value: string | undefined): number {
   if (value === undefined || value === '') return 8080
   const number = Number(value)
@@ -63,5 +77,6 @@ export function configFromEnv(env: Readonly<Record<string, string | undefined>> 
     allowedOrigins: list(env['OPENHAMMY_ORIGIN']).map(origin),
     trustedProxies: list(env['OPENHAMMY_TRUSTED_PROXIES'] ?? 'loopback'),
     scryptCost: 32768,
+    stravaUrl: stravaUrl(env['OPENHAMMY_STRAVA_URL']),
   }
 }

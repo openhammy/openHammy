@@ -28,6 +28,7 @@ All optional. They come from the environment.
 | `HOST` | `127.0.0.1` | Address to listen on. The container image uses `0.0.0.0`; compose publishes it on the host's `127.0.0.1` only. |
 | `OPENHAMMY_WEB_DIR` | `apps/web/dist` | The built web app. It must contain the `_headers` file `vite build` writes. |
 | `OPENHAMMY_ORIGIN` | none | The server's own public address(es), comma separated, such as `https://openhammy.example.ts.net`: writes whose `Origin` is exactly one of them are accepted. Set it when HTTPS is ended by a proxy that is not trusted (the Docker compose and Tailscale Serve setups), where the server cannot see its own address. Must be `http://` or `https://`; the server refuses to start on anything else. |
+| `OPENHAMMY_STRAVA_URL` | `https://www.strava.com` | Where the server's Strava calls go. Only a test points it elsewhere, at a stand-in for Strava; leave it unset. |
 | `OPENHAMMY_TRUSTED_PROXIES` | `loopback` | Addresses of reverse proxies whose `X-Forwarded-For` and `X-Forwarded-Proto` are believed. `loopback` is `127.0.0.1` and `::1`. Set it empty to believe no proxy; the Docker compose setup does. |
 
 ## The household password
@@ -76,7 +77,7 @@ data/
 ```
 
 The schema is a list of numbered steps in `src/db/migrations.ts`, applied on start. A step that has run
-is never edited. The Strava tables arrive as a later step. Every table that sync
+is never edited. `0003_strava` adds the Strava tables (a rider's tokens, the upload queue and the sign-ins in flight). Every table that sync
 reads has a `seq` column, stamped from one counter (`counters.seq`) inside the write's transaction.
 
 ## What is in `src/`
@@ -88,6 +89,7 @@ reads has a `seq` column, stamped from one counter (`counters.seq`) inside the w
 | `auth/` | scrypt, sessions, the guess limit, the auth routes |
 | `security/` | the CSRF rule, the header file, the client address |
 | `sync/` | profiles, details, FTP, workouts, plan entries, collections, rides (a row and its gzip samples) and the changes feed |
+| `strava/` | the household's Strava app, each rider's tokens, the upload queue and its worker, the FIT file built from a stored ride ([docs/strava.md](../../docs/strava.md)) |
 | `db/` | opening the file, the migrations, the `seq` counter |
 | `static.ts` | serves `apps/web/dist`, falling back to `index.html` for the app's pages |
 | `resetPassword.ts` | the `reset-password` command |

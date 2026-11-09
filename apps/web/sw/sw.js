@@ -4,7 +4,7 @@
 //
 //   app files        cached when the worker installs, served from the cache first
 //   page navigations the network first, the cached shell when offline
-//   everything else  untouched (/api/*, other origins, writes)
+//   everything else  untouched (/api/*, /strava/*, other origins, writes)
 //
 // Nothing under /api is ever cached, on purpose: the household's data would otherwise stay in the
 // browser after "Sign out" or a switch of rider, and could be shown to the next person. Because the
@@ -59,6 +59,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return
   if (url.pathname === '/api' || url.pathname.startsWith('/api/')) return
+  // Strava sends the browser back to /strava/callback; the server answers it with a redirect, never the app shell.
+  if (url.pathname.startsWith('/strava/')) return
   if (request.mode === 'navigate') {
     event.respondWith(networkFirst(request, SHELL))
     return

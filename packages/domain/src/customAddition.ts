@@ -13,12 +13,14 @@ import {
   canUseCollections,
   defaultWeekdays,
   isClash,
+  mondayAtOffset,
+  startOffset,
   weekdays,
 } from './collectionPlanning'
 import { type CollectionSources, type CustomCollection, asWorkoutCollection, customPlacements, collectionWeekCount } from './customCollection'
 import { workoutsText } from './customCollectionPresentation'
 import type { Plan } from './plan'
-import { type PlanDay, addDays, weekStartOf } from './planDay'
+import { type PlanDay, weekStartOf } from './planDay'
 
 /** The training days a rider's own collection starts with: Tuesday, Thursday and Saturday. */
 export const defaultCustomDays = 3
@@ -29,6 +31,8 @@ export interface CustomAdditionChoices {
   readonly sources: CollectionSources
   readonly hasFTP: boolean
   readonly start: AdditionStart
+  /** Whole weeks after the week `start` names, so any week from this one on can be chosen. */
+  readonly extraWeeks: number
   /** The weekdays picked, 1 for Monday, in order. */
   readonly picked: readonly number[]
   readonly resolutions: Readonly<Record<PlanDay, ClashResolution>>
@@ -43,7 +47,7 @@ export function maximumPickedDays(choices: Pick<CustomAdditionChoices, 'collecti
 /** Adding all of a rider's own collection. */
 export function startingCustomChoices(collection: CustomCollection, sources: CollectionSources, hasFTP: boolean): CustomAdditionChoices {
   const base = { collection, sources, hasFTP }
-  return { ...base, start: 'nextWeek', resolutions: {}, picked: defaultWeekdays(Math.min(defaultCustomDays, maximumPickedDays(base))) }
+  return { ...base, start: 'nextWeek', extraWeeks: 0, resolutions: {}, picked: defaultWeekdays(Math.min(defaultCustomDays, maximumPickedDays(base))) }
 }
 
 /** The fewest days the rider picks. */
@@ -55,9 +59,8 @@ export function scheduledCollection(choices: CustomAdditionChoices): WorkoutColl
 }
 
 /** The Monday the addition starts on. */
-export function firstCustomMonday(choices: Pick<CustomAdditionChoices, 'start'>, today: PlanDay): PlanDay {
-  const monday = weekStartOf(today)
-  return choices.start === 'thisWeek' ? monday : addDays(monday, 7)
+export function firstCustomMonday(choices: Pick<CustomAdditionChoices, 'start' | 'extraWeeks'>, today: PlanDay): PlanDay {
+  return mondayAtOffset(today, startOffset(choices))
 }
 
 /** This week is possible only while every picked day is still ahead. */

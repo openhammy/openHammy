@@ -564,6 +564,8 @@ html[data-platform='android'] .day.selected .day-number {
 
 .choice-list {
   --hairline-inset: 100px;
+  /* A sheet's body is a column with a height of its own: without this the list (overflow: hidden) shrinks and clips its rows. */
+  flex: none;
 }
 
 .choice-row {
@@ -919,4 +921,11 @@ html[data-platform='android'] .day.selected .day-number {
   font-size: 13px;
   font-weight: 700;
   color: var(--accent-ink);
+}
+
+/* ---------- the week an addition starts on: the week stepper in the Add to Plan sheet ---------- */
+.start-week {
+  background: var(--inset);
+  border-radius: var(--radius-field);
+  padding: 2px;
 }

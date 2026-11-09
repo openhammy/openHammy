@@ -340,13 +340,40 @@ export function collectionPlacements(
 
 export type AdditionStart = 'thisWeek' | 'nextWeek'
 
-/** The choices of the sheet that adds a collection's week, or the whole collection, to the Plan: the weekdays picked, this week or next, and how each clashing day is resolved. */
+/** How far ahead the sheet lets a collection start: a year of weeks. */
+export const maximumStartWeeks = 52
+
+/** What decides the Monday an addition starts on: this week or next, plus whole weeks after that. */
+export interface StartChoice {
+  readonly start: AdditionStart
+  /** Whole weeks after the week `start` names; 0 when it starts this week or next. */
+  readonly extraWeeks: number
+}
+
+/** How many weeks from this week the addition starts: 0 is this week, 1 next week, 5 the week after that and so on. */
+export const startOffset = (choices: StartChoice): number => (choices.start === 'thisWeek' ? 0 : 1) + choices.extraWeeks
+
+/** The choices with the addition starting `offset` weeks from this week (0 to `maximumStartWeeks`; anything else is clamped). */
+export function withStartOffset<T extends StartChoice>(choices: T, offset: number): T {
+  const weeks = Math.min(Math.max(Math.trunc(offset), 0), maximumStartWeeks)
+  return weeks === 0 ? { ...choices, start: 'thisWeek', extraWeeks: 0 } : { ...choices, start: 'nextWeek', extraWeeks: weeks - 1 }
+}
+
+/** The Monday of the week `offset` weeks from this one. */
+export const mondayAtOffset = (today: PlanDay, offset: number): PlanDay => addDays(weekStartOf(today), 7 * offset)
+
+/** Whether the start can be moved to `offset`: not before this week, not past the limit, and this week only while it is possible (`thisWeekIsPossible`). */
+export const canStartAt = (offset: number, thisWeekIsPossible: boolean): boolean => offset >= 1 ? offset <= maximumStartWeeks : offset === 0 && thisWeekIsPossible
+
+/** The choices of the sheet that adds a collection's week, or the whole collection, to the Plan: the weekdays picked, the week it starts on, and how each clashing day is resolved. */
 export interface AdditionChoices {
   readonly collection: WorkoutCollection
   /** The week to add (from 1), or null for the whole collection. */
   readonly week: number | null
   readonly hasFTP: boolean
   readonly start: AdditionStart
+  /** Whole weeks after the week `start` names, so any week from this one on can be chosen. */
+  readonly extraWeeks: number
   /** The weekdays picked, 1 for Monday, in order. */
   readonly picked: readonly number[]
   readonly resolutions: Readonly<Record<PlanDay, ClashResolution>>
@@ -359,12 +386,12 @@ export function requiredFor(choices: Pick<AdditionChoices, 'collection' | 'week'
 
 export function startingChoices(collection: WorkoutCollection, week: number | null, hasFTP: boolean): AdditionChoices {
   const base = { collection, week, hasFTP }
-  return { ...base, start: 'nextWeek', resolutions: {}, picked: defaultWeekdays(requiredFor(base)) }
+  return { ...base, start: 'nextWeek', extraWeeks: 0, resolutions: {}, picked: defaultWeekdays(requiredFor(base)) }
 }
 
 /** The Monday the addition starts on. */
 export function firstMonday(choices: AdditionChoices, today: PlanDay): PlanDay {
-  return choices.start === 'thisWeek' ? weekStartOf(today) : addDays(weekStartOf(today), 7)
+  return mondayAtOffset(today, startOffset(choices))
 }
 
 /** This week is possible only while every picked day is still ahead. */

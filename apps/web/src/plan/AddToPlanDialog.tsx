@@ -13,6 +13,7 @@ import {
   additionTitle,
   additionTotals,
   availableWeekdays,
+  canStartAt,
   canUseCollections,
   choicePlacements,
   clashNote,
@@ -30,20 +31,24 @@ import {
   isClash,
   maximumPickedDays,
   pickedText,
+  relativeWeek,
   requiredFor,
   settleCustomStart,
   settleStart,
+  startOffset,
   startingChoices,
   startingCustomChoices,
   thisCustomWeekAllowed,
   thisWeekAllowed,
   toggleCustomWeekday,
   toggleWeekday,
+  weekRange,
   weekStartOf,
   willAdd,
+  withStartOffset,
 } from '@openhammy/domain'
-import { SegmentedControl } from '../ui/controls/SegmentedControl'
 import { Sheet } from '../ui/sheet/Sheet'
+import { Chevron } from './PlanRows'
 import type { PlanView } from './usePlan'
 
 const weekdayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
@@ -52,9 +57,11 @@ const weekdayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
 interface AdditionModel {
   readonly title: string
   readonly name: string
-  readonly start: 'thisWeek' | 'nextWeek'
-  readonly setStart: (start: 'thisWeek' | 'nextWeek') => void
-  readonly thisWeekAllowed: boolean
+  /** Weeks from this week the addition starts: 0 is this week. */
+  readonly offset: number
+  readonly setOffset: (offset: number) => void
+  /** Whether the start can move to that week: any week from this one on, this week only while the picked days are still ahead. */
+  readonly canStartAt: (offset: number) => boolean
   readonly monday: PlanDay
   readonly picked: readonly number[]
   readonly pickedText: string
@@ -77,9 +84,9 @@ function usePremadeModel(view: PlanView, collection: WorkoutCollection, week: nu
   return {
     title: additionTitle(choices),
     name: collection.name,
-    start: choices.start,
-    setStart: (start) => setChoices({ ...choices, start }),
-    thisWeekAllowed: thisWeekAllowed(choices, today),
+    offset: startOffset(choices),
+    setOffset: (offset) => setChoices((current) => withStartOffset(current, offset)),
+    canStartAt: (offset) => canStartAt(offset, thisWeekAllowed(choices, today)),
     monday: firstMonday(choices, today),
     picked: choices.picked,
     pickedText: pickedText(choices),
@@ -103,9 +110,9 @@ function useCustomModel(view: PlanView, collection: CustomCollection, sources: C
   return {
     title: customAdditionTitle,
     name: collection.name,
-    start: choices.start,
-    setStart: (start) => setChoices({ ...choices, start }),
-    thisWeekAllowed: thisCustomWeekAllowed(choices, today),
+    offset: startOffset(choices),
+    setOffset: (offset) => setChoices((current) => withStartOffset(current, offset)),
+    canStartAt: (offset) => canStartAt(offset, thisCustomWeekAllowed(choices, today)),
     monday: firstCustomMonday(choices, today),
     picked: choices.picked,
     pickedText: customPickedText(choices),
@@ -133,7 +140,7 @@ export function AddCustomToPlanDialog(props: { view: PlanView; collection: Custo
 }
 
 /**
- * Add a collection's week, or all of it, to the Plan: this week or next, the days to ride on (a premade
+ * Add a collection's week, or all of it, to the Plan: the week to start on (any week from this one on), the days to ride on (a premade
  * collection's long ride takes the first weekend day; the rider's own collection is split into weeks of as many
  * workouts as days), and for each day that already has a workout whether to keep it or use the collection's.
  * Nothing changes until Add.
@@ -159,16 +166,24 @@ function AdditionSheet({ model, view, onClose, onAdded }: { model: AdditionModel
     <Sheet title={model.title} subtitle={model.name} onClose={onClose} wide>
       <fieldset className="field-group">
         <legend>Start</legend>
-        <SegmentedControl
-          label="Start"
-          segments={[
-            { value: 'thisWeek', label: 'This week', disabled: !model.thisWeekAllowed },
-            { value: 'nextWeek', label: 'Next week' },
-          ]}
-          value={model.start}
-          onChange={model.setStart}
-        />
+        <div className="week-stepper start-week" role="group" aria-label="Start week">
+          <button type="button" className="stepper-chevron" aria-label="Previous week" disabled={!model.canStartAt(model.offset - 1)} onClick={() => model.setOffset(model.offset - 1)}>
+            <Chevron direction="left" size={22} />
+          </button>
+          <div className="week-title" aria-live="polite">
+            <b className="t" data-testid="start-week-range">
+              {weekRange(model.monday)}
+            </b>
+            <span className="muted" data-testid="start-week-relative">
+              {relativeWeek(model.offset)}
+            </span>
+          </div>
+          <button type="button" className="stepper-chevron" aria-label="Next week" disabled={!model.canStartAt(model.offset + 1)} onClick={() => model.setOffset(model.offset + 1)}>
+            <Chevron size={22} />
+          </button>
+        </div>
         <p className="muted small">Starts {dayHeading(model.monday, model.monday === today)}.</p>
+        {model.offset === 1 && !model.canStartAt(0) && <p className="muted small">This week is no longer possible with the days you picked.</p>}
       </fieldset>
 
       <fieldset className="field-group">
@@ -180,7 +195,7 @@ function AdditionSheet({ model, view, onClose, onAdded }: { model: AdditionModel
             const weekday = index + 1
             const on = model.picked.includes(weekday)
             // A day that has passed this week can't be picked while the week starts now.
-            const past = model.start === 'thisWeek' && !available.includes(weekday)
+            const past = model.offset === 0 && !available.includes(weekday)
             return (
               <button key={name} type="button" className={`weekday${on ? ' on' : ''}`} aria-pressed={on} disabled={!model.canPick(weekday) || past} onClick={() => model.toggle(weekday)}>
                 {name}

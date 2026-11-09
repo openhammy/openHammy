@@ -353,6 +353,23 @@ describe('a collection on the Plan', () => {
     expect(pathname() + window.location.search).toBe('/plan?day=2026-10-20')
   })
 
+  it('starts the collection on any week from this one on, and not before the days still ahead this week allow', async () => {
+    seedCollection('Build FTP', 3)
+    mount('/library/collection/col-1')
+    await click(await screen.findByRole('button', { name: 'Add to Plan' }))
+    const sheet = screen.getByRole('dialog', { name: sheetTitle })
+    const stepper = within(sheet).getByRole('group', { name: 'Start week' })
+    // Tuesday has passed on Wednesday 14 October, so the default days can't start this week.
+    expect(within(stepper).getByRole('button', { name: 'Previous week' }).hasAttribute('disabled')).toBe(true)
+    await click(within(stepper).getByRole('button', { name: 'Next week' }))
+    await click(within(stepper).getByRole('button', { name: 'Next week' }))
+    expect(within(stepper).getByTestId('start-week-relative').textContent).toBe('In 3 weeks')
+    expect(within(sheet).getByText('Starts Monday 2 November.')).toBeTruthy()
+    await click(within(sheet).getByRole('button', { name: 'Add 3 workouts' }))
+    await waitFor(() => expect(plan.live(profileId)).toHaveLength(3))
+    expect(plan.live(profileId).map((row) => row.day).sort()).toEqual(['2026-11-03', '2026-11-05', '2026-11-07'])
+  })
+
   it('opens a rider with no FTP with the Ramp Test, which belongs to the collection but to none of its items', async () => {
     library.ftpWatts = null
     seedCollection('Build FTP', 2)

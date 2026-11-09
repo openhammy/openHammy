@@ -68,6 +68,31 @@ async function box(locator: Locator): Promise<{ x: number; y: number; width: num
   return found
 }
 
+/**
+ * The rows of the Add a workout sheet at their size: the name has room to read (a sweep of the whole row, not a one-
+ * letter column), the details stay at a line or two, and Add is the small round button, not a stretched one.
+ */
+async function addRowsAreCompact(dialog: Locator, device: Device): Promise<void> {
+  const { width } = device.options.viewport!
+  const row = await box(dialog.locator('.choice-row').first())
+  const name = await box(dialog.locator('.choice-row').first().locator('.choice-text b'))
+  const details = await box(dialog.locator('.choice-row').first().locator('.choice-text .t'))
+  const add = await box(dialog.locator('.choice-row').first().locator('.choice-add'))
+  const chart = await box(dialog.locator('.choice-row').first().locator('.choice-chart'))
+  expect(name.width, 'the name has room to read').toBeGreaterThanOrEqual(Math.min(160, width * 0.35))
+  expect(name.width, 'the name takes the middle of the row').toBeGreaterThan(row.width * 0.3)
+  expect(name.height, 'the name stays on a line or two').toBeLessThan(60)
+  expect(details.height, 'the details stay on a line or two').toBeLessThan(60)
+  expect(add.width, 'Add is a small round button').toBeLessThanOrEqual(60)
+  expect(add.height).toBeLessThanOrEqual(60)
+  expect(row.height, 'the row is a normal row').toBeLessThan(100)
+  const clipped = await dialog.locator('.choice-list').first().evaluate((list) => list.scrollHeight - list.clientHeight)
+  expect(clipped, 'the list is as tall as its rows: the sheet scrolls, the list does not clip').toBeLessThanOrEqual(1)
+  expect(chart.x + chart.width, 'chart, then name, then Add, left to right').toBeLessThanOrEqual(name.x + 1)
+  expect(name.x + name.width).toBeLessThanOrEqual(add.x + 1)
+  expect(add.x + add.width).toBeLessThanOrEqual(row.x + row.width + 1)
+}
+
 async function noWiderThanTheScreen(page: Page, device: Device): Promise<void> {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(device.options.viewport!.width)
 }
@@ -263,6 +288,53 @@ describe('The Library, a workout, the editor and the Plan in each look', () => {
         await shot('plan-month')
         await page.getByRole('radio', { name: 'Week' }).click()
         await page.getByTestId('week-range').waitFor()
+
+        // ---------- Add a workout, from the toolbar and from a day's +: each row is a chart, a name and details, and a small Add ----------
+        for (const entry of ['toolbar', 'day'] as const) {
+          if (entry === 'toolbar') await page.getByRole('button', { name: 'Add workout', exact: true }).click()
+          else await days.getByRole('button', { name: /^Add a workout on/u }).first().click()
+          const picker = page.getByRole('dialog', { name: 'Add a workout' })
+          await picker.waitFor()
+          for (const [tab, name] of [['Curated', 'curated'], ['Collections', 'collections']] as const) {
+            // The tabs scroll with the sheet's body, so after a long list they can sit under its header: click without scrolling.
+            await picker.getByRole('tab', { name: tab }).evaluate((button: HTMLButtonElement) => button.click())
+            await picker.locator('.choice-row').first().waitFor()
+            await addRowsAreCompact(picker, device)
+            if (entry === 'toolbar') {
+              await page.waitForTimeout(300)
+              await shot(`plan-add-${name}`)
+            }
+          }
+          await picker.getByRole('tab', { name: 'My workouts' }).evaluate((button: HTMLButtonElement) => button.click())
+          await page.keyboard.press('Escape')
+          await picker.waitFor({ state: 'detached' })
+        }
+
+        // ---------- Add one week of a collection to the Plan: the week stepper, from this week on ----------
+        // On Android a closed sheet takes its history entry off a moment later: let that step back land before going elsewhere.
+        await page.waitForFunction(() => (history.state as { openhammy?: { sheet?: string } } | null)?.openhammy?.sheet === undefined)
+        await page.goto('/library/collection/ftp-builder-8')
+        await page.getByRole('button', { name: 'Add Week 2 to Plan' }).click()
+        const addWeek = page.getByRole('dialog', { name: 'Add Week 2 to Plan' })
+        await addWeek.waitFor()
+        const stepper = addWeek.getByRole('group', { name: 'Start week' })
+        await stepper.waitFor()
+        const startsOn = await stepper.getByTestId('start-week-range').textContent()
+        await stepper.getByRole('button', { name: 'Next week' }).click()
+        await stepper.getByRole('button', { name: 'Next week' }).click()
+        await stepper.getByRole('button', { name: 'Next week' }).click()
+        expect(await stepper.getByTestId('start-week-range').textContent()).not.toBe(startsOn)
+        await stepper.getByTestId('start-week-relative').filter({ hasText: /^In \d+ weeks$/u }).waitFor()
+        await noWiderThanTheScreen(page, device)
+        const weekPanel = await box(addWeek.locator('> div, [data-detent]').first())
+        expect(weekPanel.x).toBeGreaterThanOrEqual(-1)
+        expect(weekPanel.x + weekPanel.width).toBeLessThanOrEqual(width + 1)
+        const stepperBox = await box(stepper)
+        expect(stepperBox.x).toBeGreaterThanOrEqual(weekPanel.x - 1)
+        expect(stepperBox.x + stepperBox.width).toBeLessThanOrEqual(weekPanel.x + weekPanel.width + 1)
+        await shot('plan-add-week')
+        await addWeek.getByRole('button', { name: 'Cancel' }).click()
+        await addWeek.waitFor({ state: 'detached' })
 
         await context.close()
         expect(problems.list).toEqual([])

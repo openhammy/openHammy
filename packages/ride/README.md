@@ -75,8 +75,8 @@ and the fake trainer, and `fakeBluetooth.test.ts` checks the fake as a browser. 
 counterpart: the Swift adapter was exercised through the UI tests. The same fake runs in Chrome in
 `apps/e2e/test/bluetooth.e2e.ts`.
 
-What the adapter does not do: it has no UI (pairing and the Preflight and ride screens come with the
-app's native-feel navigation), no Wake Lock, and it keeps what it remembers in a `CapabilityStorage`
-that the app supplies (IndexedDB there, a map in tests).
+What the adapter does not do: it has no UI and no Wake Lock (the Preflight, ride and Completion screens, the
+screen wake lock and the vibration are in `apps/web/src/ride`), and it keeps what it remembers in a
+`CapabilityStorage` that the app supplies (the browser's `localStorage` there, a map in tests).
 
 Still to come in this package: the FIT workout export.

@@ -11,6 +11,8 @@ import { loadBundledCatalog } from './library/bundledCatalog'
 import { LibraryProvider } from './library/LibraryProvider'
 import { HttpPlan } from './plan/httpPlan'
 import { PlanProvider } from './plan/PlanProvider'
+import { RideHostProvider } from './ride/RideProvider'
+import { createBrowserRideHost } from './ride/rideHost'
 import { HttpProfileBackend } from './profile/httpProfileBackend'
 import { createProfileServices } from './profile/services'
 import { applyPlatform } from './platform'
@@ -34,13 +36,16 @@ try {
   const store = new AccountStore({ backend: new HttpAccountBackend(http), memory: browserRiderMemory() })
   const library = { backend: new HttpLibrary(http), loadCatalog: loadBundledCatalog }
   const profile = createProfileServices(new HttpProfileBackend(http))
+  const rides = createBrowserRideHost()
   void store.start()
   root.render(
     <StrictMode>
       <AppContext.Provider value={{ store, history: new HttpHistory(http), profile }}>
         <LibraryProvider services={library}>
           <PlanProvider services={{ backend: new HttpPlan(http) }}>
-            <App />
+            <RideHostProvider host={rides}>
+              <App />
+            </RideHostProvider>
           </PlanProvider>
         </LibraryProvider>
       </AppContext.Provider>

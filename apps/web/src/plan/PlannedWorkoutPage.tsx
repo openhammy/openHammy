@@ -45,6 +45,8 @@ export function PlannedWorkoutPage({
         ftpWatts={view.library.ftpWatts}
         mine={false}
         readOnly
+        planEntryId={entry.id}
+        canRide={status.kind !== 'done'}
         extraActions={
           <>
             {status.kind === 'done' && (

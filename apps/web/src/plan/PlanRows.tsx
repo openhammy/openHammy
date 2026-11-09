@@ -88,13 +88,20 @@ export function Rows({ children }: { children: ReactNode }) {
 
 /** What a planned workout's row can ask for. */
 export interface EntryActions {
+  /** Opens Preflight for the entry's workout; absent where riding isn't offered. */
+  readonly ride?: ((entry: PlanEntry) => void) | undefined
   readonly move: (entry: PlanEntry) => void
   readonly remove: (entry: PlanEntry) => void
 }
 
-/** A workout's actions, for its swipe and its ⋯: Move while it is still to ride, and Delete. */
+/** A workout's actions, for its swipe and its ⋯: Ride and Move while it is still to ride, and Delete. */
 export function entryActions(entry: PlanEntry, canMove: boolean, actions: EntryActions): SwipeAction[] {
-  return [...(canMove ? [{ label: 'Move', onSelect: () => actions.move(entry) }] : []), { label: 'Delete', destructive: true, onSelect: () => actions.remove(entry) }]
+  const ride = actions.ride
+  return [
+    ...(canMove && ride !== undefined ? [{ label: 'Ride', onSelect: () => ride(entry) }] : []),
+    ...(canMove ? [{ label: 'Move', onSelect: () => actions.move(entry) }] : []),
+    { label: 'Delete', destructive: true, onSelect: () => actions.remove(entry) },
+  ]
 }
 
 /**
@@ -152,7 +159,7 @@ export function RestButton({ day, onAdd }: { day: PlanDay; onAdd: (day: PlanDay)
   )
 }
 
-/** The ⋯ of a workout row: Move to… while it is still to ride, and Delete. */
+/** The ⋯ of a workout row: Ride and Move to… while it is still to ride, and Delete. */
 export function RowMenu({ entry, canMove, actions }: { entry: PlanEntry; canMove: boolean; actions: EntryActions }) {
   const name = entry.workout.name
   return (
@@ -162,6 +169,7 @@ export function RowMenu({ entry, canMove, actions }: { entry: PlanEntry; canMove
       triggerClassName="row-more"
       align="end"
       items={[
+        ...(canMove && actions.ride !== undefined ? [{ label: 'Ride', onSelect: () => actions.ride?.(entry) }] : []),
         ...(canMove ? [{ label: 'Move to…', onSelect: () => actions.move(entry) }] : []),
         { label: 'Delete', destructive: true, onSelect: () => actions.remove(entry) },
       ]}

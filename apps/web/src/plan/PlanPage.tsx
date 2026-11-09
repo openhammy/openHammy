@@ -7,10 +7,12 @@ import {
   defaultMonthSelection,
   deletedMessage,
   firstAddDay,
+  libraryWorkoutOf,
   planViewMode,
   planViewStorageKey,
   weekStartOf,
 } from '@openhammy/domain'
+import { useRideLauncher } from '../ride/RideProvider'
 import { goBack, navigate, previousEntry, replaceAddress, usePathname, useSearch } from '../router'
 import { SegmentedControl } from '../ui/controls/SegmentedControl'
 import { Toolbar, ToolbarButton } from '../nav/Toolbar'
@@ -103,7 +105,9 @@ export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
     showNotice(deletedMessage(entry), async () => void (await view.store.reinstate(outcome.value)))
   }
 
+  const ride = useRideLauncher()
   const actions = {
+    ride: ride === null ? undefined : (entry: PlanEntry) => ride(libraryWorkoutOf(entry.workout, view.catalog), entry.id),
     add: (day: PlanDay) => setDialog({ kind: 'add', day }),
     move: (entry: PlanEntry) => setDialog({ kind: 'move', entry }),
     remove: (entry: PlanEntry) => void remove(entry),

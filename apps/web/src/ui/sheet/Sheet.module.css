@@ -112,7 +112,8 @@
 
 /* ---------- a phone: the sheet from the bottom, with a grabber and detents ---------- */
 @media (max-width: 920px) {
-  .root {
+  /* `dialog.root`, so it wins over the shared dialog's `.root` wherever the bundle puts that. */
+  dialog.root {
     align-items: flex-end;
     padding: 0;
   }

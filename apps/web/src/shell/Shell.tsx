@@ -15,6 +15,7 @@ import { HistoryPage } from '../history/HistoryPage'
 import { RideDetailPage } from '../history/RideDetailPage'
 import { LibraryPage } from '../library/LibraryPage'
 import { NoticeBar } from '../plan/NoticeBar'
+import { RideScope } from '../ride/RideProvider'
 import { PlanPage } from '../plan/PlanPage'
 import { ProfilePage } from './ProfilePage'
 import { TodayPage } from './TodayPage'
@@ -72,6 +73,7 @@ export function Shell() {
   if (rider === null) return null
 
   return (
+    <RideScope rider={rider}>
     <div className="app" data-has-back={back === null ? undefined : ''}>
       <aside className="sidebar">
         <a className="wordmark" href="/" onClick={(event) => navigateTo(event, () => go('/'))}>
@@ -129,6 +131,7 @@ export function Shell() {
       {state.switching && <SwitchRiderDialog />}
       <NoticeBar />
     </div>
+    </RideScope>
   )
 }
 

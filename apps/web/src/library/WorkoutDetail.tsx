@@ -24,6 +24,7 @@ import {
 } from '@openhammy/domain'
 import type { ReactNode } from 'react'
 import { Toolbar, ToolbarMenu } from '../nav/Toolbar'
+import { useRideLauncher } from '../ride/RideProvider'
 import { ProfileChart, ZoneLegend, zoneFill } from './ProfileChart'
 import { actionItems, actionLabels, safeSegments } from './WorkoutCard'
 
@@ -33,9 +34,9 @@ const pinnedActions: readonly LibraryMenuAction[] = ['editCopy', 'edit']
 /**
  * A workout, as Hammy shows one pushed on the Library: its caption, name and description, the profile
  * with the FTP line and time axis, the planned load at the rider's FTP as tiles, every step as a grouped
- * list, and how the time splits. Its main action is pinned at the bottom of the screen on a phone (under
- * the head at regular widths) and the rest are in the ⋯ menu. There is no Ride button, because riding
- * isn't available on the web.
+ * list, and how the time splits. Its main action, Ride, is pinned at the bottom of the screen on a phone
+ * (under the head at regular widths) with Edit (a copy) beside it, and the rest are in the ⋯ menu. Ride
+ * opens Preflight for the workout; where riding isn't offered (no ride host) there is no Ride button.
  */
 export function WorkoutDetail({
   workout,
@@ -44,6 +45,8 @@ export function WorkoutDetail({
   mine,
   readOnly = false,
   extraActions,
+  planEntryId,
+  canRide = true,
   onAction,
 }: {
   workout: LibraryWorkout
@@ -55,8 +58,14 @@ export function WorkoutDetail({
   readOnly?: boolean
   /** Buttons of the page around the workout (a planned workout's Move and Delete), pinned with the workout's own. */
   extraActions?: ReactNode
+  /** The plan entry this workout is on, so the ride is recorded against it. */
+  planEntryId?: string | undefined
+  /** False for a planned workout that has been ridden already. */
+  canRide?: boolean
   onAction: (action: LibraryMenuAction) => void
 }) {
+  const launch = useRideLauncher()
+  const rideable = launch !== null && canRide
   const metrics = metricsOf(workout, ftpWatts)
   const rows = outlineOf(workout, ftpWatts)
   const scale = chartScale(workout, ftpWatts)
@@ -89,11 +98,16 @@ export function WorkoutDetail({
         )}
       </header>
 
-      {(pinned.length > 0 || extraActions !== undefined) && (
+      {(pinned.length > 0 || extraActions !== undefined || rideable) && (
         <div className="pinned-actions" data-testid="pinned-actions">
+          {rideable && (
+            <button type="button" className="btn btn-primary" onClick={() => launch(workout, planEntryId)} data-testid="ride-button">
+              Ride
+            </button>
+          )}
           {extraActions}
           {pinned.map((action) => (
-            <button key={action} type="button" className="btn btn-primary" onClick={() => onAction(action)}>
+            <button key={action} type="button" className={rideable ? 'btn btn-soft' : 'btn btn-primary'} onClick={() => onAction(action)}>
               {actionLabels[action]}
             </button>
           ))}

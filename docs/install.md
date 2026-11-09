@@ -148,9 +148,8 @@ Open the `https://openhammy...ts.net` address on the device, with Tailscale swit
 The app opens full screen. It keeps the app itself available offline; your data still comes from the
 computer at home. Everyone signs in once on each device.
 
-A note for iPhone and iPad: a home-screen shortcut cannot use Bluetooth. Riding does not exist in
-openHammy yet (it is Phase 2 of the [roadmap](../README.md#roadmap)); when it does, the iPhone way will
-be to open the same address in the Bluefy browser.
+A note for iPhone and iPad: a home-screen shortcut cannot use Bluetooth. To ride, open the same address
+in the Bluefy browser (see [Devices and browsers](../README.md#devices-and-browsers)).
 
 ## Update
 

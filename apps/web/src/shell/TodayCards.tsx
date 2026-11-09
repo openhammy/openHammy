@@ -33,6 +33,7 @@ import { safeSegments } from '../library/WorkoutCard'
 import { libraryPath } from '../library/routes'
 import type { PlanView } from '../plan/usePlan'
 import { plannedWorkoutPath } from '../plan/planRoutes'
+import { useRideLauncher } from '../ride/RideProvider'
 import { navigate, ridePath } from '../router'
 import { Icon } from '../ui/Icon'
 import { TileIcon } from '../ui/TileIcon'
@@ -75,6 +76,7 @@ export function FirstRideChecklist() {
 
 /** The workout the plan puts on today: its name and line, its profile at the rider's FTP, and where to read more. */
 export function PlannedCard({ item, view }: { item: PlanItem; view: PlanView }) {
+  const launch = useRideLauncher()
   const ftp = view.library.ftpWatts
   const workout = libraryWorkoutOf(item.entry.workout, view.catalog)
   return (
@@ -88,14 +90,18 @@ export function PlannedCard({ item, view }: { item: PlanItem; view: PlanView }) 
         </Link>
         {ftp === null && <p className="muted t planned-status">No FTP yet</p>}
         <div className="planned-actions">
-          <Link href={plannedWorkoutPath(item.entry.id)} className="btn btn-primary">
+          {launch !== null && (
+            <button type="button" className="btn btn-primary" onClick={() => launch(workout, item.entry.id)} data-testid="today-ride">
+              Ride
+            </button>
+          )}
+          <Link href={plannedWorkoutPath(item.entry.id)} className={launch === null ? 'btn btn-primary' : 'btn btn-soft'}>
             Details
           </Link>
           <Link href="/plan" className="btn btn-soft">
             Open plan
           </Link>
         </div>
-        <p className="muted small">Riding isn&apos;t available yet.</p>
       </div>
     </section>
   )

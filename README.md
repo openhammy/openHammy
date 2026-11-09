@@ -60,8 +60,9 @@ serves the web client, which syncs with it):
 
 Coming, in the order of the [roadmap](#roadmap):
 
-- **Riding** (coming in Phase 2): a smart trainer in ERG mode, heart rate and cadence over Web
-  Bluetooth.
+- **Riding** (Phase 2, in progress): a smart trainer in ERG mode, heart rate and cadence over Web
+  Bluetooth. The ride screens are in; for now a finished ride stays in the browser it was ridden in
+  (with its FIT file to download) and does not reach the server or History yet.
 - **After the ride** (Phase 3): recorded rides in History, FIT export, FIT workout import and
   export, FTP tests, your own collections.
 - **Strava** (Phase 4): upload rides through a Strava app you create yourself.
@@ -94,7 +95,8 @@ and the household password.
 
 Everything except riding works in any modern browser. Riding needs Web Bluetooth, which only
 Chromium browsers have, and which iPhones and iPads do not have in any browser except Bluefy. Riding
-itself is not built yet; this table is the plan, and the first real-trainer tests will confirm it.
+is new and has not been tried on real trainers yet; this table is the plan, and the first real-trainer
+tests will confirm it.
 
 | Where you open it | The app (Library, Plan, History, Profile) | Riding |
 |---|---|---|

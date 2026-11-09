@@ -1,6 +1,7 @@
 // A scripted clock for tests and for the simulated trainer: timers run when time is moved on.
 // No DOM, no real timers. A journal in memory for the ride engine's tests.
 
+import type { CapabilityStorage } from './ftms'
 import type { RecordingJournal, RideContext, RideEventEntry, RideJournalStore, RideSampleEntry } from './recorder'
 
 export class ScriptedTimers {
@@ -31,6 +32,21 @@ export class ScriptedTimers {
       entry.action()
     }
     this.now = end
+  }
+}
+
+/** Where paired devices and trainer capabilities are kept, in memory (IndexedDB in the app). */
+export class MemoryCapabilityStorage implements CapabilityStorage {
+  readonly values = new Map<string, string>()
+
+  async get(key: string): Promise<string | undefined> {
+    return this.values.get(key)
+  }
+  async set(key: string, value: string): Promise<void> {
+    this.values.set(key, value)
+  }
+  async remove(key: string): Promise<void> {
+    this.values.delete(key)
   }
 }
 

@@ -4,7 +4,7 @@
   "private": true,
   "license": "AGPL-3.0-only",
   "type": "module",
-  "description": "The ride engine's pure parts: Bluetooth measurement parsing, sensor policy, trainer (FTMS) control, the workout runtime and ride clock, ERG control and a simulated trainer. No DOM, no Web Bluetooth calls.",
+  "description": "The ride engine: Bluetooth measurement parsing, sensor policy, trainer (FTMS) control, the workout runtime and ride clock, ERG control, a simulated trainer, and the Web Bluetooth adapter with a fake navigator.bluetooth. No DOM.",
   "exports": {
     ".": "./src/index.ts",
     "./*": "./src/*.ts"

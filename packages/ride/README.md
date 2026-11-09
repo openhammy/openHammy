@@ -1,8 +1,8 @@
 # packages/ride
 
-The ride engine's pure parts. Nothing here touches the DOM or calls the Web Bluetooth API: bytes
-come in, the clock is a number or an injected scheduler, and the adapter that does the I/O (later)
-drives these modules.
+The ride engine. Nothing here touches the DOM, and only `src/webBluetooth.ts` reaches Web Bluetooth,
+through the small structural types it declares and never through the DOM typings: bytes come in, the
+clock is a number or an injected scheduler, and that adapter does the I/O and drives the other modules.
 
 | Module | What it holds | Swift source (ported one to one) |
 |---|---|---|
@@ -22,10 +22,12 @@ drives these modules.
 | `src/codec.ts` | `RideSyncCodec`: a finished ride as a metadata row plus one gzip object of its samples in columns (`Gzip`, `SyncHash`, `SyncDate`, the wire events and the row). Reads the object with the reader in `@openhammy/domain/rideSamples`. The row's summary and interval results come from a function the caller passes; `summarizeRide` works them out with `RideSummaryMetrics` and `RideIntervalResults` | `RideSyncCodec`, `summarizeRide` |
 | `src/energy.ts` | `RideEnergy`: kilocalories from the power on each 1 Hz sample | `RideEnergy` |
 | `src/summary.ts` | What a saved ride says about itself, worked out on read from its journal and the FTP stored on the ride: `RideSummaryMetrics` (NP, IF, TSS, work, calories, heart rate, cadence), `RideIntervalResults` (each step, and the ERG-release and dropout spans), `RideCompletion` (the Completion screen's ring, 20 s bins, gaps and intensity), `rideTimeInZone`, and the ride's derived `rideBlocks`, `endingOf` and `recordedSecondsOf`. The 20 s bins and the zone seconds are the domain's (`@openhammy/domain/rideChart`), which the web client draws from too | `RideSummaryMetrics`, `RideIntervalResults`, `RideCompletion`, `TimeInZone`, `RideRecord` (its derived figures) |
+| `src/webBluetooth.ts` | `WebBluetoothSensors`, the `navigator.bluetooth` adapter that implements the engine's `RideTrainer` and the control session's `TrainerControlLink`: pairing through the chooser (`pair(role)`), connecting with the 12 s timeout, the services and characteristics of the table in the plan (Indoor Bike Data, Cycling Power, Heart Rate and CSC notifications, Feature and range reads, Control Point write with response plus indications, Machine Status), one command in flight, `gattserverdisconnected` handling and the 3 s reconnect to the same `BluetoothDevice` with no chooser, a remembered device found again with `getDevices()` where the browser has it, Bluetooth switched off and on. `webBluetoothSupport()` reports "not available" for Safari, Firefox, iPhone browsers other than Bluefy and insecure addresses | `App/BluetoothSensors.swift` (the policy it follows is in `sensors.ts` and `ftms.ts`) |
+| `src/fakeBluetooth.ts` | `FakeBluetooth`, a fake `navigator.bluetooth` over `SimulatedFtmsTrainer`, a heart rate strap and a cadence sensor, for Vitest and for Playwright (`installFakeBluetooth` puts it on a page's `navigator`). Coast 0 W, stall 30 W, pedal 180 W; refused, refused three times, failed, late and unanswered control; dropouts, out-of-range and hanging connects; Bluetooth off. It answers as a browser does (a service the chooser did not allow is a `SecurityError`, a call on a dropped link a `NetworkError`). Not exported from the package index | The scripted trainer of the iOS test builds |
 | `src/fit.ts` | The FIT activity file of a saved ride (`encodeFitActivity`), hand-written with no FIT SDK, and its `FitWriter`; byte for byte what the Swift encoder writes given its product name (the default names openHammy). `fitFileName` and `fitBlocker` | `FITActivityEncoder`, `FITWriter` |
 | `src/haptics.ts` | `RideHapticMoment` and the two rules that pick one (a step change, an ERG event) | `RideHaptics` |
 | `src/recovery.ts` | `RideRecovery`: which interrupted ride is offered at the next visit, and its words | `RideRecovery` |
-| `src/testing.ts` | A scripted clock for timers, a settable `TestClock`, the `expectKind` helper, and the engine tests' in-memory journal (`MemoryJournal`, `MemoryJournalStore`) | |
+| `src/testing.ts` | A scripted clock for timers, a settable `TestClock`, the `expectKind` helper, the in-memory journal (`MemoryJournal`, `MemoryJournalStore`) and `MemoryCapabilityStorage` | |
 | `fit-roundtrip/` | `verify_fit.py` decodes the FIT files that `fitRoundTrip.test.ts` writes with three independent decoders (fitdecode, fitparse and the official FIT SDK) and compares them with the rides. CI runs it in a throwaway virtual environment (`requirements.txt`); to run it by hand see the script's header | `Tests/FITRoundTrip/verify_fit.py` |
 
 Every Swift test is a Vitest case with the same name and the same scripted inputs; a Swift name that
@@ -65,4 +67,14 @@ The engine's tests check the ride, not the screen: what `RideStatus`, `RideBoard
 at the place it stood, marked `UI, later slice`. They run on the engine's `MemoryJournalStore`
 (`src/testing.ts`); the replay runs on the real journal.
 
-Still to come in this package: the FTP test, the FIT workout export, and the Web Bluetooth adapter.
+`webBluetooth.test.ts` runs the adapter against the fake (pairing, the control point, refusals, dropouts,
+the connect timeout, the next visit), `webBluetoothRide.test.ts` runs a whole `RideEngine` over the adapter
+and the fake trainer, and `fakeBluetooth.test.ts` checks the fake as a browser. None has a Swift
+counterpart: the Swift adapter was exercised through the UI tests. The same fake runs in Chrome in
+`apps/e2e/test/bluetooth.e2e.ts`.
+
+What the adapter does not do: it has no UI (pairing and the Preflight and ride screens come with the
+app's native-feel navigation), no Wake Lock, and it keeps what it remembers in a `CapabilityStorage`
+that the app supplies (IndexedDB there, a map in tests).
+
+Still to come in this package: the FTP test and the FIT workout export.

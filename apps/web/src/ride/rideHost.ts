@@ -403,6 +403,11 @@ export class RideHost {
     this.update({ ride: null, completion })
   }
 
+  /** A rider's rides saved on this device, newest first. Those whose id is in `excluding` are not read. */
+  async savedRides(riderId: string, excluding: ReadonlySet<string> = new Set()): Promise<StoredRide[]> {
+    return (await RideJournal.saved(this.journalStorage(riderId), excluding)).rides
+  }
+
   /** Closes the Completion screen. */
   dismissCompletion(): void {
     this.update({ completion: null })

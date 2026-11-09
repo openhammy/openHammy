@@ -8,6 +8,7 @@ import {
   ftpHistory,
   cogganUpperPercents,
   isSavableFtp,
+  timestampOf,
   zoneCount,
   zoneName,
   zonePercentText,
@@ -15,10 +16,12 @@ import {
   zoneRowWatts,
   zonesHeader,
 } from '@openhammy/domain'
+import { FtpTestCard } from '../ride/FtpTestCard'
 import { rowTint } from '../ui/colors'
 import { TileIcon } from '../ui/TileIcon'
 import { Footnote, Status } from './parts'
 import { useProfileState, useProfileStore } from './profile-context'
+import { usePendingSuggestions } from './usePendingSuggestions'
 
 const day = (timestamp: string): string =>
   dateOf(timestamp).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
@@ -50,8 +53,8 @@ export function FtpChart({ entries }: { entries: readonly FtpEntry[] }) {
       role="img"
       aria-label={`FTP history: ${entries.map((entry) => `${entry.watts} W on ${day(entry.date)}`).join(', ')}`}
     >
-      {[low + 10, high - 10].map((value) => (
-        <g key={value}>
+      {[low + 10, high - 10].map((value, index) => (
+        <g key={index}>
           <line x1={pad.left} x2={width - pad.right} y1={y(value)} y2={y(value)} className="ftp-grid" />
           <text x={pad.left - 8} y={y(value) + 4} textAnchor="end" className="ftp-axis">
             {value}
@@ -80,6 +83,7 @@ export function FtpSection() {
   const watts = currentFtp(ftp)?.watts ?? null
   const chart = ftpChartEntries(ftp)
   const change = ftpChange(chart)
+  const pending = usePendingSuggestions()
 
   async function save(event: FormEvent): Promise<void> {
     event.preventDefault()
@@ -97,6 +101,18 @@ export function FtpSection() {
         <span>Current FTP</span>
         <b data-testid="current-ftp">{watts === null ? 'Not entered' : `${watts} W`}</b>
       </p>
+      {pending.map((item) => (
+        <div className="subsection" key={item.rideId} data-testid="ftp-pending">
+          <FtpTestCard
+            test={item.test}
+            outcome={{ kind: 'suggestion', suggestion: item.suggestion }}
+            rideId={item.rideId}
+            inset
+            testId="ftp-pending-card"
+          />
+          <Footnote>Ridden {day(timestampOf(item.startedAt))}.</Footnote>
+        </div>
+      ))}
       <form className="inline-form" onSubmit={(event) => void save(event)} noValidate>
         <div className="field">
           <label htmlFor="ftp-entry">Enter measured FTP</label>

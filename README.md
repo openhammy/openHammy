@@ -69,8 +69,12 @@ Coming, in the order of the [roadmap](#roadmap):
 - **Riding** (Phase 2, in progress): a smart trainer in ERG mode, heart rate and cadence over Web
   Bluetooth. The ride screens are in. A finished ride is saved in the browser, uploaded to your
   server as soon as it answers (a ride finished while the server is out of reach waits, and survives a
-  reload), and shows in History on every device; deleting it there deletes it on the server.
-- **After the ride** (Phase 3): FIT export, FTP tests.
+  reload), and shows in History on every device; deleting it there deletes it on the server. The
+  built-in FTP tests can be ridden from the Library (the Ramp Test even before you know your FTP):
+  afterwards Completion suggests an FTP, and you accept or dismiss it. Accepting adds a dated FTP
+  entry; your answer is kept in your account, so the suggestion is not offered again on another
+  device.
+- **After the ride** (Phase 3): FIT export.
 - **Data** (Phase 5): export everything, an optional nightly backup, an update notice.
 
 ## Quick start

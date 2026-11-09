@@ -231,4 +231,12 @@ describe('FTP', () => {
     expect(store.getState().ftp).toEqual([])
     expect(store.getState().error).toBe("openHammy can't be reached. Check your connection.")
   })
+
+  it('keeps an accepted FTP once it is saved, even when reloading the history fails', async () => {
+    await store.load()
+    backend.failNext.set('fetchFtp', new ProfileBackendError('network'))
+    const entry = await store.addAcceptedFtp(240, new Date(Date.UTC(2026, 9, 30, 9)), '00000000-0000-4000-8000-000000000001')
+    expect(backend.ftp.get(profile)).toEqual([entry])
+    expect(store.getState()).toMatchObject({ saving: false, error: null, ftp: [entry] })
+  })
 })

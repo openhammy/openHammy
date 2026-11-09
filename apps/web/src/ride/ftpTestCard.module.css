@@ -1,0 +1,95 @@
+/* An FTP test ride's result: the suggestion with Accept and Dismiss, the answer, or why there is none. */
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  padding: var(--space-m);
+  border-radius: var(--radius-group);
+  background: var(--surface);
+  color: var(--label);
+}
+
+/* The card sits on the grouped background of Completion, and inside Profile's own card. */
+.inset {
+  background: var(--inset);
+}
+
+.heading {
+  margin: 0;
+  color: var(--label-2);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.figure {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-xs);
+  margin: 0;
+}
+
+.figure b {
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.figure span {
+  color: var(--label-2);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.text {
+  margin: 0;
+  color: var(--label-2);
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.accepted {
+  color: var(--success-ink);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  margin-top: var(--space-xxs);
+}
+
+.error {
+  margin: 0;
+  color: var(--danger-ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.waits {
+  margin: 0;
+  color: var(--label-2);
+  font-size: 13px;
+}
+
+@media (min-width: 560px) {
+  .actions {
+    flex-direction: row-reverse;
+    justify-content: flex-start;
+  }
+
+  .actions > * {
+    flex: 0 1 auto;
+  }
+}

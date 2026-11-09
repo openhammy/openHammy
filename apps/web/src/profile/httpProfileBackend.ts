@@ -1,8 +1,9 @@
 import { type DetailsRow, type FtpEntry, type ProfileDetails, type Timestamp, detailsFromRow, pushArguments } from '@openhammy/domain'
 import type { Http } from '../http'
+import type { WireDecision } from '../http/changes'
 import { oldestFirst, ftpEntriesOf } from '../http/ftp'
 import { asProfile } from '../http/errors'
-import { EXPORT_PAGE_SIZE, type ExportRow, type ExportTable, type ProfileBackend, ProfileBackendError, type PushResult, type RideToStrip } from './backend'
+import { type DecisionRow, EXPORT_PAGE_SIZE, type ExportRow, type ExportTable, type ProfileBackend, ProfileBackendError, type PushResult, type RideToStrip } from './backend'
 
 type Answer = { status: 'ok'; revision: number } | { status: 'conflict'; current: unknown }
 
@@ -12,6 +13,8 @@ function rowOf(value: unknown): DetailsRow {
   if (row === null) throw new ProfileBackendError('details_newer')
   return row
 }
+
+const decisionOf = (row: WireDecision): DecisionRow => ({ rideId: row.ride_id, choice: row.choice, watts: row.watts, decidedAt: row.decided_at, entryId: row.entry_id })
 
 /** The Profile port over the openHammy server. Ride samples belong to the riding phase; until then Profile finds no ride to strip. */
 export class HttpProfileBackend implements ProfileBackend {
@@ -41,6 +44,21 @@ export class HttpProfileBackend implements ProfileBackend {
   addFtp(profileId: string, entry: FtpEntry): Promise<void> {
     return asProfile(async () => {
       await this.http.client.request('POST', `/api/profiles/${encodeURIComponent(profileId)}/ftp-entries`, { id: entry.id, entry_date: entry.date, watts: entry.watts })
+    })
+  }
+
+  fetchDecisions(profileId: string): Promise<DecisionRow[]> {
+    return asProfile(async () => [...(await this.http.changes.sync(profileId)).decisions.values()].map(decisionOf))
+  }
+
+  pushDecision(profileId: string, decision: DecisionRow): Promise<DecisionRow> {
+    return asProfile(async () => {
+      const { body } = await this.http.client.request<{ decision: WireDecision }>(
+        'POST',
+        `/api/profiles/${encodeURIComponent(profileId)}/ftp-test-decisions/${encodeURIComponent(decision.rideId)}`,
+        { choice: decision.choice, watts: decision.watts, decided_at: decision.decidedAt, entry_id: decision.entryId },
+      )
+      return decisionOf(body.decision)
     })
   }
 

@@ -465,6 +465,23 @@ describe('the Profile adapter', () => {
     expect(await backend.pushDetails('p1', 2, details)).toMatchObject({ status: 'conflict', current: { revision: 5, details: { age: 40 } } })
   })
 
+  it('reads the answers to FTP test rides and sends one in the API’s field names', async () => {
+    const { server, http } = setup()
+    const backend = new HttpProfileBackend(http)
+    server.changes = [{ seq: 1, kind: 'ftp_test_decision', ride_id: 'r1', choice: 'accepted', watts: 260, decided_at: '2026-10-10T08:00:00.000000Z', entry_id: 'f' }]
+    expect(await backend.fetchDecisions('p1')).toEqual([{ rideId: 'r1', choice: 'accepted', watts: 260, decidedAt: '2026-10-10T08:00:00.000000Z', entryId: 'f' }])
+    // The first answer wins: what comes back is the answer the account holds, which may not be the one sent.
+    server.scripted.set('POST /api/profiles/p1/ftp-test-decisions/r2', {
+      status: 200,
+      body: { status: 'ok', decision: { ride_id: 'r2', choice: 'dismissed', watts: 240, decided_at: '2026-10-09T08:00:00.000000Z', entry_id: null } },
+    })
+    const held = await backend.pushDecision('p1', { rideId: 'r2', choice: 'accepted', watts: 250, decidedAt: '2026-10-11T08:00:00.000000Z', entryId: 'g' })
+    expect(server.calls.at(-1)?.body).toEqual({ choice: 'accepted', watts: 250, decided_at: '2026-10-11T08:00:00.000000Z', entry_id: 'g' })
+    expect(held).toEqual({ rideId: 'r2', choice: 'dismissed', watts: 240, decidedAt: '2026-10-09T08:00:00.000000Z', entryId: null })
+    server.offline = true
+    await expect(backend.pushDecision('p1', held)).rejects.toEqual(new ProfileBackendError('network'))
+  })
+
   it('adds an FTP entry, pages the export without the feed’s bookkeeping, and has no rides to strip', async () => {
     const { server, http } = setup()
     const backend = new HttpProfileBackend(http)

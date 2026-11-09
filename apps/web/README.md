@@ -20,7 +20,7 @@ that talks to the openHammy server that served the page; the in-memory fakes sta
 | `library/backend.ts` | `library/httpLibrary.ts` | `library/fakeLibrary.ts` | the rider's saved workouts |
 | `plan/backend.ts` | `plan/httpPlan.ts` | `plan/fakePlan.ts` | the Plan |
 | `history/backend.ts` | `history/httpHistory.ts` | `history/fakeHistory.ts` | rides and their samples; a delete leaves a tombstone for the other devices |
-| `profile/backend.ts` | `profile/httpProfileBackend.ts` | `profile/fakeProfileBackend.ts` | details, FTP, heart rate, export |
+| `profile/backend.ts` | `profile/httpProfileBackend.ts` | `profile/fakeProfileBackend.ts` | details, FTP and the answers to FTP test suggestions, heart rate, export |
 
 The adapters share `src/http/`: a same-origin `fetch` wrapper and a cache that keeps each rider's data
 up to date from the server's changes feed (`GET /api/profiles/:p/changes`, see

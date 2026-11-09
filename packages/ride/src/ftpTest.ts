@@ -549,9 +549,12 @@ export interface FtpDecisionStorage {
   write(text: string): Promise<void>
 }
 
-/** Adds an FTP entry to the rider's history. A write that fails throws and adds nothing. */
+/**
+ * Adds an FTP entry to the rider's history. A write that fails throws and adds nothing. `rideId` is
+ * the test ride the entry comes from: writing again for the same ride is the same entry, not a second one.
+ */
 export interface FtpProfileWriter {
-  addManual(watts: number, date: Date): Promise<FtpEntry>
+  addManual(watts: number, date: Date, rideId: string): Promise<FtpEntry>
 }
 
 const schemaVersion = 1
@@ -663,7 +666,7 @@ export class FtpSuggestionStore {
    */
   async accept(suggestion: FtpTestSuggestion, rideId: string, date: Date = new Date()): Promise<FtpEntry> {
     await this.exclusive(() => this.recordNew({ rideId, choice: 'accepted', watts: suggestion.watts, date, entryId: null }))
-    const entry = await this.profile.addManual(suggestion.watts, date).catch(async (error: unknown) => {
+    const entry = await this.profile.addManual(suggestion.watts, date, rideId).catch(async (error: unknown) => {
       await this.exclusive(() => this.withdraw(rideId)).catch(() => undefined)
       throw error
     })

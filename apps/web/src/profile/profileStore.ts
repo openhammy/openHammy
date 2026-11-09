@@ -231,6 +231,32 @@ export class ProfileStore {
     })
   }
 
+  /**
+   * Adds the FTP a rider accepted from a test ride, dated `date`: the one way a suggestion reaches the
+   * history (`FtpProfileWriter`). Unlike `addFtp` it throws when the entry is not saved, so the
+   * acceptance is withdrawn with it; the profile's own error says why. The entry's id is the test
+   * ride's, so accepting the same ride again (after a lost answer, say) is the same entry on the server.
+   * Once saved, a failed refresh keeps the acceptance and shows the entry locally until the next pull.
+   */
+  addAcceptedFtp(watts: number, date: Date, rideId: string): Promise<FtpEntry> {
+    return this.serial(async () => {
+      this.set({ saving: true, error: null, notice: null, source: 'ftp' })
+      const entry: FtpEntry = { id: rideId, date: timestampOf(date), watts }
+      try {
+        await this.backend.addFtp(this.profileId, entry)
+      } catch (error) {
+        this.set({ saving: false, error: describeProfileError(error) })
+        throw error
+      }
+      try {
+        this.set({ saving: false, ftp: await this.backend.fetchFtp(this.profileId) })
+      } catch {
+        this.set({ saving: false, ftp: [...this.state.ftp.filter((shown) => shown.id !== entry.id), entry] })
+      }
+      return entry
+    })
+  }
+
   // MARK: Heart rate
 
   /** Saves the rider's yes. A no from a rider who said yes is `withdrawHeartRate`; a no from one who never answered is recorded as it is. */

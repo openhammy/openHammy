@@ -4,6 +4,7 @@ import { zoneCount, zoneNames, zonePercentText } from '@openhammy/domain/powerZo
 import { zoneShares } from '@openhammy/domain/rideChart'
 import { clock, percentText, roundedWhole } from '@openhammy/domain/rideWording'
 import { FitFailure, encodeFitActivity, fitBlocker, fitFailureText, fitFileName } from '@openhammy/ride/fit'
+import { evaluateFtpTest } from '@openhammy/ride/ftpTest'
 import { rideRecord } from '@openhammy/ride/journal'
 import {
   type Figure,
@@ -21,6 +22,7 @@ import {
 import { downloadBlob } from '../profile/accountExport'
 import { Button } from '../ui/controls/Button'
 import { useModalDialog, useSheetHistory } from '../ui/sheet/overlay'
+import { FtpTestCard, useAwaitsDecision } from './FtpTestCard'
 import { RideIcon } from './glyphs'
 import type { CompletedRide, RideHost } from './rideHost'
 import styles from './completion.module.css'
@@ -55,16 +57,14 @@ function tile(figure: Figure | number | undefined, format: (value: number) => st
 export function CompletionScreen({ host, completion }: { host: RideHost; completion: CompletedRide }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const panel = useRef<HTMLDivElement>(null)
-  const close = (): void => host.dismissCompletion()
-  const id = useModalDialog(dialog, panel, 'panel', close)
-  useSheetHistory(id, close)
   const [fitError, setFitError] = useState<string | null>(null)
 
-  const { record, metrics, shape, results, zones, ending } = useMemo(() => {
+  const { record, metrics, shape, results, zones, ending, ftpTest } = useMemo(() => {
     const record = rideRecord(completion.ride)
     const planned = planOf(completion.workout)
     return {
       record,
+      ftpTest: evaluateFtpTest(record),
       metrics: new RideSummaryMetrics(record),
       shape: new RideCompletion(record, planned),
       results: new RideIntervalResults(record, planned),
@@ -72,6 +72,14 @@ export function CompletionScreen({ host, completion }: { host: RideHost; complet
       ending: endingOf(record),
     }
   }, [completion])
+
+  // A test ride's suggestion is answered before the screen closes (Done, Escape and the back gesture wait), unless answers can't be saved.
+  const awaiting = useAwaitsDecision(completion.ride.id, ftpTest?.outcome)
+  const close = (): void => {
+    if (!awaiting) host.dismissCompletion()
+  }
+  const id = useModalDialog(dialog, panel, 'panel', close)
+  useSheetHistory(id, close)
 
   const title = ending === 'completed' ? 'Ride complete' : 'Ride ended'
   const shares = zoneShares(zones)
@@ -122,6 +130,8 @@ export function CompletionScreen({ host, completion }: { host: RideHost; complet
               </p>
             </div>
           </header>
+
+          {ftpTest !== undefined && <FtpTestCard test={ftpTest.test} outcome={ftpTest.outcome} rideId={completion.ride.id} />}
 
           <section className={styles.tiles} aria-label="Figures">
             {tiles.map((each) => (
@@ -185,10 +195,15 @@ export function CompletionScreen({ host, completion }: { host: RideHost; complet
               {fitError}
             </p>
           )}
+          {awaiting && (
+            <p className={styles.note} data-testid="completion-awaits">
+              Use or dismiss the FTP suggestion to finish.
+            </p>
+          )}
           <Button variant="tinted" onClick={download} disabled={blocker !== undefined} data-testid="completion-fit">
             <RideIcon name="download" size={18} /> Download FIT file
           </Button>
-          <Button onClick={close} data-testid="completion-done">
+          <Button onClick={close} disabled={awaiting} data-testid="completion-done">
             Done
           </Button>
         </div>

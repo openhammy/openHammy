@@ -8,6 +8,7 @@ import {
   storedConsentAfterPush,
 } from '@openhammy/domain'
 import {
+  type DecisionRow,
   EXPORT_PAGE_SIZE,
   type ExportRow,
   type ExportTable,
@@ -36,6 +37,8 @@ export class FakeProfileBackend implements ProfileBackend {
   calls: string[] = []
   rows = new Map<string, { revision: number; details: ProfileDetails }>()
   ftp = new Map<string, FtpEntry[]>()
+  /** The answers to FTP test suggestions, by profile and then by ride. */
+  decisions = new Map<string, Map<string, DecisionRow>>()
   rides = new Map<string, FakeRide[]>()
   /** The stored samples objects by path. */
   objects = new Map<string, Uint8Array>()
@@ -101,6 +104,29 @@ export class FakeProfileBackend implements ProfileBackend {
     if (!entries.some((existing) => existing.id === entry.id)) entries.push(entry)
     this.ftp.set(profileId, entries)
     return Promise.resolve()
+  }
+
+  fetchDecisions(profileId: string): Promise<DecisionRow[]> {
+    this.record(`fetchDecisions ${profileId}`)
+    return Promise.resolve([...(this.decisions.get(profileId)?.values() ?? [])])
+  }
+
+  /** The server's rule: the first answer to a ride wins; a missing entry id is filled in later. */
+  pushDecision(profileId: string, decision: DecisionRow): Promise<DecisionRow> {
+    this.record(`pushDecision ${profileId} ${decision.rideId}`)
+    const rides = this.decisions.get(profileId) ?? new Map<string, DecisionRow>()
+    this.decisions.set(profileId, rides)
+    const existing = rides.get(decision.rideId)
+    if (existing === undefined) {
+      rides.set(decision.rideId, decision)
+      return Promise.resolve(decision)
+    }
+    if (existing.entryId === null && decision.entryId !== null) {
+      const filled = { ...existing, entryId: decision.entryId }
+      rides.set(decision.rideId, filled)
+      return Promise.resolve(filled)
+    }
+    return Promise.resolve(existing)
   }
 
   ridesToStrip(profileId: string, through: Timestamp): Promise<RideToStrip[]> {

@@ -11,6 +11,17 @@ export class ProfileBackendError extends Error {
   }
 }
 
+/** The rider's answer to one FTP test ride's suggestion, as the account holds it (`ftp_test_decisions`). */
+export interface DecisionRow {
+  readonly rideId: string
+  readonly choice: 'accepted' | 'dismissed'
+  /** The suggested value the rider saw. */
+  readonly watts: number
+  readonly decidedAt: Timestamp
+  /** The FTP entry an acceptance created; null until it is known. */
+  readonly entryId: string | null
+}
+
 export type PushResult =
   /** The details were written; `revision` is the server's new one. */
   | { readonly status: 'ok'; readonly revision: number }
@@ -39,6 +50,14 @@ export interface ProfileBackend {
   fetchFtp(profileId: string): Promise<FtpEntry[]>
   /** Adds an entry; the same id again is the same entry, not a second one. */
   addFtp(profileId: string, entry: FtpEntry): Promise<void>
+
+  /** The rider's answers to FTP test suggestions (`ftp_test_decisions`), in no particular order. */
+  fetchDecisions(profileId: string): Promise<DecisionRow[]>
+  /**
+   * `push_ftp_decision`: the first answer to a test ride wins. Returns the answer the account holds
+   * afterwards, which is another device's when it answered first; only a missing entry id is filled in later.
+   */
+  pushDecision(profileId: string, decision: DecisionRow): Promise<DecisionRow>
 
   /** The rider's saved rides up to `through` that may still hold heart rate. */
   ridesToStrip(profileId: string, through: Timestamp): Promise<RideToStrip[]>

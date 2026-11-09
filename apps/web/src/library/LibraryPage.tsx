@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import {
   type Catalog,
   type LibraryMenuAction,
@@ -22,8 +22,10 @@ import { usePlanView } from '../plan/usePlan'
 import { BackButton } from '../nav/NavContext'
 import { navigate, usePathname } from '../router'
 import { Alert } from '../ui/sheet/Alert'
-import { Toolbar, ToolbarButton } from '../nav/Toolbar'
+import { Toolbar, ToolbarButtonMenu } from '../nav/Toolbar'
 import { CollectionDetail, type CollectionPlanning, findCollectionWorkout } from './CollectionViews'
+import { exportWorkoutAsFit } from './exportFit'
+import { ImportFitSheet } from './ImportFitSheet'
 import { LibraryList } from './LibraryList'
 import { usePulse } from '../sync/pulse'
 import { useCatalog, useLibraryStore } from './LibraryProvider'
@@ -62,6 +64,8 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
+  const [importing, setImporting] = useState<File | null>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
   const plan = usePlanView(rider, now, { library: store })
   const { showNotice } = useNotice()
   const [adding, setAdding] = useState<{ collection: WorkoutCollection; week: number | null } | null>(null)
@@ -96,6 +100,11 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
   const ftpWatts = state.ftpWatts
 
   const startNew = (): void => setEditing({ id: crypto.randomUUID(), mode: 'new', source: newWorkoutDraft(crypto.randomUUID()) })
+
+  const exportFit = async (workout: LibraryWorkout): Promise<void> => {
+    const outcome = await exportWorkoutAsFit(workout, ftpWatts)
+    setToast(outcome.message)
+  }
 
   const startEditing = (action: LibraryMenuAction, workout: LibraryWorkout): void => {
     if (action === 'delete') {
@@ -220,7 +229,13 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
       body = (
         <>
           <BackLink to={{ kind: 'list', tab: found.mine ? 'mine' : 'curated' }}>{found.mine ? 'My workouts' : 'Library'}</BackLink>
-          <WorkoutDetail workout={found.workout} ftpWatts={ftpWatts} mine={found.mine} onAction={(action) => startEditing(action, found.workout)} />
+          <WorkoutDetail
+            workout={found.workout}
+            ftpWatts={ftpWatts}
+            mine={found.mine}
+            onAction={(action) => startEditing(action, found.workout)}
+            onExport={() => void exportFit(found.workout)}
+          />
         </>
       )
     }
@@ -257,6 +272,7 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
             mine={false}
             readOnly
             onAction={() => undefined}
+            onExport={() => void exportFit(found.workout)}
           />
         </>
       )
@@ -268,13 +284,35 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
         <header className="page-head library-head">
           <h1>Library</h1>
           <Toolbar>
-            <ToolbarButton icon="plus" label="New workout" onClick={startNew} />
+            <ToolbarButtonMenu
+              icon="plus"
+              label="Add workout"
+              items={[
+                { label: 'New workout', onSelect: startNew },
+                { label: 'Import FIT workout…', onSelect: () => fileInput.current?.click() },
+              ]}
+            />
           </Toolbar>
         </header>
       ) : (
         // A pushed screen's title is its workout's or collection's name; the section's stays for the outline.
         <h1 className="sr-only">Library</h1>
       )}
+      {/* The file chooser for Import; the file never leaves the page. */}
+      <input
+        ref={fileInput}
+        type="file"
+        className="sr-only"
+        accept=".fit,application/octet-stream"
+        tabIndex={-1}
+        aria-hidden="true"
+        data-testid="import-fit-input"
+        onChange={(event) => {
+          const file = event.target.files?.[0]
+          event.target.value = ''
+          if (file !== undefined) setImporting(file)
+        }}
+      />
       {state.error !== null && state.status === 'ready' && (
         <p className="field-error" role="alert">
           {state.error}
@@ -292,6 +330,21 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
           onSaved={(outcome) => {
             setEditing(null)
             setToast(outcome.notice ?? `Saved '${outcome.workout.name}'.`)
+            go({ kind: 'workout', id: outcome.workout.id })
+          }}
+        />
+      )}
+
+      {importing !== null && (
+        <ImportFitSheet
+          key={`${importing.name}:${importing.lastModified}:${importing.size}`}
+          file={importing}
+          ftpWatts={ftpWatts}
+          save={({ id, source, name, steps }) => store.save({ id, mode: 'copy', source, name, steps })}
+          onClose={() => setImporting(null)}
+          onSaved={(outcome) => {
+            setImporting(null)
+            setToast(outcome.notice ?? `Imported '${outcome.workout.name}' into My workouts.`)
             go({ kind: 'workout', id: outcome.workout.id })
           }}
         />

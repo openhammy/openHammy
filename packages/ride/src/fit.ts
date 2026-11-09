@@ -66,6 +66,9 @@ const field = {
   },
 }
 
+/** The field builders, for the other FIT files this package writes (the workout file). */
+export const fitField = field
+
 /** The characters of a string as a reader sees them (extended grapheme clusters), as Swift's `Character`s. */
 function characters(value: string): string[] {
   return [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(value)].map((part) => part.segment)

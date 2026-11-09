@@ -1428,3 +1428,27 @@ html[data-platform='android'] .btn-gray {
     animation: none;
   }
 }
+
+/* ---------- import a FIT workout ---------- */
+.import-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.import-name {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.import-summary p {
+  margin: 0;
+}
+
+.import-refusal {
+  margin: 0;
+  color: var(--danger-ink);
+  font-weight: 600;
+}

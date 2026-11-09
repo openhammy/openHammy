@@ -42,8 +42,9 @@ jobs:
       - name: Build
         run: npm run build
 
-      # The FIT files the ride package writes, decoded by three independent third-party decoders
-      # (fitdecode, fitparse and the official FIT SDK) and compared with the rides they came from.
+      # The FIT files the ride package writes (recorded rides, and every curated and test workout),
+      # decoded by three independent third-party decoders (fitdecode, fitparse and the official FIT SDK)
+      # and compared with the rides and workouts they came from.
       # They are installed into a throwaway virtual environment; nothing in the app uses them.
       - name: FIT round trip
         run: |

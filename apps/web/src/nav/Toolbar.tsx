@@ -22,6 +22,16 @@ export function ToolbarButton({ icon, label, onClick }: { icon: IconName; label:
   )
 }
 
+/** A toolbar button that opens a menu instead of doing one thing: the + of the Library. Looks as a `ToolbarButton` does. */
+export function ToolbarButtonMenu({ icon, label, items }: { icon: IconName; label: string; items: readonly MenuItem[] }) {
+  return (
+    <Menu label={label} triggerLabel={label} triggerClassName={`btn btn-primary btn-small ${styles.button}`} items={items} align="end">
+      <Icon name={icon} size={20} />
+      <span className={styles.label}>{label}</span>
+    </Menu>
+  )
+}
+
 /** The ⋯ of a screen: a menu of what else can be done with what it shows. */
 export function ToolbarMenu({ label, items }: { label: string; items: readonly MenuItem[] }) {
   return (

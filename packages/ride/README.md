@@ -25,11 +25,14 @@ clock is a number or an injected scheduler, and that adapter does the I/O and dr
 | `src/webBluetooth.ts` | `WebBluetoothSensors`, the `navigator.bluetooth` adapter that implements the engine's `RideTrainer` and the control session's `TrainerControlLink`: pairing through the chooser (`pair(role)`), connecting with the 12 s timeout, the services and characteristics of the table in the plan (Indoor Bike Data, Cycling Power, Heart Rate and CSC notifications, Feature and range reads, Control Point write with response plus indications, Machine Status), one command in flight, `gattserverdisconnected` handling and the 3 s reconnect to the same `BluetoothDevice` with no chooser, a remembered device found again with `getDevices()` where the browser has it, Bluetooth switched off and on. `webBluetoothSupport()` reports "not available" for Safari, Firefox, iPhone browsers other than Bluefy and insecure addresses | `App/BluetoothSensors.swift` (the policy it follows is in `sensors.ts` and `ftms.ts`) |
 | `src/fakeBluetooth.ts` | `FakeBluetooth`, a fake `navigator.bluetooth` over `SimulatedFtmsTrainer`, a heart rate strap and a cadence sensor, for Vitest and for Playwright (`installFakeBluetooth` puts it on a page's `navigator`). Coast 0 W, stall 30 W, pedal 180 W; refused, refused three times, failed, late and unanswered control; dropouts, out-of-range and hanging connects; Bluetooth off. It answers as a browser does (a service the chooser did not allow is a `SecurityError`, a call on a dropped link a `NetworkError`). Not exported from the package index | The scripted trainer of the iOS test builds |
 | `src/fit.ts` | The FIT activity file of a saved ride (`encodeFitActivity`), hand-written with no FIT SDK, and its `FitWriter`; byte for byte what the Swift encoder writes given its product name (the default names openHammy). `fitFileName` and `fitBlocker` | `FITActivityEncoder`, `FITWriter` |
+| `src/fitWorkoutImport.ts` | `FitWorkoutImport`: reads a FIT workout file into workout steps with a small reader of its own (both CRCs, definition and data messages, compressed timestamps and developer fields skipped, only `file_id`, `workout` and `workout_step` kept). Heart-rate targets, open durations and open targets are converted and listed as changes; distance, calorie and conditional durations, speed, grade and resistance targets, and bad repeats are refused, each with one plain sentence (`fitImportErrorText`); watts become a share of the FTP it is given. Files over 1 MB are refused unread | `FITWorkoutImport` |
+| `src/fitImportPresentation.ts` | What the import sheet says: the summary (name, "Imported 14 steps · 58:00", the changes), the stage a file is in (ready, needs an FTP, refused), the sentence for a file that can't be opened, and the routing of a file opened from outside the app by its extension, ported for parity only: the web app doesn't use it, and imports only through the Library's Import FIT workout chooser | `FITImportPresentation` |
+| `src/fitWorkout.ts` | `encodeFitWorkout`: a workout as a FIT workout file, hand-written like `fit.ts` and on its `FitWriter`; `file_id`, `workout` and `workout_step` only. Steps are time steps with a power target as a band (the workout's tolerance) around the target, in percent of FTP, or watts plus 1000 for a fixed-watts workout; a ramp is sent as one-minute steps at the mean of each part, a repeat as a repeat step, a cadence as a secondary target. The importer above reads it back | |
 | `src/ftpTest.ts` | `FtpTest` (the built-in FTP tests as workouts: the Ramp Test, the FTP-based Ramp Test and the 20-minute test), the result worked out from the power recorded on a saved ride (`evaluateFtpTest`, `FtpTestOutcome`, `FtpTestSuggestion`), `readyForRide`, and `FtpSuggestionStore`: the rider's accept or dismiss answer per ride, through the `FtpDecisionStorage` and `FtpProfileWriter` ports (`MemoryFtpDecisionStorage` for tests). FTP never changes without an explicit accept | `FTPTest`, `FTPTestSuggestion`, `FTPTestOutcome`, `FTPTestCalculator`, `FTPSuggestionStore`, `FTPProfile.readyForRide` |
 | `src/haptics.ts` | `RideHapticMoment` and the two rules that pick one (a step change, an ERG event) | `RideHaptics` |
 | `src/recovery.ts` | `RideRecovery`: which interrupted ride is offered at the next visit, and its words | `RideRecovery` |
 | `src/testing.ts` | A scripted clock for timers, a settable `TestClock`, the `expectKind` helper, the in-memory journal (`MemoryJournal`, `MemoryJournalStore`) and `MemoryCapabilityStorage` | |
-| `fit-roundtrip/` | `verify_fit.py` decodes the FIT files that `fitRoundTrip.test.ts` writes with three independent decoders (fitdecode, fitparse and the official FIT SDK) and compares them with the rides. CI runs it in a throwaway virtual environment (`requirements.txt`); to run it by hand see the script's header | `Tests/FITRoundTrip/verify_fit.py` |
+| `fit-roundtrip/` | `verify_fit.py` decodes the FIT files that `fitRoundTrip.test.ts` writes (recorded rides, and every curated and test workout in `workouts/`) with three independent decoders (fitdecode, fitparse and the official FIT SDK) and compares them with the rides and with the steps each workout is ridden as. CI runs it in a throwaway virtual environment (`requirements.txt`); to run it by hand see the script's header | `Tests/FITRoundTrip/verify_fit.py` |
 
 Every Swift test is a Vitest case with the same name and the same scripted inputs; a Swift name that
 contains the Hammy name gets a neutral one, with the Swift name in a comment above it. The test files
@@ -42,7 +45,7 @@ SensorPairingTests), `debugSimulatedTrainer.test.ts` (DebugSimulatedTrainerTests
 (RideEnergyTests), `summaryMetrics.test.ts` (RideSummaryMetricsTests), `timeInZone.test.ts`
 (TimeInZoneTests), `intervalResults.test.ts` (RideIntervalResultsTests), `completion.test.ts`
 (RideCompletionTests), `ftpTest.test.ts` (FTPTestTests), `rampTestWithoutFtp.test.ts`
-(RampTestWithoutFTPTests) and `fit.test.ts` (FITActivityEncoderTests: 23 of its 27 cases; the three
+(RampTestWithoutFTPTests), `fitWorkoutImport.test.ts` (FITWorkoutImportTests, with its three golden `.fit` files in `src/fixtures/fit-workouts`, copied byte for byte), `fitImportPresentation.test.ts` (FITImportPresentationTests) and `fit.test.ts` (FITActivityEncoderTests: 23 of its 27 cases; the three
 share-file cases belong to the app's share sheet and heart rate consent, and the fourth writes the
 fixtures that `fitRoundTrip.test.ts` writes here). Two cases differ in how the ride is saved: the
 Swift ones write a journal file and read it back, and the summary tests build the record directly,
@@ -51,8 +54,8 @@ so the record stands in for the saved ride. A Swift test that needs a module not
 are the sync client's server page. `sensorPolicy.test.ts`,
 `simulatedTrainer.test.ts`, `ergSession.test.ts`, `engineSession.test.ts` (the engine over a real
 `TrainerControlSession`), `engineLoop.test.ts` (the event loop that replaces Combine and
-Dispatch), `indexedDbStorage.test.ts` (the journal's storage contract, in memory and over IndexedDB)
-and `journalRecording.test.ts` (the recorder-to-journal bridge) cover code that had no Swift test of
+Dispatch), `indexedDbStorage.test.ts` (the journal's storage contract, in memory and over IndexedDB),
+`journalRecording.test.ts` (the recorder-to-journal bridge) and `fitWorkout.test.ts` (the workout encoder: a second reader of the format, and every curated and test workout through the importer) cover code that had no Swift test of
 its own.
 
 `rideEngineReplay.test.ts` is the second kind of check on the engine: 36 rides the Swift `RideEngine`
@@ -78,5 +81,3 @@ counterpart: the Swift adapter was exercised through the UI tests. The same fake
 What the adapter does not do: it has no UI and no Wake Lock (the Preflight, ride and Completion screens, the
 screen wake lock and the vibration are in `apps/web/src/ride`), and it keeps what it remembers in a
 `CapabilityStorage` that the app supplies (the browser's `localStorage` there, a map in tests).
-
-Still to come in this package: the FIT workout export.

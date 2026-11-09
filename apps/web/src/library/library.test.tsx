@@ -157,7 +157,10 @@ describe('my workouts', () => {
   it('explains an empty list and offers a new workout', async () => {
     mount('/library/mine')
     await screen.findByText('Nothing of your own yet')
-    expect(screen.getAllByRole('button', { name: 'New workout' })).toHaveLength(2)
+    // The empty list's own button, and the + in the top bar, which opens a menu with New workout and Import.
+    expect(screen.getAllByRole('button', { name: 'New workout' })).toHaveLength(1)
+    await click(screen.getByRole('button', { name: 'Add workout' }))
+    expect(within(screen.getByRole('menu', { name: 'Add workout' })).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['New workout', 'Import FIT workout…'])
   })
 
   it('lists the newest first and counts what this version cannot show', async () => {
@@ -344,20 +347,21 @@ describe('the editor', () => {
 })
 
 describe('a workout’s actions', () => {
-  it('pins Edit a copy at the bottom of a curated workout, with no ⋯', async () => {
+  it('pins Edit a copy at the bottom of a curated workout, with only Export as FIT in its ⋯', async () => {
     mount('/library/workout/ss')
     await screen.findByRole('heading', { name: '3×12 Sweet Spot', level: 2 })
     expect(within(screen.getByTestId('pinned-actions')).getByRole('button', { name: 'Edit a copy' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: /^More for/u })).toBeNull()
+    await click(screen.getByRole('button', { name: 'More for 3×12 Sweet Spot' }))
+    expect(within(screen.getByRole('menu', { name: 'More for 3×12 Sweet Spot' })).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Export as FIT'])
   })
 
-  it('pins Edit on the rider’s own workout and keeps Duplicate and Delete in its ⋯', async () => {
+  it('pins Edit on the rider’s own workout and keeps Duplicate, Export as FIT and Delete in its ⋯', async () => {
     backend.seed(rider.id, { id: 'a', name: 'First', document: doc() })
     mount('/library/workout/a')
     await screen.findByRole('heading', { name: 'First', level: 2 })
     expect(within(screen.getByTestId('pinned-actions')).getAllByRole('button').map((button) => button.textContent)).toEqual(['Edit'])
     await click(screen.getByRole('button', { name: 'More for First' }))
-    expect(within(screen.getByRole('menu', { name: 'More for First' })).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Duplicate', 'Delete'])
+    expect(within(screen.getByRole('menu', { name: 'More for First' })).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Duplicate', 'Export as FIT', 'Delete'])
     await click(screen.getByRole('menuitem', { name: 'Delete' }))
     expect(screen.getByRole('alertdialog', { name: "Delete 'First'?" })).toBeTruthy()
   })

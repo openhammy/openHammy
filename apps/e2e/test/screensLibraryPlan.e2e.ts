@@ -121,7 +121,7 @@ describe('The Library, a workout, the editor and the Plan in each look', () => {
         await page.getByRole('heading', { level: 1, name: 'Library' }).waitFor()
         await page.getByRole('main').getByRole('link', { name: /2×20 Threshold/u }).first().waitFor()
         await noWiderThanTheScreen(page, device)
-        const add = page.getByRole('button', { name: 'New workout' })
+        const add = page.getByRole('button', { name: 'Add workout', exact: true })
         const addBox = await box(add)
         expect(Math.min(addBox.width, addBox.height)).toBeGreaterThanOrEqual(44)
         if (device.compact) {

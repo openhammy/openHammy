@@ -25,6 +25,7 @@ import {
 import type { ReactNode } from 'react'
 import { Toolbar, ToolbarMenu } from '../nav/Toolbar'
 import { useRideLauncher } from '../ride/RideProvider'
+import type { MenuItem } from '../ui/sheet/Menu'
 import { ProfileChart, ZoneLegend, zoneFill } from './ProfileChart'
 import { actionItems, actionLabels, safeSegments } from './WorkoutCard'
 
@@ -48,6 +49,7 @@ export function WorkoutDetail({
   planEntryId,
   canRide = true,
   onAction,
+  onExport,
 }: {
   workout: LibraryWorkout
   /** The line over the name; the workout's own ("Endurance · Curated") when not given. */
@@ -63,6 +65,8 @@ export function WorkoutDetail({
   /** False for a planned workout that has been ridden already. */
   canRide?: boolean
   onAction: (action: LibraryMenuAction) => void
+  /** Saves the workout as a FIT file; its item in the ⋯ menu is Export as FIT. Not offered without it. */
+  onExport?: (() => void) | undefined
 }) {
   const launch = useRideLauncher()
   const rideable = launch !== null && canRide
@@ -78,6 +82,12 @@ export function WorkoutDetail({
   const intensity = metrics?.displayed.intensityFactor ?? null
   const stress = metrics?.displayed.trainingStressScore ?? null
   const peak = metrics?.displayed.peakWatts ?? null
+  // Export sits with the other ways to take the workout somewhere, above Delete.
+  const menu: MenuItem[] = actionItems(more, onAction)
+  if (onExport !== undefined) {
+    const firstDestructive = menu.findIndex((item) => item.destructive === true)
+    menu.splice(firstDestructive < 0 ? menu.length : firstDestructive, 0, { label: 'Export as FIT', onSelect: onExport })
+  }
   const shownSteps = previewSteps(workout).length
 
   return (
@@ -91,9 +101,9 @@ export function WorkoutDetail({
           {workout.detail !== '' && <p className="detail-about">{workout.detail}</p>}
           {workout.test !== null && !readOnly && <p className="muted small">FTP tests can&apos;t be edited: a copy would no longer be a test.</p>}
         </div>
-        {more.length > 0 && (
+        {menu.length > 0 && (
           <Toolbar>
-            <ToolbarMenu label={`More for ${workout.name}`} items={actionItems(more, onAction)} />
+            <ToolbarMenu label={`More for ${workout.name}`} items={menu} />
           </Toolbar>
         )}
       </header>

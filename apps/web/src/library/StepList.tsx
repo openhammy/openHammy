@@ -1,22 +1,42 @@
-import { type DragEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
+import { type DragEvent, type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from 'react'
 import { type EditorContent, type Row, type WorkoutDraft, clock, pathKey, roleTitle, targetLine, repeatTimesRange } from '@openhammy/domain'
-import { Icon } from '../ui/Icon'
 import { zoneFill } from './ProfileChart'
+import { gapAt, liftOffset } from './reorder'
 
 type Change = (change: (draft: WorkoutDraft) => void) => void
 
 const samePath = (a: readonly number[], b: readonly number[]): boolean => a.length === b.length && a.every((value, i) => value === b[i])
 
+/** A step being moved by a finger on its handle. */
+interface Lift {
+  readonly pointer: number
+  readonly path: readonly number[]
+  readonly id: string
+  readonly startY: number
+}
+
 /**
- * The steps as rows in workout order, each repeat followed by its own steps one level deeper and an
- * end row. Click or arrow keys select; drag a row, or hold Alt and press the up or down arrow, to
- * move it. The Move buttons in the step details do the same where dragging isn't possible.
+ * The steps as rows of a grouped list in workout order, as Hammy's editor lists them, each repeat
+ * followed by its own steps one level deeper and an end row. Tap or arrow keys select; drag a row by its
+ * handle (≡) to move it, with a finger as with a mouse, or hold Alt and press the up or down arrow. The
+ * Move buttons in the step details do the same where dragging isn't possible.
  */
-export function StepList({ draft, content, onChange }: { draft: WorkoutDraft; content: EditorContent; onChange: Change }) {
+export function StepList({
+  draft,
+  content,
+  onChange,
+  onSelect,
+}: {
+  draft: WorkoutDraft
+  content: EditorContent
+  onChange: Change
+  onSelect: (path: readonly number[]) => void
+}) {
   const rows = draft.identifiedRows
   const [dragging, setDragging] = useState<readonly number[] | null>(null)
   const [dropGap, setDropGap] = useState<number | null>(null)
   const list = useRef<HTMLUListElement>(null)
+  const lift = useRef<Lift | null>(null)
   /** The row to give focus once a keyboard move has been drawn. */
   const focusAfter = useRef<string | null>(null)
 
@@ -46,7 +66,7 @@ export function StepList({ draft, content, onChange }: { draft: WorkoutDraft; co
       const next = stepRows[at + offset]
       if (next !== undefined) {
         focusAfter.current = next.id
-        onChange((copy) => copy.select(next.row.path))
+        onSelect(next.row.path)
       }
     } else if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault()
@@ -56,6 +76,12 @@ export function StepList({ draft, content, onChange }: { draft: WorkoutDraft; co
     }
   }
 
+  const finishDrag = (): void => {
+    setDragging(null)
+    setDropGap(null)
+  }
+
+  // ---------- the mouse: the browser's drag and drop, row by row ----------
   const gapFor = (event: DragEvent<HTMLElement>, index: number): number => {
     const box = event.currentTarget.getBoundingClientRect()
     return event.clientY < box.top + box.height / 2 ? index : index + 1
@@ -70,11 +96,6 @@ export function StepList({ draft, content, onChange }: { draft: WorkoutDraft; co
     setDropGap(allowed ? gap : null)
   }
 
-  const finishDrag = (): void => {
-    setDragging(null)
-    setDropGap(null)
-  }
-
   const onDrop = (event: DragEvent<HTMLElement>, index: number): void => {
     if (dragging === null) return
     event.preventDefault()
@@ -82,6 +103,52 @@ export function StepList({ draft, content, onChange }: { draft: WorkoutDraft; co
     const source = dragging
     finishDrag()
     onChange((copy) => void copy.moveToGap(source, gap))
+  }
+
+  // ---------- a finger (or a pen): the handle follows it, and the gap under it is where the step goes ----------
+  const rowElements = (): HTMLElement[] => [...(list.current?.querySelectorAll<HTMLElement>(':scope > [data-row-id]') ?? [])]
+  const liftedRow = (id: string): HTMLElement | null => list.current?.querySelector<HTMLElement>(`:scope > [data-row-id="${id}"]`) ?? null
+
+  const onHandleDown = (event: PointerEvent<HTMLElement>, path: readonly number[], id: string): void => {
+    // The mouse drags the row itself (above); a finger has no drag and drop, so the handle does it.
+    if (event.pointerType === 'mouse' || event.button !== 0) return
+    event.preventDefault()
+    event.currentTarget.setPointerCapture?.(event.pointerId)
+    lift.current = { pointer: event.pointerId, path, id, startY: event.clientY }
+    setDragging(path)
+  }
+
+  const onHandleMove = (event: PointerEvent<HTMLElement>): void => {
+    const state = lift.current
+    if (state === null || state.pointer !== event.pointerId) return
+    // Where each row sits in the list, the lifted one at its own place rather than under the finger.
+    const boxes = rowElements().map((element) => {
+      const box = element.getBoundingClientRect()
+      return { top: box.top - currentOffset(element), height: box.height }
+    })
+    const row = liftedRow(state.id)
+    const listBox = list.current?.getBoundingClientRect()
+    if (row !== null && listBox !== undefined) {
+      // The row rides under the finger, kept inside the list.
+      const box = row.getBoundingClientRect()
+      const offset = liftOffset(event.clientY - state.startY, { top: box.top - currentOffset(row), height: box.height }, listBox)
+      row.style.transform = `translateY(${offset}px)`
+    }
+    const gap = gapAt(event.clientY, boxes)
+    setDropGap(draft.destination(state.path, gap) !== null ? gap : null)
+  }
+
+  const onHandleUp = (event: PointerEvent<HTMLElement>): void => {
+    const state = lift.current
+    if (state === null || state.pointer !== event.pointerId) return
+    lift.current = null
+    const row = liftedRow(state.id)
+    if (row !== null) row.style.transform = ''
+    const gap = event.type === 'pointercancel' ? null : dropGap
+    finishDrag()
+    if (gap !== null) {
+      onChange((copy) => void copy.moveToGap(state.path, gap))
+    }
   }
 
   const renderRow = ({ id, row }: { id: string; row: Row }, index: number) => {
@@ -121,13 +188,12 @@ export function StepList({ draft, content, onChange }: { draft: WorkoutDraft; co
         onDragEnd={finishDrag}
         {...common}
       >
-        <Icon name="grip" size={18} />
         <button
           type="button"
           className="step-main"
           aria-current={selected ? 'true' : undefined}
           aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Delete"
-          onClick={() => onChange((copy) => copy.select(row.path))}
+          onClick={() => onSelect(row.path)}
           onKeyDown={(event) => onKeyDown(event, row.path, id)}
         >
           <span className="bar" style={{ background: isRepeat ? 'var(--label-3)' : zoneFill(zone) }} aria-hidden="true" />
@@ -135,7 +201,7 @@ export function StepList({ draft, content, onChange }: { draft: WorkoutDraft; co
             <b>{title}</b>
             {detail !== null && <span>{detail}</span>}
           </span>
-          <span className="step-time">{clock(outline?.seconds ?? 0)}</span>
+          <span className="step-time t">{clock(outline?.seconds ?? 0)}</span>
         </button>
         {isRepeat && (
           <span className="stepper small" role="group" aria-label={`Repeats of ${title}`}>
@@ -159,20 +225,40 @@ export function StepList({ draft, content, onChange }: { draft: WorkoutDraft; co
             </button>
           </span>
         )}
+        <span
+          className="drag-handle"
+          aria-hidden="true"
+          data-testid="drag-handle"
+          onPointerDown={(event) => onHandleDown(event, row.path, id)}
+          onPointerMove={onHandleMove}
+          onPointerUp={onHandleUp}
+          onPointerCancel={onHandleUp}
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <path d="M5 8h14M5 12h14M5 16h14" />
+          </svg>
+        </span>
       </li>
     )
   }
 
   return (
-    <div className="step-list-wrap">
-      <ul ref={list} className="step-list" aria-label="Steps" onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropGap(null) }}>
-        {rows.flatMap((item, index) => [
-          dropGap === index ? <li key={`gap-${index}`} className="drop-line" aria-hidden="true" /> : null,
-          renderRow(item, index),
-        ])}
-        {dropGap === rows.length && <li key="gap-end" className="drop-line" aria-hidden="true" />}
-      </ul>
-      <p className="muted hint">Drag a step to move it, or select it and press Alt + ↑ or ↓.</p>
-    </div>
+    <ul
+      ref={list}
+      className="inset-list step-list"
+      aria-label="Steps"
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropGap(null)
+      }}
+    >
+      {rows.flatMap((item, index) => [dropGap === index ? <li key={`gap-${index}`} className="drop-line" aria-hidden="true" /> : null, renderRow(item, index)])}
+      {dropGap === rows.length && <li key="gap-end" className="drop-line" aria-hidden="true" />}
+    </ul>
   )
+}
+
+/** How far a row has been moved by its transform already, so its place in the list can be worked out. */
+function currentOffset(element: HTMLElement): number {
+  const match = /translateY\((-?[\d.]+)px\)/u.exec(element.style.transform)
+  return match === null ? 0 : Number(match[1])
 }

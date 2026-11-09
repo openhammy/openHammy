@@ -46,7 +46,19 @@
   text-overflow: ellipsis;
 }
 
-.segment[aria-checked='true'] {
+.wide {
+  display: grid;
+  align-self: stretch;
+  width: 100%;
+}
+
+/* A scope bar's segments carry longer words ("My workouts · 2"): iOS sets them smaller. */
+.wide .segment {
+  padding: 0 8px;
+  font-size: 13px;
+}
+
+.segment[data-chosen] {
   font-weight: 600;
 }
 
@@ -104,16 +116,16 @@
   border-left: 0;
 }
 
-:global(html[data-platform='android']) .segment[aria-checked='true'] {
+:global(html[data-platform='android']) .segment[data-chosen] {
   background: var(--secondary-container);
   color: var(--on-secondary-container);
 }
 
-:global(html[data-platform='android']) .segment[aria-checked='true'] .check {
+:global(html[data-platform='android']) .segment[data-chosen] .check {
   display: block;
 }
 
-:global(html[data-platform='android']) .segment:hover:not([aria-checked='true']):not(:disabled) {
+:global(html[data-platform='android']) .segment:hover:not([data-chosen]):not(:disabled) {
   background: var(--fill);
 }
 
@@ -121,4 +133,10 @@
   .thumb {
     transition: none;
   }
+}
+
+:global(html[data-platform='android']) .wide .segment {
+  gap: 4px;
+  padding: 0 6px;
+  font-size: 13px;
 }

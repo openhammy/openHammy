@@ -33,6 +33,33 @@ describe('swipe rules', () => {
   })
 })
 
+describe('SegmentedControl as tabs', () => {
+  it('is a tab list whose tabs say which is selected, and the arrow keys move the choice', () => {
+    const onChange = vi.fn()
+    render(
+      <SegmentedControl
+        kind="tabs"
+        wide
+        label="Library sections"
+        segments={[
+          { value: 'curated', label: 'Curated' },
+          { value: 'mine', label: 'My workouts · 2' },
+        ]}
+        value="curated"
+        onChange={onChange}
+      />,
+    )
+    const list = screen.getByRole('tablist', { name: 'Library sections' })
+    const tabs = within(list).getAllByRole('tab')
+    expect(tabs.map((tab) => tab.getAttribute('aria-selected'))).toEqual(['true', 'false'])
+    expect(tabs[0]!.hasAttribute('aria-checked')).toBe(false)
+    fireEvent.keyDown(list, { key: 'ArrowRight' })
+    expect(onChange).toHaveBeenCalledWith('mine')
+    fireEvent.click(screen.getByRole('tab', { name: 'My workouts · 2' }))
+    expect(onChange).toHaveBeenCalledTimes(2)
+  })
+})
+
 describe('InsetSection and Row', () => {
   it('lists rows under a header, with links and buttons that open something', () => {
     const onSelect = vi.fn()

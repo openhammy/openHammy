@@ -61,7 +61,8 @@ describe('a household using the built server', () => {
 
     // Edit a workout: make a copy of a curated one, then change it again after it is saved.
     await goTo(page, 'Library')
-    await page.getByRole('button', { name: 'Edit a copy Recovery Spin 40' }).click()
+    await page.getByRole('button', { name: 'Actions for Recovery Spin 40' }).click()
+    await page.getByRole('menuitem', { name: 'Edit a copy' }).click()
     await page.getByRole('textbox', { name: 'Workout name' }).fill('Sunday Spin')
     await page.getByRole('button', { name: 'Save workout' }).click()
     await page.getByRole('heading', { level: 2, name: 'Sunday Spin' }).waitFor()

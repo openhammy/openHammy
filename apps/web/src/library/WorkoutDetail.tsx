@@ -23,21 +23,19 @@ import {
   zoneName,
 } from '@openhammy/domain'
 import type { ReactNode } from 'react'
-import { Icon } from '../ui/Icon'
+import { Toolbar, ToolbarMenu } from '../nav/Toolbar'
 import { ProfileChart, ZoneLegend, zoneFill } from './ProfileChart'
-import { safeSegments } from './WorkoutCard'
+import { actionItems, actionLabels, safeSegments } from './WorkoutCard'
 
-const actionLabels: Record<LibraryMenuAction, string> = {
-  edit: 'Edit',
-  duplicate: 'Duplicate',
-  delete: 'Delete',
-  editCopy: 'Edit a copy',
-}
-const actionIcons = { edit: 'pencil', duplicate: 'copy', delete: 'trash', editCopy: 'copy' } as const
+/** A workout's main action, pinned at the bottom of its page: Edit a copy of a curated one, Edit for the rider's own. */
+const pinnedActions: readonly LibraryMenuAction[] = ['editCopy', 'edit']
 
 /**
- * A workout: its profile with the FTP line and time axis, the planned load at the rider's FTP, how
- * the time splits, and every step. There is no Ride button, because riding isn't available on the web.
+ * A workout, as Hammy shows one pushed on the Library: its caption, name and description, the profile
+ * with the FTP line and time axis, the planned load at the rider's FTP as tiles, every step as a grouped
+ * list, and how the time splits. Its main action is pinned at the bottom of the screen on a phone (under
+ * the head at regular widths) and the rest are in the ⋯ menu. There is no Ride button, because riding
+ * isn't available on the web.
  */
 export function WorkoutDetail({
   workout,
@@ -55,7 +53,7 @@ export function WorkoutDetail({
   mine: boolean
   /** A collection's workout: shown, not edited from here. */
   readOnly?: boolean
-  /** Buttons of the page around the workout (a planned workout's Move and Delete), beside the workout's own. */
+  /** Buttons of the page around the workout (a planned workout's Move and Delete), pinned with the workout's own. */
   extraActions?: ReactNode
   onAction: (action: LibraryMenuAction) => void
 }) {
@@ -66,6 +64,8 @@ export function WorkoutDetail({
   const phases = rows === null ? [] : workoutPhases(profileOf(workout), rows)
   const items = rows === null ? [] : structureItems(workout, rows)
   const actions = readOnly ? [] : libraryMenu(workout, mine)
+  const pinned = actions.filter((action) => pinnedActions.includes(action))
+  const more = actions.filter((action) => !pinnedActions.includes(action))
   const intensity = metrics?.displayed.intensityFactor ?? null
   const stress = metrics?.displayed.trainingStressScore ?? null
   const peak = metrics?.displayed.peakWatts ?? null
@@ -73,57 +73,38 @@ export function WorkoutDetail({
 
   return (
     <>
-      <section className="card detail-head">
-        <p className="eyebrow">{caption ?? detailCaption(workout)}</p>
-        <h2 className="detail-title">{workout.name}</h2>
-        <p>{workout.detail}</p>
-        {(actions.length > 0 || extraActions !== undefined) && (
-          <div className="detail-actions">
-            {extraActions}
-            {actions.map((action) => (
-              <button
-                key={action}
-                type="button"
-                className={`btn btn-small ${action === 'delete' ? 'btn-soft danger' : action === 'duplicate' ? 'btn-soft' : 'btn-primary'}`}
-                onClick={() => onAction(action)}
-              >
-                <Icon name={actionIcons[action]} size={18} /> {actionLabels[action]}
-              </button>
-            ))}
-          </div>
-        )}
-        {workout.test !== null && !readOnly && <p className="muted">FTP tests can&apos;t be edited: a copy would no longer be a test.</p>}
-      </section>
-
-      <section className="card">
-        <div className="stats" role="group" aria-label="Planned load">
-          <div className="stat">
-            <b className="t">{durationLabel(workout)}</b>
-            <span>Duration</span>
-          </div>
-          <div className="stat">
-            <b className="t">{intensity === null ? '—' : intensityText(intensity)}</b>
-            <span>Intensity (IF)</span>
-          </div>
-          <div className="stat">
-            <b className="t">{stress === null ? '—' : stress}</b>
-            <span>TSS</span>
-          </div>
-          <div className="stat">
-            <b className="t">{peak === null ? '—' : `${peak} W`}</b>
-            <span>Peak</span>
-          </div>
+      <header className="detail-head">
+        <div className="detail-titles">
+          <p className="detail-caption">{caption ?? detailCaption(workout)}</p>
+          <h2 className="detail-title" data-large-title="">
+            {workout.name}
+          </h2>
+          {workout.detail !== '' && <p className="detail-about">{workout.detail}</p>}
+          {workout.test !== null && !readOnly && <p className="muted small">FTP tests can&apos;t be edited: a copy would no longer be a test.</p>}
         </div>
-        {ftpWatts === null && (
-          <p className="muted ftp-note">No FTP set: watts and the FTP line appear once you enter one on Profile.</p>
+        {more.length > 0 && (
+          <Toolbar>
+            <ToolbarMenu label={`More for ${workout.name}`} items={actionItems(more, onAction)} />
+          </Toolbar>
         )}
-        {workout.openEnded && (
-          <p className="muted">This test lasts until you can&apos;t hold the step, so its length and load depend on how long you last. The chart shows its first {shownSteps} steps.</p>
-        )}
+      </header>
+
+      {(pinned.length > 0 || extraActions !== undefined) && (
+        <div className="pinned-actions" data-testid="pinned-actions">
+          {extraActions}
+          {pinned.map((action) => (
+            <button key={action} type="button" className="btn btn-primary" onClick={() => onAction(action)}>
+              {actionLabels[action]}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <section className="card chart-card" aria-label="Profile">
         <ProfileChart
           segments={segments}
           label={`Workout profile. Duration ${durationLabel(workout)}`}
-          height={220}
+          height={180}
           ftpWatts={ftpWatts}
           showFtpLine={scale.knowsFTP}
           showAxis={!workout.openEnded}
@@ -131,27 +112,37 @@ export function WorkoutDetail({
         {scale.knowsFTP && <ZoneLegend />}
       </section>
 
-      {phases.length > 0 && (
-        <section className="card" aria-labelledby="phases-title">
-          <h3 id="phases-title">Where the time goes</h3>
-          <ul className="phase-split">
-            {phases.map((phase) => (
-              <li key={phase.kind}>
-                <b>{phaseTitle(phase.kind)}</b>
-                <span className="t">{clock(phase.seconds)}</span>
-                {phaseZonesText(phase) !== null && <span className="muted">{phaseZonesText(phase)}</span>}
-              </li>
-            ))}
-          </ul>
-        </section>
+      <div className="stats stat-tiles" role="group" aria-label="Planned load">
+        <div className="stat">
+          <span>Duration</span>
+          <b className="t">{durationLabel(workout)}</b>
+        </div>
+        <div className="stat">
+          <span>IF</span>
+          <b className="t">{intensity === null ? '—' : intensityText(intensity)}</b>
+        </div>
+        <div className="stat">
+          <span>TSS</span>
+          <b className="t">{stress === null ? '—' : stress}</b>
+        </div>
+        <div className="stat">
+          <span>Peak</span>
+          <b className="t">{peak === null ? '—' : `${peak} W`}</b>
+        </div>
+      </div>
+      {ftpWatts === null && <p className="muted ftp-note">No FTP set: watts and the FTP line appear once you enter one on Profile.</p>}
+      {workout.openEnded && (
+        <p className="muted ftp-note">This test lasts until you can&apos;t hold the step, so its length and load depend on how long you last. The chart shows its first {shownSteps} steps.</p>
       )}
 
-      <section className="card" aria-labelledby="structure-title">
-        <h3 id="structure-title">Structure</h3>
+      <section className="grouped" aria-labelledby="structure-title">
+        <h3 id="structure-title" className="grouped-header">
+          Structure
+        </h3>
         {rows === null ? (
-          <p className="muted">This workout&apos;s steps can&apos;t be shown.</p>
+          <p className="muted grouped-footer">This workout&apos;s steps can&apos;t be shown.</p>
         ) : (
-          <ol className="structure-list">
+          <ol className="inset-list structure-list">
             {items.map((item, index) => {
               if (item.kind === 'openEnded') {
                 return (
@@ -182,6 +173,25 @@ export function WorkoutDetail({
           </ol>
         )}
       </section>
+
+      {phases.length > 0 && (
+        <section className="grouped" aria-labelledby="phases-title">
+          <h3 id="phases-title" className="grouped-header">
+            Where the time goes
+          </h3>
+          <ul className="inset-list phase-split">
+            {phases.map((phase) => (
+              <li key={phase.kind}>
+                <span className="step-text">
+                  <b>{phaseTitle(phase.kind)}</b>
+                  {phaseZonesText(phase) !== null && <span>{phaseZonesText(phase)}</span>}
+                </span>
+                <span className="step-time t">{clock(phase.seconds)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </>
   )
 }

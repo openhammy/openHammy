@@ -2,7 +2,6 @@ import { type PlanDay, type PlanEntry, dayHeading, entryCaption, findEntry, isDe
 import { followInApp } from '../history/links'
 import { WorkoutDetail } from '../library/WorkoutDetail'
 import { navigate, ridePath } from '../router'
-import { Icon } from '../ui/Icon'
 import { BackButton } from '../nav/NavContext'
 import { planPath } from './planRoutes'
 import type { PlanView } from './usePlan'
@@ -49,17 +48,17 @@ export function PlannedWorkoutPage({
         extraActions={
           <>
             {status.kind === 'done' && (
-              <a className="btn btn-primary btn-small" href={ridePath(status.rideId)} onClick={(event) => followInApp(event, ridePath(status.rideId), navigate)}>
+              <a className="btn btn-primary" href={ridePath(status.rideId)} onClick={(event) => followInApp(event, ridePath(status.rideId), navigate)}>
                 Open the ride
               </a>
             )}
             {status.kind !== 'done' && (
-              <button type="button" className="btn btn-primary btn-small" onClick={() => onMove(entry)}>
-                <Icon name="plan" size={18} /> Move to…
+              <button type="button" className="btn btn-primary" onClick={() => onMove(entry)}>
+                Move to…
               </button>
             )}
-            <button type="button" className="btn btn-soft danger btn-small" onClick={() => onDelete(entry)}>
-              <Icon name="trash" size={18} /> Delete
+            <button type="button" className="btn btn-soft danger" onClick={() => onDelete(entry)}>
+              Delete
             </button>
           </>
         }

@@ -83,33 +83,39 @@ export function CollectionDetail({
 }) {
   return (
     <>
-      <section className="card detail-head">
-        <p className="eyebrow">Collection · {goalsText(collection)}</p>
-        <h2 className="detail-title">{collection.name}</h2>
-        <p>{collection.about}</p>
-        <p className="muted">{collection.basedOn}</p>
-        <dl className="stats three" aria-label={collectionSummaryLine(collection)}>
-          <div className="stat">
-            <b className="t">{collection.weeks.length}</b>
-            <span>Weeks</span>
-          </div>
-          <div className="stat">
-            <b className="t">{ridesFigure(collection)}</b>
-            <span>Rides a week</span>
-          </div>
-          <div className="stat">
-            <b className="t">{hoursBand(collection)}</b>
-            <span>Hours a week</span>
-          </div>
-        </dl>
+      <header className="detail-head">
+        <div className="detail-titles">
+          <p className="detail-caption">Collection · {goalsText(collection)}</p>
+          <h2 className="detail-title" data-large-title="">
+            {collection.name}
+          </h2>
+          <p className="detail-about">{collection.about}</p>
+          <p className="muted small">{collection.basedOn}</p>
+        </div>
+      </header>
+
+      <dl className="stats stat-tiles three" aria-label={collectionSummaryLine(collection)}>
+        <div className="stat">
+          <dt>Weeks</dt>
+          <dd className="t">{collection.weeks.length}</dd>
+        </div>
+        <div className="stat">
+          <dt>Rides a week</dt>
+          <dd className="t">{ridesFigure(collection)}</dd>
+        </div>
+        <div className="stat">
+          <dt>Hours a week</dt>
+          <dd className="t">{hoursBand(collection)}</dd>
+        </div>
+      </dl>
+
+      <section className="card chart-card" aria-label="Weeks at a glance">
         <WeeksStrip collection={collection} />
       </section>
 
       {planning !== null && (
         <section className="card plan-status" aria-label="Your Plan">
-          <p data-testid="collection-plan-status">
-            {planning.upcoming > 0 ? upcomingText(planning.upcoming) : 'Not on your Plan yet'}
-          </p>
+          <p data-testid="collection-plan-status">{planning.upcoming > 0 ? upcomingText(planning.upcoming) : 'Not on your Plan yet'}</p>
           <div className="empty-actions">
             <button type="button" className="btn btn-primary btn-small" onClick={() => planning.onAdd(null)}>
               <Icon name="plan" size={18} /> Add all to Plan
@@ -127,8 +133,8 @@ export function CollectionDetail({
         const number = index + 1
         const workouts = workoutsInWeek(collection, number, ftpWatts !== null)
         return (
-          <section key={number} className="card week-card" aria-labelledby={`week-${number}`}>
-            <header>
+          <section key={number} className="grouped week-section" aria-labelledby={`week-${number}`}>
+            <header className="week-head">
               <div>
                 <h3 id={`week-${number}`}>{weekHeading(collection, number)}</h3>
                 <p className="muted t">{summaryParts(workouts, ftpWatts).join(' · ')}</p>
@@ -139,7 +145,7 @@ export function CollectionDetail({
                 </button>
               )}
             </header>
-            <ul className="slot-list">
+            <ul className="inset-list slot-list">
               {workouts.map((item) => (
                 <li key={item.id}>
                   <a
@@ -152,13 +158,15 @@ export function CollectionDetail({
                     }}
                   >
                     <span className="slot-chart">
-                      <ProfileChart segments={safeSegments(item.workout, ftpWatts)} label="Workout profile" decorative height={44} />
+                      <ProfileChart segments={safeSegments(item.workout, ftpWatts)} label="Workout profile" decorative height={32} />
                     </span>
                     <span className="slot-text">
                       <b>{item.name}</b>
                       <span className="t">{slotSubtitle(item, ftpWatts)}</span>
                     </span>
-                    <Icon name="back" size={18} />
+                    <svg className="row-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M9 5l7 7-7 7" />
+                    </svg>
                   </a>
                 </li>
               ))}

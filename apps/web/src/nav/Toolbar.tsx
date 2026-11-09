@@ -1,0 +1,36 @@
+import type { ReactNode } from 'react'
+import { Icon, type IconName } from '../ui/Icon'
+import { type MenuItem, Menu } from '../ui/sheet/Menu'
+import styles from './Toolbar.module.css'
+
+/**
+ * A screen's own buttons at the trailing end of the top bar on a phone, as a navigation bar's toolbar
+ * items are on iOS (round glass buttons) and a top app bar's action icons are in Material 3. At regular
+ * widths they sit where the screen puts them (beside its title), the button with its label.
+ */
+export function Toolbar({ children }: { children: ReactNode }) {
+  return <div className={styles.toolbar}>{children}</div>
+}
+
+/** A toolbar button: a round icon on a phone, its label read out; a labelled button at regular widths. */
+export function ToolbarButton({ icon, label, onClick }: { icon: IconName; label: string; onClick: () => void }) {
+  return (
+    <button type="button" className={`btn btn-primary btn-small ${styles.button}`} onClick={onClick}>
+      <Icon name={icon} size={20} />
+      <span className={styles.label}>{label}</span>
+    </button>
+  )
+}
+
+/** The ⋯ of a screen: a menu of what else can be done with what it shows. */
+export function ToolbarMenu({ label, items }: { label: string; items: readonly MenuItem[] }) {
+  return (
+    <Menu label={label} triggerLabel={label} triggerClassName={`${styles.button} ${styles.more}`} items={items} align="end">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <circle cx="5" cy="12" r="1.9" />
+        <circle cx="12" cy="12" r="1.9" />
+        <circle cx="19" cy="12" r="1.9" />
+      </svg>
+    </Menu>
+  )
+}

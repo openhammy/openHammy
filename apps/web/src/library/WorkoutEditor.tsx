@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
   type EditMode,
   type LibraryWorkout,
@@ -21,10 +21,13 @@ import {
   zoneName,
 } from '@openhammy/domain'
 import { Alert } from '../ui/sheet/Alert'
+import { useModalDialog, useSheetHistory } from '../ui/sheet/overlay'
+import { Sheet } from '../ui/sheet/Sheet'
 import { Icon } from '../ui/Icon'
+import { compactQuery, useMediaQuery } from '../ui/useMediaQuery'
 import type { SaveOutcome } from './libraryStore'
-import { ProfileChart, ZoneLegend } from './ProfileChart'
-import { StepInspector } from './StepInspector'
+import { ProfileChart } from './ProfileChart'
+import { StepInspector, stepTitle } from './StepInspector'
 import { StepList } from './StepList'
 
 export interface EditorRequest {
@@ -40,9 +43,11 @@ const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
 
 /**
- * The workout editor, in a panel beside the page (full screen on a phone). The chart is drawn to scale
- * at the rider's FTP and the summary follows every change; nothing is saved until Save, and Cancel with
- * changes asks first.
+ * The workout editor, as Hammy's: a full-screen sheet on a phone (a large card over the page at regular
+ * widths) with Cancel and Save in its top bar, the name, the chart drawn to scale at the rider's FTP with
+ * the summary that follows every change, and the steps, with Undo and Redo over them. Tapping a step opens
+ * its details in a sheet on a phone; at regular widths they sit beside the steps. Nothing is saved until
+ * Save, and closing with changes (Cancel, Escape, Android's back) asks first.
  */
 export function WorkoutEditor({
   request,
@@ -66,32 +71,53 @@ export function WorkoutEditor({
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [confirmDiscard, setConfirmDiscard] = useState(false)
-  const panel = useRef<HTMLElement>(null)
+  const titleId = useId()
+  const dialog = useRef<HTMLDialogElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
   const nameField = useRef<HTMLInputElement>(null)
+  const compact = useMediaQuery(compactQuery)
 
   const content = useMemo(() => editorContent(draft.steps, ftpWatts), [draft.steps, ftpWatts])
   const segments = useMemo(() => (content.flat === null ? [] : relativeSegments(content.flat)), [content.flat])
   const dirty = draft.hasChanges(original, name, initialName)
   const gate = saveGate(name, draft.canSave)
 
-  const change = (apply: (copy: WorkoutDraft) => void): void => setDraft((current) => edit(current, apply))
+  // On a phone the step's details are a sheet over the editor. Undo and Redo bring back a selection
+  // without opening it: the sheet stays as it was before, open or closed.
+  const [sheetHeld, setSheetHeld] = useState(false)
+  const sheetOpen = compact && draft.selection !== null && !sheetHeld
+  const sheetWasOpen = useRef(sheetOpen)
+  sheetWasOpen.current = sheetOpen
+
+  const reshape = (apply: (copy: WorkoutDraft) => void): void => setDraft((current) => edit(current, apply))
+  const change = (apply: (copy: WorkoutDraft) => void): void => {
+    setSheetHeld(false)
+    reshape(apply)
+  }
+  const travel = (to: 'undo' | 'redo'): void => {
+    setSheetHeld(!sheetWasOpen.current)
+    setDraft((current) => edit(current, (copy) => (to === 'undo' ? copy.undo() : copy.redo())))
+  }
 
   const requestClose = (): void => {
-    if (saving) return
+    if (saving || confirmDiscard) return
     if (dirty) setConfirmDiscard(true)
     else onClose()
   }
 
-  // Focus the name of a new workout (or the panel), and keep the page from scrolling behind it.
+  // A modal sheet: the page under it is inert, Escape and Android's back ask to close, focus goes to the
+  // name of a new workout (or the sheet) and comes back after.
+  const id = useModalDialog(dialog, panel, mode === 'new' ? nameField : 'panel', requestClose)
+  useSheetHistory(id, requestClose)
+
+  // The page doesn't scroll behind it.
   useEffect(() => {
-    if (mode === 'new') nameField.current?.focus()
-    else panel.current?.focus()
     const before = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     return () => {
       document.body.style.overflow = before
     }
-  }, [mode])
+  }, [])
 
   // Leaving the page with unsaved changes is asked about by the browser.
   useEffect(() => {
@@ -101,42 +127,18 @@ export function WorkoutEditor({
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
 
-  const closeRef = useRef(requestClose)
-  closeRef.current = requestClose
+  // ⌘Z and ⌘⇧Z (Ctrl+Z, Ctrl+Y) undo and redo, outside a text field.
   useEffect(() => {
     const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape' && !event.defaultPrevented) {
-        event.preventDefault()
-        closeRef.current()
-        return
-      }
       const key = event.key.toLowerCase()
       if ((event.metaKey || event.ctrlKey) && (key === 'z' || key === 'y') && !isTyping(event.target)) {
         event.preventDefault()
-        change((copy) => (key === 'y' || event.shiftKey ? copy.redo() : copy.undo()))
+        travel(key === 'y' || event.shiftKey ? 'redo' : 'undo')
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
-
-  // Tab stays inside the panel.
-  const trapTab = (event: React.KeyboardEvent): void => {
-    if (event.key !== 'Tab' || panel.current === null) return
-    const focusable = [...panel.current.querySelectorAll<HTMLElement>('button, input, [href], [tabindex]:not([tabindex="-1"])')].filter(
-      (element) => !element.hasAttribute('disabled') && element.offsetParent !== null,
-    )
-    const first = focusable[0]
-    const last = focusable[focusable.length - 1]
-    if (first === undefined || last === undefined) return
-    if (event.shiftKey && document.activeElement === first) {
-      event.preventDefault()
-      last.focus()
-    } else if (!event.shiftKey && document.activeElement === last) {
-      event.preventDefault()
-      first.focus()
-    }
-  }
 
   const submit = async (): Promise<void> => {
     if (saving || gate === 'invalidSteps') return
@@ -165,70 +167,76 @@ export function WorkoutEditor({
     return `${title} · ${clock(flatStep.seconds)} · ${authored === null ? '' : targetSummary(authored, ftpWatts)}${zone == null ? '' : ` · Z${zone} ${zoneName(zone)}`}`
   }
 
-  const stat = (label: string, value: string | null, unit?: string) => (
-    <div className="stat">
-      <b className="t">{value === null ? '—' : unit === undefined ? value : `${value} ${unit}`}</b>
-      <span>{label}</span>
-    </div>
-  )
+  const duration = contentDuration(content)
+  const intensity = contentIntensity(content)
+  const stress = contentStress(content)
+  const peak = contentPeak(content)
+  const missingName = nameNeeded && name.trim() === ''
 
   return (
-    <>
-      <div className="scrim drawer-scrim" onClick={requestClose} />
-      <aside
-        ref={panel}
-        className="drawer"
-        role="dialog"
-        aria-modal="true"
-        aria-label={titles[mode]}
-        tabIndex={-1}
-        onKeyDown={trapTab}
-      >
-        <header className="drawer-head">
-          <div className="name-field">
-            <label className="sr-only" htmlFor="workout-name">
-              Workout name
+    <dialog ref={dialog} className="editor" aria-modal="true" aria-labelledby={titleId}>
+      <div className="editor-scrim" aria-hidden="true" onClick={requestClose} />
+      <div ref={panel} className="editor-panel" tabIndex={-1}>
+        <header className="editor-bar">
+          <button type="button" className="bar-button" onClick={requestClose} disabled={saving}>
+            Cancel
+          </button>
+          <h2 id={titleId} className="editor-title">
+            {titles[mode]}
+          </h2>
+          <button type="button" className="bar-button prominent" onClick={() => void submit()} disabled={saving || gate === 'invalidSteps'}>
+            {saving ? (
+              'Saving…'
+            ) : (
+              <>
+                Save <span className="sr-only">workout</span>
+              </>
+            )}
+          </button>
+        </header>
+
+        <div className="editor-body">
+          {error !== null && (
+            <p className="field-error" role="alert">
+              {error}
+            </p>
+          )}
+
+          <section className="card editor-name" data-problem={missingName ? '' : undefined}>
+            <label className="field-label" htmlFor="workout-name">
+              Name
             </label>
             <input
               id="workout-name"
               ref={nameField}
               type="text"
-              placeholder="Name your workout"
+              aria-label="Workout name"
+              placeholder={titles.new}
               maxLength={120}
+              autoComplete="off"
+              enterKeyHint="done"
               value={name}
-              aria-invalid={nameNeeded && name.trim() === ''}
-              aria-describedby={nameNeeded && name.trim() === '' ? 'name-needed' : undefined}
+              aria-invalid={missingName}
+              aria-describedby={missingName ? 'name-needed' : undefined}
               onChange={(event) => {
                 setName(event.target.value)
                 if (event.target.value.trim() !== '') setNameNeeded(false)
               }}
             />
-            {nameNeeded && name.trim() === '' && (
+            {missingName ? (
               <p id="name-needed" className="field-error" role="alert">
                 A name is needed to save.
               </p>
+            ) : (
+              name.trim() === '' && <p className="muted small">A name is needed to save.</p>
             )}
-          </div>
-          <button type="button" className="icon-button" aria-label="Close editor" onClick={requestClose}>
-            <Icon name="close" size={20} />
-          </button>
-        </header>
+          </section>
 
-        <div className="drawer-body">
-          <p className="eyebrow">{titles[mode]}</p>
-          <div className="stats" role="group" aria-label={summaryLabel(content)}>
-            {stat('Duration', contentDuration(content) === '—' ? null : contentDuration(content))}
-            {stat('Intensity (IF)', contentIntensity(content))}
-            {stat('TSS', contentStress(content))}
-            {stat('Peak', contentPeak(content), 'W')}
-          </div>
-          {ftpWatts === null && <p className="muted ftp-note">No FTP set: watts and the FTP line appear once you enter one on Profile.</p>}
-
-          <div className="card chart-card">
+          <section className="card chart-card" aria-label="Profile">
             <ProfileChart
               segments={segments}
               label={`Workout profile. ${summaryLabel(content)}`}
-              height={190}
+              height={150}
               ftpWatts={ftpWatts}
               showFtpLine
               showAxis
@@ -242,53 +250,73 @@ export function WorkoutEditor({
               }}
               describe={describe}
             />
-            <ZoneLegend />
-          </div>
+            <div className="editor-summary t" role="group" aria-label={summaryLabel(content)}>
+              <span>
+                <b>{duration}</b>
+              </span>
+              <span>
+                IF <b>{intensity ?? '—'}</b>
+              </span>
+              <span>
+                TSS <b>{stress ?? '—'}</b>
+              </span>
+              <span>
+                Peak <b>{peak === null ? '—' : `${peak} W`}</b>
+              </span>
+            </div>
+          </section>
+          {ftpWatts === null && <p className="muted ftp-note">No FTP set: watts and the FTP line appear once you enter one on Profile.</p>}
 
-          <StepInspector draft={draft} content={content} ftpWatts={ftpWatts} onChange={change} />
+          {!compact && <StepInspector draft={draft} content={content} ftpWatts={ftpWatts} onChange={change} />}
 
-          <StepList draft={draft} content={content} onChange={change} />
+          <section className="grouped" aria-labelledby={`${titleId}-steps`}>
+            <div className="steps-head">
+              <h3 id={`${titleId}-steps`} className="grouped-header">
+                Steps · drag to reorder
+              </h3>
+              <div className="history-buttons">
+                <button type="button" className="round-button" aria-label="Undo" disabled={!draft.canUndo} onClick={() => travel('undo')}>
+                  <Icon name="undo" size={20} />
+                </button>
+                <button type="button" className="round-button" aria-label="Redo" disabled={!draft.canRedo} onClick={() => travel('redo')}>
+                  <Icon name="redo" size={20} />
+                </button>
+              </div>
+            </div>
+            {draft.steps.length > 0 && <StepList draft={draft} content={content} onChange={reshape} onSelect={(path) => change((copy) => copy.select(path))} />}
+            {content.flat === null && draft.steps.length === 0 && <p className="muted grouped-footer">Add a step to start.</p>}
+            {draft.steps.length > 0 && !draft.canSave && (
+              <p className="field-error grouped-footer" role="alert">
+                These steps can&apos;t be saved. Check the durations and targets.
+              </p>
+            )}
+            {selectedPath === null && draft.steps.length > 0 && (
+              <p className="muted grouped-footer">{compact ? 'Tap a step to change its name, duration and target.' : 'Select a step to change its name, duration and target. Drag a step to move it, or select it and press Alt + ↑ or ↓.'}</p>
+            )}
+          </section>
 
           <div className="add-row">
-            <button type="button" className="btn btn-soft btn-small" onClick={() => change((copy) => copy.insert(newStep))}>
-              <Icon name="plus" size={18} /> Add step
+            <button type="button" className="btn btn-soft" onClick={() => change((copy) => copy.insert(newStep))}>
+              Add step
             </button>
-            <button type="button" className="btn btn-soft btn-small" onClick={() => change((copy) => copy.addRepeat())}>
-              <Icon name="plus" size={18} /> Add repeat
+            <button type="button" className="btn btn-gray" onClick={() => change((copy) => copy.addRepeat())}>
+              Add repeat
             </button>
           </div>
-          {content.flat === null && draft.steps.length === 0 && <p className="muted">Add a step to start.</p>}
-          {draft.steps.length > 0 && !draft.canSave && (
-            <p className="field-error" role="alert">
-              These steps can&apos;t be saved. Check the durations and targets.
-            </p>
-          )}
-          {selectedPath === null && draft.steps.length > 0 && <p className="muted">Select a step to change its name, duration and target.</p>}
         </div>
+      </div>
 
-        <footer className="drawer-foot">
-          <div className="history-buttons">
-            <button type="button" className="btn btn-ghost btn-small" aria-label="Undo" disabled={!draft.canUndo} onClick={() => change((copy) => copy.undo())}>
-              <Icon name="undo" size={18} /> <span className="btn-label">Undo</span>
-            </button>
-            <button type="button" className="btn btn-ghost btn-small" aria-label="Redo" disabled={!draft.canRedo} onClick={() => change((copy) => copy.redo())}>
-              <Icon name="redo" size={18} /> <span className="btn-label">Redo</span>
-            </button>
-          </div>
-          {error !== null && (
-            <p className="field-error foot-error" role="alert">
-              {error}
-            </p>
-          )}
-          <span className="foot-note">Saves to your Library and syncs to the app.</span>
-          <button type="button" className="btn btn-ghost btn-small" onClick={requestClose} disabled={saving}>
-            Cancel
-          </button>
-          <button type="button" className="btn btn-primary btn-small" onClick={() => void submit()} disabled={saving || gate === 'invalidSteps'}>
-            {saving ? 'Saving…' : 'Save workout'}
-          </button>
-        </footer>
-      </aside>
+      {sheetOpen && selectedPath !== null && (
+        <Sheet
+          title={stepTitle(draft, content)}
+          subtitle={draft.placeText(selectedPath)}
+          detents={['medium', 'large']}
+          onClose={() => change((copy) => copy.deselect())}
+        >
+          <StepInspector draft={draft} content={content} ftpWatts={ftpWatts} onChange={change} inSheet />
+        </Sheet>
+      )}
+
       {confirmDiscard && (
         <Alert
           title="Discard your changes?"
@@ -301,6 +329,6 @@ export function WorkoutEditor({
           <p>Your changes to this workout haven&apos;t been saved.</p>
         </Alert>
       )}
-    </>
+    </dialog>
   )
 }

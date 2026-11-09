@@ -22,6 +22,8 @@ import {
   stressFilters,
   upcomingText,
 } from '@openhammy/domain'
+import { FilterMenu } from '../ui/controls/FilterMenu'
+import { SegmentedControl } from '../ui/controls/SegmentedControl'
 import { Icon } from '../ui/Icon'
 import { stripSegments } from './CollectionViews'
 import type { SavedWorkout } from './libraryStore'
@@ -31,14 +33,14 @@ import { WorkoutCard } from './WorkoutCard'
 
 export const tabTitles: Record<LibraryTab, string> = { curated: 'Curated', collections: 'Collections', mine: 'My workouts' }
 
-/** A chip that narrows the list; pressing the one that is on turns it off. */
-function Chip<T extends string>({ value, current, title, onPick }: { value: T; current: T | null; title: string; onPick: (value: T | null) => void }) {
-  const on = current === value
-  return (
-    <button type="button" className={`chip${on ? ' on' : ''}`} aria-pressed={on} onClick={() => onPick(on ? null : value)}>
-      {title}
-    </button>
-  )
+const all = '' as const
+type Any = 'any'
+
+/** Plain left-clicks navigate inside the app; anything else (new tab, modifier keys) keeps the browser's behaviour. */
+function inApp(event: React.MouseEvent, go: () => void): void {
+  if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+  event.preventDefault()
+  go()
 }
 
 export function LibraryList({
@@ -53,6 +55,7 @@ export function LibraryList({
   go,
   onAction,
   onNew,
+  mineCount = null,
 }: {
   tab: LibraryTab
   query: LibraryQuery
@@ -66,6 +69,8 @@ export function LibraryList({
   go: (route: LibraryRoute) => void
   onAction: (action: LibraryMenuAction, workout: LibraryWorkout) => void
   onNew: () => void
+  /** The rider's own workouts, counted on the My workouts tab; null while they load. */
+  mineCount?: number | null
 }) {
   const workouts = tab === 'mine' ? saved.map((item) => item.workout) : catalog.library
   const byId = useMemo(() => new Map(workouts.map((workout) => [workout.id, workout])), [workouts])
@@ -73,26 +78,22 @@ export function LibraryList({
   const shown = tab === 'mine' ? orderMine(listings, query) : orderCurated(listings, query)
   const focuses = focusesIn(listings)
   const filtering = hasFilters(query) || query.search.trim() !== ''
+  /** How many of the rider's own workouts there are, once they have loaded: the My workouts tab shows it. */
+  const listedMine = mineCount
 
   return (
     <>
-      <div className="tabs" role="tablist" aria-label="Library sections">
-        {(Object.keys(tabTitles) as LibraryTab[]).map((key) => (
-          <a
-            key={key}
-            role="tab"
-            aria-selected={key === tab}
-            href={libraryPath({ kind: 'list', tab: key })}
-            onClick={(event) => {
-              if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-              event.preventDefault()
-              go({ kind: 'list', tab: key })
-            }}
-          >
-            {tabTitles[key]}
-          </a>
-        ))}
-      </div>
+      <SegmentedControl
+        kind="tabs"
+        wide
+        label="Library sections"
+        segments={(Object.keys(tabTitles) as LibraryTab[]).map((key) => ({
+          value: key,
+          label: key === 'mine' && listedMine !== null ? `${tabTitles[key]} · ${listedMine}` : tabTitles[key],
+        }))}
+        value={tab}
+        onChange={(key) => go({ kind: 'list', tab: key })}
+      />
 
       {tab === 'collections' ? (
         <>
@@ -129,24 +130,32 @@ export function LibraryList({
                 id="library-search"
                 type="search"
                 placeholder="Search workouts"
+                enterKeyHint="search"
                 value={query.search}
                 onChange={(event) => onQuery({ ...query, search: event.target.value })}
               />
             </div>
-            <div className="chip-row" role="group" aria-label="Focus">
-              {focuses.map((focus) => (
-                <Chip key={focus} value={focus} current={query.focus} title={focus} onPick={(value) => onQuery({ ...query, focus: value })} />
-              ))}
-            </div>
-            <div className="chip-row" role="group" aria-label="Duration and training stress">
-              {durationFilters.map((value) => (
-                <Chip<DurationFilter> key={value} value={value} current={query.duration} title={durationFilterTitle[value]} onPick={(next) => onQuery({ ...query, duration: next })} />
-              ))}
-              {stressFilters.map((value) => (
-                <Chip<StressFilter> key={value} value={value} current={query.stress} title={stressFilterTitle[value]} onPick={(next) => onQuery({ ...query, stress: next })} />
-              ))}
+            <div className="filter-row" role="group" aria-label="Filters">
+              <FilterMenu<string>
+                label="Focus"
+                options={[{ value: all, label: 'All' }, ...focuses.map((focus) => ({ value: focus, label: focus }))]}
+                value={query.focus ?? all}
+                onChange={(value) => onQuery({ ...query, focus: value === all ? null : value })}
+              />
+              <FilterMenu<DurationFilter | Any>
+                label="Duration"
+                options={[{ value: 'any', label: 'Any' }, ...durationFilters.map((value) => ({ value, label: durationFilterTitle[value] }))]}
+                value={query.duration ?? 'any'}
+                onChange={(value) => onQuery({ ...query, duration: value === 'any' ? null : value })}
+              />
+              <FilterMenu<StressFilter | Any>
+                label="TSS"
+                options={[{ value: 'any', label: 'Any' }, ...stressFilters.map((value) => ({ value, label: stressFilterTitle[value] }))]}
+                value={query.stress ?? 'any'}
+                onChange={(value) => onQuery({ ...query, stress: value === 'any' ? null : value })}
+              />
               {filtering && (
-                <button type="button" className="link-button" onClick={() => onQuery(emptyQuery)}>
+                <button type="button" className="link-button clear-filters" onClick={() => onQuery(emptyQuery)}>
                   Clear
                 </button>
               )}
@@ -162,14 +171,7 @@ export function LibraryList({
                   <button type="button" className="btn btn-primary btn-small" onClick={onNew}>
                     <Icon name="plus" size={18} /> New workout
                   </button>
-                  <a
-                    className="btn btn-soft btn-small"
-                    href="/library"
-                    onClick={(event) => {
-                      event.preventDefault()
-                      go({ kind: 'list', tab: 'curated' })
-                    }}
-                  >
+                  <a className="btn btn-soft btn-small" href="/library" onClick={(event) => inApp(event, () => go({ kind: 'list', tab: 'curated' }))}>
                     Browse curated
                   </a>
                 </div>
@@ -213,20 +215,16 @@ export function LibraryList({
 function CollectionCard({ collection, note, go }: { collection: Catalog['collections'][number]; note?: string; go: (route: LibraryRoute) => void }) {
   return (
     <article className="workout-card collection-card">
-      <a
-        className="card-link"
-        href={libraryPath({ kind: 'collection', id: collection.id })}
-        onClick={(event) => {
-          if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
-          event.preventDefault()
-          go({ kind: 'collection', id: collection.id })
-        }}
-      >
-        <ProfileChart segments={stripSegments(collection)} label={`${collection.weeks.length} weeks at a glance`} decorative height={64} ceiling={1.05} />
-        <span className="card-title">{collection.name}</span>
+      <a className="card-link" href={libraryPath({ kind: 'collection', id: collection.id })} onClick={(event) => inApp(event, () => go({ kind: 'collection', id: collection.id }))}>
+        <span className="card-top">
+          <span className="card-title">{collection.name}</span>
+        </span>
         {note !== undefined && <span className="added-pill">{note}</span>}
         <span className="card-meta">{goalsText(collection)}</span>
         <span className="card-meta t">{rowLine(collection)}</span>
+        <span className="card-strip">
+          <ProfileChart segments={stripSegments(collection)} label={`${collection.weeks.length} weeks at a glance`} decorative height={36} ceiling={1.05} />
+        </span>
         <span className="sr-only">{collectionSummaryLine(collection)}</span>
       </a>
     </article>

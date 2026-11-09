@@ -163,6 +163,22 @@ describe('the Plan week', () => {
     expect(within(rowOn('2026-10-16')).getByText('2×20 Threshold')).toBeTruthy()
   })
 
+  it('keeps Move and Delete behind each workout row for a swipe, out of the way until it opens', async () => {
+    seedEntry(plan, profileId, 1, '2026-10-16', th)
+    showPlan()
+    await screen.findByTestId('week-range')
+    const row = rowOn('2026-10-16')
+    const move = row.querySelector<HTMLButtonElement>('.swipe-tray button[aria-label="Move: 2×20 Threshold"]')!
+    const remove = row.querySelector<HTMLButtonElement>('.swipe-tray button[aria-label="Delete: 2×20 Threshold"]')!
+    // Closed: not in the Tab order, and not read out twice (the ⋯ menu has the same actions).
+    expect(move.tabIndex).toBe(-1)
+    expect(remove.getAttribute('aria-hidden')).toBe('true')
+    expect(within(rowOn('2026-10-15')).queryByRole('button', { name: /^Delete: / })).toBeNull()
+    await click(remove)
+    expect(await screen.findByTestId('undo-bar')).toBeTruthy()
+    expect(plan.row(profileId, entryId(1))?.deletedAt).not.toBeNull()
+  })
+
   it('adds a workout to a rest day from Curated, Collections and My workouts', async () => {
     library.seed(profileId, { id: 'mine-1', name: 'My spin', document: workoutToJSON(makeWorkout([steady(1800, 0.5)])) })
     showPlan()
@@ -231,7 +247,7 @@ describe('the Plan week', () => {
     seedEntry(plan, profileId, 1, '2026-10-15', th)
     showPlan(`/plan/workout/${entryId(1)}`)
     expect(await screen.findByRole('heading', { level: 2, name: '2×20 Threshold' })).toBeTruthy()
-    expect(document.querySelector('.eyebrow')?.textContent).toBe('Thursday 15 October · Planned')
+    expect(document.querySelector('.detail-caption')?.textContent).toBe('Thursday 15 October · Planned')
     expect(screen.getByRole('button', { name: 'Move to…' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Delete' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: /^Ride/u })).toBeNull()

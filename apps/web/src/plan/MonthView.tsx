@@ -15,9 +15,8 @@ import {
   stillToRideLine,
 } from '@openhammy/domain'
 import { followInApp } from '../history/links'
-import { Icon } from '../ui/Icon'
 import { navigate } from '../router'
-import { Chevron, DateColumn, ItemText, StateBadge, rowPath, spokenDay } from './PlanRows'
+import { Chevron, DateColumn, ItemText, RestButton, RowMenu, StateBadge, SwipeRow, entryActions, rowPath, spokenDay } from './PlanRows'
 import type { PlanView } from './usePlan'
 
 export interface MonthActions {
@@ -50,42 +49,39 @@ function cellLabel(cell: MonthCell): string {
   return parts.join(', ')
 }
 
-/** The selected day's workouts, each opening like its row in the week, or the rest day's Add. */
+/** The selected day's workouts, each opening like its row in the week, with the same swipe and ⋯, or the rest day's Add. */
 function DayCard({ day, view, actions }: { day: PlanDayModel; view: PlanView; actions: MonthActions }) {
   const rows = rowsOf([day])
   return (
-    <section className="card day-card" aria-label={dayHeading(day.day, day.isToday)}>
-      <h2 data-testid="month-day-heading">{dayHeading(day.day, day.isToday)}</h2>
-      <ul className="plan-rows">
+    <section className="grouped day-card" aria-label={dayHeading(day.day, day.isToday)}>
+      <h2 className="grouped-header" data-testid="month-day-heading">
+        {dayHeading(day.day, day.isToday)}
+      </h2>
+      <ul className="inset-list plan-rows">
         {rows.map((row) => {
           const path = rowPath(row)
+          const item = row.item
           return (
-            <li key={row.id} className="plan-row" data-state={row.item?.status.kind ?? 'rest'}>
-              {row.item === null ? (
-                <button type="button" className="plan-rest" onClick={() => actions.add(day.day)} aria-label={`Add a workout on ${spokenDay(day.day)}`}>
-                  <span className="rest-word">Rest</span>
-                  <span className="rest-add">
-                    <Icon name="plus" size={18} />
-                  </span>
-                </button>
+            <SwipeRow
+              key={row.id}
+              className="plan-row"
+              data-state={item?.status.kind ?? 'rest'}
+              title={item?.entry.workout.name ?? ''}
+              actions={item === null ? [] : entryActions(item.entry, row.isMovable, actions)}
+            >
+              {item === null ? (
+                <RestButton day={day.day} onAdd={actions.add} />
               ) : (
                 <>
                   <a className="plan-open" href={path ?? '#'} onClick={(event) => path !== null && followInApp(event, path, navigate)}>
-                    <ItemText item={row.item} catalog={view.catalog} />
-                    <StateBadge status={row.item.status} />
+                    <ItemText item={item} catalog={view.catalog} />
+                    <StateBadge status={item.status} />
                     <Chevron />
                   </a>
-                  {row.isMovable && (
-                    <button type="button" className="btn btn-soft btn-small" onClick={() => actions.move(row.item!.entry)}>
-                      Move to…
-                    </button>
-                  )}
-                  <button type="button" className="icon-button" aria-label={`Delete ${row.item.entry.workout.name}`} onClick={() => actions.remove(row.item!.entry)}>
-                    <Icon name="trash" size={18} />
-                  </button>
+                  <RowMenu entry={item.entry} canMove={row.isMovable} actions={actions} />
                 </>
               )}
-            </li>
+            </SwipeRow>
           )
         })}
       </ul>
@@ -103,9 +99,9 @@ export function MonthView({ view, day, selected, actions }: { view: PlanView; da
   return (
     <div className="month-layout">
       <section className="card month-card" aria-label="Month">
-        <div className="month-head">
-          <button type="button" className="icon-button" aria-label="Previous month" onClick={() => actions.showDay(monthStartAdding(start, -1))}>
-            <Chevron direction="left" size={20} />
+        <div className="week-stepper month-head">
+          <button type="button" className="stepper-chevron" aria-label="Previous month" onClick={() => actions.showDay(monthStartAdding(start, -1))}>
+            <Chevron direction="left" size={22} />
           </button>
           <div className="week-title">
             <b data-testid="month-title">
@@ -115,15 +111,15 @@ export function MonthView({ view, day, selected, actions }: { view: PlanView; da
               {stillToRideLine(month.stillToRide)}
             </span>
           </div>
-          <button type="button" className="icon-button" aria-label="Next month" onClick={() => actions.showDay(monthStartAdding(start, 1))}>
-            <Chevron size={20} />
+          <button type="button" className="stepper-chevron" aria-label="Next month" onClick={() => actions.showDay(monthStartAdding(start, 1))}>
+            <Chevron size={22} />
           </button>
-          {!month.start.startsWith(view.today.slice(0, 7)) && (
-            <button type="button" className="btn btn-soft btn-small" onClick={() => actions.showDay(view.today)}>
-              This month
-            </button>
-          )}
         </div>
+        {!month.start.startsWith(view.today.slice(0, 7)) && (
+          <button type="button" className="link-button back-to-now" onClick={() => actions.showDay(view.today)}>
+            This month
+          </button>
+        )}
         <div className="calendar" role="group" aria-label={`${monthNames[monthNumber - 1]} ${year}, pick a day`}>
           <div className="calendar-heads" aria-hidden="true">
             {weekdayHeads.map((name) => (
@@ -165,16 +161,20 @@ export function MonthView({ view, day, selected, actions }: { view: PlanView; da
       <div className="month-side">
         {shown !== undefined && <DayCard day={shown.day} view={view} actions={actions} />}
         {coming.length > 0 && (
-          <section className="card" aria-labelledby="coming-up">
-            <h2 id="coming-up">Coming up</h2>
-            <ul className="plan-rows">
+          <section className="grouped" aria-labelledby="coming-up">
+            <h2 id="coming-up" className="grouped-header">
+              Coming up
+            </h2>
+            <ul className="inset-list plan-rows">
               {coming.map((item) => (
                 <li key={item.entry.id} className="plan-row" data-state={item.status.kind}>
-                  <DateColumn day={item.entry.day} isToday={false} />
-                  <a className="plan-open" href={`/plan/workout/${item.entry.id}`} onClick={(event) => followInApp(event, `/plan/workout/${item.entry.id}`, navigate)}>
-                    <ItemText item={item} catalog={view.catalog} />
-                    <Chevron />
-                  </a>
+                  <div className="plan-row-content">
+                    <DateColumn day={item.entry.day} isToday={false} />
+                    <a className="plan-open" href={`/plan/workout/${item.entry.id}`} onClick={(event) => followInApp(event, `/plan/workout/${item.entry.id}`, navigate)}>
+                      <ItemText item={item} catalog={view.catalog} />
+                      <Chevron />
+                    </a>
+                  </div>
                 </li>
               ))}
             </ul>

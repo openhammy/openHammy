@@ -65,7 +65,8 @@ export function ProfileChart({
 
   const step = tickMinutes(total)
   const ticks: number[] = []
-  for (let minute = 0; minute * 60 <= total * 0.92; minute += step) ticks.push(minute)
+  // Up to where the end's own label ("1:10:00") starts, so the two don't run into each other.
+  for (let minute = 0; minute * 60 <= total * 0.82; minute += step) ticks.push(minute)
 
   return (
     <div className="chart">

@@ -1,74 +1,75 @@
 /*
- * The Plan page and what it shares with Today and the Library: the week's rows, the load card, the
- * month's calendar, the pickers that open over the page and the Undo bar. Colours and spacing are the
- * tokens in styles/tokens.css; a state is always a glyph and a word, never colour alone.
+ * The Plan page and what it shares with Today and the Library: the week's rows as a grouped list, the load
+ * card, the month's calendar, the sheets that open over the page and the Undo bar. Colours and spacing are
+ * the tokens in styles/tokens.css; a state is always a glyph and a word, never colour alone.
  */
 .page-head.plan-head {
   flex-direction: row;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-m);
-  flex-wrap: wrap;
 }
 
-.plan-head > div:first-child {
+/* Week or Month: across the screen on a phone, as Hammy has it; a short control at regular widths. */
+.plan-view-switch {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.plan-controls {
-  display: flex;
-  align-items: center;
-  gap: var(--space-s);
-  flex-wrap: wrap;
-}
-
-.tabs button {
-  height: 38px;
-  padding: 0 18px;
-  border: 0;
-  background: transparent;
-  border-radius: 11px;
-  display: inline-flex;
-  align-items: center;
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--label);
-  white-space: nowrap;
-}
-
-.tabs button[aria-selected='true'],
-.tabs button[aria-checked='true'] {
-  background: var(--surface);
-  box-shadow: var(--shadow-control);
-}
-
-.tabs button:disabled {
-  color: var(--label-3);
+  max-width: 420px;
 }
 
 .chevron {
   display: inline-flex;
+  color: var(--label-3);
 }
 
 .chevron.right svg {
   transform: rotate(180deg);
 }
 
-/* ---------- the week ---------- */
-.card.week-switcher,
-.month-head {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: var(--space-s);
-  padding-block: var(--space-s);
+.small {
+  font-size: 14px;
 }
 
-.week-title {
+/* ---------- the week stepper: ‹ 2 – 8 Nov, This week › ---------- */
+.week-stepper {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.stepper-chevron {
+  flex: none;
+  width: var(--hit);
+  height: var(--hit);
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--accent-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.stepper-chevron .chevron {
+  color: inherit;
+}
+
+.stepper-chevron:hover:not(:disabled) {
+  background: var(--fill);
+}
+
+.stepper-chevron:disabled {
+  color: var(--label-3);
+  opacity: 1;
+}
+
+/* Scoped: History has a .week-title of its own (a grey list heading). */
+.week-stepper .week-title {
   flex: 1;
   min-width: 0;
+  padding: 0;
+  color: var(--label);
+  font-size: inherit;
+  font-weight: inherit;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -76,17 +77,42 @@
   line-height: 1.25;
 }
 
-.week-title b {
-  font-size: 20px;
+.week-stepper .week-title b {
+  font-size: 17px;
+  font-weight: 600;
 }
 
+.week-stepper .week-title > span {
+  font-size: 13px;
+}
+
+.back-to-now {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+.back-to-now:hover {
+  text-decoration: none;
+}
+
+/* ---------- the week's load ---------- */
 .load-card {
+  padding: var(--space-m);
+  gap: 10px;
+  border-radius: var(--radius-group);
   color: inherit;
   text-decoration: none;
 }
 
-.load-card:hover {
-  background: var(--cream);
+.load-card:active {
+  background: var(--row-hover);
+}
+
+@media (hover: hover) {
+  .load-card:hover {
+    background: var(--row-hover);
+  }
 }
 
 .load-head {
@@ -96,14 +122,21 @@
   gap: var(--space-m);
 }
 
+.load-head h2,
+.card .load-head h2 {
+  font-size: 17px;
+  font-weight: 600;
+}
+
 .load-head b {
-  font-size: 20px;
+  font-size: 17px;
+  font-weight: 600;
 }
 
 .load-bar {
   display: flex;
-  height: 12px;
-  border-radius: 6px;
+  height: 8px;
+  border-radius: 4px;
   overflow: hidden;
   background: var(--inset);
 }
@@ -127,43 +160,47 @@
   box-shadow: inset 0 0 0 1px var(--warning-ink);
 }
 
-.small {
-  font-size: 14px;
+.load-card .small {
+  font-size: 13px;
 }
 
-.card.plan-week {
-  padding: var(--space-xs) 0 var(--space-m);
-  gap: 0;
-}
-
+/* ---------- the days: one grouped list, a row a day ---------- */
 .plan-rows {
   list-style: none;
   margin: 0;
   padding: 0;
+  --hairline-inset: 68px;
 }
 
 .plan-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-s);
-  min-height: 68px;
-  padding: 6px var(--space-m);
-  border-top: 1px solid var(--separator);
   position: relative;
 }
 
-.plan-rows > .plan-row:first-child {
-  border-top: 0;
+/* A row's content: its date, the workout (or Rest), its state, its menu. It slides over the swipe actions. */
+.plan-row-content,
+.plan-row:not(:has(> .plan-row-content)) {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  min-height: 60px;
+  padding: 4px 6px 4px 16px;
 }
 
-.plan-row.today {
-  background: var(--accent-tint);
+.plan-row-content {
+  background: var(--cell-bg, var(--surface));
+  touch-action: pan-y;
 }
 
-.plan-row.drop-target {
-  background: var(--accent-tint-strong);
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+/* Today: tinted, an opaque tint, since the row slides over its actions. */
+.plan-row.today .plan-row-content {
+  background: color-mix(in srgb, var(--accent) 9%, var(--cell-bg, var(--surface)));
+}
+
+.plan-row.drop-target .plan-row-content {
+  background: color-mix(in srgb, var(--accent) 18%, var(--cell-bg, var(--surface)));
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 .plan-row.lifted {
@@ -174,28 +211,69 @@
   cursor: grab;
 }
 
+/* Today's Recent rides: the rows of a list inside a card, with hairlines between them. */
+.card .plan-rows:not(.inset-list) .plan-row {
+  padding-inline: 0;
+}
+
+.card .plan-rows:not(.inset-list) .plan-row + .plan-row {
+  border-top: 0.5px solid var(--separator);
+}
+
+/* The swipe actions behind a row, at its trailing edge (ui/controls/useSwipeActions). */
+.swipe-tray {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: flex;
+  visibility: hidden;
+}
+
+.plan-row[data-open] .swipe-tray,
+.plan-row:has(.plan-row-content[style*='translateX']) .swipe-tray {
+  visibility: visible;
+}
+
+.swipe-action {
+  min-width: 76px;
+  padding: 0 14px;
+  border: 0;
+  background: var(--tint-gray);
+  color: var(--on-tint);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.swipe-action.destructive {
+  background: var(--danger-fill);
+  color: var(--on-danger);
+}
+
 .plan-date {
   width: 40px;
   flex: none;
   text-align: center;
-  line-height: 1.1;
+  line-height: 1.15;
 }
 
 .plan-date small {
   display: block;
   font-size: 12px;
-  font-weight: 600;
-  text-transform: uppercase;
   color: var(--label-2);
 }
 
 .plan-date b {
-  font-size: 22px;
+  font-size: 18px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
+.plan-date.today small,
 .plan-date.today b {
   color: var(--accent-ink);
+}
+
+.plan-date.today b {
+  font-weight: 700;
 }
 
 .plan-open {
@@ -204,14 +282,12 @@
   display: flex;
   align-items: center;
   gap: var(--space-s);
-  min-height: 56px;
+  min-height: 52px;
+  padding-right: 10px;
   color: var(--label);
   text-decoration: none;
   border-radius: var(--radius-field);
-}
-
-.plan-open:hover .plan-text b {
-  text-decoration: underline;
+  -webkit-touch-callout: none;
 }
 
 .plan-open:focus-visible,
@@ -227,11 +303,11 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
 }
 
 .plan-text b {
   font-size: 17px;
+  font-weight: 400;
   overflow-wrap: anywhere;
 }
 
@@ -245,16 +321,12 @@
   display: inline-flex;
 }
 
-.chevron {
-  color: var(--label-3);
-}
-
 .state {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 15px;
+  font-weight: 500;
   white-space: nowrap;
 }
 
@@ -272,11 +344,13 @@
 
 .plan-rest {
   flex: 1;
-  min-height: 56px;
+  min-width: 0;
+  min-height: 52px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-s);
+  padding: 0 10px 0 0;
   border: 0;
   background: transparent;
   border-radius: var(--radius-field);
@@ -285,14 +359,10 @@
   text-align: left;
 }
 
-.plan-rest:hover .rest-add {
-  background: var(--accent-tint-strong);
-}
-
 .rest-add {
-  width: 32px;
-  height: 32px;
-  border-radius: 16px;
+  width: 30px;
+  height: 30px;
+  border-radius: 15px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -300,51 +370,51 @@
   background: var(--accent-tint);
 }
 
-.plan-hint {
-  padding-inline: var(--space-m);
-  margin: var(--space-xs) 0 0;
+.plan-rest:hover .rest-add {
+  background: var(--accent-tint-strong);
 }
 
-.row-menu {
-  position: relative;
+/* A workout row's ⋯ (the same Move and Delete a swipe shows). */
+.row-more {
   flex: none;
-}
-
-.menu {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 4px);
-  z-index: 20;
-  min-width: 180px;
-  padding: 6px;
-  border-radius: 16px;
-  background: var(--surface);
-  box-shadow: var(--shadow-pop), 0 0 0 1px var(--separator);
-  display: flex;
-  flex-direction: column;
-}
-
-.menu button {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--label-2);
   display: flex;
   align-items: center;
-  gap: var(--space-xs);
-  height: 44px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 10px;
+  justify-content: center;
+}
+
+.row-more:hover,
+.row-more[aria-expanded='true'] {
+  background: var(--fill);
+  color: var(--accent-ink);
+}
+
+/* A touch screen swipes; the ⋯ stays for VoiceOver and TalkBack but isn't drawn, as in ui/controls/InsetList. */
+@media (pointer: coarse) {
+  .row-more {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .grip {
+    display: none;
+  }
+}
+
+.plan-hint {
+  margin: 0;
+}
+
+html[data-platform='android'] .plan-rows .plan-row + .plan-row::before {
   background: transparent;
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--label);
-  text-align: left;
-}
-
-.menu button:hover {
-  background: var(--accent-tint);
-}
-
-.menu button.danger {
-  color: var(--danger-ink);
 }
 
 /* ---------- the month ---------- */
@@ -361,79 +431,92 @@
   gap: var(--space-xl);
 }
 
-.month-head {
-  padding: 0;
+.card.month-card {
+  padding: var(--space-s) var(--space-m) var(--space-m);
+  gap: var(--space-s);
+  border-radius: var(--radius-group);
+}
+
+.month-card .back-to-now {
+  align-self: center;
+  margin-top: -6px;
 }
 
 .calendar {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 2px;
 }
 
 .calendar-heads,
 .calendar-week {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 6px;
+  gap: 2px;
 }
 
 .calendar-heads span {
   text-align: center;
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
+  font-size: 13px;
+  font-weight: 500;
   color: var(--label-2);
 }
 
+/* A day: its number in a circle (filled when chosen, in the accent when it is today), its mark below. */
 .day {
-  min-height: 64px;
-  border: 1px solid var(--separator);
-  border-radius: 14px;
-  background: var(--surface);
+  min-height: 52px;
+  padding: 4px 0;
+  border: 0;
+  border-radius: var(--radius-field);
+  background: transparent;
+  color: var(--label);
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  justify-content: space-between;
-  padding: 8px 10px;
-  color: var(--label);
-  font-size: 16px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px;
+  font-size: 17px;
 }
 
 .day:hover {
-  background: var(--accent-tint);
+  background: var(--fill);
 }
 
 .day.outside {
-  background: var(--inset);
-  color: var(--label-2);
+  color: var(--label-3);
+}
+
+.day-number {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 4px;
+  border-radius: 17px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 
 .day.today .day-number {
-  display: inline-flex;
-  min-width: 28px;
-  height: 28px;
-  margin: -4px;
-  padding: 0 4px;
-  align-items: center;
-  justify-content: center;
-  border-radius: 14px;
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+.day.selected .day-number {
+  background: var(--label);
+  color: var(--page);
+  font-weight: 600;
+}
+
+.day.selected.today .day-number {
   background: var(--accent);
   color: var(--on-accent);
 }
 
-.day.selected {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1.5px var(--accent);
-}
-
-.day-number {
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
 .marker {
-  align-self: flex-end;
+  width: 14px;
+  height: 14px;
 }
 
 .marker-done {
@@ -453,8 +536,10 @@
   margin: 0;
   padding: 0;
   display: flex;
-  gap: var(--space-m);
-  font-size: 14px;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px var(--space-m);
+  font-size: 13px;
   color: var(--label-2);
 }
 
@@ -464,15 +549,12 @@
   gap: 4px;
 }
 
-.card.day-card {
-  padding-bottom: var(--space-xs);
+html[data-platform='android'] .day.selected .day-number {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
-.day-card .plan-row {
-  padding-inline: 0;
-}
-
-/* ---------- pickers over the page (in a ui/sheet/Sheet) ---------- */
+/* ---------- the sheets over the page (in a ui/sheet/Sheet): add, move, add a collection ---------- */
 .modal-actions {
   display: flex;
   justify-content: flex-end;
@@ -481,25 +563,15 @@
 }
 
 .choice-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  max-height: min(52vh, 460px);
-  overflow-y: auto;
+  --hairline-inset: 100px;
 }
 
 .choice-row {
   display: flex;
   align-items: center;
   gap: var(--space-s);
-  padding: 8px 4px;
-  border-top: 1px solid var(--separator);
-}
-
-.choice-row:first-child {
-  border-top: 0;
+  min-height: 60px;
+  padding: 8px 8px 8px 16px;
 }
 
 .choice-chart {
@@ -507,22 +579,57 @@
   flex: none;
 }
 
+.choice-chart .chart-plot {
+  background: transparent;
+  border-radius: 3px;
+}
+
 .choice-text {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
 }
 
 .choice-text b {
-  font-size: 16px;
+  font-size: 17px;
+  font-weight: 400;
   overflow-wrap: anywhere;
 }
 
 .choice-text span {
-  font-size: 14px;
+  font-size: 15px;
   color: var(--label-2);
+}
+
+/* The round + that adds a row's workout. */
+.choice-add {
+  flex: none;
+  width: var(--hit);
+  height: var(--hit);
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--accent-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.choice-add svg {
+  width: 30px;
+  height: 30px;
+  padding: 5px;
+  border-radius: 50%;
+  background: var(--accent-tint);
+}
+
+.choice-add:hover:not(:disabled) svg {
+  background: var(--accent-tint-strong);
+}
+
+.choice-empty {
+  padding: 14px 16px;
 }
 
 .collection-pick {
@@ -541,10 +648,11 @@
 .field-group select {
   height: 44px;
   border-radius: var(--radius-field);
-  border: 1px solid var(--separator);
+  border: 0;
   padding: 0 12px;
   font-size: 16px;
-  background: var(--surface);
+  color: var(--label);
+  background: var(--field-bg, var(--inset));
 }
 
 .collection-pick p,
@@ -553,10 +661,16 @@
 }
 
 .week-step {
-  display: flex;
-  align-items: center;
   justify-content: space-between;
-  gap: var(--space-s);
+}
+
+.week-step b {
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.choice-list.days {
+  --hairline-inset: 16px;
 }
 
 .day-choice {
@@ -566,13 +680,12 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-s);
-  padding: 6px 12px;
+  padding: 6px 16px;
   border: 0;
-  border-top: 1px solid var(--separator);
   background: transparent;
   color: var(--label);
   text-align: left;
-  font-size: 16px;
+  font-size: 17px;
 }
 
 .day-choice:hover:not(:disabled) {
@@ -581,10 +694,6 @@
 
 .day-choice:disabled {
   color: var(--label-3);
-}
-
-.choice-list.days li:first-child .day-choice {
-  border-top: 0;
 }
 
 .field-group {
@@ -611,11 +720,11 @@
 
 .weekday {
   min-width: 52px;
-  height: 40px;
+  height: var(--hit);
   padding: 0 12px;
-  border-radius: 20px;
-  border: 1px solid var(--separator);
-  background: var(--surface);
+  border-radius: 22px;
+  border: 0;
+  background: var(--fill);
   font-size: 15px;
   font-weight: 600;
   color: var(--label);
@@ -623,7 +732,6 @@
 
 .weekday.on {
   background: var(--accent);
-  border-color: var(--accent);
   color: var(--on-accent);
 }
 
@@ -635,9 +743,9 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 12px 14px;
-  border-radius: 14px;
-  background: var(--inset);
+  padding: 12px 16px;
+  border-radius: var(--radius-group);
+  background: var(--cell-bg, var(--inset));
 }
 
 .clash-list {
@@ -694,7 +802,7 @@
 .undo-bar {
   position: fixed;
   left: 50%;
-  bottom: calc(20px + var(--chrome-bottom, 0px) + env(safe-area-inset-bottom, 0px));
+  bottom: calc(20px + var(--chrome-bottom, 0px) + var(--pinned-bar, 0px) + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
   z-index: 95;
   display: flex;
@@ -744,43 +852,52 @@
   color: var(--accent-ink);
 }
 
+/* ---------- on a collection's page ---------- */
+.card.plan-status {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-m);
+  flex-wrap: wrap;
+  padding: var(--space-m);
+  border-radius: var(--radius-group);
+}
+
+.plan-status p {
+  margin: 0;
+  font-weight: 600;
+}
+
 @media (max-width: 920px) {
   .month-layout {
     grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-l);
+  }
+
+  .month-side {
+    gap: var(--space-l);
+  }
+
+  .plan-view-switch {
+    max-width: none;
   }
 }
 
 @media (max-width: 680px) {
-  .plan-row {
-    padding-inline: var(--space-s);
-    gap: var(--space-xs);
-  }
-
-  .grip {
-    display: none;
+  .undo-bar {
+    bottom: calc(12px + var(--chrome-bottom, 0px) + var(--pinned-bar, 0px) + env(safe-area-inset-bottom, 0px));
   }
 
   .day {
-    min-height: 52px;
-    padding: 6px;
-    font-size: 14px;
+    min-height: 46px;
+    font-size: 16px;
   }
 
-  .calendar-heads,
-  .calendar-week {
-    gap: 3px;
-  }
-
-  .plan-head .btn {
-    width: 100%;
-  }
-
-  .plan-controls {
-    width: 100%;
-  }
-
-  .undo-bar {
-    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  .day-number {
+    min-width: 30px;
+    height: 30px;
+    border-radius: 15px;
   }
 }
 

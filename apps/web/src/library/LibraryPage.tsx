@@ -22,9 +22,9 @@ import { usePlanView } from '../plan/usePlan'
 import { BackButton } from '../nav/NavContext'
 import { navigate, usePathname } from '../router'
 import { Alert } from '../ui/sheet/Alert'
-import { Icon } from '../ui/Icon'
+import { Toolbar, ToolbarButton } from '../nav/Toolbar'
 import { CollectionDetail, type CollectionPlanning, findCollectionWorkout } from './CollectionViews'
-import { LibraryList, tabTitles } from './LibraryList'
+import { LibraryList } from './LibraryList'
 import { usePulse } from '../sync/pulse'
 import { useCatalog, useLibraryStore } from './LibraryProvider'
 import { type LibraryRoute, libraryPath, parseLibraryPath } from './routes'
@@ -82,7 +82,7 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
     if (editing === null) refresh()
   })
 
-  // A search or chip belongs to the list it was made on.
+  // A search or filter belongs to the list it was made on.
   const tab = route.kind === 'list' ? route.tab : null
   useEffect(() => setQuery(emptyQuery), [tab])
 
@@ -94,6 +94,8 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
 
   const catalog: Catalog | null = catalogState.status === 'ready' ? catalogState.catalog : null
   const ftpWatts = state.ftpWatts
+
+  const startNew = (): void => setEditing({ id: crypto.randomUUID(), mode: 'new', source: newWorkoutDraft(crypto.randomUUID()) })
 
   const startEditing = (action: LibraryMenuAction, workout: LibraryWorkout): void => {
     if (action === 'delete') {
@@ -196,7 +198,8 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
           added={added}
           go={go}
           onAction={startEditing}
-          onNew={() => setEditing({ id: crypto.randomUUID(), mode: 'new', source: newWorkoutDraft(crypto.randomUUID()) })}
+          onNew={startNew}
+          mineCount={state.status === 'ready' ? state.saved.length : null}
         />
       )
     }
@@ -261,19 +264,17 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
 
   return (
     <>
-      <header className="page-head library-head">
-        <div>
-          <p className="sub">{route.kind === 'list' ? tabTitles[route.tab] : 'Workouts'}</p>
+      {route.kind === 'list' ? (
+        <header className="page-head library-head">
           <h1>Library</h1>
-        </div>
-        <button
-          type="button"
-          className="btn btn-primary btn-small"
-          onClick={() => setEditing({ id: crypto.randomUUID(), mode: 'new', source: newWorkoutDraft(crypto.randomUUID()) })}
-        >
-          <Icon name="plus" size={18} /> New workout
-        </button>
-      </header>
+          <Toolbar>
+            <ToolbarButton icon="plus" label="New workout" onClick={startNew} />
+          </Toolbar>
+        </header>
+      ) : (
+        // A pushed screen's title is its workout's or collection's name; the section's stays for the outline.
+        <h1 className="sr-only">Library</h1>
+      )}
       {state.error !== null && state.status === 'ready' && (
         <p className="field-error" role="alert">
           {state.error}

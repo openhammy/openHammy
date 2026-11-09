@@ -47,7 +47,7 @@ export function Shell() {
   const search = useSearch()
   const topBar = useRef<HTMLDivElement>(null)
   const main = useRef<HTMLElement>(null)
-  useLargeTitle(topBar, `${page.id}/${rideId ?? ''}`)
+  useLargeTitle(topBar, window.location.pathname, page.title)
 
   // Each section keeps its own stack of screens, so its tab brings back the screen it was left on.
   const [stacks] = useState(() => new TabStacks())

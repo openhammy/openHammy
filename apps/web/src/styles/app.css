@@ -681,7 +681,9 @@ svg {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after {
     transition: none !important;
     animation: none !important;
   }
@@ -836,6 +838,10 @@ svg {
 
   .top-bar[data-collapsed] .top-bar-title::before {
     opacity: 1;
+  }
+
+  .top-bar[data-retitled] .top-bar-title::before {
+    transition: none;
   }
 
   /* iOS large titles: 34 pt bold. */

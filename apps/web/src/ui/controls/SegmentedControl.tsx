@@ -10,7 +10,8 @@ export interface Segment<T extends string> {
 /**
  * A choice of one among a few: iOS's segmented control (a sliding thumb on a track), Material 3's
  * segmented buttons on Android (outlined, a check on the chosen one). A radio group for assistive
- * technology: one stop for Tab, the arrow keys move the choice.
+ * technology, or with `kind="tabs"` a tab list (when the choice swaps what is shown under it, as the
+ * Library's sections do): one stop for Tab, the arrow keys move the choice.
  */
 export function SegmentedControl<T extends string>({
   segments,
@@ -19,6 +20,8 @@ export function SegmentedControl<T extends string>({
   label,
   labelledBy,
   disabled = false,
+  kind = 'radio',
+  wide = false,
 }: {
   segments: readonly Segment<T>[]
   value: T
@@ -27,7 +30,12 @@ export function SegmentedControl<T extends string>({
   label?: string
   labelledBy?: string
   disabled?: boolean
+  /** Radios (a setting), or tabs (the choice swaps the content under it). */
+  kind?: 'radio' | 'tabs'
+  /** Across the whole width, as a scope bar under a search field is. */
+  wide?: boolean
 }) {
+  const role = kind === 'tabs' ? 'tab' : 'radio'
   const group = useRef<HTMLDivElement>(null)
   const index = Math.max(0, segments.findIndex((segment) => segment.value === value))
 
@@ -39,7 +47,7 @@ export function SegmentedControl<T extends string>({
       const next = segments[(index + step * offset + segments.length * offset) % segments.length]!
       if (next.disabled === true) continue
       onChange(next.value)
-      group.current?.querySelectorAll<HTMLElement>('[role="radio"]')[segments.indexOf(next)]?.focus()
+      group.current?.querySelectorAll<HTMLElement>(`[role="${role}"]`)[segments.indexOf(next)]?.focus()
       return
     }
   }
@@ -47,8 +55,8 @@ export function SegmentedControl<T extends string>({
   return (
     <div
       ref={group}
-      className={styles.group}
-      role="radiogroup"
+      className={`${styles.group}${wide ? ` ${styles.wide}` : ''}`}
+      role={kind === 'tabs' ? 'tablist' : 'radiogroup'}
       aria-label={label}
       aria-labelledby={labelledBy}
       style={{ '--segments': segments.length, '--chosen': index } as React.CSSProperties}
@@ -61,8 +69,10 @@ export function SegmentedControl<T extends string>({
           <button
             key={segment.value}
             type="button"
-            role="radio"
-            aria-checked={checked}
+            role={role}
+            aria-checked={kind === 'tabs' ? undefined : checked}
+            aria-selected={kind === 'tabs' ? checked : undefined}
+            data-chosen={checked ? '' : undefined}
             tabIndex={checked ? 0 : -1}
             className={styles.segment}
             disabled={disabled || segment.disabled === true}

@@ -1,0 +1,101 @@
+/* A screen's toolbar: beside its title at regular widths; at the trailing end of the top bar on a phone. */
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  flex: none;
+}
+
+/* The ⋯ at regular widths: a round grey button. */
+.more {
+  width: var(--hit);
+  height: var(--hit);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--fill);
+  color: var(--accent-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.more:hover {
+  background: var(--fill-strong);
+}
+
+@media (max-width: 920px) {
+  /* Over the top bar's trailing edge: the bar itself lets taps through. */
+  .toolbar {
+    position: fixed;
+    z-index: 35;
+    top: calc(env(safe-area-inset-top, 0px) + max(4px, (var(--top-bar) - var(--hit)) / 2));
+    right: max(12px, env(safe-area-inset-right));
+  }
+
+  /* iOS: a round glass button with the glyph in the accent colour, as Hammy's + and ⋯. */
+  .toolbar .button {
+    width: var(--hit);
+    height: var(--hit);
+    padding: 0;
+    gap: 0;
+    border-radius: 50%;
+    color: var(--accent-ink);
+    background: var(--bar);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+    box-shadow:
+      0 0 0 0.5px var(--bar-edge),
+      var(--shadow-control);
+  }
+
+  .toolbar .button:hover:not(:disabled),
+  .toolbar .button:active {
+    background: var(--bar-selected);
+  }
+
+  .toolbar .button svg {
+    width: 24px;
+    height: 24px;
+  }
+
+  .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  /* Material 3: the top app bar's action icons, 48 dp targets with no container. */
+  :global(html[data-platform='android']) .toolbar {
+    top: calc(env(safe-area-inset-top, 0px) + (var(--top-bar) - 48px) / 2);
+    right: max(4px, env(safe-area-inset-right));
+    gap: 0;
+  }
+
+  :global(html[data-platform='android']) .toolbar .button {
+    width: 48px;
+    height: 48px;
+    background: transparent;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+    color: var(--label-2);
+  }
+
+  :global(html[data-platform='android']) .toolbar .button:hover,
+  :global(html[data-platform='android']) .toolbar .button:active {
+    background: var(--fill);
+  }
+}
+
+@media (max-width: 920px) and (prefers-contrast: more) {
+  .toolbar .button {
+    background: var(--bar-opaque);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: 0 0 0 1px var(--label-3);
+  }
+}

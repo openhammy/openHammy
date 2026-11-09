@@ -19,6 +19,7 @@ import {
   zoneLine,
   roleTitle,
 } from '@openhammy/domain'
+import { SegmentedControl } from '../ui/controls/SegmentedControl'
 import { Icon } from '../ui/Icon'
 import { CommitField } from './fields'
 
@@ -65,23 +66,37 @@ function TargetFields({
   )
 }
 
-/** The selected step: its name, kind, duration and target, and what can be done with it. */
+/** What the details of the selected step are called: its name, or its role ("Warm-up ramp"), or the repeat. */
+export function stepTitle(draft: WorkoutDraft, content: EditorContent): string {
+  const path = draft.selection
+  const step = draft.selectedStep
+  if (path === null || step === null) return 'Step'
+  if (step.type === 'repeat') return `Repeat ×${step.times}`
+  const row = content.rows.get(pathKey(path))
+  return row === undefined ? 'Step' : (step.name ?? roleTitle(row))
+}
+
+/**
+ * The selected step: its name, kind, duration and target, and what can be done with it. Beside the
+ * steps at regular widths; on a phone it is the content of a sheet (`inSheet`), which carries its title.
+ */
 export function StepInspector({
   draft,
   content,
   ftpWatts,
   onChange,
+  inSheet = false,
 }: {
   draft: WorkoutDraft
   content: EditorContent
   ftpWatts: number | null
   onChange: Change
+  inSheet?: boolean
 }) {
   const path = draft.selection
   const step = draft.selectedStep
   if (path === null || step === null) return null
   const stepId = draft.id(path) ?? 0
-  const row = content.rows.get(pathKey(path))
   const set = (next: Step, session: string): void => onChange((copy) => void copy.replaceSelected(next, session))
   const canMoveUp = (() => {
     const copy = draft.clone()
@@ -93,11 +108,13 @@ export function StepInspector({
   })()
 
   return (
-    <section className="inspector" aria-label="Step details">
-      <header>
-        <h3>{step.type === 'repeat' ? `Repeat ×${step.times}` : (row === undefined ? 'Step' : (step.name ?? roleTitle(row)))}</h3>
-        <p className="muted">{draft.placeText(path)}</p>
-      </header>
+    <section className={`inspector${inSheet ? ' in-sheet' : ''}`} aria-label="Step details">
+      {!inSheet && (
+        <header>
+          <h3>{stepTitle(draft, content)}</h3>
+          <p className="muted">{draft.placeText(path)}</p>
+        </header>
+      )}
 
       {step.type === 'repeat' ? (
         <div className="repeat-field">
@@ -139,23 +156,23 @@ export function StepInspector({
             onCommit={(text, session) => onChange((copy) => void copy.renameSelected(text, session))}
             errorText=""
           />
-          <fieldset className="kind-toggle">
-            <legend>Type</legend>
-            {(['steady', 'ramp'] as const).map((kind) => (
-              <label key={kind}>
-                <input
-                  type="radio"
-                  name={`kind-${stepId}`}
-                  checked={step.type === kind}
-                  onChange={() => {
-                    const next = switchingKind(step, kind === 'ramp')
-                    if (next !== null) onChange((copy) => void copy.replaceSelected(next))
-                  }}
-                />
-                <span>{kind === 'steady' ? 'Steady' : 'Ramp'}</span>
-              </label>
-            ))}
-          </fieldset>
+          <div className="kind-field">
+            <span id={`kind-${stepId}`}>
+              Type
+            </span>
+            <SegmentedControl
+              labelledBy={`kind-${stepId}`}
+              segments={[
+                { value: 'steady', label: 'Steady' },
+                { value: 'ramp', label: 'Ramp' },
+              ]}
+              value={step.type}
+              onChange={(kind) => {
+                const next = switchingKind(step, kind === 'ramp')
+                if (next !== null) onChange((copy) => void copy.replaceSelected(next))
+              }}
+            />
+          </div>
           <div className="duration-field">
             <CommitField
               key={`duration-${stepId}`}

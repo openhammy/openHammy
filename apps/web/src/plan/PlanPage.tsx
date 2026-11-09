@@ -13,7 +13,7 @@ import {
 } from '@openhammy/domain'
 import { goBack, navigate, previousEntry, replaceAddress, usePathname, useSearch } from '../router'
 import { SegmentedControl } from '../ui/controls/SegmentedControl'
-import { Icon } from '../ui/Icon'
+import { Toolbar, ToolbarButton } from '../nav/Toolbar'
 import { AddWorkoutDialog, MoveDialog } from './PlanPicker'
 import { MonthView } from './MonthView'
 import { PlannedWorkoutPage } from './PlannedWorkoutPage'
@@ -71,9 +71,9 @@ function Loading({ view }: { view: PlanView }) {
 }
 
 /**
- * The Plan: one week at a time (Monday to Sunday) with its load, or the month as a calendar. Workouts
- * move between days by dragging or by Move to…, are deleted with Undo, and are added to a rest day from
- * the Library.
+ * The Plan, as Hammy's: a large title with + in the toolbar, Week or Month, then one week at a time
+ * (Monday to Sunday) with its load, or the month as a calendar. Workouts move between days by dragging,
+ * by a swipe or the row's ⋯ (Move to…), are deleted with Undo, and are added to a rest day from the Library.
  */
 export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
   const view = usePlanView(rider, now)
@@ -118,14 +118,17 @@ export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
 
   return (
     <>
-      <header className="page-head plan-head">
-        <div>
-          <p className="sub">Your weeks</p>
-          <h1>Plan</h1>
-        </div>
-        {route.kind === 'list' && (
-          <div className="plan-controls">
+      {route.kind === 'list' ? (
+        <>
+          <header className="page-head plan-head">
+            <h1>Plan</h1>
+            <Toolbar>
+              <ToolbarButton icon="plus" label="Add workout" onClick={() => actions.add(addDay)} />
+            </Toolbar>
+          </header>
+          <div className="plan-view-switch">
             <SegmentedControl
+              wide
               label="View"
               segments={[
                 { value: 'week', label: 'Week' },
@@ -134,12 +137,12 @@ export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
               value={mode}
               onChange={switchMode}
             />
-            <button type="button" className="btn btn-primary btn-small" onClick={() => actions.add(addDay)}>
-              <Icon name="plus" size={18} /> Add workout
-            </button>
           </div>
-        )}
-      </header>
+        </>
+      ) : (
+        // A planned workout's title is its name; the section's stays for the outline.
+        <h1 className="sr-only">Plan</h1>
+      )}
 
       {view.state.error !== null && view.state.status === 'ready' && (
         <p className="field-error" role="alert" data-testid="plan-error">

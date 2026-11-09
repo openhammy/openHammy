@@ -1,7 +1,11 @@
-import type { ReactNode } from 'react'
-import { type Catalog, type EntryStatus, type PlanDay, type PlanItem, type PlanRow, dayDate, itemDetail, plannedDuration, stateWord, weekdayNames } from '@openhammy/domain'
+import type { LiHTMLAttributes, ReactNode } from 'react'
+import { type Catalog, type EntryStatus, type PlanDay, type PlanEntry, type PlanItem, type PlanRow, dayDate, itemDetail, plannedDuration, stateWord, weekdayNames } from '@openhammy/domain'
 import { weekdaysShort } from '@openhammy/domain/shortDates'
+import { commitHaptic } from '../platform'
+import type { SwipeAction } from '../ui/controls/InsetList'
+import { useSwipeActions } from '../ui/controls/useSwipeActions'
 import { Icon } from '../ui/Icon'
+import { Menu } from '../ui/sheet/Menu'
 import { ridePath } from '../router'
 import { plannedWorkoutPath } from './planRoutes'
 
@@ -79,5 +83,94 @@ export function Chevron({ direction = 'right', size = 18 }: { direction?: 'left'
 }
 
 export function Rows({ children }: { children: ReactNode }) {
-  return <ul className="plan-rows">{children}</ul>
+  return <ul className="inset-list plan-rows">{children}</ul>
+}
+
+/** What a planned workout's row can ask for. */
+export interface EntryActions {
+  readonly move: (entry: PlanEntry) => void
+  readonly remove: (entry: PlanEntry) => void
+}
+
+/** A workout's actions, for its swipe and its ⋯: Move while it is still to ride, and Delete. */
+export function entryActions(entry: PlanEntry, canMove: boolean, actions: EntryActions): SwipeAction[] {
+  return [...(canMove ? [{ label: 'Move', onSelect: () => actions.move(entry) }] : []), { label: 'Delete', destructive: true, onSelect: () => actions.remove(entry) }]
+}
+
+/**
+ * A row of the Plan's grouped list that a swipe to the left opens on Move and Delete, as Mail's rows do
+ * (ui/controls/useSwipeActions). The actions are the row's ⋯ menu too, for a mouse, a keyboard and a
+ * screen reader; the buttons behind the row only take focus while it is open.
+ */
+export function SwipeRow({
+  title,
+  actions,
+  className,
+  children,
+  ...rest
+}: Omit<LiHTMLAttributes<HTMLLIElement>, 'title'> & { title: string; actions: readonly SwipeAction[]; children: ReactNode } & Record<`data-${string}`, string>) {
+  const { open, settle, tray, contentProps } = useSwipeActions(actions.length > 0)
+  return (
+    <li className={className} data-open={open ? '' : undefined} {...rest}>
+      {actions.length > 0 && (
+        <div ref={tray} className="swipe-tray">
+          {actions.map((action) => (
+            <button
+              key={action.label}
+              type="button"
+              className={`swipe-action${action.destructive === true ? ' destructive' : ''}`}
+              tabIndex={open ? 0 : -1}
+              aria-hidden={open ? undefined : true}
+              aria-label={`${action.label}: ${title}`}
+              onClick={() => {
+                if (action.destructive === true) commitHaptic()
+                settle(false)
+                action.onSelect()
+              }}
+            >
+              {action.label}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="plan-row-content" {...contentProps}>
+        {children}
+      </div>
+    </li>
+  )
+}
+
+/** A rest day: the day's word, and adding a workout to it. */
+export function RestButton({ day, onAdd }: { day: PlanDay; onAdd: (day: PlanDay) => void }) {
+  return (
+    <button type="button" className="plan-rest" onClick={() => onAdd(day)} aria-label={`Add a workout on ${spokenDay(day)}`}>
+      <span className="rest-word">Rest</span>
+      <span className="rest-add">
+        <Icon name="plus" size={18} />
+      </span>
+    </button>
+  )
+}
+
+/** The ⋯ of a workout row: Move to… while it is still to ride, and Delete. */
+export function RowMenu({ entry, canMove, actions }: { entry: PlanEntry; canMove: boolean; actions: EntryActions }) {
+  const name = entry.workout.name
+  return (
+    <Menu
+      label={name}
+      triggerLabel={`Actions for ${name}`}
+      triggerClassName="row-more"
+      align="end"
+      items={[
+        ...(canMove ? [{ label: 'Move to…', onSelect: () => actions.move(entry) }] : []),
+        { label: 'Delete', destructive: true, onSelect: () => actions.remove(entry) },
+      ]}
+    >
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <circle cx="5" cy="12" r="1.8" />
+        <circle cx="12" cy="12" r="1.8" />
+        <circle cx="19" cy="12" r="1.8" />
+      </svg>
+    </Menu>
+  )
 }

@@ -39,6 +39,16 @@ const click = async (element: HTMLElement) => {
     fireEvent.click(element)
   })
 }
+/** Opens a workout card's ⋯ menu and picks `item` from it. */
+const chooseAction = async (workout: string, item: string) => {
+  await click(screen.getByRole('button', { name: `Actions for ${workout}` }))
+  await click(within(screen.getByRole('menu', { name: `Actions for ${workout}` })).getByRole('menuitem', { name: item }))
+}
+/** Opens a filter menu (Focus, Duration, TSS) and picks `item` from it. */
+const filterBy = async (filter: string, item: string) => {
+  await click(screen.getByRole('button', { name: new RegExp(`^${filter}: `, 'u') }))
+  await click(within(screen.getByRole('menu', { name: filter })).getByRole('menuitemradio', { name: item }))
+}
 
 describe('the curated list', () => {
   it('lists every workout with its length and load at the FTP, and no Ride button', async () => {
@@ -51,16 +61,16 @@ describe('the curated list', () => {
     expect(document.querySelector('img')).toBeNull()
   })
 
-  it('searches and filters with the chips, and clears them', async () => {
+  it('searches and filters with the Focus, Duration and TSS menus, and clears them', async () => {
     mount()
     await screen.findByRole('link', { name: /3×12 Sweet Spot/u })
     fireEvent.change(screen.getByLabelText('Search workouts'), { target: { value: 'sweet' } })
     expect(cards()).toHaveLength(1)
     fireEvent.change(screen.getByLabelText('Search workouts'), { target: { value: '' } })
-    await click(screen.getByRole('button', { name: 'Threshold' }))
+    await filterBy('Focus', 'Threshold')
     expect(cards()).toHaveLength(2)
-    expect(screen.getByRole('button', { name: 'Threshold' }).getAttribute('aria-pressed')).toBe('true')
-    await click(screen.getByRole('button', { name: 'Under 45 min' }))
+    expect(screen.getByRole('button', { name: 'Focus: Threshold' }).textContent).toBe('Threshold')
+    await filterBy('Duration', 'Under 45 min')
     expect(screen.getByText('No workouts match')).toBeTruthy()
     await click(screen.getByRole('button', { name: 'Clear' }))
     expect(cards()).toHaveLength(11)
@@ -69,7 +79,8 @@ describe('the curated list', () => {
   it('offers Edit a copy on a curated workout but nothing on an FTP test', async () => {
     mount()
     await screen.findByRole('link', { name: /3×12 Sweet Spot/u })
-    expect(screen.getByRole('button', { name: 'Edit a copy 3×12 Sweet Spot' })).toBeTruthy()
+    await click(screen.getByRole('button', { name: 'Actions for 3×12 Sweet Spot' }))
+    expect(within(screen.getByRole('menu', { name: 'Actions for 3×12 Sweet Spot' })).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Edit a copy'])
     expect(screen.queryByRole('button', { name: /Ramp Test/u })).toBeNull()
   })
 })
@@ -157,20 +168,20 @@ describe('my workouts', () => {
     await screen.findByRole('link', { name: /Second/u })
     expect(cards().map((card) => within(card).getAllByRole('link')[0]!.textContent)).toEqual([expect.stringContaining('Second'), expect.stringContaining('First')])
     expect(screen.getByText(/1 workout in your account can't be shown/u)).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Edit First' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Duplicate First' })).toBeTruthy()
-    expect(screen.getByRole('button', { name: 'Delete First' })).toBeTruthy()
+    await click(screen.getByRole('button', { name: 'Actions for First' }))
+    expect(within(screen.getByRole('menu', { name: 'Actions for First' })).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Edit', 'Duplicate', 'Delete'])
   })
 
   it('deletes after confirmation, and not when cancelled', async () => {
     backend.seed(rider.id, { id: 'a', name: 'First', document: doc() })
     mount('/library/mine')
-    await click(await screen.findByRole('button', { name: 'Delete First' }))
+    await screen.findByRole('button', { name: 'Actions for First' })
+    await chooseAction('First', 'Delete')
     expect(screen.getByRole('alertdialog', { name: "Delete 'First'?" })).toBeTruthy()
     await click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(backend.row(rider.id, 'a')!.deletedAt).toBeNull()
-    await click(screen.getByRole('button', { name: 'Delete First' }))
+    await chooseAction('First', 'Delete')
     await click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }))
     await screen.findByText("Deleted 'First'.")
     expect(backend.row(rider.id, 'a')!.deletedAt).not.toBeNull()
@@ -295,7 +306,8 @@ describe('the editor', () => {
 
   it('edits a copy of a curated workout under "<name> Copy" and leaves the curated one alone', async () => {
     mount('/library')
-    await click(await screen.findByRole('button', { name: 'Edit a copy 3×12 Sweet Spot' }))
+    await screen.findByRole('button', { name: 'Actions for 3×12 Sweet Spot' })
+    await chooseAction('3×12 Sweet Spot', 'Edit a copy')
     const panel = within(screen.getByRole('dialog', { name: 'Edit a copy' }))
     expect((panel.getByLabelText('Workout name') as HTMLInputElement).value).toBe('3×12 Sweet Spot Copy')
     await click(panel.getByRole('button', { name: 'Save workout' }))
@@ -308,7 +320,8 @@ describe('the editor', () => {
   it('saves an edit in place under the same id', async () => {
     backend.seed(rider.id, { id: 'a', name: 'First', document: doc() })
     mount('/library/mine')
-    await click(await screen.findByRole('button', { name: 'Edit First' }))
+    await screen.findByRole('button', { name: 'Actions for First' })
+    await chooseAction('First', 'Edit')
     const panel = within(screen.getByRole('dialog', { name: 'Edit workout' }))
     fireEvent.change(panel.getByLabelText('Workout name'), { target: { value: 'First, longer' } })
     await click(panel.getByRole('button', { name: 'Save workout' }))
@@ -320,11 +333,171 @@ describe('the editor', () => {
   it('does not reload the workouts while the editor is open, so an edit made elsewhere meanwhile is kept', async () => {
     backend.seed(rider.id, { id: 'a', name: 'First', document: doc() })
     mount('/library/mine')
-    await click(await screen.findByRole('button', { name: 'Edit First' }))
+    await screen.findByRole('button', { name: 'Actions for First' })
+    await chooseAction('First', 'Edit')
     const loads = backend.calls.filter((call) => call.startsWith('fetchWorkouts')).length
     await act(async () => {
       window.dispatchEvent(new Event('focus'))
     })
     expect(backend.calls.filter((call) => call.startsWith('fetchWorkouts'))).toHaveLength(loads)
+  })
+})
+
+describe('a workout’s actions', () => {
+  it('pins Edit a copy at the bottom of a curated workout, with no ⋯', async () => {
+    mount('/library/workout/ss')
+    await screen.findByRole('heading', { name: '3×12 Sweet Spot', level: 2 })
+    expect(within(screen.getByTestId('pinned-actions')).getByRole('button', { name: 'Edit a copy' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /^More for/u })).toBeNull()
+  })
+
+  it('pins Edit on the rider’s own workout and keeps Duplicate and Delete in its ⋯', async () => {
+    backend.seed(rider.id, { id: 'a', name: 'First', document: doc() })
+    mount('/library/workout/a')
+    await screen.findByRole('heading', { name: 'First', level: 2 })
+    expect(within(screen.getByTestId('pinned-actions')).getAllByRole('button').map((button) => button.textContent)).toEqual(['Edit'])
+    await click(screen.getByRole('button', { name: 'More for First' }))
+    expect(within(screen.getByRole('menu', { name: 'More for First' })).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Duplicate', 'Delete'])
+    await click(screen.getByRole('menuitem', { name: 'Delete' }))
+    expect(screen.getByRole('alertdialog', { name: "Delete 'First'?" })).toBeTruthy()
+  })
+
+  it('names the workout as the large title the top bar takes once it scrolls under', async () => {
+    mount('/library/workout/ss')
+    const title = await screen.findByRole('heading', { name: '3×12 Sweet Spot', level: 2 })
+    expect(title.hasAttribute('data-large-title')).toBe(true)
+    // The section's own title stays in the outline, unseen.
+    expect(screen.getByRole('heading', { level: 1, name: 'Library' }).className).toBe('sr-only')
+  })
+})
+
+describe('the editor on a phone', () => {
+  const matchMedia = window.matchMedia
+  beforeEach(() => {
+    // A compact window with a touch screen.
+    window.matchMedia = ((query: string) => ({ matches: query.includes('max-width') || query.includes('coarse'), media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia
+  })
+  afterEach(() => {
+    window.matchMedia = matchMedia
+  })
+
+  const open = async () => {
+    mount('/library/mine')
+    await click((await screen.findAllByRole('button', { name: 'New workout' }))[0]!)
+    return within(screen.getByRole('dialog', { name: 'New workout' }))
+  }
+  /** The steps' targets, top to bottom: what a step keeps wherever it goes (its title follows its place). */
+  const targets = (panel: ReturnType<typeof within>) =>
+    within(panel.getByRole('list', { name: 'Steps' }))
+      .getAllByRole('button')
+      .filter((button) => button.classList.contains('step-main'))
+      .map((button) => button.querySelector('.step-text span')?.textContent)
+
+  it('opens a step’s details in a sheet instead of beside the steps, and closes it with Escape', async () => {
+    const panel = await open()
+    expect(screen.queryByRole('region', { name: 'Step details' })).toBeNull()
+    await click(panel.getAllByRole('button', { name: /Warm-up|Steady/u })[0]!)
+    const details = screen.getByRole('region', { name: 'Step details' })
+    const sheet = details.closest('dialog')!
+    expect(sheet.classList.contains('editor')).toBe(false)
+    expect(sheet.querySelector('[data-detent]')?.getAttribute('data-detent')).toBe('medium')
+    expect(within(details).getByLabelText('Duration (mm:ss)')).toBeTruthy()
+    await act(async () => {
+      fireEvent.keyDown(window, { key: 'Escape' })
+    })
+    expect(screen.queryByRole('region', { name: 'Step details' })).toBeNull()
+    // Only the sheet closed: the editor is still open.
+    expect(screen.getByRole('dialog', { name: 'New workout' })).toBeTruthy()
+  })
+
+  it('keeps a step’s details closed on Undo and Redo, and open if they were open', async () => {
+    const panel = await open()
+    const step = () => panel.getAllByRole('button', { name: /Warm-up|Steady/u })[0]!
+    const details = () => screen.queryByRole('region', { name: 'Step details' })
+    await click(step())
+    await click(within(details()!).getByRole('button', { name: 'Longer by 15 seconds' }))
+    await click(panel.getByRole('button', { name: 'Close' }))
+    expect(details()).toBeNull()
+    // Undo brings the step's selection back, so it is highlighted, but the sheet stays closed.
+    await click(panel.getByRole('button', { name: 'Undo' }))
+    expect(step().getAttribute('aria-current')).toBe('true')
+    expect(details()).toBeNull()
+    await click(panel.getByRole('button', { name: 'Redo' }))
+    expect(details()).toBeNull()
+    // Tapping the step opens it; an Undo with the sheet open leaves it open.
+    await click(step())
+    expect(details()).not.toBeNull()
+    await click(within(details()!).getByRole('button', { name: 'Longer by 15 seconds' }))
+    await click(panel.getByRole('button', { name: 'Undo' }))
+    expect(details()).not.toBeNull()
+  })
+
+  it('moves a step dragged by its handle with a finger, without opening its details', async () => {
+    const panel = await open()
+    await click(panel.getByRole('button', { name: 'Add step' }))
+    await click(panel.getByRole('button', { name: 'Close' }))
+    expect(targets(panel)).toEqual(['50% · 131 W', '65% · 170 W'])
+    const steps = panel.getByRole('list', { name: 'Steps' })
+    // Two rows of 60 px, one under the other.
+    for (const [index, row] of [...steps.querySelectorAll<HTMLElement>(':scope > [data-row-id]')].entries()) {
+      row.getBoundingClientRect = () => ({ top: index * 60, bottom: index * 60 + 60, height: 60, left: 0, right: 300, width: 300, x: 0, y: index * 60, toJSON: () => ({}) })
+    }
+    steps.getBoundingClientRect = () => ({ top: 0, bottom: 120, height: 120, left: 0, right: 300, width: 300, x: 0, y: 0, toJSON: () => ({}) })
+    const handle = within(steps).getAllByTestId('drag-handle')[0]!
+    await act(async () => {
+      fireEvent.pointerDown(handle, { pointerId: 1, pointerType: 'touch', button: 0, clientY: 30 })
+      fireEvent.pointerMove(handle, { pointerId: 1, pointerType: 'touch', clientY: 100 })
+    })
+    expect(steps.querySelector('.drop-line')).not.toBeNull()
+    await act(async () => {
+      fireEvent.pointerUp(handle, { pointerId: 1, pointerType: 'touch', clientY: 100 })
+    })
+    expect(targets(panel)).toEqual(['65% · 170 W', '50% · 131 W'])
+    expect(steps.querySelector('.drop-line')).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Step details' })).toBeNull()
+    // One step to undo.
+    await click(panel.getByRole('button', { name: 'Undo' }))
+    expect(targets(panel)).toEqual(['50% · 131 W', '65% · 170 W'])
+  })
+
+  it('keeps a step’s details closed after an Undo when another step is dragged with a finger', async () => {
+    const panel = await open()
+    await click(panel.getByRole('button', { name: 'Add step' }))
+    await click(panel.getByRole('button', { name: 'Close' }))
+    const details = () => screen.queryByRole('region', { name: 'Step details' })
+    await click(panel.getAllByRole('button', { name: /Warm-up|Steady/u })[0]!)
+    await click(within(details()!).getByRole('button', { name: 'Longer by 15 seconds' }))
+    await click(panel.getByRole('button', { name: 'Close' }))
+    await click(panel.getByRole('button', { name: 'Undo' }))
+    expect(details()).toBeNull()
+    const steps = panel.getByRole('list', { name: 'Steps' })
+    for (const [index, row] of [...steps.querySelectorAll<HTMLElement>(':scope > [data-row-id]')].entries()) {
+      row.getBoundingClientRect = () => ({ top: index * 60, bottom: index * 60 + 60, height: 60, left: 0, right: 300, width: 300, x: 0, y: index * 60, toJSON: () => ({}) })
+    }
+    steps.getBoundingClientRect = () => ({ top: 0, bottom: 120, height: 120, left: 0, right: 300, width: 300, x: 0, y: 0, toJSON: () => ({}) })
+    const handle = within(steps).getAllByTestId('drag-handle')[1]!
+    await act(async () => {
+      fireEvent.pointerDown(handle, { pointerId: 1, pointerType: 'touch', button: 0, clientY: 90 })
+      fireEvent.pointerMove(handle, { pointerId: 1, pointerType: 'touch', clientY: 10 })
+    })
+    await act(async () => {
+      fireEvent.pointerUp(handle, { pointerId: 1, pointerType: 'touch', clientY: 10 })
+    })
+    expect(targets(panel)).toEqual(['65% · 170 W', '50% · 131 W'])
+    expect(details()).toBeNull()
+  })
+
+  it('leaves a mouse on the handle to the browser’s drag and drop', async () => {
+    const panel = await open()
+    await click(panel.getByRole('button', { name: 'Add step' }))
+    await click(panel.getByRole('button', { name: 'Close' }))
+    const steps = panel.getByRole('list', { name: 'Steps' })
+    const handle = within(steps).getAllByTestId('drag-handle')[0]!
+    await act(async () => {
+      fireEvent.pointerDown(handle, { pointerId: 1, pointerType: 'mouse', button: 0, clientY: 30 })
+      fireEvent.pointerMove(handle, { pointerId: 1, pointerType: 'mouse', clientY: 100 })
+      fireEvent.pointerUp(handle, { pointerId: 1, pointerType: 'mouse', clientY: 100 })
+    })
+    expect(targets(panel)).toEqual(['50% · 131 W', '65% · 170 W'])
   })
 })

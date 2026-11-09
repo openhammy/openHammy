@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import {
   type PlanDay,
   type PlanDayModel,
@@ -17,7 +17,7 @@ import {
 import { Icon } from '../ui/Icon'
 import { followInApp } from '../history/links'
 import { navigate } from '../router'
-import { Chevron, DateColumn, ItemText, Rows, StateBadge, rowPath, spokenDay } from './PlanRows'
+import { Chevron, DateColumn, ItemText, RestButton, RowMenu, Rows, StateBadge, SwipeRow, entryActions, rowPath } from './PlanRows'
 import type { PlanView } from './usePlan'
 
 /** What the week's rows can ask for: the page decides what each does. */
@@ -44,66 +44,10 @@ function LoadBar({ ridden, toCome, missed }: { ridden: number; toCome: number; m
   )
 }
 
-/** The "…" menu of a workout row: Move to… while it is still to ride, and Delete. */
-function RowMenu({ entry, canMove, actions, label }: { entry: PlanEntry; canMove: boolean; actions: WeekActions; label: string }) {
-  const [open, setOpen] = useState(false)
-  const box = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const onPointer = (event: PointerEvent): void => {
-      if (box.current !== null && !box.current.contains(event.target as Node)) setOpen(false)
-    }
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key === 'Escape') setOpen(false)
-    }
-    document.addEventListener('pointerdown', onPointer)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('pointerdown', onPointer)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open])
-  return (
-    <div className="row-menu" ref={box}>
-      <button type="button" className="icon-button" aria-label={`Actions for ${label}`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-          <circle cx="5" cy="12" r="1.8" />
-          <circle cx="12" cy="12" r="1.8" />
-          <circle cx="19" cy="12" r="1.8" />
-        </svg>
-      </button>
-      {open && (
-        <div className="menu" role="menu" aria-label={`Actions for ${label}`}>
-          {canMove && (
-            <button
-              type="button"
-              role="menuitem"
-              onClick={() => {
-                setOpen(false)
-                actions.move(entry)
-              }}
-            >
-              <Icon name="plan" size={18} /> Move to…
-            </button>
-          )}
-          <button
-            type="button"
-            role="menuitem"
-            className="danger"
-            onClick={() => {
-              setOpen(false)
-              actions.remove(entry)
-            }}
-          >
-            <Icon name="trash" size={18} /> Delete
-          </button>
-        </div>
-      )}
-    </div>
-  )
-}
-
-/** One row of the week: a workout (open it, drag it to another day, move or delete it) or a rest day (add one). */
+/**
+ * One row of the week, as a row of Hammy's grouped list: the day's date, then its workout (open it,
+ * drag it to another day with a mouse, swipe it for Move and Delete, or use its ⋯) or a rest day (add one).
+ */
 function WeekRow({
   row,
   view,
@@ -126,8 +70,10 @@ function WeekRow({
   const path = rowPath(row)
   const classes = ['plan-row', day.isToday ? 'today' : '', dropDay === day.day && dragging !== null ? 'drop-target' : '', item !== null && dragging === item.entry.id ? 'lifted' : '']
   return (
-    <li
+    <SwipeRow
       className={classes.filter(Boolean).join(' ')}
+      title={item?.entry.workout.name ?? ''}
+      actions={item === null ? [] : entryActions(item.entry, row.isMovable, actions)}
       data-day={day.day}
       data-state={item?.status.kind ?? 'rest'}
       draggable={row.isMovable}
@@ -161,12 +107,7 @@ function WeekRow({
     >
       <DateColumn day={day.day} isToday={day.isToday} />
       {item === null ? (
-        <button type="button" className="plan-rest" onClick={() => actions.add(day.day)} aria-label={`Add a workout on ${spokenDay(day.day)}`}>
-          <span className="rest-word">Rest</span>
-          <span className="rest-add">
-            <Icon name="plus" size={18} />
-          </span>
-        </button>
+        <RestButton day={day.day} onAdd={actions.add} />
       ) : (
         <>
           <a className="plan-open" href={path ?? '#'} draggable={false} onClick={(event) => path !== null && followInApp(event, path, navigate)}>
@@ -179,10 +120,10 @@ function WeekRow({
             <StateBadge status={item.status} />
             <Chevron />
           </a>
-          <RowMenu entry={item.entry} canMove={row.isMovable} actions={actions} label={item.entry.workout.name} />
+          <RowMenu entry={item.entry} canMove={row.isMovable} actions={actions} />
         </>
       )}
-    </li>
+    </SwipeRow>
   )
 }
 
@@ -195,24 +136,24 @@ export function WeekView({ view, day, actions }: { view: PlanView; day: PlanDay;
   const canCopy = canCopyLastWeek(view.state.plan, week.start)
   return (
     <>
-      <section className="card week-switcher" aria-label="Week">
-        <button type="button" className="icon-button" aria-label="Previous week" onClick={() => actions.showDay(movingWeeks(week.start, -1))}>
-          <Chevron direction="left" size={20} />
+      <section className="week-stepper" aria-label="Week">
+        <button type="button" className="stepper-chevron" aria-label="Previous week" onClick={() => actions.showDay(movingWeeks(week.start, -1))}>
+          <Chevron direction="left" size={22} />
         </button>
         <div className="week-title">
           <b className="t" data-testid="week-range">
             {weekRange(week.start)}
           </b>
           <span className="muted">{relativeWeek(offset)}</span>
+          {!week.isCurrent && (
+            <button type="button" className="link-button back-to-now" onClick={() => actions.showDay(view.today)}>
+              This week
+            </button>
+          )}
         </div>
-        <button type="button" className="icon-button" aria-label="Next week" onClick={() => actions.showDay(movingWeeks(week.start, 1))}>
-          <Chevron size={20} />
+        <button type="button" className="stepper-chevron" aria-label="Next week" onClick={() => actions.showDay(movingWeeks(week.start, 1))}>
+          <Chevron size={22} />
         </button>
-        {!week.isCurrent && (
-          <button type="button" className="btn btn-soft btn-small" onClick={() => actions.showDay(view.today)}>
-            This week
-          </button>
-        )}
       </section>
 
       {(week.hasEntries || week.load.rides > 0) && (
@@ -250,13 +191,15 @@ export function WeekView({ view, day, actions }: { view: PlanView; day: PlanDay;
         </section>
       )}
 
-      <section className="card plan-week" aria-label="Days of the week">
+      <section className="grouped plan-week" aria-label="Days of the week">
         <Rows>
           {week.rows.map((row) => (
             <WeekRow key={row.id} row={row} view={view} actions={actions} dragging={dragging} dropDay={dropDay} onDragging={setDragging} onDropDay={setDropDay} />
           ))}
         </Rows>
-        <p className="muted small plan-hint">Drag a workout onto another day, or use its menu. A day&apos;s workout still to ride swaps places with it; a ridden workout stays where it was ridden.</p>
+        <p className="muted grouped-footer plan-hint">
+          Swipe a workout, or use its menu, to move or delete it; with a mouse, drag it onto another day. A day&apos;s workout still to ride swaps places with it; a ridden workout stays where it was ridden.
+        </p>
       </section>
     </>
   )

@@ -1,0 +1,272 @@
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { type Browser, type BrowserContext, type Locator, type Page, chromium } from 'playwright-core'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { type Device, devices, screenshots } from './devices'
+import { type RunningServer, startBuiltServer } from './server'
+import { waitForWrites, watchForProblems } from './watch'
+
+// The Library, a workout, the workout editor and the Plan in each look, light and dark: Hammy's iOS look
+// on an iPhone and an iPad, Material 3 on an Android phone, the sidebar on a computer. Screenshots go to
+// E2E_SCREENSHOT_DIR next to Today's; the test checks what a screenshot can't be trusted to show: where
+// the toolbar and the pinned actions sit, that the editor fills a phone's screen with Cancel and Save in
+// its top bar, that a step can be dragged into place with a finger, and that nothing is wider than the screen.
+
+const PASSWORD = 'a household password'
+
+let server: RunningServer
+let browser: Browser
+/** The household's signed-in session, reused by every look: the server allows five sign-ins a minute. */
+let session: Awaited<ReturnType<BrowserContext['storageState']>>
+
+beforeAll(async () => {
+  server = await startBuiltServer()
+  browser = await chromium.launch({ channel: process.env['E2E_BROWSER_CHANNEL'] ?? 'chrome' })
+  mkdirSync(screenshots, { recursive: true })
+})
+
+afterAll(async () => {
+  await browser?.close()
+  await server?.stop()
+})
+
+/** A household with one rider, an FTP of 250 W, and two workouts on this week's Plan, made the way a person would make them. */
+async function seedHousehold(): Promise<void> {
+  const context = await browser.newContext({ baseURL: server.origin, viewport: { width: 1280, height: 900 } })
+  const problems = await watchForProblems(context, server.origin)
+  const page = await context.newPage()
+  await page.goto('/')
+  await page.getByLabel('Household password', { exact: true }).fill(PASSWORD)
+  await page.getByLabel('Type it again').fill(PASSWORD)
+  await page.getByRole('button', { name: 'Create password' }).click()
+  await page.getByLabel('Name').fill('Anna')
+  await page.getByRole('button', { name: 'Start riding' }).click()
+  await page.getByRole('heading', { level: 1, name: /, Anna$/u }).waitFor()
+
+  const sections = page.getByRole('navigation', { name: 'Sections' })
+  await sections.getByRole('link', { name: 'Profile', exact: true }).click()
+  await page.getByLabel('Enter measured FTP').fill('250')
+  await page.getByRole('button', { name: 'Save FTP' }).click()
+  await page.getByTestId('current-ftp').getByText('250 W').waitFor()
+  await waitForWrites(problems)
+
+  await sections.getByRole('link', { name: 'Plan', exact: true }).click()
+  const today = page.locator('li', { has: page.locator('.plan-date.today') })
+  await today.getByRole('button', { name: /^Add a workout on/u }).click()
+  await page.getByRole('dialog', { name: 'Add a workout' }).getByRole('button', { name: 'Add 2×20 Threshold' }).click()
+  await page.getByRole('region', { name: 'Days of the week' }).getByText('2×20 Threshold').waitFor()
+  await waitForWrites(problems)
+  session = await context.storageState()
+  await context.close()
+  expect(problems.list).toEqual([])
+}
+
+/** The box of an element that is on the page. */
+async function box(locator: Locator): Promise<{ x: number; y: number; width: number; height: number }> {
+  const found = await locator.boundingBox()
+  if (found === null) throw new Error(`${String(locator)} is not on the page`)
+  return found
+}
+
+async function noWiderThanTheScreen(page: Page, device: Device): Promise<void> {
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(device.options.viewport!.width)
+}
+
+/** The steps as the editor lists them, top to bottom, by what doesn't change with their place (a title does: the first step is the warm-up). */
+function stepTitles(page: Page): Promise<string[]> {
+  return page
+    .getByRole('list', { name: 'Steps' })
+    .locator('.step-main')
+    .evaluateAll((rows) => rows.map((row) => `${row.querySelector('.step-text span')?.textContent ?? ''} ${row.querySelector('.step-time')?.textContent ?? ''}`))
+}
+
+/**
+ * Drags the handle of the step row `from` (0 first) down by `rows` rows with one finger, through Chrome's
+ * own touch input: touchstart, touchmove, touchend, as a phone sends them.
+ */
+async function dragStepWithFinger(page: Page, from: number, rows: number): Promise<void> {
+  const handles = page.getByRole('list', { name: 'Steps' }).getByTestId('drag-handle')
+  await handles.nth(from).scrollIntoViewIfNeeded()
+  const start = await box(handles.nth(from))
+  const row = await box(page.getByRole('list', { name: 'Steps' }).locator('[data-row-id]').nth(from))
+  const x = start.x + start.width / 2
+  const y = start.y + start.height / 2
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', at: number) =>
+    cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: at, id: 1 }] })
+  await touch('touchStart', y)
+  const distance = row.height * rows + row.height * 0.3
+  for (let step = 1; step <= 8; step += 1) await touch('touchMove', y + (distance * step) / 8)
+  await touch('touchEnd', y + distance)
+  await cdp.detach()
+}
+
+describe('The Library, a workout, the editor and the Plan in each look', () => {
+  // The tests below run in order, after this one, on the household it makes.
+  it('starts with a household that has an FTP and a workout planned for today', seedHousehold)
+
+  for (const device of devices) {
+    for (const colorScheme of ['light', 'dark'] as const) {
+      it(`${device.name}, ${colorScheme}`, async () => {
+        // Less motion: the slides and the sheets' rise are left out, so each screenshot is the screen at rest.
+        const context = await browser.newContext({ ...device.options, baseURL: server.origin, colorScheme, reducedMotion: 'reduce', storageState: session })
+        const problems = await watchForProblems(context, server.origin)
+        const page = await context.newPage()
+        const { width, height } = device.options.viewport!
+        const shot = (name: string) => page.screenshot({ path: join(screenshots, `${name}-${device.name}-${colorScheme}.png`) })
+        const tabBar = page.getByRole('navigation', { name: 'Sections' })
+
+        // ---------- the Library: large title, + in the toolbar, the sections as a segmented control, search, filter menus, cards ----------
+        await page.goto('/library')
+        await page.getByRole('heading', { level: 1, name: 'Library' }).waitFor()
+        await page.getByRole('main').getByRole('link', { name: /2×20 Threshold/u }).first().waitFor()
+        await noWiderThanTheScreen(page, device)
+        const add = page.getByRole('button', { name: 'New workout' })
+        const addBox = await box(add)
+        expect(Math.min(addBox.width, addBox.height)).toBeGreaterThanOrEqual(44)
+        if (device.compact) {
+          // In the top bar, at its trailing edge.
+          expect(addBox.y).toBeLessThan(64)
+          expect(addBox.x + addBox.width).toBeGreaterThan(width - 70)
+        }
+        expect(await page.getByRole('tablist', { name: 'Library sections' }).getByRole('tab').allTextContents()).toEqual(['Curated', 'Collections', 'My workouts · 0'])
+        for (const filter of ['Focus', 'Duration', 'TSS']) await page.getByRole('button', { name: new RegExp(`^${filter}: `, 'u') }).waitFor()
+        await shot('library')
+
+        // A filter menu open, then a filter on.
+        await page.getByRole('button', { name: 'Focus: All' }).click()
+        const focus = page.getByRole('menu', { name: 'Focus' })
+        await focus.waitFor()
+        const menuBox = await box(focus)
+        expect(menuBox.x).toBeGreaterThanOrEqual(0)
+        expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(width)
+        await shot('library-filter')
+        await focus.getByRole('menuitemradio', { name: 'Threshold' }).click()
+        await expect.poll(() => page.getByRole('region', { name: 'Curated' }).getByRole('article').count()).toBe(2)
+        await page.getByRole('button', { name: 'Clear' }).click()
+
+        await page.getByRole('tab', { name: 'Collections' }).click()
+        await page.waitForURL((url) => url.pathname === '/library/collections')
+        await page.getByRole('main').getByRole('link', { name: /FTP Builder/u }).first().waitFor()
+        await noWiderThanTheScreen(page, device)
+        await shot('library-collections')
+        await page.getByRole('tab', { name: 'Curated' }).click()
+        await page.waitForURL((url) => url.pathname === '/library')
+
+        // ---------- a workout: pushed, its ⋯ and Back in the top bar on a phone, Edit a copy pinned at the bottom ----------
+        await page.getByRole('main').getByRole('link', { name: /2×20 Threshold/u }).first().click()
+        await page.waitForURL(/\/library\/workout\//u)
+        await page.getByRole('heading', { level: 2, name: '2×20 Threshold' }).waitFor()
+        await noWiderThanTheScreen(page, device)
+        const pinned = page.getByTestId('pinned-actions')
+        const editCopy = pinned.getByRole('button', { name: 'Edit a copy' })
+        const pinnedBox = await box(pinned)
+        if (device.compact) {
+          // In reach of the thumb: just above the tab bar, and there whatever the scroll.
+          const barTop = (await box(tabBar)).y
+          expect(pinnedBox.y + pinnedBox.height).toBeLessThanOrEqual(barTop)
+          expect(barTop - (pinnedBox.y + pinnedBox.height)).toBeLessThan(40)
+        }
+        expect((await box(editCopy)).height).toBeGreaterThanOrEqual(44)
+        await shot('workout-detail')
+        await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+        await page.waitForTimeout(150)
+        if (device.compact) {
+          await expect.poll(() => page.locator('.top-bar').getAttribute('data-collapsed')).toBe('')
+          expect(await page.locator('.top-bar-title').getAttribute('data-title')).toBe('2×20 Threshold')
+          expect(Math.abs((await box(pinned)).y - pinnedBox.y)).toBeLessThan(2)
+        }
+        await shot('workout-detail-scrolled')
+
+        // ---------- the editor: a full-screen sheet on a phone with Cancel and Save in its top bar ----------
+        await editCopy.click()
+        const editor = page.getByRole('dialog', { name: 'Edit a copy' })
+        await editor.waitFor()
+        const panel = await box(editor.locator('.editor-panel'))
+        if (device.compact) {
+          expect(panel.x).toBe(0)
+          expect(panel.y).toBe(0)
+          expect(panel.width).toBe(width)
+          expect(panel.height).toBe(height)
+        } else {
+          expect(Math.abs(panel.x + panel.width / 2 - width / 2)).toBeLessThan(2)
+        }
+        for (const name of ['Cancel', 'Save workout']) {
+          const button = await box(editor.getByRole('button', { name }))
+          expect(button.y - panel.y).toBeLessThan(70)
+          expect(button.height).toBeGreaterThanOrEqual(40)
+        }
+        expect(await page.evaluate(() => document.querySelector('dialog.editor')?.matches(':modal'))).toBe(true)
+        await shot('editor')
+
+        // A step's details: a sheet with detents on a phone, beside the steps at regular widths.
+        await editor.getByRole('list', { name: 'Steps' }).locator('.step-main').first().click()
+        const details = page.getByRole('region', { name: 'Step details' })
+        await details.waitFor()
+        if (device.compact) {
+          const sheet = page.getByRole('dialog').filter({ has: details })
+          const sheetPanel = await box(sheet.locator('[data-detent]'))
+          expect(await sheet.locator('[data-detent]').getAttribute('data-detent')).toBe('medium')
+          expect(Math.abs(sheetPanel.y + sheetPanel.height - height)).toBeLessThan(2)
+          expect(sheetPanel.height).toBeLessThanOrEqual(height / 2 + 1)
+          await shot('editor-step')
+          await page.keyboard.press('Escape')
+          await details.waitFor({ state: 'detached' })
+        } else {
+          await shot('editor-step')
+        }
+
+        // Reordering with a finger, by the handle: the first step goes below the second.
+        if (device.options.hasTouch === true) {
+          const before = await stepTitles(page)
+          await dragStepWithFinger(page, 0, 1)
+          await expect.poll(() => stepTitles(page)).toEqual([before[1], before[0], ...before.slice(2)])
+          // Moved, not selected: on a phone no sheet came up.
+          if (device.compact) expect(await details.count()).toBe(0)
+        }
+
+        await editor.getByRole('button', { name: 'Cancel' }).click()
+        const discard = page.getByRole('alertdialog', { name: 'Discard your changes?' })
+        if (device.options.hasTouch === true) {
+          await discard.getByRole('button', { name: 'Discard' }).click()
+        }
+        await editor.waitFor({ state: 'detached' })
+
+        // ---------- the Plan: Week and Month, the week stepper, the days as a grouped list ----------
+        await tabBar.getByRole('link', { name: 'Plan', exact: true }).click()
+        await page.getByTestId('week-range').waitFor()
+        await noWiderThanTheScreen(page, device)
+        const addWorkout = await box(page.getByRole('button', { name: 'Add workout', exact: true }))
+        if (device.compact) {
+          expect(addWorkout.y).toBeLessThan(64)
+          expect(addWorkout.x + addWorkout.width).toBeGreaterThan(width - 70)
+        }
+        const days = page.getByRole('region', { name: 'Days of the week' })
+        expect(await days.locator('li[data-day]').count()).toBe(7)
+        await shot('plan-week')
+
+        // A workout's row: its ⋯ menu.
+        await days.getByRole('button', { name: 'Actions for 2×20 Threshold' }).evaluate((button: HTMLButtonElement) => button.click())
+        await page.getByRole('menu', { name: '2×20 Threshold' }).waitFor()
+        await shot('plan-row-menu')
+        await page.keyboard.press('Escape')
+
+        await page.getByRole('radio', { name: 'Month' }).click()
+        await page.getByTestId('month-title').waitFor()
+        await noWiderThanTheScreen(page, device)
+        if (device.compact) {
+          // The month fits a phone: seven days across, each big enough to tap.
+          const cell = await box(page.locator('.calendar .day').first())
+          expect(cell.width).toBeGreaterThanOrEqual(40)
+          expect(cell.height).toBeGreaterThanOrEqual(40)
+        }
+        await shot('plan-month')
+        await page.getByRole('radio', { name: 'Week' }).click()
+        await page.getByTestId('week-range').waitFor()
+
+        await context.close()
+        expect(problems.list).toEqual([])
+      })
+    }
+  }
+})

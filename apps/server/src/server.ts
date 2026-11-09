@@ -1,5 +1,7 @@
 import { serve } from '@hono/node-server'
+import { readFileSync } from 'node:fs'
 import type { Server } from 'node:http'
+import { createServer as createHttpsServer } from 'node:https'
 import { createApp } from './app'
 import { StravaService } from './strava/service'
 import { pruneExpired } from './auth/sessions'
@@ -14,8 +16,23 @@ export interface Running {
   close(): Promise<void>
 }
 
+/** The certificate and key named by TLS_CERT and TLS_KEY, read once at start. A missing file stops the start with a sentence that names it. */
+function readTls(tls: NonNullable<Config['tls']>): { cert: Buffer; key: Buffer } {
+  const read = (name: string, file: string): Buffer => {
+    try {
+      return readFileSync(file)
+    } catch {
+      throw new Error(`${name} points at ${file}, which cannot be read.`)
+    }
+  }
+  return { cert: read('TLS_CERT', tls.certFile), key: read('TLS_KEY', tls.keyFile) }
+}
+
 /** Opens the data folder, then listens: one process serves /api/* and the built web app. */
 export function startServer(config: Config, log: (line: string) => void = console.log): Promise<Running> {
+  // Before the database opens, so a mistyped path does not leave it open.
+  const secure = config.tls === null ? null : readTls(config.tls)
+  const scheme = secure === null ? 'http' : 'https'
   const db = openDatabase(config.dataDir)
   const strava = new StravaService({ db, clock: () => new Date(), url: config.stravaUrl })
   const app = createApp({ db, config, strava })
@@ -23,8 +40,9 @@ export function startServer(config: Config, log: (line: string) => void = consol
   const pruning = setInterval(() => pruneExpired(db, new Date()), 60 * 60 * 1000)
   pruning.unref()
   return new Promise((resolve, reject) => {
-    const server = serve({ fetch: app.fetch, port: config.port, hostname: config.host }, (info) => {
-      log(`openHammy ${VERSION} is listening on http://${info.address.includes(':') ? `[${info.address}]` : info.address}:${info.port}`)
+    const options = { fetch: app.fetch, port: config.port, hostname: config.host }
+    const listening = (info: { address: string; port: number }): void => {
+      log(`openHammy ${VERSION} is listening on ${scheme}://${info.address.includes(':') ? `[${info.address}]` : info.address}:${info.port}`)
       log(`Your data is in ${config.dataDir}/${DATABASE_FILE}`)
       strava.start()
       resolve({
@@ -42,7 +60,8 @@ export function startServer(config: Config, log: (line: string) => void = consol
             ;(server as Server).closeAllConnections?.()
           }),
       })
-    })
+    }
+    const server = secure === null ? serve(options, listening) : serve({ ...options, createServer: createHttpsServer, serverOptions: secure }, listening)
     server.on('error', reject)
   })
 }

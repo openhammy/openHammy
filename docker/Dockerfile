@@ -12,17 +12,27 @@
 # image small, and better-sqlite3 ships a ready-made binary for Alpine on both amd64 and arm64, so
 # nothing is compiled when the image is built.
 #
-# The base image is pinned to a digest in the `node-base` stage below, with the tag kept for
-# reading; Dependabot (.github/dependabot.yml) moves both. It sits in a plain FROM line because
-# Dependabot does not read build arguments. --build-arg NODE_IMAGE=<image> still picks another
-# base when one is needed.
+# The base image is pinned to a digest in the two stages below (`node-base`, `node-build-base`), with
+# the tag kept for reading; Dependabot (.github/dependabot.yml) moves both. They sit in plain FROM
+# lines because Dependabot does not read build arguments. --build-arg NODE_IMAGE=<image> and
+# --build-arg BUILD_NODE_IMAGE=<image> still pick other bases when one is needed.
+#
+# Building for two architectures: only the last stage (`runtime`) is made for the architecture the
+# image will run on. Everything before it, installing, building the web app and bundling the server,
+# produces files that are the same on every architecture (JavaScript, and better-sqlite3's
+# ready-made binaries for both), so it runs once on the machine doing the build, at full speed. The
+# build tools (esbuild, Vite) are native programs that crash under the emulation a second
+# architecture would otherwise need.
 ARG NODE_IMAGE=node-base
+ARG BUILD_NODE_IMAGE=node-build-base
 
 FROM node:24-alpine@sha256:a34ab6d7f6f4813f4d0c5469d74685604b962fbdbf5793a7bc7b4998ecb867c8 AS node-base
 
+FROM --platform=$BUILDPLATFORM node:24-alpine@sha256:a34ab6d7f6f4813f4d0c5469d74685604b962fbdbf5793a7bc7b4998ecb867c8 AS node-build-base
+
 
 # ---- build: install everything, build the web app and bundle the server ----
-FROM ${NODE_IMAGE} AS build
+FROM ${BUILD_NODE_IMAGE} AS build
 WORKDIR /src
 
 # The manifests first: this layer, and the slow install after it, only change when a dependency does.
@@ -39,6 +49,11 @@ COPY packages/ride/package.json packages/ride/
 RUN npm ci --ignore-scripts --no-audit --no-fund
 
 COPY . .
+# A release build (the release workflow passes the tag's number) is stamped with its version, so the
+# server reports the tag in `openhammy --version` and in its log, not the placeholder in package.json.
+# A local build keeps whatever package.json says.
+ARG VERSION=dev
+RUN if [ "$VERSION" != dev ]; then npm pkg set version="$VERSION" --workspace @openhammy/server; fi
 # Type-checks, then builds apps/web/dist and bundles apps/server/dist/openhammy.mjs.
 RUN npm run build
 
@@ -49,7 +64,7 @@ RUN npm run build
 # then everything else is cut away: its SQLite source and the binaries for other systems (this image
 # is Alpine Linux, so the `linuxmusl` ones are the only ones used) and the packages the bundle
 # already contains.
-FROM ${NODE_IMAGE} AS dependencies
+FROM ${BUILD_NODE_IMAGE} AS dependencies
 WORKDIR /src
 COPY package.json package-lock.json ./
 COPY apps/e2e/package.json apps/e2e/
@@ -108,9 +123,11 @@ VOLUME /data
 EXPOSE 8080
 
 # The server answers /api/health once the data folder is open and the database responds. The check
-# is written in Node because that is the one tool this image is sure to have.
+# is written in Node because that is the one tool this image is sure to have. With TLS_CERT set the
+# server speaks HTTPS, and its certificate is for another name than 127.0.0.1, so the check asks over
+# HTTPS and does not verify the certificate: it only asks the process next to it whether it is alive.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-  CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||8080)+'/api/health').then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+  CMD ["node", "-e", "const s=process.env.TLS_CERT?'https':'http';if(s==='https')process.env.NODE_TLS_REJECT_UNAUTHORIZED='0';fetch(s+'://127.0.0.1:'+(process.env.PORT||8080)+'/api/health').then((r)=>process.exit(r.ok?0:1),()=>process.exit(1))"]
 
 # Starts the server. `openhammy reset-password` and `openhammy --version` are other commands.
 CMD ["node", "/app/openhammy.mjs"]

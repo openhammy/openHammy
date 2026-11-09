@@ -30,6 +30,7 @@ Issues are for work that is already agreed: bugs, and features that were discuss
 | Suggest a feature or a change | [Discussions › Ideas](https://github.com/openhammy/openHammy/discussions/categories/ideas) |
 | Show my setup or what I built | [Discussions › Show and tell](https://github.com/openhammy/openHammy/discussions/categories/show-and-tell) |
 | Report a bug | [New issue › Bug report](https://github.com/openhammy/openHammy/issues/new/choose) |
+| Ask for a small improvement (one area, no discussion needed) | [New issue › Small improvement](https://github.com/openhammy/openHammy/issues/new/choose) |
 | Work on an agreed feature | The issue that was opened for it |
 | Report a security problem | [SECURITY.md](SECURITY.md), privately. Never a public issue. |
 | Fix something small | Open a pull request |

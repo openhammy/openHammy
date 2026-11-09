@@ -16,6 +16,8 @@ export interface Config {
   readonly scryptCost: number
   /** Where Strava is: https://www.strava.com. Only a test of the Strava connection points it elsewhere, at a stand-in. */
   readonly stravaUrl: string
+  /** Files of a certificate and its private key. When set, the server speaks HTTPS itself instead of plain HTTP. */
+  readonly tls: { readonly certFile: string; readonly keyFile: string } | null
 }
 
 const DEFAULT_WEB_DIR = fileURLToPath(new URL('../../web/dist', import.meta.url))
@@ -65,6 +67,15 @@ function port(value: string | undefined): number {
   return number
 }
 
+/** TLS_CERT and TLS_KEY go together: both set (HTTPS) or both empty (plain HTTP, the default). */
+function tls(env: Readonly<Record<string, string | undefined>>): Config['tls'] {
+  const cert = env['TLS_CERT'] ?? ''
+  const key = env['TLS_KEY'] ?? ''
+  if (cert === '' && key === '') return null
+  if (cert === '' || key === '') throw new Error('TLS_CERT and TLS_KEY go together: set both to serve HTTPS from the server itself, or neither.')
+  return { certFile: isAbsolute(cert) ? cert : resolve(process.cwd(), cert), keyFile: isAbsolute(key) ? key : resolve(process.cwd(), key) }
+}
+
 /** The settings from the environment. Nothing is required: it runs with ./data on 127.0.0.1:8080. */
 export function configFromEnv(env: Readonly<Record<string, string | undefined>> = process.env): Config {
   const dataDir = env['OPENHAMMY_DATA_DIR'] ?? './data'
@@ -78,5 +89,6 @@ export function configFromEnv(env: Readonly<Record<string, string | undefined>> 
     trustedProxies: list(env['OPENHAMMY_TRUSTED_PROXIES'] ?? 'loopback'),
     scryptCost: 32768,
     stravaUrl: stravaUrl(env['OPENHAMMY_STRAVA_URL']),
+    tls: tls(env),
   }
 }

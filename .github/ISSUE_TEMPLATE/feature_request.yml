@@ -1,13 +1,17 @@
-name: Agreed feature
-description: A feature that was discussed in Discussions and agreed. Start with the idea there, not here.
+name: Agreed feature (after discussion)
+description: Start in Discussions › Ideas first. Open this once the idea is agreed there, and link the discussion.
 labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        Issues are for work that is already agreed. If you have an idea, start in
-        [Discussions › Ideas](https://github.com/openhammy/openHammy/discussions/categories/ideas).
-        Once the idea is agreed, an issue is opened for it, or you can open one with this form.
+        **Discuss first.** A new feature, a new screen, a new dependency or a change to how the app works
+        starts in [Discussions › Ideas](https://github.com/openhammy/openHammy/discussions/categories/ideas),
+        before any issue and before any code. Once the idea is agreed there, an issue is opened for it, or you
+        can open one with this form and link the discussion.
+
+        For a small change that needs no discussion (a wording, one screen's behaviour, a missing option),
+        use **Small improvement** instead.
   - type: input
     id: discussion
     attributes:

@@ -1,0 +1,107 @@
+# Publishes a release when a version tag is pushed: the image for amd64 and arm64 on GHCR, and a
+# GitHub release. Nothing else starts it. The steps to cut one are in docs/release.md.
+#
+#   git tag -a v1.2.3 -m "Release notes go here"
+#   git push origin v1.2.3
+#
+# Only tags of the form vMAJOR.MINOR.PATCH match (no pre-release suffix).
+name: Release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: read
+
+# Two pushes of the same tag must not publish at the same time, and one is never cancelled half way.
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/openhammy/openhammy
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write # the GitHub release
+      packages: write # the image on GHCR
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Every tag and the history of main, to tell whether this is the newest release.
+          fetch-depth: 0
+
+      # A release is cut from main. A tag on any other branch is a mistake and publishes nothing.
+      - name: Check the tag is on main
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME is not on main. Delete the tag and tag a commit on main."
+            exit 1
+          fi
+
+      # 1.2.3 for the image and its labels, and the tags to push. :MAJOR and :latest only move when this
+      # is the newest release (of that major, for :MAJOR): publishing a fix for an old version must not
+      # take the :latest of everyone who follows it back.
+      - name: Work out the version and the image tags
+        id: version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          major="${version%%.*}"
+          newest="$(git tag --list | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sed 's/^v//' | sort -V | tail -n 1)"
+          newest_major="$(git tag --list | grep -E "^v${major}\.[0-9]+\.[0-9]+$" | sed 's/^v//' | sort -V | tail -n 1)"
+          tags="${IMAGE}:${version}"
+          [ "$newest_major" = "$version" ] && tags="${tags}"$'\n'"${IMAGE}:${major}"
+          [ "$newest" = "$version" ] && tags="${tags}"$'\n'"${IMAGE}:latest"
+          {
+            echo "version=${version}"
+            echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo "tags<<EOF"
+            echo "${tags}"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+          echo "Publishing:"
+          echo "${tags}"
+
+      # arm64 is built under emulation, so one runner makes both architectures.
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push the image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.version.outputs.tags }}
+          build-args: |
+            VERSION=${{ steps.version.outputs.version }}
+            REVISION=${{ github.sha }}
+            CREATED=${{ steps.version.outputs.created }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # The notes are the message of the annotated tag. A release exists once, so a second run for the
+      # same tag (after fixing a failed image build) leaves it alone.
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "The release $GITHUB_REF_NAME exists already."
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --notes-from-tag --title "openHammy ${{ steps.version.outputs.version }}"
+          fi

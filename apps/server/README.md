@@ -28,6 +28,7 @@ All optional. They come from the environment.
 | `HOST` | `127.0.0.1` | Address to listen on. The container image uses `0.0.0.0`; compose publishes it on the host's `127.0.0.1` only. |
 | `OPENHAMMY_WEB_DIR` | `apps/web/dist` | The built web app. It must contain the `_headers` file `vite build` writes. |
 | `OPENHAMMY_ORIGIN` | none | The server's own public address(es), comma separated, such as `https://openhammy.example.ts.net`: writes whose `Origin` is exactly one of them are accepted. Set it when HTTPS is ended by a proxy that is not trusted (the Docker compose and Tailscale Serve setups), where the server cannot see its own address. Must be `http://` or `https://`; the server refuses to start on anything else. |
+| `TLS_CERT`, `TLS_KEY` | none | Files of a certificate and its private key (PEM). Set both, or neither: with both the server speaks HTTPS itself (the `docker/compose.tls.yaml` setup, [docs/https.md](../../docs/https.md)); with one it refuses to start. Read once at start, so restart after renewing. |
 | `OPENHAMMY_STRAVA_URL` | `https://www.strava.com` | Where the server's Strava calls go. Only a test points it elsewhere, at a stand-in for Strava; leave it unset. |
 | `OPENHAMMY_TRUSTED_PROXIES` | `loopback` | Addresses of reverse proxies whose `X-Forwarded-For` and `X-Forwarded-Proto` are believed. `loopback` is `127.0.0.1` and `::1`. Set it empty to believe no proxy; the Docker compose setup does. |
 

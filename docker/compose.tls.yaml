@@ -1,0 +1,62 @@
+# openHammy on its own, with your own HTTPS certificate and no Tailscale. This is the advanced path:
+# read docs/https.md first, it explains what the certificate has to be and why.
+#
+#   1. Put the certificate and its key in ./certs as openhammy.crt and openhammy.key.
+#   2. Set OPENHAMMY_ORIGIN in .env to the address the browsers use, for example https://openhammy.home.
+#   3. docker compose -f compose.tls.yaml up -d
+#
+# Use this file INSTEAD of compose.yaml, not with it: both keep their data in the same folder, and
+# only one of them should run.
+name: openhammy
+
+services:
+  data-owner:
+    # The same one-off step as in compose.yaml: the app runs as user 1000, and Docker creates a missing
+    # data folder owned by root. It fixes the owner and exits. It is the openHammy image itself, run as
+    # root for this one command, so nothing else needs downloading.
+    image: ghcr.io/openhammy/openhammy:${OPENHAMMY_VERSION:-1}
+    user: root
+    entrypoint:
+      - sh
+      - -c
+      - chown -R 1000:1000 /data || echo "Could not change the owner of /data; continuing."
+    volumes:
+      - ${OPENHAMMY_DATA:-./openhammy-data}:/data
+    network_mode: none
+    restart: "no"
+
+  openhammy:
+    image: ghcr.io/openhammy/openhammy:${OPENHAMMY_VERSION:-1}
+    depends_on:
+      data-owner:
+        condition: service_completed_successfully
+    environment:
+      # The server speaks HTTPS itself, from these two files. Both or neither: with only one it stops.
+      # The files are read when it starts; after renewing the certificate, run "docker compose restart openhammy".
+      TLS_CERT: /certs/openhammy.crt
+      TLS_KEY: /certs/openhammy.key
+      # Listen on 8443 inside the container: the app does not run as root and so cannot use port 443.
+      # Docker publishes 443 on the host and passes it on to this port (see ports).
+      PORT: "8443"
+      # The address the browsers use. Nothing sits in front of the server here, so it can tell its own
+      # address from the request and this is optional; set it to be safe, and for Strava (docs/strava.md).
+      OPENHAMMY_ORIGIN: ${OPENHAMMY_ORIGIN:-}
+      # No proxy in front, so no forwarded header is believed.
+      OPENHAMMY_TRUSTED_PROXIES: ""
+    ports:
+      # Reachable from every device on your network. That is the point of this setup, and also its
+      # cost: anyone on the network can reach the sign-in page. Narrow it, for example to
+      # "192.168.1.20:443:8443", to answer on one network address only.
+      - "443:8443"
+    volumes:
+      - ${OPENHAMMY_DATA:-./openhammy-data}:/data
+      # The certificate and key, read-only. Keep the key private: it is not part of the data folder.
+      - ${OPENHAMMY_CERTS:-./certs}:/certs:ro
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    restart: unless-stopped

@@ -1,0 +1,14 @@
+# Builds the openHammy image from this repository instead of pulling the release image. Use it
+# before the first release exists, to try a change that is not released yet, or on a machine that
+# cannot reach ghcr.io. Add it to the normal file with a second -f:
+#
+#   docker compose -f compose.yaml -f compose.build.yaml up -d --build
+#
+# The first build takes a few minutes. To update, "git pull" and run the same command again.
+services:
+  openhammy:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile
+    # The same name as the release image, so a build here replaces what was pulled and the other way round.
+    image: ghcr.io/openhammy/openhammy:${OPENHAMMY_VERSION:-1}

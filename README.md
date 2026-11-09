@@ -20,9 +20,9 @@
   <a href="docs/README.md">Docs</a> · <a href="https://github.com/openhammy/openHammy/discussions">Discussions</a> · <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-> **Status: pre-release.** You can install it and use the Library, Plan, History and Profile, but
-> there is no riding yet and no released image: you build it from this repository. See
-> [Roadmap](#roadmap).
+> **Status: pre-release.** There is no released image yet, so you build it from this repository
+> (the [Quick start](#quick-start) shows how). Riding is in but has not been tried on real trainers
+> yet. See [Roadmap](#roadmap).
 
 ## Why openHammy
 
@@ -79,7 +79,10 @@ Coming, in the order of the [roadmap](#roadmap):
 
 ## Quick start
 
-You need Docker and git. On the computer that will run it:
+You need a computer that stays on, with [Docker](https://docs.docker.com/get-started/get-docker/)
+(including Compose) and git. Both Intel/AMD and ARM (a Raspberry Pi 4 or 5, a Mac with an Apple chip)
+work; [docs/hosts.md](docs/hosts.md) has the details. On a Mac, read
+[On a Mac](docs/install.md#on-a-mac) first. On that computer:
 
 ```sh
 git clone https://github.com/openhammy/openHammy.git
@@ -88,13 +91,19 @@ cp .env.example .env
 docker compose up -d
 ```
 
-The first run builds the image, which takes a few minutes. Then open <http://127.0.0.1:8080> on that
-computer and choose the household password. That is the whole local setup, with no account anywhere.
+Docker downloads the release image (about 65 MB) and starts it. Then open <http://127.0.0.1:8080> on
+that computer and choose the household password. That is the whole local setup, with no account
+anywhere.
+
+> **Until the first release** there is no image to download. Use this instead of the last line, which
+> builds the image from the files you cloned (a few minutes the first time):
+> `docker compose -f compose.yaml -f compose.build.yaml up -d --build`
 
 To open it on a phone, a Tailscale container in the same compose file gives the app an HTTPS address
 that your devices can reach from anywhere, and only your devices. That part takes a free Tailscale
 account, one key in `.env` and two settings in its admin console. [docs/install.md](docs/install.md)
-has every step, the home-screen install, updating, resetting the password and a section for the Mac.
+has every step, the home-screen install, resetting the password and a section for the Mac. To update
+later: `docker compose pull && docker compose up -d` ([docs/update.md](docs/update.md)).
 
 To work on the code instead, see [Develop](CONTRIBUTING.md#develop). The dev client forwards `/api` to a
 server on port 8080; [apps/server/README.md](apps/server/README.md) covers running it, its settings
@@ -117,11 +126,12 @@ tests will confirm it.
 | iPhone or iPad, **in Bluefy** | Yes | Yes: open the same openHammy address in Bluefy |
 
 On an iPhone or iPad, add openHammy to the home screen for everyday use. To ride, open the same
-address in Bluefy. Or ride from a
-laptop or an Android device.
+address in Bluefy ([docs/ios.md](docs/ios.md)). Or ride from a laptop or an Android device. If a trainer
+does not connect, see [docs/bluetooth.md](docs/bluetooth.md).
 
 HTTPS is required for the service worker, the home-screen install and Web Bluetooth. The install
-guide uses Tailscale to provide it.
+guide uses Tailscale to provide it; [docs/https.md](docs/https.md) shows the way without Tailscale,
+with a certificate of your own.
 
 ## Your data
 
@@ -142,6 +152,11 @@ release on GitHub and, if you turn it on, uploads to the Strava app you set up y
 | I want to | Read |
 |---|---|
 | Install it | [docs/install.md](docs/install.md) |
+| Update it, or go back a release | [docs/update.md](docs/update.md) |
+| Know what computer it needs | [docs/hosts.md](docs/hosts.md) |
+| Use my own HTTPS certificate, not Tailscale | [docs/https.md](docs/https.md) |
+| Ride from an iPhone or iPad | [docs/ios.md](docs/ios.md) |
+| Fix a trainer that will not connect | [docs/bluetooth.md](docs/bluetooth.md) |
 | Connect Strava | [docs/strava.md](docs/strava.md) |
 | See all the docs | [docs/README.md](docs/README.md) |
 | Report a security problem | [SECURITY.md](SECURITY.md) |

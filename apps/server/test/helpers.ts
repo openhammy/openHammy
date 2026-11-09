@@ -67,6 +67,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     // A tiny cost keeps the tests fast; the format carries its own cost.
     scryptCost: 16,
     stravaUrl: 'https://strava.test',
+    tls: null,
     ...overrides,
   }
 }

@@ -4,9 +4,9 @@ contact_links:
   - name: Question
     url: https://github.com/openhammy/openHammy/discussions/categories/q-a
     about: How do I set it up, why does it do this, is this normal? Ask in Discussions › Q&A.
-  - name: Idea or feature request
+  - name: Feature idea (discuss first)
     url: https://github.com/openhammy/openHammy/discussions/categories/ideas
-    about: Suggest something in Discussions › Ideas first. If the idea is agreed, an issue is opened for it.
+    about: Suggest a new feature in Discussions › Ideas first. Once it is agreed, an issue is opened for it.
   - name: Issues are for agreed work
     url: https://github.com/openhammy/openHammy/blob/main/CONTRIBUTING.md
     about: Bugs and agreed features go in issues. Everything else starts in Discussions. See CONTRIBUTING.md.

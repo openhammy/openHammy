@@ -4,11 +4,18 @@ More arrives with the phases it describes.
 
 | Page | What |
 |---|---|
-| [install.md](install.md) | Install openHammy with Docker, try it on this computer, open it on a phone with Tailscale, update it, reset the password. Includes a section for the Mac. |
+| [install.md](install.md) | Install openHammy with Docker, try it on this computer, open it on a phone with Tailscale, reset the password. Includes a section for the Mac. Start here. |
+| [update.md](update.md) | Update to a new release, stay on one, go back, and what to do when the compose files change. |
+| [hosts.md](hosts.md) | Which computers can run it, what it needs in memory, disk and network, and what it talks to. |
+| [https.md](https.md) | Advanced: HTTPS on your home network with your own certificate (`TLS_CERT`, `TLS_KEY`), without Tailscale. |
+| [ios.md](ios.md) | iPhone and iPad: the home-screen icon cannot ride; riding works in Bluefy. |
+| [bluetooth.md](bluetooth.md) | Troubleshooting Bluetooth: no trainer in the list, no ERG, drops. |
 | [server-api.md](server-api.md) | Server API: the HTTP form of the sync rules, the household password, the changes feed and Strava. |
 | [strava.md](strava.md) | Send rides to Strava through an app you create yourself: set-up, connecting each rider, how uploads run, disconnecting, troubleshooting. |
 
-Advanced HTTPS setup, backups in the app and iOS notes arrive with the phases they describe.
+Backups in the app arrive with the phase that adds them.
+
+For the people who publish releases: [release.md](release.md).
 
 Elsewhere in the repository: [CONTRIBUTING.md](../CONTRIBUTING.md), [SECURITY.md](../SECURITY.md),
 [AGENTS.md](../AGENTS.md), [TRADEMARK.md](../TRADEMARK.md), [NOTICE](../NOTICE).

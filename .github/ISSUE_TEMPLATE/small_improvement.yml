@@ -1,0 +1,43 @@
+name: Small improvement
+description: A small change to one part of openHammy that needs no discussion, such as a wording, a detail on one screen or a missing option.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is for small, clear changes that touch one area and add no dependency. Anything bigger (a new
+        feature, a new screen, a change to how things work) starts in
+        [Discussions › Ideas](https://github.com/openhammy/openHammy/discussions/categories/ideas) first.
+
+        If you can make the change yourself, a pull request is welcome without an issue. See
+        [CONTRIBUTING.md](https://github.com/openhammy/openHammy/blob/main/CONTRIBUTING.md).
+  - type: input
+    id: where
+    attributes:
+      label: Where
+      description: The screen or page, for example "Plan, month view" or "docs/install.md".
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: What is it like today?
+      description: What you see or do now, and what is awkward, unclear or missing.
+    validations:
+      required: true
+  - type: textarea
+    id: better
+    attributes:
+      label: What would be better?
+      description: The change you would make. A sentence or two is fine.
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: It is small and touches one area. If it is not, I will start a discussion in Ideas instead.
+          required: true
+        - label: It adds no dependency, no analytics and no calls to outside hosts.
+          required: true

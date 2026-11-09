@@ -12,7 +12,8 @@ Usage:
   openhammy --version
 
 Settings (environment): OPENHAMMY_DATA_DIR (default ./data), PORT (default 8080), HOST (default 127.0.0.1),
-OPENHAMMY_WEB_DIR, OPENHAMMY_ORIGIN, OPENHAMMY_TRUSTED_PROXIES.
+OPENHAMMY_WEB_DIR, OPENHAMMY_ORIGIN, OPENHAMMY_TRUSTED_PROXIES, TLS_CERT and TLS_KEY (serve HTTPS
+from this process: the files of a certificate and its private key).
 `
 
 async function main(args: readonly string[]): Promise<number> {

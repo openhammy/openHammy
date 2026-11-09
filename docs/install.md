@@ -14,12 +14,19 @@ steps, so you see it working before you set up the network part:
 What you need:
 
 - **A computer that stays on** while anyone rides or plans: a Mac, a Linux box, a Raspberry Pi 4 or 5,
-  or a NAS that runs Docker. Both Intel/AMD and ARM work. openHammy needs about 100 MB of memory.
+  or a NAS that runs Docker. Both Intel/AMD and ARM (64-bit) work. openHammy needs about 100 MB of memory.
+  [hosts.md](hosts.md) has the details.
 - **Docker** with Compose, and **git**.
 - **A Tailscale account**, for step 2 only. The free Personal plan is enough (up to 6 users,
   unlimited devices). Each phone or computer that opens openHammy needs the Tailscale app.
 
 On a Mac, read [On a Mac](#on-a-mac) first.
+
+> **Until the first release.** openHammy has no released image yet, so there is nothing for Docker to
+> download. Wherever this guide says `docker compose up -d`, type
+> `docker compose -f compose.yaml -f compose.build.yaml up -d --build` instead: it builds the image from
+> the files you downloaded, which takes a few minutes the first time. This note disappears with the
+> first release.
 
 ## 1. Get the files
 
@@ -38,8 +45,8 @@ Run every `docker compose` command below from this `docker` folder. Your data wi
 docker compose up -d
 ```
 
-The first time, this builds the image from the files you just downloaded, which takes a few minutes.
-Then open <http://127.0.0.1:8080> in a browser on the same computer.
+The first time, this downloads openHammy's image (about 65 MB) and Tailscale's, which takes a minute or
+two. Then open <http://127.0.0.1:8080> in a browser on the same computer.
 
 1. Choose the **household password**. Everyone in the household signs in with it, once per device.
    There is no email and no way to turn it off. Do this before you share any address: the first person
@@ -63,6 +70,9 @@ Your phone cannot reach `127.0.0.1` on the computer, and a plain `http://` addre
 is not enough: browsers only install a web app, keep it working offline and allow Bluetooth on an HTTPS
 address. Tailscale gives openHammy a real HTTPS address that works at home and away, and only for the
 devices you have signed in to your Tailscale account.
+
+If you would rather not use Tailscale, the other way is your own HTTPS certificate on your home network.
+It is harder and every device must be set up to trust it: see [https.md](https.md).
 
 **a. Install Tailscale on your devices.** Make an account at <https://login.tailscale.com>, then install
 the Tailscale app on your phone and on each computer you want to use, and sign in to the same account.
@@ -150,20 +160,20 @@ The app opens full screen. It keeps the app itself available offline; your data 
 computer at home. Everyone signs in once on each device.
 
 A note for iPhone and iPad: a home-screen shortcut cannot use Bluetooth. To ride, open the same address
-in the Bluefy browser (see [Devices and browsers](../README.md#devices-and-browsers)).
+in the Bluefy browser. [ios.md](ios.md) has the steps.
 
 ## Update
 
 ```sh
-cd openHammy
-git pull
-cd docker
-docker compose up -d --build
+cd openHammy/docker
+docker compose pull
+docker compose up -d
 ```
 
-This rebuilds the image from the new files and restarts openHammy. Your data stays in its folder, and
-the database is brought up to date on start. Read the [CHANGELOG](../CHANGELOG.md) first for anything
-you need to do by hand. Release images that you could pull instead of building are planned.
+This downloads the newest release and restarts openHammy with it. Your data stays in its folder, and the
+database is brought up to date on start. Read the release notes first (they say if anything needs doing
+by hand). [update.md](update.md) covers following one release, going back, and a change to the compose
+files.
 
 ## Forgot the password
 
@@ -204,7 +214,6 @@ you have serve openHammy. You get `https://<this-computer>.<your-tailnet>.ts.net
 step 3b, then, from the repository folder:
 
 ```sh
-docker build -f docker/Dockerfile -t openhammy .
 mkdir -p openhammy-data
 docker run -d --name openhammy --restart unless-stopped \
   --user "$(id -u):$(id -g)" \
@@ -212,7 +221,7 @@ docker run -d --name openhammy --restart unless-stopped \
   -v "$PWD/openhammy-data:/data" \
   -e OPENHAMMY_ORIGIN=https://<this-computer>.<your-tailnet>.ts.net \
   -e OPENHAMMY_TRUSTED_PROXIES= \
-  openhammy
+  ghcr.io/openhammy/openhammy:1
 tailscale serve --bg 8080
 ```
 
@@ -220,7 +229,7 @@ tailscale serve --bg 8080
 address and refuses changes from browsers that do not send `Sec-Fetch-Site` (see step 3f).
 `OPENHAMMY_TRUSTED_PROXIES=` (empty) makes it believe no
 forwarded headers, as in the compose setup, so here too the household shares one sign-in limit.
-Update by building the image again and re-creating the container with the same command. Run `tailscale serve status` to see the address.
+Update with `docker pull ghcr.io/openhammy/openhammy:1`, then remove the container (`docker rm -f openhammy`) and run the same command again ([update.md](update.md)). Run `tailscale serve status` to see the address.
 
 ## On a Mac
 
@@ -311,7 +320,7 @@ Three things are specific to a Mac:
 - **The Tailscale log says `TS_AUTHKEY is empty`, or keeps showing a sign-in link.** There is no key in
   `.env`, or the key has expired or was used up. Make a new one (step 3c) and run `docker compose up -d`.
 
-If it is still stuck, ask in
+For riding and Bluetooth, see [bluetooth.md](bluetooth.md). If it is still stuck, ask in
 [Discussions › Q&A](https://github.com/openhammy/openHammy/discussions/categories/q-a) and say what the
 two commands `docker compose ps` and `docker compose logs --tail 50` print. Remove any key from the
 output first.

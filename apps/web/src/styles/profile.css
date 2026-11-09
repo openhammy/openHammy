@@ -309,13 +309,13 @@
   fill: var(--label-2);
 }
 
-.zones {
+table.zones {
   width: 100%;
   border-collapse: collapse;
   font-size: 15px;
 }
 
-.zones th {
+table.zones th {
   text-align: left;
   font-size: 13px;
   font-weight: 600;
@@ -325,13 +325,13 @@
   padding-bottom: 6px;
 }
 
-.zones td {
+table.zones td {
   padding: 8px 0;
   border-top: 1px solid var(--separator);
   font-variant-numeric: tabular-nums;
 }
 
-.zones td:first-child {
+table.zones td:first-child {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -374,12 +374,6 @@
   align-self: center;
 }
 
-@media (max-width: 1180px) {
-  .profile-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 @media (max-width: 680px) {
   .figure-value {
     font-size: 24px;
@@ -391,5 +385,98 @@
 
   .inline-form .btn {
     width: 100%;
+  }
+}
+
+/* ---------- Profile on a phone (an iPad in portrait too): the title with its ⚙, the rider card, the pushed screens ---------- */
+.page-head.profile-head {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-m);
+}
+
+.profile-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-l);
+  min-width: 0;
+}
+
+.rider-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-m);
+  padding: var(--space-m);
+  border-radius: var(--radius-sheet);
+  background: var(--surface);
+}
+
+.avatar.large {
+  width: 56px;
+  height: 56px;
+  border-radius: 28px;
+  font-size: 22px;
+  background: var(--accent-tint-strong);
+  color: var(--accent-ink);
+}
+
+.rider-card-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.rider-card-text b {
+  font-size: 20px;
+  overflow-wrap: anywhere;
+}
+
+.rider-card-text span {
+  font-size: 15px;
+  color: var(--label-2);
+}
+
+/* A link that is a small button (Add rider on the rider card). */
+a.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+}
+
+@media (max-width: 920px) {
+  html[data-platform='android'] .rider-card {
+    border-radius: var(--radius-group);
+  }
+
+  /* Sections are cards in the page's own width: a little less padding, so the figures in them have room. */
+  .profile-stack .card {
+    padding: var(--space-m);
+    gap: var(--space-s);
+    border-radius: var(--radius-group);
+  }
+
+  /* The zones table on a phone: the name takes the room, the range stays on one line. */
+  table.zones td {
+    padding: 10px 0;
+  }
+
+  table.zones {
+    font-size: 14px;
+  }
+
+  table.zones td:first-child {
+    gap: 6px;
+  }
+
+  table.zones td:last-child {
+    white-space: nowrap;
+    text-align: right;
+  }
+
+  .goal-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

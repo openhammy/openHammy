@@ -28,6 +28,7 @@ import type { FtpTestDecision } from './backend'
 import { describeHistoryError } from './errors'
 import { Glyph } from './glyphs'
 import { BackButton } from '../nav/NavContext'
+import { InsetSection, Row } from '../ui/controls/InsetList'
 import { Alert } from '../ui/sheet/Alert'
 import { useLoad } from './useLoad'
 
@@ -108,12 +109,6 @@ function Ride({ ride, rider, back }: { ride: RideDetail; rider: Rider; back: Rea
           </span>
           {ride.source === 'simulated' && <span className="badge">Simulated</span>}
         </p>
-        <div className="ride-actions">
-          <button type="button" className="btn btn-soft btn-small danger" onClick={() => setConfirming(true)}>
-            <Glyph name="trash" size={18} />
-            Delete ride
-          </button>
-        </div>
       </header>
 
       <FtpTestCard ride={ride} profileId={rider.id} />
@@ -135,6 +130,10 @@ function Ride({ ride, rider, back }: { ride: RideDetail; rider: Rider; back: Rea
         </h2>
         <IntervalTable steps={ride.intervals.steps} />
       </section>
+
+      <InsetSection>
+        <Row title="Delete ride" destructive onSelect={() => setConfirming(true)} />
+      </InsetSection>
 
       {confirming && (
         <DeleteDialog

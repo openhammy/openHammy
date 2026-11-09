@@ -61,6 +61,8 @@ function securityHeadersFile(): Plugin {
 
 export default defineConfig({
   plugins: [react(), serviceWorker(), securityHeadersFile()],
+  // The ride fixtures' sample files (.gz) are imported as assets by the development-only screens page.
+  assetsInclude: ['**/*.gz'],
   // `npm run dev` serves the page itself; the API is the server started with `npm run dev` in apps/server.
   server: { host: '127.0.0.1', port: 5173, strictPort: true, proxy: { '/api': 'http://127.0.0.1:8080' } },
   preview: { host: '127.0.0.1', port: 4173, strictPort: true },

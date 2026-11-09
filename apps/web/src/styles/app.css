@@ -210,6 +210,40 @@ svg {
   text-align: center;
 }
 
+.splash .app-icon {
+  width: 72px;
+  height: 72px;
+  border-radius: 18px;
+}
+
+.splash h1 {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* A quiet spinner while the app only waits (Material's ring on Android, the same ring on iOS). */
+.spinner {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 3px solid var(--fill-strong);
+  border-top-color: var(--accent);
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 3s;
+  }
+}
+
 /* ---------- account cards: sign in, first rider, who's riding ---------- */
 .auth-page {
   min-height: 100vh;
@@ -218,7 +252,7 @@ svg {
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: 28px max(16px, env(safe-area-inset-right)) 64px max(16px, env(safe-area-inset-left));
+  padding: max(28px, calc(env(safe-area-inset-top, 0px) + 16px)) max(16px, env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left));
 }
 
 .auth-top {
@@ -250,7 +284,7 @@ svg {
   width: 100%;
   max-width: 460px;
   background: var(--surface);
-  border-radius: 28px;
+  border-radius: var(--radius-sheet);
   padding: 36px 32px 28px;
   display: flex;
   flex-direction: column;
@@ -274,7 +308,6 @@ svg {
 
 .auth-card .btn {
   width: 100%;
-  border-radius: 14px;
 }
 
 .auth-fine {
@@ -344,13 +377,20 @@ svg {
 }
 
 /* ---------- riders ---------- */
+/* The household's riders as one grouped list, a row each (the picker after sign-in). */
 .rider-list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-xs);
   list-style: none;
   padding: 0;
   margin: 0;
+  overflow: hidden;
+  border-radius: var(--radius-group);
+  background: var(--inset);
+}
+
+.rider-list li + li {
+  border-top: 0.5px solid var(--separator);
 }
 
 .rider-choice {
@@ -361,8 +401,8 @@ svg {
   min-height: 64px;
   padding: 10px 14px;
   border: 0;
-  border-radius: 16px;
-  background: var(--inset);
+  border-radius: 0;
+  background: transparent;
   color: var(--label);
   font-size: 18px;
   font-weight: 600;
@@ -370,12 +410,18 @@ svg {
 }
 
 .rider-choice:hover {
-  background: var(--accent-tint);
+  background: var(--row-hover);
 }
 
-.rider-choice[aria-current='true'] {
-  box-shadow: inset 0 0 0 2px var(--accent);
-  background: var(--accent-tint);
+/* The rider chosen last, preselected: a check at the trailing edge. */
+.rider-choice[aria-current='true']::after {
+  content: '';
+  margin-left: auto;
+  width: 14px;
+  height: 7px;
+  border-left: 2.5px solid var(--accent);
+  border-bottom: 2.5px solid var(--accent);
+  transform: translateY(-2px) rotate(-45deg);
 }
 
 .rider-choice small {

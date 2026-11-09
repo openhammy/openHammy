@@ -1,0 +1,143 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { App } from '../App'
+import { AppContext } from '../app-context'
+import { AccountStore } from '../auth/accountStore'
+import { FakeBackend } from '../auth/fakeBackend'
+import { type Rider, emptyDetails, withGoals } from '@openhammy/domain'
+import { FakeHistory } from '../history/fakeHistory'
+import { FakePlan } from '../plan/fakePlan'
+import { PlanProvider } from '../plan/PlanProvider'
+import { inMemoryRiderMemory } from '../riders/memory'
+import { type TestProfileServices, testProfileServices } from './testServices'
+
+// Profile on a phone (and an iPad in portrait): the compact layout, where each settings row pushes a screen.
+
+const anna: Rider = { id: 'rider-a', slot: 1, name: 'Anna' }
+const ben: Rider = { id: 'rider-b', slot: 2, name: 'Ben' }
+const matchMedia = window.matchMedia
+
+let backend: FakeBackend
+let server: TestProfileServices
+
+async function mount(options: { riders?: Rider[]; path?: string } = {}): Promise<void> {
+  window.matchMedia = ((query: string) => ({ matches: query.includes('max-width'), media: query })) as unknown as typeof window.matchMedia
+  window.history.replaceState(null, '', options.path ?? '/profile')
+  backend.session = { id: 'household-1' }
+  backend.password = 'correct horse'
+  backend.ridersByHousehold.set('household-1', options.riders ?? [anna, ben])
+  const store = new AccountStore({ backend, memory: inMemoryRiderMemory({ 'household-1': 'rider-a' }), newId: () => 'created-rider' })
+  render(
+    <AppContext.Provider value={{ store, history: new FakeHistory(), profile: server.services }}>
+      <PlanProvider services={{ backend: new FakePlan() }}>
+        <App />
+      </PlanProvider>
+    </AppContext.Provider>,
+  )
+  await act(async () => {
+    await store.start()
+  })
+}
+
+const press = (element: HTMLElement) =>
+  act(async () => {
+    fireEvent.click(element)
+  })
+
+beforeEach(() => {
+  backend = new FakeBackend()
+  server = testProfileServices()
+  server.backend.rows.set('rider-a', { revision: 1, details: withGoals(emptyDetails, ['raise_ftp']) })
+})
+
+afterEach(() => {
+  cleanup()
+  window.matchMedia = matchMedia
+})
+
+describe('Profile on a phone', () => {
+  it('shows the rider card, the figures and grouped rows, with the household’s sections one tap away', async () => {
+    await mount()
+    await screen.findByRole('heading', { level: 1, name: 'Profile' })
+    await screen.findByTestId('figure-ftp')
+
+    const card = screen.getByRole('region', { name: 'Rider' })
+    expect(within(card).getByText('Anna')).toBeTruthy()
+    expect(within(card).getByText('Riding now')).toBeTruthy()
+    expect(within(card).getByRole('button', { name: 'Switch rider' })).toBeTruthy()
+
+    // FTP, weight and heart rate stay on the page; the rest is a row each.
+    expect(screen.getByRole('region', { name: 'FTP and zones' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Weight' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Heart rate' })).toBeTruthy()
+    for (const name of ['Units', 'Goals', 'Strava', 'Riders', 'Household account']) expect(screen.getByRole('link', { name: new RegExp(`^${name}`, 'u') })).toBeTruthy()
+    expect(screen.getByTestId('goals-summary').textContent).toBe('Raise my FTP')
+    expect(screen.queryByRole('heading', { level: 2, name: 'Household' })).toBeNull()
+    expect(screen.queryByRole('list', { name: 'Goals' })).toBeNull()
+    expect(within(screen.getByRole('main')).getByRole('button', { name: 'Sign out' })).toBeTruthy()
+  })
+
+  it('offers Add rider on the card when the household has one rider', async () => {
+    await mount({ riders: [anna] })
+    await screen.findByTestId('figure-ftp')
+    const card = screen.getByRole('region', { name: 'Rider' })
+    expect(within(card).queryByRole('button', { name: 'Switch rider' })).toBeNull()
+    expect(within(card).getByRole('link', { name: 'Add rider' }).getAttribute('href')).toBe('/profile/riders')
+  })
+
+  it('pushes a screen for a row, with Back to Profile', async () => {
+    await mount()
+    await screen.findByTestId('figure-ftp')
+    await press(screen.getByRole('link', { name: /^Units/u }))
+    expect(window.location.pathname).toBe('/profile/units')
+    expect(await screen.findByRole('region', { name: 'Units' })).toBeTruthy()
+    expect(screen.queryByTestId('figure-ftp')).toBeNull()
+    // The page keeps its own heading for the outline.
+    expect(screen.getByRole('heading', { level: 1, name: 'Profile' })).toBeTruthy()
+
+    await press(within(screen.getByRole('main')).getByRole('link', { name: 'Profile' }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Units' })).toBeNull())
+    expect(await screen.findByTestId('figure-ftp')).toBeTruthy()
+  })
+
+  it('opens the household account from the ⚙ and keeps the actions there', async () => {
+    await mount()
+    await screen.findByTestId('figure-ftp')
+    await press(screen.getByRole('button', { name: 'Account' }))
+    expect(window.location.pathname).toBe('/profile/account')
+    const household = await screen.findByRole('region', { name: 'Household' })
+    expect(within(household).getByRole('button', { name: 'Change password' })).toBeTruthy()
+    expect(within(household).getByRole('button', { name: 'Sign out everywhere' })).toBeTruthy()
+  })
+
+  it('opens each pushed screen from its address, as after a reload', async () => {
+    await mount({ path: '/profile/goals' })
+    expect(await screen.findByRole('list', { name: 'Goals' })).toBeTruthy()
+    cleanup()
+    await mount({ path: '/profile/riders' })
+    expect(await screen.findByRole('region', { name: 'Riders' })).toBeTruthy()
+    cleanup()
+    await mount({ path: '/profile/strava' })
+    expect(await screen.findByTestId('strava-status')).toBeTruthy()
+  })
+
+  it('signs out from the row at the foot', async () => {
+    await mount()
+    await screen.findByTestId('figure-ftp')
+    await press(within(screen.getByRole('main')).getByRole('button', { name: 'Sign out' }))
+    expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeTruthy()
+  })
+
+  it('switches rider from an action sheet that marks who is riding', async () => {
+    await mount()
+    await screen.findByTestId('figure-ftp')
+    await press(within(screen.getByRole('region', { name: 'Rider' })).getByRole('button', { name: 'Switch rider' }))
+    const sheet = screen.getByRole('dialog', { name: "Who's riding?" })
+    expect(within(sheet).getByRole('button', { name: 'Anna' }).getAttribute('aria-current')).toBe('true')
+    expect(within(sheet).getByRole('button', { name: 'Ben' }).getAttribute('aria-current')).toBeNull()
+    await press(within(sheet).getByRole('button', { name: 'Ben' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await waitFor(() => expect(within(screen.getByRole('region', { name: 'Rider' })).getByText('Ben')).toBeTruthy())
+  })
+})

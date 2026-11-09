@@ -2,6 +2,8 @@ import { type FormEvent, useState } from 'react'
 import { useAccountState, useStore } from '../app-context'
 import { type Rider, initial } from '@openhammy/domain'
 import { AppIcon } from '../ui/AppIcon'
+import { Button } from '../ui/controls/Button'
+import { TextField } from '../ui/controls/TextField'
 
 /** The account has no rider yet: ask for a name and create the first one. */
 export function CreateRiderPage() {
@@ -30,23 +32,21 @@ export function CreateRiderPage() {
         <p className="lead">
           Add the first rider in your household. Each rider keeps their own rides, FTP and plan.
         </p>
-        <div className="field">
-          <label htmlFor="rider-name">Name</label>
-          <input
-            id="rider-name"
-            name="rider-name"
-            autoComplete="given-name"
-            placeholder="Your name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </div>
+        <TextField
+          id="rider-name"
+          name="rider-name"
+          label="Name"
+          autoComplete="given-name"
+          placeholder="Your name"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
         <p className="auth-error" role="alert" hidden={error === null}>
           {error}
         </p>
-        <button className="btn btn-primary" type="submit" disabled={busy}>
+        <Button type="submit" disabled={busy}>
           {busy ? 'One moment…' : 'Start riding'}
-        </button>
+        </Button>
       </form>
     </main>
   )
@@ -99,7 +99,7 @@ export function ChooseRiderPage() {
       </div>
       <section className="auth-card" aria-labelledby="who-title">
         <h1 id="who-title">Who&apos;s riding?</h1>
-        <p className="lead">Pick the rider. You can switch any time from the sidebar.</p>
+        <p className="lead">Pick the rider. You can switch any time.</p>
         <RiderChoices riders={riders} preselected={preselectedRiderId} onChoose={(id) => store.chooseRider(id)} />
       </section>
     </main>

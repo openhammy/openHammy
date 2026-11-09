@@ -28,7 +28,7 @@
   margin: 0;
   padding: 0;
   overflow: hidden;
-  border-radius: 26px;
+  border-radius: var(--list-radius);
   background: var(--cell-bg, var(--surface));
 }
 
@@ -226,4 +226,9 @@ button.main:hover {
 :global(html[data-platform='android']) .action {
   font-size: 14px;
   font-weight: 500;
+}
+
+/* A row whose action deletes or signs out. */
+.titleDanger {
+  color: var(--danger-ink);
 }

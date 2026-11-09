@@ -333,6 +333,25 @@ describe('ActionSheet', () => {
   })
 })
 
+describe('ActionSheet, a current choice', () => {
+  it('marks the choice that holds now and reads it out as current', () => {
+    render(
+      <ActionSheet
+        title="Who's riding?"
+        actions={[
+          { label: 'Anna', current: true, onSelect: () => undefined },
+          { label: 'Ben', onSelect: () => undefined },
+        ]}
+        onCancel={() => undefined}
+      />,
+    )
+    const sheet = screen.getByRole('dialog', { name: "Who's riding?" })
+    expect(within(sheet).getByRole('button', { name: 'Anna' }).getAttribute('aria-current')).toBe('true')
+    expect(within(sheet).getByRole('button', { name: 'Anna' }).querySelector('svg')).not.toBeNull()
+    expect(within(sheet).getByRole('button', { name: 'Ben' }).getAttribute('aria-current')).toBeNull()
+  })
+})
+
 describe('Menu', () => {
   function Focus() {
     const [focus, setFocus] = useState('All')

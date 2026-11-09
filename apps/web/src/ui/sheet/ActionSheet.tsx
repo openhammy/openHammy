@@ -7,6 +7,8 @@ export interface SheetAction {
   readonly label: string
   readonly destructive?: boolean
   readonly disabled?: boolean
+  /** The choice that holds now (the rider riding): marked with a check, and read out as current. */
+  readonly current?: boolean
   readonly onSelect: () => void
 }
 
@@ -51,12 +53,18 @@ export function ActionSheet({
               type="button"
               className={`${styles.action}${action.destructive === true ? ` ${styles.destructive}` : ''}`}
               disabled={action.disabled}
+              aria-current={action.current === true ? 'true' : undefined}
               onClick={() => {
                 if (action.destructive === true) commitHaptic()
                 action.onSelect()
               }}
             >
               {action.label}
+              {action.current === true && (
+                <svg className={styles.check} width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M5 12.5l4.5 4.5L19 7.5" />
+                </svg>
+              )}
             </button>
           ))}
         </div>

@@ -31,6 +31,8 @@
   --radius-field: 12px;
   --radius-group: 20px;
   --radius-sheet: 32px;
+  /* An inset grouped list's corners (ui/controls/InsetList): the same on every list of rows */
+  --list-radius: 26px;
 
   /* The bars of the compact layout: the top bar's height under the status bar, and the tab bar's. */
   --top-bar: 44px;
@@ -47,6 +49,7 @@ html[data-platform='android'] {
   /* Material 3 shapes: medium 12, large 16, extra large 28 */
   --radius-group: 16px;
   --radius-sheet: 28px;
+  --list-radius: 16px;
 }
 
 /* ---------- 2. the Apple set (iOS and the web) ---------- */

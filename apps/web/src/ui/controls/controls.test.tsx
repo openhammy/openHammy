@@ -94,6 +94,22 @@ describe('InsetSection and Row', () => {
     )
   }
 
+  it('draws a destructive row without a chevron, its title in the destructive colour', () => {
+    const onSelect = vi.fn()
+    render(
+      <InsetSection>
+        <Row title="Units" href="/profile/units" />
+        <Row title="Sign out" destructive onSelect={onSelect} />
+      </InsetSection>,
+    )
+    const signOut = screen.getByRole('button', { name: 'Sign out' })
+    expect(signOut.querySelector('svg')).toBeNull()
+    expect(screen.getByRole('link', { name: 'Units' }).querySelector('svg')).not.toBeNull()
+    expect(signOut.querySelector('span span')?.className).toMatch(/titleDanger/u)
+    fireEvent.click(signOut)
+    expect(onSelect).toHaveBeenCalledTimes(1)
+  })
+
   it('shows its swipe actions after a swipe left, and closes them on a tap', () => {
     const onDelete = vi.fn()
     render(<Day onDelete={onDelete} />)

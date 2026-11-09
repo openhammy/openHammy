@@ -23,7 +23,6 @@ export function HistoryPage({ rider, now }: { rider: Rider; now?: Date }) {
   return (
     <>
       <header className="page-head">
-        <p className="sub">Rides</p>
         <h1>History</h1>
       </header>
       {state.status === 'loading' && (

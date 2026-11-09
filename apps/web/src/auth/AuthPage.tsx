@@ -1,6 +1,8 @@
 import { type FormEvent, useState } from 'react'
 import { useAccountState, useStore } from '../app-context'
 import { MINIMUM_PASSWORD_LENGTH } from '@openhammy/domain'
+import { Button } from '../ui/controls/Button'
+import { TextField } from '../ui/controls/TextField'
 import { Icon } from '../ui/Icon'
 import { AppIcon } from '../ui/AppIcon'
 
@@ -37,40 +39,36 @@ export function AuthPage() {
             : 'Enter the household password.'}
         </p>
 
-        <div className="field">
-          <label htmlFor="password">{creating ? 'Household password' : 'Password'}</label>
-          <input
-            id="password"
-            name="password"
-            type="password"
-            autoComplete={creating ? 'new-password' : 'current-password'}
-            placeholder={creating ? `At least ${MINIMUM_PASSWORD_LENGTH} characters` : 'Household password'}
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
-        </div>
+        <TextField
+          id="password"
+          name="password"
+          label={creating ? 'Household password' : 'Password'}
+          type="password"
+          autoComplete={creating ? 'new-password' : 'current-password'}
+          placeholder={creating ? `At least ${MINIMUM_PASSWORD_LENGTH} characters` : 'Household password'}
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+        />
 
         {creating && (
-          <div className="field">
-            <label htmlFor="password-again">Type it again</label>
-            <input
-              id="password-again"
-              name="password-again"
-              type="password"
-              autoComplete="new-password"
-              value={again}
-              onChange={(event) => setAgain(event.target.value)}
-            />
-          </div>
+          <TextField
+            id="password-again"
+            name="password-again"
+            label="Type it again"
+            type="password"
+            autoComplete="new-password"
+            value={again}
+            onChange={(event) => setAgain(event.target.value)}
+          />
         )}
 
         <p className="auth-error" role="alert" hidden={error === null}>
           {error}
         </p>
 
-        <button className="btn btn-primary" type="submit" disabled={busy}>
+        <Button type="submit" disabled={busy}>
           {busy ? 'One moment…' : creating ? 'Create password' : 'Sign in'}
-        </button>
+        </Button>
 
         {!creating && <p className="auth-fine">Forgot it? The person who runs the server can reset it there.</p>}
       </form>

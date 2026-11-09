@@ -44,18 +44,20 @@ export interface RowProps {
   onSelect?: (event: MouseEvent<HTMLElement>) => void
   /** Actions a swipe to the left shows (Move, Delete). They are buttons in the row too, for the keyboard and screen readers. */
   actions?: readonly SwipeAction[]
+  /** A row that deletes or signs out: its title in the destructive colour. */
+  destructive?: boolean
 }
 
 /** One row of an inset list. With `actions`, a swipe to the left shows them at the trailing edge, as in Mail. */
-export function Row({ title, subtitle, detail, leading, trailing, href, onSelect, actions = [] }: RowProps) {
+export function Row({ title, subtitle, detail, leading, trailing, href, onSelect, actions = [], destructive = false }: RowProps) {
   const { open, settle, tray, contentProps } = useSwipeActions(actions.length > 0)
 
-  const chevron = (href !== undefined || onSelect !== undefined) && trailing === undefined
+  const chevron = (href !== undefined || onSelect !== undefined) && trailing === undefined && !destructive
   const body = (
     <>
       {leading !== undefined && <span className={styles.leading}>{leading}</span>}
       <span className={styles.text}>
-        <span className={styles.title}>{title}</span>
+        <span className={destructive ? `${styles.title} ${styles.titleDanger}` : styles.title}>{title}</span>
         {subtitle !== undefined && <span className={styles.subtitle}>{subtitle}</span>}
       </span>
       {detail !== undefined && <span className={styles.detail}>{detail}</span>}

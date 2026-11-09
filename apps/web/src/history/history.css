@@ -151,11 +151,12 @@
   gap: var(--space-xs);
 }
 
+/* A week's header: Hammy's grouped-list header, grey and quiet above its rides. */
 .week-title {
   font-size: 15px;
   font-weight: 600;
   color: var(--label-2);
-  padding: 0 var(--space-xs);
+  padding: 0 16px;
 }
 
 .ride-list {
@@ -163,12 +164,28 @@
   margin: 0;
   padding: 0;
   background: var(--surface);
-  border-radius: var(--radius-group);
+  border-radius: var(--list-radius);
   overflow: hidden;
 }
 
-.ride-list li + li {
-  border-top: 1px solid var(--separator);
+/* The hairline between rides starts where their text does, as in an inset list. */
+.ride-list li {
+  position: relative;
+}
+
+.ride-list li + li::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 72px;
+  right: 0;
+  height: 0.5px;
+  background: var(--separator);
+}
+
+html[data-platform='android'] .ride-list li + li::before {
+  left: 0;
+  background: transparent;
 }
 
 .ride-row {
@@ -181,8 +198,9 @@
   text-decoration: none;
 }
 
-.ride-row:hover {
-  background: var(--accent-tint);
+.ride-row:hover,
+.ride-row:active {
+  background: var(--row-hover);
 }
 
 .ride-row:focus-visible {
@@ -326,10 +344,6 @@
   font-weight: 600;
 }
 
-.ride-actions {
-  margin-top: var(--space-xs);
-}
-
 .btn.danger {
   background: var(--danger-tint);
   color: var(--danger-ink);
@@ -360,7 +374,7 @@
 
 .tile {
   background: var(--surface);
-  border-radius: 16px;
+  border-radius: var(--radius-group);
   padding: 14px 14px 12px;
   display: flex;
   flex-direction: column;
@@ -579,7 +593,7 @@
 }
 
 /* ---------- time in zone ---------- */
-.zones {
+ul.zones {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -588,7 +602,7 @@
   gap: 10px;
 }
 
-.zones li {
+ul.zones li {
   display: grid;
   grid-template-columns: minmax(150px, 220px) minmax(0, 1fr) 76px;
   align-items: center;
@@ -620,8 +634,17 @@
   height: 100%;
   min-width: 2px;
   border-radius: 6px;
-  background: var(--accent);
+  background: var(--zone, var(--accent));
 }
+
+/* Each zone in its own colour (fills only: the Z label and the percentage say which it is). */
+ul.zones li:nth-child(1) { --zone: var(--z1); }
+ul.zones li:nth-child(2) { --zone: var(--z2); }
+ul.zones li:nth-child(3) { --zone: var(--z3); }
+ul.zones li:nth-child(4) { --zone: var(--z4); }
+ul.zones li:nth-child(5) { --zone: var(--z5); }
+ul.zones li:nth-child(6) { --zone: var(--z6); }
+ul.zones li:nth-child(7) { --zone: var(--z7); }
 
 .zone-value {
   display: flex;
@@ -636,7 +659,7 @@
   margin: 0;
   padding: 0;
   background: var(--surface);
-  border-radius: var(--radius-group);
+  border-radius: var(--list-radius);
   overflow: hidden;
 }
 
@@ -648,7 +671,7 @@
 }
 
 .interval-list li + li {
-  border-top: 1px solid var(--separator);
+  border-top: 0.5px solid var(--separator);
 }
 
 .interval-head {
@@ -698,10 +721,23 @@
   }
 }
 
-@media (max-width: 680px) {
+@media (max-width: 920px) {
+  /* iOS's large title; Material's headline (the same sizes as .page-head h1). */
   .ride-head h1 {
-    font-size: 32px;
+    font-size: 34px;
+    letter-spacing: 0.01em;
+    line-height: 1.15;
   }
+
+  html[data-platform='android'] .ride-head h1 {
+    font-size: 28px;
+    font-weight: 400;
+    letter-spacing: 0;
+    line-height: 36px;
+  }
+}
+
+@media (max-width: 680px) {
 
   .tss-total b {
     font-size: 26px;
@@ -729,7 +765,7 @@
     padding-inline: var(--space-s);
   }
 
-  .zones li {
+  ul.zones li {
     grid-template-columns: minmax(0, 1fr) 70px;
     grid-template-areas:
       'name value'

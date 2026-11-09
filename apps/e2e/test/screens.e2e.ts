@@ -165,6 +165,8 @@ describe('Navigation and sheets in each look', () => {
 
         // An alert: a question before something is lost.
         await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Profile', exact: true }).click()
+        // On a phone the household's account is a screen Profile pushes (its ⚙ opens it); otherwise it is on the page.
+        if (device.compact) await page.getByRole('button', { name: 'Account' }).click()
         await page.getByRole('button', { name: 'Sign out everywhere' }).click()
         const alert = page.getByRole('alertdialog', { name: 'Sign out everywhere?' })
         await alert.waitFor()

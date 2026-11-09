@@ -482,18 +482,12 @@ describe('the Profile adapter', () => {
     await expect(backend.pushDecision('p1', held)).rejects.toEqual(new ProfileBackendError('network'))
   })
 
-  it('adds an FTP entry, pages the export without the feed’s bookkeeping, and has no rides to strip', async () => {
+  it('adds an FTP entry and has no rides to strip', async () => {
     const { server, http } = setup()
     const backend = new HttpProfileBackend(http)
     server.scripted.set('POST /api/profiles/p1/ftp-entries', { status: 200, body: { status: 'ok' } })
     await backend.addFtp('p1', { id: 'f', date: '2026-03-01T00:00:00.000000Z', watts: 250 })
     expect(server.calls.at(-1)?.body).toEqual({ id: 'f', entry_date: '2026-03-01T00:00:00.000000Z', watts: 250 })
-    server.changes = [workout(1, 'a'), workout(2, 'gone', { deleted_at: '2026-10-02T00:00:00.000000Z' })]
-    const rows = await backend.fetchExportPage('workouts', 'p1', 0)
-    expect(rows.map((row) => row['id'])).toEqual(['a'])
-    expect(rows[0]).not.toHaveProperty('seq')
-    expect(await backend.fetchExportPage('workouts', 'p1', 1)).toEqual([])
-    expect(await backend.fetchExportPage('rides', 'p1', 0)).toEqual([])
     expect(await backend.ridesToStrip('p1', '2026-10-01T00:00:00.000000Z')).toEqual([])
   })
 })

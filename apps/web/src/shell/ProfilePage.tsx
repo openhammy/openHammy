@@ -3,17 +3,21 @@ import { type Rider, defaultUnit, goalsSummary, initial, unitOf, unitTitle } fro
 import { BackButton } from '../nav/NavContext'
 import { Toolbar, ToolbarButton } from '../nav/Toolbar'
 import { AccountSection } from '../profile/AccountSection'
+import { BackupsSection } from '../profile/BackupsSection'
 import { FigureTiles } from '../profile/FigureTiles'
 import { FtpSection } from '../profile/FtpSection'
 import { GoalsSection } from '../profile/GoalsSection'
+import { HammyLine } from '../profile/HammyLine'
 import { HeartRateSection } from '../profile/HeartRateSection'
 import { RidersSection } from '../profile/RidersSection'
 import { StravaSection } from '../profile/StravaSection'
 import { UnitsSection } from '../profile/UnitsSection'
+import { UpdatesSection } from '../profile/UpdatesSection'
 import { WeightSection } from '../profile/WeightSection'
 import { ProfileProvider, useProfileState } from '../profile/profile-context'
 import { type ProfilePageId, profilePageFor, profilePath } from '../profile/routes'
 import { useStravaState } from '../strava/useStrava'
+import { useSystem } from '../system/useSystem'
 import { navigate, usePathname } from '../router'
 import { rowTint } from '../ui/colors'
 import { InsetSection, Row } from '../ui/controls/InsetList'
@@ -23,7 +27,7 @@ import '../styles/profile.css'
 
 /**
  * Profile: the riding rider's details, FTP and zones, weight, goals, units and heart rate, then what the
- * household shares: riders, Strava, the household password, the data export and signing out.
+ * household shares: riders, Strava, the household password, backups and the export, update notices and signing out.
  *
  * At regular widths (a computer, an iPad in landscape) every section is on the page, in two columns. On a
  * phone, or an iPad in portrait, Profile is Hammy's: a large title with ⚙, the rider card, the figures,
@@ -92,6 +96,8 @@ function WideProfile({ rider }: { rider: Rider }) {
             <StravaSection rider={rider} />
             <RidersSection />
             <AccountSection />
+            <BackupsSection />
+            <UpdatesSection />
           </div>
         </div>
       )}
@@ -99,9 +105,12 @@ function WideProfile({ rider }: { rider: Rider }) {
         <div className="profile-grid">
           <div className="profile-column">
             <AccountSection />
+            <BackupsSection />
+            <UpdatesSection />
           </div>
         </div>
       )}
+      <HammyLine />
     </>
   )
 }
@@ -114,6 +123,8 @@ function PhoneProfile({ rider }: { rider: Rider }) {
   const { state: stravaState } = useStravaState(rider.id)
   const stravaDetail =
     stravaState.status !== 'loaded' ? undefined : stravaState.value.status.connected ? 'Connected' : stravaState.value.app.configured ? 'Not connected' : 'Set up'
+  const { state: systemState } = useSystem()
+  const system = systemState.status === 'loaded' ? systemState.value : null
   const open = (page: ProfilePageId) => (event: React.MouseEvent) => {
     event.preventDefault()
     navigate(profilePath(page))
@@ -193,10 +204,25 @@ function PhoneProfile({ rider }: { rider: Rider }) {
           href={profilePath('account')}
           onSelect={open('account')}
         />
+        <Row
+          title="Backups"
+          detail={system === null ? undefined : system.backups.enabled ? 'Nightly' : 'Off'}
+          leading={<TileIcon glyph="shield" color={rowTint.privacy} />}
+          href={profilePath('backups')}
+          onSelect={open('backups')}
+        />
+        <Row
+          title="Updates"
+          detail={system?.update.available === true ? <span data-testid="updates-row-status">{system.update.latestVersion} available</span> : undefined}
+          leading={<TileIcon glyph="bolt" color={rowTint.pro} />}
+          href={profilePath('updates')}
+          onSelect={open('updates')}
+        />
       </InsetSection>
       <InsetSection>
         <Row title="Sign out" destructive onSelect={() => void store.signOut()} />
       </InsetSection>
+      <HammyLine />
     </>
   )
 }
@@ -213,6 +239,8 @@ function PushedScreen({ page, rider }: { page: ProfilePageId; rider: Rider }) {
       <h1 className="sr-only">Profile</h1>
       {page === 'riders' && <RidersSection />}
       {page === 'account' && <AccountSection />}
+      {page === 'backups' && <BackupsSection />}
+      {page === 'updates' && <UpdatesSection />}
       {page === 'strava' && <StravaSection rider={rider} />}
       {needsDetails && status !== 'loaded' && notice}
       {page === 'units' && status === 'loaded' && <UnitsSection riderName={rider.name} />}

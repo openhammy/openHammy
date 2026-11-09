@@ -32,6 +32,18 @@ All optional. They come from the environment.
 | `OPENHAMMY_STRAVA_URL` | `https://www.strava.com` | Where the server's Strava calls go. Only a test points it elsewhere, at a stand-in for Strava; leave it unset. |
 | `OPENHAMMY_TRUSTED_PROXIES` | `loopback` | Addresses of reverse proxies whose `X-Forwarded-For` and `X-Forwarded-Proto` are believed. `loopback` is `127.0.0.1` and `::1`. Set it empty to believe no proxy; the Docker compose setup does. |
 
+## Export, backups and the update check
+
+- `GET /api/export` is the "Download everything" zip: the JSON, every ride as a FIT activity and every
+  own workout as a FIT workout (`src/system/export.ts`).
+- The optional nightly copy (`src/system/backups.ts`) is a setting in `settings` that the household
+  turns on in the web app; the copy before a schema change (`src/db/index.ts`) is always made.
+- The update check (`src/system/updates.ts`) asks `api.github.com` once a day for the latest release and
+  can be turned off in the web app. It is the server's only outbound call besides Strava.
+
+Tests give them a fake clock and a fake GitHub (`test/fakeGithub.ts`). The behaviour is described in
+[docs/backup-and-restore.md](../../docs/backup-and-restore.md) and [docs/server-api.md](../../docs/server-api.md).
+
 ## The household password
 
 - On a first run the web app shows **Create your household password** and the API refuses everything

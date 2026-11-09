@@ -35,11 +35,6 @@ export interface RideToStrip {
   readonly samplesPath: string
 }
 
-/** One row of the account's data as the server holds it, for the export. */
-export type ExportRow = Record<string, unknown>
-
-export type ExportTable = 'workouts' | 'plan_entries' | 'rides'
-
 /** Everything Profile needs from the server, so it can be tested without a network. The app runs on `HttpProfileBackend`; `FakeProfileBackend` is for tests. */
 export interface ProfileBackend {
   /** The rider's details row, or null when the rider has none yet (the app creates it on first change). */
@@ -66,9 +61,4 @@ export interface ProfileBackend {
   uploadSamples(path: string, object: Uint8Array): Promise<void>
   /** `erase_ride_heart_rate`: swaps the ride over to the new object and takes the heart rate out of its summary. */
   eraseRideHeartRate(profileId: string, rideId: string, path: string, sha256: string, bytes: number): Promise<void>
-
-  /** The rider's non-deleted rows of `table`, a page at a time (`page` from 0); an empty page ends it. */
-  fetchExportPage(table: ExportTable, profileId: string, page: number): Promise<ExportRow[]>
 }
-
-export const EXPORT_PAGE_SIZE = 200

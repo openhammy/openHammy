@@ -1,15 +1,18 @@
+import { downloadBytes } from '../library/download'
+import type { SystemBackend } from '../system/backend'
 import type { ProfileBackend } from './backend'
-import { downloadBlob } from './accountExport'
 
-/** What Profile talks to besides the account store: the household's data and the browser's downloads. */
+/** What Profile talks to besides the account store: the household's data, the server itself (backups, updates, the export) and the browser's downloads. */
 export interface ProfileServices {
   readonly backend: ProfileBackend
-  readonly download: (blob: Blob, filename: string) => void
+  readonly system: SystemBackend
+  readonly download: (bytes: Uint8Array, filename: string, type?: string) => void
 }
 
-export function createProfileServices(backend: ProfileBackend): ProfileServices {
+export function createProfileServices(backend: ProfileBackend, system: SystemBackend): ProfileServices {
   return {
     backend,
-    download: downloadBlob,
+    system,
+    download: downloadBytes,
   }
 }

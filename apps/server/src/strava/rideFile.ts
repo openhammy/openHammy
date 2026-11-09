@@ -44,15 +44,16 @@ export interface RideFile {
 /**
  * The FIT activity file of a saved ride, built from what the server holds: the ride's row and its
  * samples. The rider's heart rate goes in only when they have said yes to saving it; without that
- * yes, whatever the samples carry is left out. `timeZone` gives the activity its local time.
+ * yes, whatever the samples carry is left out, and `withoutHeartRate` leaves it out whatever the rider said
+ * (the export, for a ride whose heart rate the rider had deleted). `timeZone` gives the activity its local time.
  */
-export async function rideFile(db: Db, profileId: string, rideId: string, timeZone: string | null): Promise<RideFile> {
+export async function rideFile(db: Db, profileId: string, rideId: string, timeZone: string | null, options: { readonly withoutHeartRate?: boolean } = {}): Promise<RideFile> {
   const row = db.prepare('SELECT * FROM rides WHERE profile_id = ? AND id = ?').get(profileId, rideId) as RideDb | undefined
   if (row === undefined || row.deleted_at !== null) throw new RideFileError('gone')
   if (row.sample_count === null || row.sample_count === 0) throw new RideFileError('noSamples')
   const samples = db.prepare('SELECT data FROM ride_samples WHERE profile_id = ? AND ride_id = ? AND sha256 = ?').get(profileId, rideId, row.samples_sha256) as { data: Buffer } | undefined
   if (samples === undefined) throw new RideFileError('unreadable')
-  const consent = (db.prepare('SELECT heart_rate_consent AS consent FROM profile_details WHERE profile_id = ?').get(profileId) as { consent: number | null } | undefined)?.consent === 1
+  const consent = options.withoutHeartRate !== true && (db.prepare('SELECT heart_rate_consent AS consent FROM profile_details WHERE profile_id = ?').get(profileId) as { consent: number | null } | undefined)?.consent === 1
   try {
     const remote = parseRemoteRide({
       id: row.id,

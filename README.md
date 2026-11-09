@@ -37,9 +37,9 @@ for one household: several riders, one login.
 
 Hammy, the paid app, is the other way to do the same thing. It sells convenience, not features you
 are missing here: no hosting to set up, a native iPhone and iPad app, Garmin watch sync, and Strava
-connected without creating your own Strava app. If you would rather not run anything yourself,
-[Hammy does it all for you](https://apps.apple.com/app/id6820151693). If you like to host your own,
-openHammy is for you.
+connected without creating your own Strava app. If you like to host your own, openHammy is for you.
+
+> Don't want to self-host? [Hammy does it all for you](https://apps.apple.com/app/id6820151693)
 
 ## Features
 
@@ -60,6 +60,14 @@ serves the web client, which syncs with it):
 - **Strava, with an app of your own.** Connect each rider to Strava through an app you create on
   your own Strava account (a Strava subscription is needed to create one). Rides upload from the
   server, with a note of what is waiting; see [docs/strava.md](docs/strava.md).
+- **Your data is yours.** *Profile › Backups* has *Download everything*: one zip with your rides as FIT files,
+  your own workouts as FIT workout files and a JSON file with the rest. An optional nightly copy of
+  the database (off until you turn it on) keeps the last 14 in the data folder, and a copy is made
+  before any update changes the database. To put one back, see
+  [docs/backup-and-restore.md](docs/backup-and-restore.md).
+- **An update notice.** Once a day the server asks GitHub whether a newer release exists, and Profile
+  says so. You can turn the check off there; it is the only call openHammy makes besides the Strava
+  app you set up yourself.
 - **Installable.** A web app manifest and a service worker keep the app shell available offline.
 - **One command to run.** `docker compose up -d` starts the server and, if you want phone access, a
   Tailscale container that provides the HTTPS address.
@@ -75,7 +83,6 @@ Coming, in the order of the [roadmap](#roadmap):
   entry; your answer is kept in your account, so the suggestion is not offered again on another
   device.
 - **After the ride** (Phase 3): FIT export.
-- **Data** (Phase 5): export everything, an optional nightly backup, an update notice.
 
 ## Quick start
 
@@ -140,7 +147,7 @@ Everything lives in one folder that you choose, mounted at `/data` in the contai
 | Path | What it is |
 |---|---|
 | `openhammy.sqlite` | Everything: settings, profiles, rides and their samples, workouts, the Plan, collections |
-| `backups/` | Nightly copies of the database, if you turn that on |
+| `backups/` | Nightly copies of the database if you turn that on, and the copy made before an update changes the database |
 | `tailscale/` | The Tailscale container's node state, so the address survives restarts |
 
 Back this folder up. It holds every rider's rides and heart rate, and it is not encrypted; see
@@ -158,6 +165,7 @@ release on GitHub and, if you turn it on, uploads to the Strava app you set up y
 | Ride from an iPhone or iPad | [docs/ios.md](docs/ios.md) |
 | Fix a trainer that will not connect | [docs/bluetooth.md](docs/bluetooth.md) |
 | Connect Strava | [docs/strava.md](docs/strava.md) |
+| Back up and restore my data | [docs/backup-and-restore.md](docs/backup-and-restore.md) |
 | See all the docs | [docs/README.md](docs/README.md) |
 | Report a security problem | [SECURITY.md](SECURITY.md) |
 | Fix something or add something | [CONTRIBUTING.md](CONTRIBUTING.md) |

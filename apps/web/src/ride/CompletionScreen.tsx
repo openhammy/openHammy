@@ -19,7 +19,7 @@ import {
   stepDuration,
   unavailableText,
 } from '@openhammy/ride/summary'
-import { downloadBlob } from '../profile/accountExport'
+import { downloadBytes } from '../library/download'
 import { Button } from '../ui/controls/Button'
 import { useModalDialog, useSheetHistory } from '../ui/sheet/overlay'
 import { FtpTestCard, useAwaitsDecision } from './FtpTestCard'
@@ -89,7 +89,7 @@ export function CompletionScreen({ host, completion }: { host: RideHost; complet
     try {
       const offset = -record.startedAt.getTimezoneOffset() * 60
       const bytes = encodeFitActivity(record, { utcOffsetSeconds: offset })
-      downloadBlob(new Blob([bytes as BlobPart], { type: 'application/octet-stream' }), fitFileName(record, Intl.DateTimeFormat().resolvedOptions().timeZone))
+      downloadBytes(bytes, fitFileName(record, Intl.DateTimeFormat().resolvedOptions().timeZone))
       setFitError(null)
     } catch (error) {
       setFitError(error instanceof FitFailure ? fitFailureText(error.kind) : 'The FIT file could not be made.')

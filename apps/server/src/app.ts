@@ -8,7 +8,7 @@ import { registerAuthRoutes } from './auth/routes'
 import { type Session } from './auth/sessions'
 import { readSession } from './auth/context'
 import type { Config } from './config'
-import { type Db, headSeq, schemaVersion } from './db'
+import { type Db, headSeq } from './db'
 import { ApiError } from './errors'
 import { csrf } from './security/csrf'
 import { registerStravaRoutes } from './strava/routes'
@@ -17,6 +17,9 @@ import { type HeaderRule, loadHeaderRules, securityHeaders } from './security/he
 import { serveWebApp } from './static'
 import { MAXIMUM_SAMPLES_BYTES } from './sync/rides'
 import { registerProfileRoutes } from './sync/routes'
+import { BackupService } from './system/backups'
+import { registerSystemRoutes } from './system/routes'
+import { UpdateChecker } from './system/updates'
 import { VERSION } from './version'
 import type { Clock } from './time'
 
@@ -34,6 +37,10 @@ export interface Services {
   readonly newId: () => string
   /** The household's Strava app, each rider's connection and the upload queue. */
   readonly strava: StravaService
+  /** The optional nightly copy of the database. */
+  readonly backups: BackupService
+  /** The once-a-day look for a newer release. */
+  readonly updates: UpdateChecker
 }
 
 export interface AppOptions {
@@ -43,6 +50,9 @@ export interface AppOptions {
   readonly limiter?: RateLimiter
   /** The Strava service; the server hands in the one whose worker it starts, and tests one that talks to a stand-in. */
   readonly strava?: StravaService
+  /** The nightly backups and the update check; the server hands in the ones whose timers it starts. */
+  readonly backups?: BackupService
+  readonly updates?: UpdateChecker
   /** Header rules for the web app; read from the web folder's _headers when left out. */
   readonly headerRules?: readonly HeaderRule[]
 }
@@ -64,6 +74,8 @@ export function createApp(options: AppOptions): Hono<AppEnv> {
     limiter: options.limiter ?? new RateLimiter(5, 60_000),
     newId: randomUUID,
     strava: options.strava ?? new StravaService({ db: options.db, clock, url: options.config.stravaUrl }),
+    backups: options.backups ?? new BackupService({ db: options.db, dataDir: options.config.dataDir, clock }),
+    updates: options.updates ?? new UpdateChecker({ db: options.db, clock, current: VERSION }),
   }
   const hasWebApp = existsSync(join(options.config.webDir, 'index.html'))
   const rules = options.headerRules ?? loadHeaderRules(options.config.webDir)
@@ -110,7 +122,7 @@ export function createApp(options: AppOptions): Hono<AppEnv> {
     await next()
   })
 
-  api.get('/system', (c) => c.json({ name: 'openHammy', version: VERSION, schema: schemaVersion(services.db) }))
+  registerSystemRoutes(api, services)
   registerProfileRoutes(api, services)
   registerStravaRoutes(api, services)
   api.all('*', () => {

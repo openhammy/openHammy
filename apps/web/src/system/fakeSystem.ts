@@ -1,0 +1,66 @@
+import { type Download, type SystemBackend, SystemBackendError, type SystemStatus } from './backend'
+
+/** An in-memory server for tests: its version, the two switches, and the zip it hands out. It records what was called. */
+export class FakeSystem implements SystemBackend {
+  calls: string[] = []
+  version = '1.2.0'
+  nightly = false
+  lastBackupAt: string | null = null
+  backupCount = 0
+  backupFailed = false
+  checkUpdates = true
+  latestVersion: string | null = null
+  releaseUrl: string | null = null
+  zip = new Uint8Array([0x50, 0x4b, 0x05, 0x06])
+  failNext = new Map<string, SystemBackendError>()
+  /** Holds the next "Download everything" until the test lets it go. */
+  holdDownload: Promise<void> | null = null
+
+  private record(call: string): void {
+    this.calls.push(call)
+    const name = call.split(' ')[0] ?? call
+    const error = this.failNext.get(name)
+    if (error !== undefined) {
+      this.failNext.delete(name)
+      throw error
+    }
+  }
+
+  private snapshot(): SystemStatus {
+    const available = this.latestVersion !== null && this.latestVersion !== this.version
+    return {
+      version: this.version,
+      backups: { enabled: this.nightly, lastAt: this.lastBackupAt, count: this.backupCount, nextAt: this.nightly ? '2026-11-10T03:00:00.000000Z' : null, failed: this.backupFailed },
+      update: {
+        enabled: this.checkUpdates,
+        available,
+        latestVersion: this.latestVersion,
+        releaseUrl: this.latestVersion === null ? null : (this.releaseUrl ?? `https://github.com/openhammy/openHammy/releases/tag/v${this.latestVersion}`),
+        checkedAt: this.latestVersion === null ? null : '2026-11-09T09:00:00.000000Z',
+      },
+    }
+  }
+
+  status(): Promise<SystemStatus> {
+    this.record('status')
+    return Promise.resolve(this.snapshot())
+  }
+
+  setNightlyBackups(on: boolean): Promise<SystemStatus> {
+    this.record(`setNightlyBackups ${on}`)
+    this.nightly = on
+    return Promise.resolve(this.snapshot())
+  }
+
+  setUpdateCheck(on: boolean): Promise<SystemStatus> {
+    this.record(`setUpdateCheck ${on}`)
+    this.checkUpdates = on
+    return Promise.resolve(this.snapshot())
+  }
+
+  async downloadEverything(): Promise<Download> {
+    this.record('downloadEverything')
+    if (this.holdDownload !== null) await this.holdDownload
+    return { bytes: this.zip, filename: 'openhammy-export-2026-11-09.zip' }
+  }
+}

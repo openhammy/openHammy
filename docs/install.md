@@ -59,7 +59,7 @@ To check that everything is running, `docker compose ps` should list `openhammy`
 While you have no Tailscale key, the Tailscale container does not start Tailscale at all: it only holds
 the network for the app, and its log (`docker compose logs tailscale`) says so. This is why this step can
 be done without an account, and only this computer can reach openHammy, because the port is published on
-`127.0.0.1` and nowhere else. Nothing in openHammy contacts anyone.
+`127.0.0.1` and nowhere else. Apart from an optional once-a-day check for a new release on GitHub (Profile › Updates turns it off), nothing in openHammy contacts anyone.
 
 If port 8080 is already in use on this computer, change the left-hand `8080` of the `ports` line in
 `compose.yaml` (for example to `127.0.0.1:8081:8080`) and open that port instead.
@@ -171,9 +171,10 @@ docker compose up -d
 ```
 
 This downloads the newest release and restarts openHammy with it. Your data stays in its folder, and the
-database is brought up to date on start. Read the release notes first (they say if anything needs doing
-by hand). [update.md](update.md) covers following one release, going back, and a change to the compose
-files.
+database is brought up to date on start (if that changes it, a copy is kept in `backups/` first).
+Profile tells you when a new release is out. Read the release notes first (they say if anything needs
+doing by hand). [update.md](update.md) covers following one release, going back, and a change to the
+compose files.
 
 ## Forgot the password
 
@@ -204,8 +205,9 @@ docker compose start
 On Linux the copy needs `sudo`: the Tailscale identity belongs to root and the rest to user 1000, and
 some of it only they can read. `cp -a` also keeps those owners, so the copy works when you put it back.
 
-A nightly backup and a "download everything" button are planned for a later release. To restore, stop
-openHammy, put the copy back in place of the folder (`sudo cp -a` again), and start it.
+To restore, stop openHammy, put the copy back in place of the folder (`sudo cp -a` again), and start it.
+The nightly copy, *Download everything* and restoring a single database copy are in
+[backup-and-restore.md](backup-and-restore.md).
 
 ## If Tailscale is already on this computer
 

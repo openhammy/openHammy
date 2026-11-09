@@ -32,7 +32,8 @@ export interface SwipeAction {
 
 export interface RowProps {
   title: string
-  subtitle?: string
+  /** A line under the title: words, or words with links in them. */
+  subtitle?: ReactNode
   /** A value at the trailing edge, such as "250 W", or a state with its glyph. */
   detail?: ReactNode
   /** A tile or icon at the leading edge. */

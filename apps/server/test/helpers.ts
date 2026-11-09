@@ -6,6 +6,12 @@ import { SESSION_COOKIE } from '../src/auth/sessions'
 import type { Config } from '../src/config'
 import { type Db, openMemoryDatabase } from '../src/db'
 import { StravaService } from '../src/strava/service'
+import { BackupService } from '../src/system/backups'
+import { UpdateChecker } from '../src/system/updates'
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { FakeGithub } from './fakeGithub'
 import { FakeStrava } from './fakeStrava'
 
 export const PASSWORD = 'correct horse battery'
@@ -27,6 +33,11 @@ export interface Harness {
   readonly stravaService: StravaService
   /** The stand-in for Strava the server's calls go to. */
   readonly strava: FakeStrava
+  /** The nightly backups, working in `config.dataDir` (a folder of its own). */
+  readonly backups: BackupService
+  /** The update check, talking to `github` below instead of to GitHub. */
+  readonly updates: UpdateChecker
+  readonly github: FakeGithub
   /** Sends a request as a same-origin page would (Sec-Fetch-Site: same-origin) unless `headers` say otherwise. */
   readonly call: (method: string, path: string, options?: CallOptions) => Promise<Reply>
   /** Creates the household and returns the signed-in cookie. */
@@ -75,14 +86,19 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
 export function harness(options: { config?: Partial<Config>; headerRules?: Parameters<typeof createApp>[0]['headerRules'] } = {}): Harness {
   const db = openMemoryDatabase()
   const clock = new TestClock()
-  const config = testConfig(options.config)
+  const config = testConfig({ dataDir: mkdtempSync(join(tmpdir(), 'openhammy-test-')), ...options.config })
   const strava = new FakeStrava({ now: () => Math.floor(clock.now.getTime() / 1000) })
   const stravaService = new StravaService({ db, clock: clock.read, url: config.stravaUrl, send: strava.fetch })
+  const github = new FakeGithub()
+  const backups = new BackupService({ db, dataDir: config.dataDir, clock: clock.read, log: () => undefined })
+  const updates = new UpdateChecker({ db, clock: clock.read, current: '1.2.0', send: github.fetch, log: () => undefined })
   const app = createApp({
     db,
     config,
     clock: clock.read,
     strava: stravaService,
+    backups,
+    updates,
     limiter: new RateLimiter(5, 60_000, () => clock.now.getTime()),
     headerRules: options.headerRules ?? [],
   })
@@ -124,6 +140,9 @@ export function harness(options: { config?: Partial<Config>; headerRules?: Param
     config,
     stravaService,
     strava,
+    backups,
+    updates,
+    github,
     call,
     signedUp: async () => cookieOf(await call('POST', '/api/auth/household', { body: { password: PASSWORD } })),
     signIn: async (address) => cookieOf(await call('POST', '/api/auth/sign-in', { body: { password: PASSWORD }, ...(address === undefined ? {} : { peer: address }) })),

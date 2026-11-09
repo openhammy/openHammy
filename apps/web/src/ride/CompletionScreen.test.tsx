@@ -6,9 +6,9 @@ import { CompletionScreen } from './CompletionScreen'
 import type { CompletedRide, RideHost } from './rideHost'
 import { shortWorkout } from './testRide'
 
-const downloads: { blob: Blob; filename: string }[] = []
-vi.mock('../profile/accountExport', () => ({
-  downloadBlob: (blob: Blob, filename: string) => downloads.push({ blob, filename }),
+const downloads: { bytes: Uint8Array; filename: string }[] = []
+vi.mock('../library/download', () => ({
+  downloadBytes: (bytes: Uint8Array, filename: string) => downloads.push({ bytes, filename }),
 }))
 
 const start = Date.UTC(2026, 10, 9, 8, 0, 0) / 1000
@@ -145,7 +145,7 @@ describe('Completion', () => {
     fireEvent.click(within(screenOf()).getByTestId('completion-fit'))
     expect(downloads).toHaveLength(1)
     expect(downloads[0]!.filename).toMatch(/^2026-11-0[89]-Short-Spin\.fit$/u)
-    expect(downloads[0]!.blob.size).toBeGreaterThan(200)
+    expect(downloads[0]!.bytes.length).toBeGreaterThan(200)
   })
 
   it('has no FIT file to offer for a ride with no samples, and a ride without an FTP has no zones', () => {

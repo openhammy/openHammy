@@ -1,13 +1,11 @@
 import { type FormEvent, useState } from 'react'
-import { useAccountState, useServices, useStore } from '../app-context'
+import { useAccountState, useStore } from '../app-context'
 import { MINIMUM_PASSWORD_LENGTH } from '@openhammy/domain'
 import { TextField } from '../ui/controls/TextField'
 import { Alert } from '../ui/sheet/Alert'
 import { Sheet } from '../ui/sheet/Sheet'
 import { rowTint } from '../ui/colors'
 import { TileIcon } from '../ui/TileIcon'
-import { buildAccountExport, exportFileName } from './accountExport'
-import { describeProfileError } from './errors'
 import { Row } from './parts'
 
 function ChangePasswordDialog({ onDone, onClose }: { onDone: () => void; onClose: () => void }) {
@@ -57,37 +55,11 @@ function ChangePasswordDialog({ onDone, onClose }: { onDone: () => void; onClose
   )
 }
 
-/** The household's password, the data export and sign out. */
+/** The household's password and signing out. */
 export function AccountSection() {
   const store = useStore()
-  const { profile } = useServices()
-  const { identity, riders } = useAccountState()
   const [dialog, setDialog] = useState<'password' | 'everywhere' | null>(null)
   const [message, setMessage] = useState<{ kind: 'notice' | 'error'; text: string } | null>(null)
-  const [exporting, setExporting] = useState<string | null>(null)
-
-  async function exportData(): Promise<void> {
-    if (identity === null) return
-    setMessage(null)
-    setExporting('Preparing…')
-    try {
-      const now = new Date()
-      const blob = await buildAccountExport({
-        backend: profile.backend,
-        account: { id: identity.id },
-        riders,
-        now,
-        onProgress: (progress) =>
-          setExporting(progress.total === 0 ? `Reading ${progress.rider}’s data…` : `${progress.rider}: ride ${Math.min(progress.done + 1, progress.total)} of ${progress.total}`),
-      })
-      const filename = exportFileName(now)
-      profile.download(blob, filename)
-      setMessage({ kind: 'notice', text: `Saved ${filename} to your downloads.` })
-    } catch (failure) {
-      setMessage({ kind: 'error', text: describeProfileError(failure) })
-    }
-    setExporting(null)
-  }
 
   async function signOutEverywhere(): Promise<void> {
     if (await store.signOutEverywhere()) return
@@ -112,16 +84,6 @@ export function AccountSection() {
             }}
           >
             Change password
-          </button>
-        </Row>
-        <Row
-          glyph="download"
-          color={rowTint.export}
-          title="Export my data"
-          detail="Rides with their samples, workouts, plan and rider details as one JSON file, built in your browser."
-        >
-          <button type="button" className="btn btn-soft btn-small" disabled={exporting !== null} onClick={() => void exportData()}>
-            {exporting ?? 'Export'}
           </button>
         </Row>
       </ul>

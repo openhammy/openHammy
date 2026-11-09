@@ -6,7 +6,7 @@ import { AppContext } from '../app-context'
 import { AccountStore } from '../auth/accountStore'
 import { BackendError } from '../auth/backend'
 import { FakeBackend } from '../auth/fakeBackend'
-import { type ProfileDetails, type Rider, emptyDetails, newWeightEntry, withGoals, withWeight } from '@openhammy/domain'
+import { HAMMY_LINK_SETTINGS, HOW_TO_RESTORE_URL, HOW_TO_UPDATE_URL, type ProfileDetails, type Rider, emptyDetails, newWeightEntry, withGoals, withWeight } from '@openhammy/domain'
 import { FakeHistory } from '../history/fakeHistory'
 import { FakePlan } from '../plan/fakePlan'
 import { PlanProvider } from '../plan/PlanProvider'
@@ -14,6 +14,7 @@ import { inMemoryRiderMemory } from '../riders/memory'
 import { type TestProfileServices, testProfileServices } from './testServices'
 import { packSamples } from './samples'
 import { FakeStrava } from '../strava/fakeStrava'
+import { SystemBackendError } from '../system/backend'
 
 const anna: Rider = { id: 'rider-a', slot: 1, name: 'Anna' }
 const ben: Rider = { id: 'rider-b', slot: 2, name: 'Ben' }
@@ -385,28 +386,6 @@ describe('household', () => {
     expect(backend.password).toBe('a different horse')
   })
 
-  it('builds the export in the browser and hands it over as a download', async () => {
-    server.backend.tables.set('workouts:rider-a', [{ profile_id: 'rider-a', id: 'w1', name: 'Sweet spot' }])
-    await mount()
-    await press('Export')
-    await waitFor(() => expect(server.downloads).toHaveLength(1))
-    const [download] = server.downloads
-    expect(download?.filename).toMatch(/^openhammy-export-\d{4}-\d{2}-\d{2}\.json$/u)
-    const file = JSON.parse((await download?.blob.text()) ?? '{}') as { format: string; riders: { name: string; workouts: unknown[] }[] }
-    expect(file.format).toBe('openhammy-export')
-    expect(file.riders[0]?.name).toBe('Anna')
-    expect(file.riders[0]?.workouts).toEqual([{ id: 'w1', name: 'Sweet spot' }])
-    expect(await within(card('Household')).findByText(`Saved ${download?.filename} to your downloads.`)).toBeTruthy()
-  })
-
-  it('says when the export could not be read in full, and downloads nothing', async () => {
-    server.backend.tables.set('rides:rider-a', [{ profile_id: 'rider-a', id: 'r', started_at: '2026-10-01T00:00:00+00:00', samples_path: 'missing' }])
-    await mount()
-    await press('Export')
-    expect((await within(card('Household')).findByRole('alert')).textContent).toBe("openHammy couldn't read all your data. Try again.")
-    expect(server.downloads).toEqual([])
-  })
-
   it('signs out from the household card', async () => {
     await mount()
     await press('Sign out', card('Household'))
@@ -434,6 +413,145 @@ describe('household', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Sign in' })).toBeNull()
     expect(backend.calls).toContain('signOutEverywhere')
+  })
+})
+
+describe('backups', () => {
+  const backups = (): HTMLElement => screen.getByRole('region', { name: 'Backups' })
+
+  it('keeps no nightly copy until the household turns it on, and says what it does', async () => {
+    await mount()
+    expect(await within(backups()).findByRole('switch', { name: 'Keep a nightly copy' })).toBeTruthy()
+    expect(within(backups()).getByRole('switch', { name: 'Keep a nightly copy' }).getAttribute('aria-checked')).toBe('false')
+    expect(within(backups()).getByText(/3:00 a\.m\., server time.*newest 14/u)).toBeTruthy()
+    expect(within(backups()).queryByText('Last copy')).toBeNull()
+    expect(server.system.nightly).toBe(false)
+  })
+
+  it('turns the nightly copy on and off on the server and shows the state the server answers with', async () => {
+    await mount()
+    await waitFor(() => expect(within(backups()).getByRole('switch', { name: 'Keep a nightly copy' }).hasAttribute('disabled')).toBe(false))
+    await press('Keep a nightly copy', backups(), 'switch')
+    await waitFor(() => expect(within(backups()).getByRole('switch', { name: 'Keep a nightly copy' }).getAttribute('aria-checked')).toBe('true'))
+    expect(server.system.calls).toContain('setNightlyBackups true')
+    expect(within(backups()).getByTestId('last-backup').textContent).toBe('None yet')
+    await press('Keep a nightly copy', backups(), 'switch')
+    await waitFor(() => expect(within(backups()).getByRole('switch', { name: 'Keep a nightly copy' }).getAttribute('aria-checked')).toBe('false'))
+    expect(server.system.calls).toContain('setNightlyBackups false')
+    expect(within(backups()).queryByText('Last copy')).toBeNull()
+  })
+
+  it('shows when the last copy was made and when the last try failed', async () => {
+    server.system.nightly = true
+    server.system.lastBackupAt = '2026-11-09T02:00:00.000000Z'
+    await mount()
+    const last = await within(backups()).findByTestId('last-backup')
+    expect(last.textContent).toMatch(/2026|Nov/u)
+    expect(within(backups()).queryByText(/The last try failed/u)).toBeNull()
+    cleanup()
+    server.system.backupFailed = true
+    await mount()
+    expect(await within(backups()).findByText(/The last try failed/u)).toBeTruthy()
+  })
+
+  it('says when the switch could not be changed, and leaves it as it was', async () => {
+    await mount()
+    await waitFor(() => expect(within(backups()).getByRole('switch', { name: 'Keep a nightly copy' }).hasAttribute('disabled')).toBe(false))
+    server.system.failNext.set('setNightlyBackups', new SystemBackendError('network'))
+    await press('Keep a nightly copy', backups(), 'switch')
+    expect((await within(backups()).findByRole('alert')).textContent).toContain("openHammy can't be reached")
+    expect(within(backups()).getByRole('switch', { name: 'Keep a nightly copy' }).getAttribute('aria-checked')).toBe('false')
+  })
+
+  it('hands the server’s zip over as a download', async () => {
+    server.system.zip = new Uint8Array([0x50, 0x4b, 3, 4, 9])
+    await mount()
+    await press('Download', backups())
+    await waitFor(() => expect(server.downloads).toHaveLength(1))
+    const [download] = server.downloads
+    expect(download?.filename).toBe('openhammy-export-2026-11-09.zip')
+    expect([...(download?.bytes ?? [])]).toEqual([0x50, 0x4b, 3, 4, 9])
+    expect(download?.type).toBe('application/zip')
+    expect(await within(backups()).findByText('Saved openhammy-export-2026-11-09.zip to your downloads.')).toBeTruthy()
+  })
+
+  it('shows that it is preparing while the zip is made, and says when it could not be made', async () => {
+    let release = (): void => undefined
+    server.system.holdDownload = new Promise((resolve) => {
+      release = resolve
+    })
+    await mount()
+    await press('Download', backups())
+    expect(within(backups()).getByRole('button', { name: 'Preparing…' }).hasAttribute('disabled')).toBe(true)
+    await act(async () => {
+      release()
+    })
+    await waitFor(() => expect(server.downloads).toHaveLength(1))
+    server.system.failNext.set('downloadEverything', new SystemBackendError('server_error'))
+    await press('Download', backups())
+    expect((await within(backups()).findByRole('alert')).textContent).toContain("That didn't work (server_error)")
+    expect(server.downloads).toHaveLength(1)
+  })
+
+  it('has no Export row in the Household card any more, and links to how to restore', async () => {
+    await mount()
+    expect(within(card('Household')).queryByText('Export my data')).toBeNull()
+    const link = within(backups()).getByRole('link', { name: 'How to restore a backup' })
+    expect(link.getAttribute('href')).toBe(HOW_TO_RESTORE_URL)
+    expect(link.getAttribute('rel')).toContain('noopener')
+  })
+})
+
+describe('updates', () => {
+  const updates = (): HTMLElement => screen.getByRole('region', { name: 'Updates' })
+
+  it('says the running version is the newest when nothing newer has been seen', async () => {
+    await mount()
+    expect(await within(updates()).findByText('openHammy 1.2.0')).toBeTruthy()
+    expect(within(updates()).getByText('Not checked yet.')).toBeTruthy()
+    expect(within(updates()).queryByText(/is available/u)).toBeNull()
+  })
+
+  it('shows the notice with its two links when a newer version is available', async () => {
+    server.system.latestVersion = '1.3.0'
+    await mount()
+    expect(await within(updates()).findByText('openHammy 1.3.0 is available.')).toBeTruthy()
+    const whatsNew = within(updates()).getByRole('link', { name: 'What’s new' })
+    expect(whatsNew.getAttribute('href')).toBe('https://github.com/openhammy/openHammy/releases/tag/v1.3.0')
+    const how = within(updates()).getByRole('link', { name: 'How to update' })
+    expect(how.getAttribute('href')).toBe(HOW_TO_UPDATE_URL)
+    for (const link of [whatsNew, how]) {
+      expect(link.getAttribute('target')).toBe('_blank')
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+    }
+  })
+
+  it('turns the daily check off and on on the server', async () => {
+    await mount()
+    await waitFor(() => expect(within(updates()).getByRole('switch', { name: 'Check for updates' }).hasAttribute('disabled')).toBe(false))
+    expect(within(updates()).getByRole('switch', { name: 'Check for updates' }).getAttribute('aria-checked')).toBe('true')
+    await press('Check for updates', updates(), 'switch')
+    await waitFor(() => expect(within(updates()).getByRole('switch', { name: 'Check for updates' }).getAttribute('aria-checked')).toBe('false'))
+    expect(server.system.calls).toContain('setUpdateCheck false')
+    expect(within(updates()).getByText('Update checks are off.')).toBeTruthy()
+    await press('Check for updates', updates(), 'switch')
+    await waitFor(() => expect(within(updates()).getByRole('switch', { name: 'Check for updates' }).getAttribute('aria-checked')).toBe('true'))
+  })
+
+  it('says what the check sends, and that the browser itself never asks', async () => {
+    await mount()
+    expect(within(updates()).getByText(/Nothing about you or your rides is sent/u)).toBeTruthy()
+  })
+})
+
+describe('the paid-Hammy line', () => {
+  it('is one line with one link, to the address set for Settings', async () => {
+    await mount()
+    const link = screen.getByRole('link', { name: 'Hammy does it all for you' })
+    expect(link.getAttribute('href')).toBe(HAMMY_LINK_SETTINGS)
+    expect(link.getAttribute('target')).toBe('_blank')
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+    expect(link.parentElement?.textContent).toBe('Don’t want to self-host? Hammy does it all for you')
   })
 })
 

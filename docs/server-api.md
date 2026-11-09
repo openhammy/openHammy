@@ -30,7 +30,9 @@ The code is in `apps/server/src/` and the tests in `apps/server/test/`.
 
 | Request | |
 |---|---|
-| `GET /api/system` | `{ name, version, schema }` |
+| `GET /api/system` | `{ name, version, schema, backups, update }`: `backups` is `{ enabled, last_at, last_file, count, next_at, failed }` (the nightly copy, [backup-and-restore.md](backup-and-restore.md)); `update` is `{ enabled, available, latest_version, release_url, checked_at }` (the update check, below). |
+| `PATCH /api/system` `{ nightly_backups?, update_check? }` | Turns the nightly copy and the daily update check on or off (booleans; a field left out stays). Answers like `GET /api/system`; turning the update check on first asks GitHub if a check is due (see the update check below), so the answer carries the result. `400 invalid_body / invalid_nightly_backups / invalid_update_check`. |
+| `GET /api/export` | One zip, `openhammy-export-<day>.zip`: `openhammy-export.json`, every ride as `rides/<rider>/….fit` and every own workout as `workouts/<rider>/….fit`. `507 export_too_large` past 4 GB. |
 | `GET /api/profiles` | `{ profiles: [{ id, slot, name, created_at }] }`, by slot |
 | `POST /api/profiles` `{ id?, name, slot?, created_at? }` | Adds a rider (`201`). The same `id` again is the same rider (`200`): a retry may rename it and never moves or re-dates it (`409 profile_changed`). Errors: `409 slot_taken / name_taken / profiles_full`, `400 invalid_name / invalid_slot`. |
 | `PATCH /api/profiles/:profile` `{ name }` | Renames. |
@@ -48,6 +50,31 @@ The code is in `apps/server/src/` and the tests in `apps/server/test/`.
 
 A household holds at most 8 riders (`MAXIMUM_RIDERS` in `packages/domain/src/riders.ts`). A profile id
 the household doesn't have is `404 not_your_profile`.
+
+## Export, backups and the update check
+
+`GET /api/export` builds the zip in memory from the database (`apps/server/src/system/export.ts`).
+`openhammy-export.json` has `format: "openhammy-export"`, `version: 1`, `exportedAt`, `account: { id }`
+and `riders`: each with `id`, `slot`, `name`, `details`, `ftpEntries` (oldest first), `workouts`,
+`planEntries`, `collections` and `rides` (the sync rows without `samples_path`, plus `samples`, the
+columnar samples document, or `null`). A rider who has not consented to saving heart rate, and a ride
+whose heart rate was deleted, have no heart rate in the JSON, the samples or the FIT file. A ride whose
+samples cannot be read has `samples: null` and `samplesUnreadable: true`.
+
+The nightly copy (`apps/server/src/system/backups.ts`) is off by default. When on, the server
+runs `VACUUM INTO backups/openhammy-YYYY-MM-DD.sqlite` (the date is the server's local one) once the
+server's local clock has passed 03:00 since the last copy or since it was turned on, whichever is later, and keeps the newest 14 files of that name. Its
+settings live in the `settings` table (`backups_*`). The copy before a schema change
+(`backups/openhammy-before-<step>-<day>.sqlite`) is made by the database layer, always, and is never
+pruned.
+
+The update check (`apps/server/src/system/updates.ts`) is the server's only outbound call besides the
+household's own Strava app. Once a day, and an hour after a failed try, it sends
+`GET https://api.github.com/repos/openhammy/openHammy/releases/latest` with a `User-Agent` of
+`openHammy/<version>` and no other identifying header, then keeps the release's version and page.
+Pre-releases, drafts and tags that are not `X.Y.Z` are ignored; a release page that is not on
+`github.com/openhammy/openHammy/` is replaced by the tag's own address. It does not run until the
+household exists, and not at all when turned off. The browser only reads the result from `/api/system`.
 
 ## Strava
 

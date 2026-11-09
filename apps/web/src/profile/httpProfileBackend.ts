@@ -1,9 +1,9 @@
 import { type DetailsRow, type FtpEntry, type ProfileDetails, type Timestamp, detailsFromRow, pushArguments } from '@openhammy/domain'
 import type { Http } from '../http'
 import type { WireDecision } from '../http/changes'
-import { oldestFirst, ftpEntriesOf } from '../http/ftp'
+import { ftpEntriesOf } from '../http/ftp'
 import { asProfile } from '../http/errors'
-import { type DecisionRow, EXPORT_PAGE_SIZE, type ExportRow, type ExportTable, type ProfileBackend, ProfileBackendError, type PushResult, type RideToStrip } from './backend'
+import { type DecisionRow, type ProfileBackend, ProfileBackendError, type PushResult, type RideToStrip } from './backend'
 
 type Answer = { status: 'ok'; revision: number } | { status: 'conflict'; current: unknown }
 
@@ -76,16 +76,5 @@ export class HttpProfileBackend implements ProfileBackend {
 
   eraseRideHeartRate(_profileId: string, _rideId: string, _path: string, _sha256: string, _bytes: number): Promise<void> {
     return Promise.reject(new ProfileBackendError('rides_unavailable'))
-  }
-
-  fetchExportPage(table: ExportTable, profileId: string, page: number): Promise<ExportRow[]> {
-    return asProfile(async () => {
-      const snapshot = await this.http.changes.sync(profileId)
-      const live = (rows: Iterable<{ created_at: string; id: string; deleted_at: string | null }>): ExportRow[] =>
-        oldestFirst([...rows].filter((row) => row.deleted_at === null)) as unknown as ExportRow[]
-      const rows = table === 'workouts' ? live(snapshot.workouts.values()) : table === 'plan_entries' ? live(snapshot.planEntries.values()) : []
-      // The feed's own bookkeeping (the kind of change and its seq) is not the rider's data.
-      return rows.slice(page * EXPORT_PAGE_SIZE, (page + 1) * EXPORT_PAGE_SIZE).map(({ kind: _kind, seq: _seq, ...row }) => row)
-    })
   }
 }

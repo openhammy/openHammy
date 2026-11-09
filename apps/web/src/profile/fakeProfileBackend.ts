@@ -9,9 +9,6 @@ import {
 } from '@openhammy/domain'
 import {
   type DecisionRow,
-  EXPORT_PAGE_SIZE,
-  type ExportRow,
-  type ExportTable,
   type ProfileBackend,
   ProfileBackendError,
   type PushResult,
@@ -42,7 +39,6 @@ export class FakeProfileBackend implements ProfileBackend {
   rides = new Map<string, FakeRide[]>()
   /** The stored samples objects by path. */
   objects = new Map<string, Uint8Array>()
-  tables = new Map<string, ExportRow[]>()
   failNext = new Map<string, ProfileBackendError>()
   /** Runs before each push: lets a test make "another device" write first. */
   beforePush: ((profileId: string) => void) | null = null
@@ -183,11 +179,5 @@ export class FakeProfileBackend implements ProfileBackend {
     const { averageHeartRate: _a, maximumHeartRate: _m, ...summary } = ride.summary
     ride.summary = summary
     this.objects.set(this.pathOf(ride), object)
-  }
-
-  fetchExportPage(table: ExportTable, profileId: string, page: number): Promise<ExportRow[]> {
-    this.record(`fetchExportPage ${table} ${profileId} ${page}`)
-    const rows = this.tables.get(`${table}:${profileId}`) ?? []
-    return Promise.resolve(rows.slice(page * EXPORT_PAGE_SIZE, (page + 1) * EXPORT_PAGE_SIZE))
   }
 }

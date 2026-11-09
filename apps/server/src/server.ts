@@ -4,6 +4,8 @@ import type { Server } from 'node:http'
 import { createServer as createHttpsServer } from 'node:https'
 import { createApp } from './app'
 import { StravaService } from './strava/service'
+import { BackupService } from './system/backups'
+import { UpdateChecker } from './system/updates'
 import { pruneExpired } from './auth/sessions'
 import type { Config } from './config'
 import { type Db, DATABASE_FILE, openDatabase } from './db'
@@ -35,7 +37,9 @@ export function startServer(config: Config, log: (line: string) => void = consol
   const scheme = secure === null ? 'http' : 'https'
   const db = openDatabase(config.dataDir)
   const strava = new StravaService({ db, clock: () => new Date(), url: config.stravaUrl })
-  const app = createApp({ db, config, strava })
+  const backups = new BackupService({ db, dataDir: config.dataDir, clock: () => new Date(), log })
+  const updates = new UpdateChecker({ db, clock: () => new Date(), current: VERSION, log })
+  const app = createApp({ db, config, strava, backups, updates })
   pruneExpired(db, new Date())
   const pruning = setInterval(() => pruneExpired(db, new Date()), 60 * 60 * 1000)
   pruning.unref()
@@ -45,6 +49,8 @@ export function startServer(config: Config, log: (line: string) => void = consol
       log(`openHammy ${VERSION} is listening on ${scheme}://${info.address.includes(':') ? `[${info.address}]` : info.address}:${info.port}`)
       log(`Your data is in ${config.dataDir}/${DATABASE_FILE}`)
       strava.start()
+      backups.start()
+      updates.start()
       resolve({
         server: server as Server,
         db,
@@ -52,6 +58,8 @@ export function startServer(config: Config, log: (line: string) => void = consol
           new Promise<void>((done) => {
             clearInterval(pruning)
             strava.stop()
+            backups.stop()
+            updates.stop()
             server.close(() => {
               db.close()
               done()

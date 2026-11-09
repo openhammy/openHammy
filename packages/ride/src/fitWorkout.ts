@@ -290,9 +290,14 @@ function stepFields(index: number, slice: Slice, relative: boolean, tolerance: n
   ]
 }
 
+/** Letters and digits with single dashes between, cut to 60 characters; `fallback` when nothing is left. */
+export function fileNameSlug(text: string, fallback: string): string {
+  const kept = text.replace(/[^\p{Alphabetic}\p{N}]+/gu, '-').replace(/^-+|-+$/gu, '')
+  const cut = [...kept].slice(0, 60).join('').replace(/-+$/u, '')
+  return cut === '' ? fallback : cut
+}
+
 /** `<workout name>.fit`, the name cut to letters and digits with dashes between. */
 export function fitWorkoutFileName(name: string): string {
-  const kept = name.replace(/[^\p{Alphabetic}\p{N}]+/gu, '-').replace(/^-+|-+$/gu, '')
-  const cut = [...kept].slice(0, 60).join('').replace(/-+$/u, '')
-  return `${cut === '' ? 'Workout' : cut}.fit`
+  return `${fileNameSlug(name, 'Workout')}.fit`
 }

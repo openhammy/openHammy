@@ -5,7 +5,7 @@ import { App } from '../App'
 import { AppContext } from '../app-context'
 import { AccountStore } from '../auth/accountStore'
 import { FakeBackend } from '../auth/fakeBackend'
-import { type Rider, emptyDetails, withGoals } from '@openhammy/domain'
+import { HAMMY_LINK_SETTINGS, type Rider, emptyDetails, withGoals } from '@openhammy/domain'
 import { FakeHistory } from '../history/fakeHistory'
 import { FakePlan } from '../plan/fakePlan'
 import { PlanProvider } from '../plan/PlanProvider'
@@ -72,7 +72,7 @@ describe('Profile on a phone', () => {
     expect(screen.getByRole('region', { name: 'FTP and zones' })).toBeTruthy()
     expect(screen.getByRole('region', { name: 'Weight' })).toBeTruthy()
     expect(screen.getByRole('region', { name: 'Heart rate' })).toBeTruthy()
-    for (const name of ['Units', 'Goals', 'Strava', 'Riders', 'Household account']) expect(screen.getByRole('link', { name: new RegExp(`^${name}`, 'u') })).toBeTruthy()
+    for (const name of ['Units', 'Goals', 'Strava', 'Riders', 'Household account', 'Backups', 'Updates']) expect(screen.getByRole('link', { name: new RegExp(`^${name}`, 'u') })).toBeTruthy()
     expect(screen.getByTestId('goals-summary').textContent).toBe('Raise my FTP')
     expect(screen.queryByRole('heading', { level: 2, name: 'Household' })).toBeNull()
     expect(screen.queryByRole('list', { name: 'Goals' })).toBeNull()
@@ -110,6 +110,36 @@ describe('Profile on a phone', () => {
     const household = await screen.findByRole('region', { name: 'Household' })
     expect(within(household).getByRole('button', { name: 'Change password' })).toBeTruthy()
     expect(within(household).getByRole('button', { name: 'Sign out everywhere' })).toBeTruthy()
+  })
+
+  it('shows on the rows whether the nightly copy is on and whether a newer version is out', async () => {
+    server.system.nightly = true
+    server.system.latestVersion = '1.3.0'
+    await mount()
+    await screen.findByTestId('figure-ftp')
+    expect(await screen.findByTestId('updates-row-status')).toBeTruthy()
+    expect(screen.getByTestId('updates-row-status').textContent).toBe('1.3.0 available')
+    expect(screen.getByRole('link', { name: /^Backups/u }).textContent).toContain('Nightly')
+  })
+
+  it('opens Backups and Updates as pushed screens, each with its own section', async () => {
+    await mount()
+    await screen.findByTestId('figure-ftp')
+    await press(screen.getByRole('link', { name: /^Backups/u }))
+    expect(window.location.pathname).toBe('/profile/backups')
+    const backups = await screen.findByRole('region', { name: 'Backups' })
+    expect(within(backups).getByRole('button', { name: 'Download' })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Updates' })).toBeNull()
+    await press(within(screen.getByRole('main')).getByRole('link', { name: 'Profile' }))
+    await press(await screen.findByRole('link', { name: /^Updates/u }))
+    expect(window.location.pathname).toBe('/profile/updates')
+    expect(await screen.findByRole('region', { name: 'Updates' })).toBeTruthy()
+  })
+
+  it('carries the paid-Hammy line at the foot of Profile', async () => {
+    await mount()
+    await screen.findByTestId('figure-ftp')
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Hammy does it all for you' }).getAttribute('href')).toBe(HAMMY_LINK_SETTINGS)
   })
 
   it('opens each pushed screen from its address, as after a reload', async () => {

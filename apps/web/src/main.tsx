@@ -19,6 +19,7 @@ import { browserJournalStorage, createBrowserRideHost } from './ride/rideHost'
 import { RideUploader } from './ride/rideUploader'
 import { HttpProfileBackend } from './profile/httpProfileBackend'
 import { createProfileServices } from './profile/services'
+import { HttpSystem } from './system/httpSystem'
 import { HttpStrava } from './strava/httpStrava'
 import { applyPlatform } from './platform'
 import { registerServiceWorker } from './pwa'
@@ -63,7 +64,7 @@ try {
   const http = createHttp()
   const store = new AccountStore({ backend: new HttpAccountBackend(http), memory: browserRiderMemory() })
   const library = { backend: new HttpLibrary(http), loadCatalog: loadBundledCatalog }
-  const profile = createProfileServices(new HttpProfileBackend(http))
+  const profile = createProfileServices(new HttpProfileBackend(http), new HttpSystem(http))
   // A finished ride waits in the outbox (IndexedDB) and uploads when the server answers, so riding never needs the network.
   const uploader = new RideUploader({ outbox: new RideOutbox(browserOutboxStorage()), api: new HttpRideUpload(http.client), hold: () => rides.busy })
   const rides = createBrowserRideHost({ finishedRides: uploader })

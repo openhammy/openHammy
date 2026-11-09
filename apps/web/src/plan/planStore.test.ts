@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { BackendError } from '../auth/backend'
-import { type PlannedWorkout, liveEntries, workoutToJSON } from '@openhammy/domain'
+import { type PlanOrigin, type PlannedWorkout, addItem, createCollection, curatedSource, customPlacements, findEntry, liveEntries, makeSources, removeUpcomingCustom, replaceWorkout, workoutToJSON } from '@openhammy/domain'
+import { catalog } from '@openhammy/domain/swiftFixtures'
 import { plannedFromFixture } from '@openhammy/domain/planFixtures'
 import { FakeHistory } from '../history/fakeHistory'
 import { addRide, profileId } from '../history/testRides'
@@ -267,5 +268,108 @@ describe('when a write fails', () => {
     const result = await store.add({ ...th, name: '   ' }, '2026-10-30')
     expect(result).toEqual({ kind: 'failed', message: "That workout can't be planned." })
     expect(pushes()).toEqual([])
+  })
+})
+
+// MARK: Entries made from a collection of the rider's own
+
+describe("entries made from a rider's own collection", () => {
+  const origin: PlanOrigin = { collectionId: id(900), itemId: id(901) }
+  const monday = '2026-10-12'
+  const originOf = (store: PlanStore, entryId: string) => findEntry(store.getState().plan, entryId)?.origin ?? null
+
+  it('carries the origin to the account and to another device, and keeps it when that device moves the entry', async () => {
+    const a = await loaded()
+    const added = await a.add(th, monday, origin)
+    expect(added.kind).toBe('ok')
+    const entryId = added.kind === 'ok' ? added.value.id : ''
+    expect(plan.row(profileId, entryId)).toMatchObject({ collectionId: origin.collectionId, collectionItemId: origin.itemId })
+
+    const b = await loaded()
+    expect(originOf(b, entryId)).toEqual(origin)
+
+    // The Ramp Test that opens a collection has the collection and no item.
+    const start: PlanOrigin = { collectionId: origin.collectionId, itemId: null }
+    const test = await a.add(end, '2026-10-13', start)
+    const testId = test.kind === 'ok' ? test.value.id : ''
+    await b.load()
+    expect(originOf(b, testId)).toEqual(start)
+
+    // Moving it on the other device keeps the origin on both, and an entry with none stays none.
+    await b.move(entryId, '2026-10-14')
+    await a.load()
+    expect(findEntry(a.getState().plan, entryId)?.day).toBe('2026-10-14')
+    expect(originOf(a, entryId)).toEqual(origin)
+    expect(plan.row(profileId, entryId)).toMatchObject({ collectionId: origin.collectionId, collectionItemId: origin.itemId })
+    const plain = await a.add(th, '2026-10-15')
+    expect(plan.row(profileId, plain.kind === 'ok' ? plain.value.id : '')).toMatchObject({ collectionId: null, collectionItemId: null })
+  })
+
+  it('an entry whose origin the account was never told of is sent once', async () => {
+    seed(1, monday, th)
+    const store = await loaded()
+    expect(plan.row(profileId, id(1))?.collectionId ?? null).toBeNull()
+    // As an earlier build left it: agreed with the account, without an origin. Giving it one makes it differ.
+    const settled = store.getState().plan
+    expect(settled).toHaveLength(1)
+    await store.remove(id(1))
+    const back = await store.reinstate({ ...settled[0]!, origin })
+    expect(back.kind).toBe('ok')
+    expect(plan.row(profileId, back.kind === 'ok' ? back.value.id : '')).toMatchObject({ collectionId: origin.collectionId })
+    const sent = pushes().length
+    await store.load()
+    expect(pushes()).toHaveLength(sent)
+  })
+
+  it('swapping the workout of an entry takes it out of its collection on every device', async () => {
+    const a = await loaded()
+    const added = await a.add(th, monday, origin)
+    const entryId = added.kind === 'ok' ? added.value.id : ''
+    const b = await loaded()
+    // The domain's rule for replacing a workout: the entry loses its origin, and the account follows.
+    expect(findEntry(replaceWorkout(a.getState().plan, entryId, end), entryId)?.origin).toBeUndefined()
+    plan.seed(profileId, { ...plan.row(profileId, entryId)!, revision: 2, workoutId: end.id, name: end.name, focus: end.focus, detail: end.detail, document: workoutToJSON(end.workout), collectionId: null, collectionItemId: null })
+    await b.load()
+    expect(findEntry(b.getState().plan, entryId)?.workout.id).toBe('end')
+    expect(originOf(b, entryId)).toBeNull()
+  })
+
+  it('removing a collection from the Plan removes its entries on the account, and they stay gone', async () => {
+    const sources = makeSources({ curated: catalog.library })
+    const { collection: empty } = createCollection([], { name: 'Block', id: id(950) })
+    let collection = empty
+    for (let index = 0; index < 4; index += 1) collection = addItem(collection, curatedSource(catalog.library[0]!.id), sources, { id: id(960 + index) }).collection
+    const store = await loaded()
+    const placements = customPlacements(collection, true, monday, [2, 4, 6], store.getState().plan, sources)!
+    const added = await store.addPlacements(placements, {})
+    expect(added.kind === 'ok' && added.value.added).toHaveLength(4)
+    // The collection's own entries, and one the rider added themselves.
+    const own = await store.add(end, '2026-10-30')
+    expect(own.kind).toBe('ok')
+
+    const today = '2026-10-14'
+    const removal = await store.removeUpcomingCustom(collection, today)
+    expect(removal.kind).toBe('ok')
+    const removed = removal.kind === 'ok' ? removal.value.replaced : []
+    // The first Tuesday is past.
+    expect(removed).toHaveLength(3)
+    for (const entry of removed) expect(plan.row(profileId, entry.id)?.deletedAt).not.toBeNull()
+    expect(removeUpcomingCustom(collection, store.getState().plan, today, { at: 'now' }).addition.replaced).toEqual([])
+
+    // After a reload (a relaunch) the pull brings nothing back.
+    const again = await loaded()
+    expect(liveEntries(again.getState().plan).map((entry) => entry.workout.id).sort()).toEqual(['end', catalog.library[0]!.id])
+    expect(pushes().filter((call) => call.includes('delete')).length).toBe(3)
+  })
+
+  it('deleting a collection leaves its entries and their origin alone', async () => {
+    const a = await loaded()
+    const added = await a.add(th, monday, origin)
+    const entryId = added.kind === 'ok' ? added.value.id : ''
+    const b = await loaded()
+    // The collection is deleted elsewhere: the Plan never hears of it.
+    await b.load()
+    expect(findEntry(b.getState().plan, entryId)?.deletedAt).toBeNull()
+    expect(originOf(b, entryId)).toEqual(origin)
   })
 })

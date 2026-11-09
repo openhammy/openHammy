@@ -3,6 +3,7 @@ import type { HistoryBackend } from '../history/backend'
 import {
   type CollectionPlacement,
   type CollectionWorkout,
+  type CustomCollection,
   type ClashResolution,
   type DropResult,
   type Fingerprint,
@@ -10,6 +11,7 @@ import {
   type PlanAddition,
   type PlanDay,
   type PlanEntry,
+  type PlanOrigin,
   type PlanRide,
   type PlannedWorkout,
   type WorkoutCollection,
@@ -29,6 +31,7 @@ import {
   reinstateEntry,
   removeEntry,
   removeUpcoming,
+  removeUpcomingCustom,
   sameFingerprint,
   undoAddition,
 } from '@openhammy/domain'
@@ -152,7 +155,8 @@ export class PlanStore {
     if (row.schemaVersion > 1 || (row.workoutSource !== 'library' && row.workoutSource !== 'mine')) return null
     try {
       const workout = plannedWorkout({ source: row.workoutSource, id: row.workoutId, name: row.name, focus: row.focus, detail: row.detail, workout: parseWorkout(row.document) })
-      return { id: row.id, day: row.day, workout, rideId: row.rideId, deletedAt: row.deletedAt }
+      const origin = row.collectionId == null ? null : { collectionId: row.collectionId, itemId: row.collectionItemId ?? null }
+      return { id: row.id, day: row.day, workout, rideId: row.rideId, deletedAt: row.deletedAt, ...(origin === null ? {} : { origin }) }
     } catch {
       return null
     }
@@ -282,6 +286,7 @@ export class PlanStore {
         workout: local.workout,
         rideId: local.rideId,
         deleted: isDeleted(local),
+        origin: local.origin ?? null,
       })
       if (result.status === 'ok') {
         this.known.set(id, { revision: result.revision, agreed: sent })
@@ -299,10 +304,10 @@ export class PlanStore {
     throw new BackendError('plan_push_failed')
   }
 
-  /** Puts a workout on a day. */
-  add(workout: PlannedWorkout, day: PlanDay): Promise<PlanOutcome<PlanEntry>> {
+  /** Puts a workout on a day, with the custom collection and item it comes from, if any. */
+  add(workout: PlannedWorkout, day: PlanDay, origin: PlanOrigin | null = null): Promise<PlanOutcome<PlanEntry>> {
     return this.edit((plan) => {
-      const added = addToPlan(plan, plannedWorkout(workout), day, this.newId())
+      const added = addToPlan(plan, plannedWorkout(workout), day, this.newId(), origin)
       return { plan: added.plan, value: added.entry }
     })
   }
@@ -365,6 +370,14 @@ export class PlanStore {
   removeUpcoming(collection: WorkoutCollection, today: PlanDay): Promise<PlanOutcome<PlanAddition>> {
     return this.edit((plan) => {
       const removed = removeUpcoming(collection, plan, today, { deletedRides: this.state.deletedRides, at: this.now().toISOString() })
+      return { plan: removed.plan, value: removed.addition }
+    })
+  }
+
+  /** Remove from Plan for a custom collection: takes the workouts added from it off the Plan, found by their origin. */
+  removeUpcomingCustom(collection: CustomCollection, today: PlanDay): Promise<PlanOutcome<PlanAddition>> {
+    return this.edit((plan) => {
+      const removed = removeUpcomingCustom(collection, plan, today, { deletedRides: this.state.deletedRides, at: this.now().toISOString() })
       return { plan: removed.plan, value: removed.addition }
     })
   }

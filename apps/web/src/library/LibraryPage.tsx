@@ -1,21 +1,41 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   type Catalog,
+  type CollectionItemSource,
+  type CustomCollection,
+  type CustomCollectionDraft,
   type LibraryMenuAction,
   type LibraryQuery,
   type LibraryWorkout,
   type PlanAddition,
+  type PlannedWorkout,
+  type ResolvedCollectionItem,
   type Rider,
   type WorkoutCollection,
-  addedToPlan,
+  addToCollection,
+  addToCollectionRows,
   additionMessage,
+  applyDraft,
+  collectionSections,
+  collectionSourceOf,
+  collectionWorkoutFor,
+  createCollectionWith,
+  deleteCollection,
   deletionTitle,
+  editItem,
   emptyQuery,
+  makeSources,
+  moveItem,
   newWorkoutDraft,
   removalTitle,
+  removeItem,
+  resolvedItems,
+  revertItem,
+  slotSource,
+  upcomingCustomEntries,
   upcomingEntries,
 } from '@openhammy/domain'
-import { AddToPlanDialog } from '../plan/AddToPlanDialog'
+import { AddCustomToPlanDialog, AddToPlanDialog } from '../plan/AddToPlanDialog'
 import { useNotice } from '../plan/PlanProvider'
 import { planPath } from '../plan/planRoutes'
 import { usePlanView } from '../plan/usePlan'
@@ -26,9 +46,11 @@ import { Toolbar, ToolbarButtonMenu } from '../nav/Toolbar'
 import { CollectionDetail, type CollectionPlanning, findCollectionWorkout } from './CollectionViews'
 import { exportWorkoutAsFit } from './exportFit'
 import { ImportFitSheet } from './ImportFitSheet'
+import { type CollectionRowAction, AddToCollectionSheet, CollectionFormSheet, CustomCollectionDetail, DeleteCollectionAlert } from './CustomCollectionViews'
 import { LibraryList } from './LibraryList'
 import { usePulse } from '../sync/pulse'
-import { useCatalog, useLibraryStore } from './LibraryProvider'
+import { useCatalog, useCollectionStore, useLibraryStore } from './LibraryProvider'
+import type { SaveOutcome } from './libraryStore'
 import { type LibraryRoute, libraryPath, parseLibraryPath } from './routes'
 import { WorkoutDetail } from './WorkoutDetail'
 import { type EditorRequest, WorkoutEditor } from './WorkoutEditor'
@@ -48,14 +70,26 @@ function Notice({ title, children }: { title: string; children?: React.ReactNode
   )
 }
 
+/** A workout the rider asked to put in a collection of their own. */
+interface AddToCollectionRequest {
+  /** Where the collection reads the workout from. */
+  readonly source: CollectionItemSource
+  readonly workoutName: string
+  /** The rider's edited version, when the workout is an edited copy in one of their collections: it goes in as an edited copy of its own. */
+  readonly edited?: PlannedWorkout
+}
+
 /**
- * The Library: the curated workouts, the goal-based collections and the rider's own workouts, a
+ * The Library: the curated workouts, the goal-based collections and the rider's own, their own workouts, a
  * workout's page, and the editor in a panel. Riding isn't available on the web, so no page has a Ride
  * button. A collection's page adds it, or one of its weeks, to the Plan, and says whether it is on the Plan.
+ * The rider's own collections are made, filled, edited and deleted here, and planned like the premade ones.
  */
 export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
   const store = useLibraryStore(rider.id)
   const state = useSyncExternalStore(store.subscribe, store.getState)
+  const collections = useCollectionStore(rider.id)
+  const collectionsState = useSyncExternalStore(collections.subscribe, collections.getState)
   const { state: catalogState, retry } = useCatalog()
   const route = parseLibraryPath(usePathname())
   const [query, setQuery] = useState<LibraryQuery>(emptyQuery)
@@ -71,19 +105,33 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
   const [adding, setAdding] = useState<{ collection: WorkoutCollection; week: number | null } | null>(null)
   const [removing, setRemoving] = useState<WorkoutCollection | null>(null)
   const [removeError, setRemoveError] = useState<string | null>(null)
+  // The rider's own collections.
+  const [form, setForm] = useState<{ collection: CustomCollection | null } | null>(null)
+  const [addingToCollection, setAddingToCollection] = useState<AddToCollectionRequest | null>(null)
+  const [deletingCollection, setDeletingCollection] = useState<CustomCollection | null>(null)
+  const [collectionBusy, setCollectionBusy] = useState(false)
+  const [collectionError, setCollectionError] = useState<string | null>(null)
+  const [addingCustom, setAddingCustom] = useState<CustomCollection | null>(null)
+  const [removingCustom, setRemovingCustom] = useState<CustomCollection | null>(null)
+  const [itemEditing, setItemEditing] = useState<{ collectionId: string; itemId: string; request: EditorRequest } | null>(null)
 
-  // Load the rider's workouts and FTP when the Library opens and when the window is back in front.
+  // Load the rider's workouts, collections and FTP when the Library opens and when the window is back in front.
   useEffect(() => {
     void store.load()
-  }, [store])
-  const refresh = useCallback(() => void store.load(), [store])
+    void collections.load()
+  }, [store, collections])
+  const refresh = useCallback(() => {
+    void store.load()
+    void collections.load()
+  }, [store, collections])
+  const busyEditing = editing !== null || itemEditing !== null || form !== null
   useEffect(() => {
-    if (editing !== null) return
+    if (busyEditing) return
     window.addEventListener('focus', refresh)
     return () => window.removeEventListener('focus', refresh)
-  }, [editing, refresh])
+  }, [busyEditing, refresh])
   usePulse(() => {
-    if (editing === null) refresh()
+    if (!busyEditing) refresh()
   })
 
   // A search or filter belongs to the list it was made on.
@@ -98,6 +146,12 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
 
   const catalog: Catalog | null = catalogState.status === 'ready' ? catalogState.catalog : null
   const ftpWatts = state.ftpWatts
+  const own = collectionsState.collections
+  /** What the rider's collections read their workouts from: their own workouts, the curated Library and the premade collections. */
+  const sources = useMemo(
+    () => makeSources({ mine: state.saved.map((item) => item.workout), curated: catalog?.library ?? [], catalog: catalog?.collections ?? [] }),
+    [state.saved, catalog],
+  )
 
   const startNew = (): void => setEditing({ id: crypto.randomUUID(), mode: 'new', source: newWorkoutDraft(crypto.randomUUID()) })
 
@@ -110,6 +164,8 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
     if (action === 'delete') {
       setDeleteError(null)
       setPendingDelete(workout)
+    } else if (action === 'addToCollection') {
+      setAddingToCollection({ source: collectionSourceOf(workout), workoutName: workout.name })
     } else {
       setEditing({ id: crypto.randomUUID(), mode: action === 'edit' ? 'edit' : 'copy', source: workout })
     }
@@ -133,8 +189,8 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
   const workoutFor = (id: string): { workout: LibraryWorkout; mine: boolean } | null => {
     const curated = catalog?.library.find((item) => item.id === id)
     if (curated !== undefined) return { workout: curated, mine: false }
-    const own = store.find(id)
-    return own === undefined ? null : { workout: own.workout, mine: true }
+    const found = store.find(id)
+    return found === undefined ? null : { workout: found.workout, mine: true }
   }
 
   const planning = (collection: WorkoutCollection): CollectionPlanning | null =>
@@ -148,7 +204,18 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
           },
         }
       : null
-  const added = catalog !== null && plan.state.status === 'ready' ? addedToPlan(catalog.collections, plan.state.plan, plan.today, plan.state.deletedRides) : []
+  const customPlanning = (collection: CustomCollection): CollectionPlanning | null =>
+    plan.state.status === 'ready'
+      ? {
+          upcoming: upcomingCustomEntries(collection, plan.state.plan, plan.today, plan.state.deletedRides).length,
+          onAdd: () => setAddingCustom(collection),
+          onRemove: () => {
+            setRemoveError(null)
+            setRemovingCustom(collection)
+          },
+        }
+      : null
+  const sections = collectionSections(plan.state.goals, plan.state.status === 'ready' ? plan.state.plan : [], plan.today, catalog?.collections ?? [], own, plan.state.deletedRides)
 
   const confirmRemove = async (): Promise<void> => {
     if (removing === null) return
@@ -159,10 +226,121 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
     showNotice(additionMessage(addition), async () => void (await plan.store.undo(addition)))
   }
 
+  const confirmRemoveCustom = async (): Promise<void> => {
+    if (removingCustom === null) return
+    const outcome = await plan.store.removeUpcomingCustom(removingCustom, plan.today)
+    if (outcome.kind === 'failed') return setRemoveError(outcome.message)
+    const addition = outcome.value
+    setRemovingCustom(null)
+    showNotice(additionMessage(addition), async () => void (await plan.store.undo(addition)))
+  }
+
   const addedToThePlan = (addition: PlanAddition): void => {
     setAdding(null)
+    setAddingCustom(null)
     showNotice(additionMessage(addition), async () => void (await plan.store.undo(addition)))
     navigate(planPath(addition.firstDay ?? undefined))
+  }
+
+  // MARK: The rider's own collections
+
+  /** Runs a change to the collections; the problem to show, or null once it is in (a note about a conflict goes to the toast). */
+  const changeCollections = async <T,>(
+    change: (list: readonly CustomCollection[]) => { collections: readonly CustomCollection[]; value: T },
+    then?: (value: T) => void,
+  ): Promise<string | null> => {
+    const outcome = await collections.mutate(change, sources)
+    if (outcome.kind === 'failed') return outcome.message
+    if (outcome.notice !== null) setToast(outcome.notice)
+    then?.(outcome.value)
+    return null
+  }
+
+  const saveForm = async (draft: CustomCollectionDraft): Promise<string | null> =>
+    changeCollections(
+      (list) => {
+        const applied = applyDraft(draft, list)
+        return { collections: applied.collections, value: applied.id }
+      },
+      (id) => {
+        setForm(null)
+        setToast(draft.original === null ? `Created '${draft.name.trim()}'.` : `Saved '${draft.name.trim()}'.`)
+        if (draft.original === null) go({ kind: 'collection', id })
+      },
+    )
+
+  const confirmDeleteCollection = async (): Promise<void> => {
+    if (deletingCollection === null) return
+    const target = deletingCollection
+    setCollectionBusy(true)
+    setCollectionError(null)
+    const problem = await changeCollections(
+      (list) => ({ collections: deleteCollection(list, target.id), value: undefined }),
+      () => {
+        setDeletingCollection(null)
+        setToast(`Deleted '${target.name}'.`)
+        if (route.kind !== 'list') go({ kind: 'list', tab: 'collections' })
+      },
+    )
+    setCollectionBusy(false)
+    if (problem !== null) setCollectionError(problem)
+  }
+
+  const addToOwn = (request: AddToCollectionRequest) => async (id: string): Promise<string | null> =>
+    changeCollections((list) => {
+      const added = addToCollection(request.source, id, list, sources, request.edited === undefined ? {} : { edited: request.edited })
+      return { collections: added.collections, value: undefined }
+    })
+
+  const createWithWorkout = (request: AddToCollectionRequest) => async (name: string, goal: string | null): Promise<string | null> =>
+    changeCollections((list) => {
+      const created = createCollectionWith(name, request.source, list, sources, { goal, ...(request.edited === undefined ? {} : { edited: request.edited }) })
+      return { collections: created.collections, value: undefined }
+    })
+
+  /** A collection's workout as the rest of the Library shows one. */
+  const libraryWorkoutOf = (collection: CustomCollection, resolved: ResolvedCollectionItem): LibraryWorkout => collectionWorkoutFor(collection, resolved, sources).workout
+
+  const rowAction = async (collection: CustomCollection, action: CollectionRowAction, resolved: ResolvedCollectionItem): Promise<void> => {
+    if (action === 'edit') {
+      setItemEditing({ collectionId: collection.id, itemId: resolved.id, request: { id: crypto.randomUUID(), mode: 'edit', source: libraryWorkoutOf(collection, resolved) } })
+      return
+    }
+    setCollectionBusy(true)
+    const name = resolved.workout.name
+    const problem = await changeCollections((list) => {
+      const next = (change: (target: CustomCollection) => CustomCollection): { collections: readonly CustomCollection[]; value: undefined } => ({
+        collections: list.map((candidate) => (candidate.id === collection.id ? change(candidate) : candidate)),
+        value: undefined,
+      })
+      switch (action) {
+        case 'remove':
+          return next((target) => removeItem(target, resolved.id))
+        case 'revert':
+          return next((target) => revertItem(target, resolved.id, sources))
+        case 'up':
+          return next((target) => moveItem(target, resolved.id, -1))
+        case 'down':
+          return next((target) => moveItem(target, resolved.id, 1))
+      }
+    })
+    setCollectionBusy(false)
+    if (problem !== null) setToast(problem)
+    else if (action === 'remove') setToast(`Removed '${name}' from '${collection.name}'.`)
+    else if (action === 'revert') setToast(`'${name}' is back to the original.`)
+  }
+
+  const saveItem = async (collectionId: string, itemId: string, name: string, steps: Parameters<typeof editItem>[3]): Promise<SaveOutcome> => {
+    let saved: LibraryWorkout | null = null
+    const problem = await changeCollections((list) => {
+      const edited = list.map((candidate) => (candidate.id === collectionId ? editItem(candidate, itemId, name, steps, sources) : candidate))
+      const target = edited.find((candidate) => candidate.id === collectionId)
+      const row = target === undefined ? undefined : resolvedItems(target, sources).find((resolved) => resolved.id === itemId)
+      if (target !== undefined && row !== undefined) saved = libraryWorkoutOf(target, row)
+      return { collections: edited, value: undefined }
+    })
+    if (problem !== null || saved === null) return { kind: 'failed', message: problem ?? "That workout isn't in the collection." }
+    return { kind: 'saved', workout: saved, notice: null }
   }
 
   const needsCatalog = route.kind !== 'list' || route.tab !== 'mine'
@@ -204,10 +382,13 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
           saved={state.saved}
           hidden={state.hidden}
           ftpWatts={ftpWatts}
-          added={added}
+          sections={sections}
+          allCustom={own}
+          sources={sources}
           go={go}
           onAction={startEditing}
           onNew={startNew}
+          onNewCollection={() => setForm({ collection: null })}
           mineCount={state.status === 'ready' ? state.saved.length : null}
         />
       )
@@ -233,6 +414,7 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
             workout={found.workout}
             ftpWatts={ftpWatts}
             mine={found.mine}
+            canAddToCollection
             onAction={(action) => startEditing(action, found.workout)}
             onExport={() => void exportFit(found.workout)}
           />
@@ -240,29 +422,70 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
       )
     }
   } else if (route.kind === 'collection') {
+    const custom = collections.find(route.id)
     const collection = catalog?.collections.find((item) => item.id === route.id)
-    body =
-      collection === undefined ? (
+    if (custom !== undefined) {
+      body = (
         <>
           <BackLink to={{ kind: 'list', tab: 'collections' }}>Collections</BackLink>
-          <Notice title="Collection not found" />
+          <CustomCollectionDetail
+            collection={custom}
+            sources={sources}
+            ftpWatts={ftpWatts}
+            go={go}
+            planning={customPlanning(custom)}
+            busy={collectionBusy}
+            onEdit={() => setForm({ collection: custom })}
+            onDelete={() => {
+              setCollectionError(null)
+              setDeletingCollection(custom)
+            }}
+            onRowAction={(action, resolved) => void rowAction(custom, action, resolved)}
+          />
         </>
-      ) : (
+      )
+    } else if (collection !== undefined) {
+      body = (
         <>
           <BackLink to={{ kind: 'list', tab: 'collections' }}>Collections</BackLink>
           <CollectionDetail collection={collection} ftpWatts={ftpWatts} go={go} planning={planning(collection)} />
         </>
       )
-  } else {
-    const collection = catalog?.collections.find((item) => item.id === route.collectionId)
-    const found = collection === undefined ? null : findCollectionWorkout(collection, route.workoutId)
-    body =
-      collection === undefined || found === null ? (
+    } else if (collectionsState.status === 'idle' || collectionsState.status === 'loading') {
+      body = <p className="muted" role="status">Loading…</p>
+    } else {
+      body = (
         <>
           <BackLink to={{ kind: 'list', tab: 'collections' }}>Collections</BackLink>
-          <Notice title="Workout not found" />
+          <Notice title="Collection not found">
+            <p className="muted">It may have been deleted on another device.</p>
+          </Notice>
         </>
-      ) : (
+      )
+    }
+  } else {
+    const custom = collections.find(route.collectionId)
+    const collection = catalog?.collections.find((item) => item.id === route.collectionId)
+    const row = custom === undefined ? undefined : resolvedItems(custom, sources).find((resolved) => resolved.id === route.workoutId)
+    const found = collection === undefined ? null : findCollectionWorkout(collection, route.workoutId)
+    if (custom !== undefined && row !== undefined) {
+      body = (
+        <>
+          <BackLink to={{ kind: 'collection', id: custom.id }}>{custom.name}</BackLink>
+          <WorkoutDetail
+            workout={libraryWorkoutOf(custom, row)}
+            caption={row.isEdited ? `From ${custom.name} · Edited` : `From ${custom.name}`}
+            ftpWatts={ftpWatts}
+            mine={false}
+            readOnly
+            canAddToCollection
+            onAction={() => setAddingToCollection({ source: row.item.source, workoutName: row.workout.name, ...(row.isEdited ? { edited: row.workout } : {}) })}
+            onExport={() => void exportFit(libraryWorkoutOf(custom, row))}
+          />
+        </>
+      )
+    } else if (collection !== undefined && found !== null) {
+      body = (
         <>
           <BackLink to={{ kind: 'collection', id: collection.id }}>{collection.name}</BackLink>
           <WorkoutDetail
@@ -271,12 +494,26 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
             ftpWatts={ftpWatts}
             mine={false}
             readOnly
-            onAction={() => undefined}
+            canAddToCollection
+            onAction={() => setAddingToCollection({ source: slotSource(found.slot, collection.id), workoutName: found.workout.name })}
             onExport={() => void exportFit(found.workout)}
           />
         </>
       )
+    } else if (custom === undefined && collection === undefined && (collectionsState.status === 'idle' || collectionsState.status === 'loading')) {
+      body = <p className="muted" role="status">Loading…</p>
+    } else {
+      body = (
+        <>
+          <BackLink to={{ kind: 'list', tab: 'collections' }}>Collections</BackLink>
+          <Notice title="Workout not found" />
+        </>
+      )
+    }
   }
+
+  const editingCollection = itemEditing === null ? undefined : collections.find(itemEditing.collectionId)
+  const addRows = addingToCollection === null ? [] : addToCollectionRows(addingToCollection.source, own, { edited: addingToCollection.edited !== undefined })
 
   return (
     <>
@@ -318,6 +555,11 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
           {state.error}
         </p>
       )}
+      {collectionsState.error !== null && (
+        <p className="field-error" role="alert">
+          {collectionsState.error}
+        </p>
+      )}
       {body}
 
       {editing !== null && (
@@ -350,6 +592,20 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
         />
       )}
 
+      {itemEditing !== null && editingCollection !== undefined && (
+        <WorkoutEditor
+          key={itemEditing.request.id}
+          request={itemEditing.request}
+          ftpWatts={ftpWatts}
+          save={(name, steps) => saveItem(itemEditing.collectionId, itemEditing.itemId, name, steps)}
+          onClose={() => setItemEditing(null)}
+          onSaved={(outcome) => {
+            setItemEditing(null)
+            setToast(outcome.notice ?? `Saved '${outcome.workout.name}' in '${editingCollection.name}'.`)
+          }}
+        />
+      )}
+
       {pendingDelete !== null && (
         <Alert
           title={deletionTitle(pendingDelete)}
@@ -369,6 +625,7 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
       )}
 
       {adding !== null && <AddToPlanDialog view={plan} collection={adding.collection} week={adding.week} onClose={() => setAdding(null)} onAdded={addedToThePlan} />}
+      {addingCustom !== null && <AddCustomToPlanDialog view={plan} collection={addingCustom} sources={sources} onClose={() => setAddingCustom(null)} onAdded={addedToThePlan} />}
 
       {removing !== null && (
         <Alert
@@ -385,6 +642,40 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
             </p>
           )}
         </Alert>
+      )}
+
+      {removingCustom !== null && (
+        <Alert
+          title={removalTitle(upcomingCustomEntries(removingCustom, plan.state.plan, plan.today, plan.state.deletedRides).length)}
+          confirmLabel="Remove"
+          destructive
+          onCancel={() => setRemovingCustom(null)}
+          onConfirm={() => void confirmRemoveCustom()}
+        >
+          <p>Only {removingCustom.name} workouts still to ride come off. Rides you have done, past days and workouts you added yourself stay.</p>
+          {removeError !== null && (
+            <p className="field-error" role="alert">
+              {removeError}
+            </p>
+          )}
+        </Alert>
+      )}
+
+      {form !== null && <CollectionFormSheet collection={form.collection} sources={sources} onSave={saveForm} onClose={() => setForm(null)} />}
+
+      {addingToCollection !== null && (
+        <AddToCollectionSheet
+          workoutName={addingToCollection.workoutName}
+          collections={own}
+          rows={addRows}
+          onAdd={addToOwn(addingToCollection)}
+          onCreate={createWithWorkout(addingToCollection)}
+          onClose={() => setAddingToCollection(null)}
+        />
+      )}
+
+      {deletingCollection !== null && (
+        <DeleteCollectionAlert collection={deletingCollection} busy={collectionBusy} error={collectionError} onCancel={() => setDeletingCollection(null)} onConfirm={() => void confirmDeleteCollection()} />
       )}
 
       {toast !== null && (

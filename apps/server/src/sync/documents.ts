@@ -1,4 +1,4 @@
-import { WorkoutError, isWellFormedGoal, maximumPlannedIdLength, parseWorkout, workoutToJSON } from '@openhammy/domain'
+import { WorkoutError, collectionDocumentVersion, collectionFromRow, isWellFormedGoal, maximumPlannedIdLength, parseWorkout, workoutToJSON } from '@openhammy/domain'
 import { type Db, nextSeq } from '../db'
 import { badRequest, conflict } from '../errors'
 import { timestamp } from '../time'
@@ -226,19 +226,29 @@ interface CollectionContent {
   document: string
 }
 
-function readCollectionContent(body: Json): CollectionContent {
+/**
+ * A collection's `document` is an object under 1 MB with its own layout version inside. A layout this server
+ * knows (version 1, or none) has to be one the app can read: a description, and up to 100 items that each
+ * name where their workout comes from and hold a copy of it. A newer layout is stored as it came, so a newer
+ * app's collections survive a server that is behind it.
+ */
+function readCollectionContent(id: string, body: Json): CollectionContent {
   const goal = optionalText(body, 'goal', { max: 40 })
   if (goal !== null && !isWellFormedGoal(goal)) throw badRequest('invalid_goal')
   const document = body['document']
   if (!isRecord(document)) throw badRequest('invalid_document')
-  return { name: text(body, 'name', { min: 1, max: 60, trim: false }), goal, document: documentText(document) }
+  const name = text(body, 'name', { min: 1, max: 60, trim: false })
+  const version = document['schemaVersion'] ?? 1
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) throw badRequest('invalid_document')
+  if (version <= collectionDocumentVersion && collectionFromRow({ id, name, goal, document }) === null) throw badRequest('invalid_document')
+  return { name, goal, document: documentText(document) }
 }
 
 export function pushCollection(db: Db, now: Date, profileId: string, idValue: string | undefined, body: Json): PushOutcome<ReturnType<typeof wireCollection>> {
   const id = idParam(idValue)
   const base = baseRevision(body)
   const deleted = boolean(body, 'deleted', false)
-  const content = deleted ? null : readCollectionContent(body)
+  const content = deleted ? null : readCollectionContent(id, body)
   const at = timestamp(now)
   return db
     .transaction((): PushOutcome<ReturnType<typeof wireCollection>> => {

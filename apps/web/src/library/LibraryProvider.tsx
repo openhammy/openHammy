@@ -1,6 +1,7 @@
 import { type ReactNode, createContext, useContext, useEffect, useRef, useState } from 'react'
 import type { Catalog } from '@openhammy/domain'
 import type { LibraryBackend } from './backend'
+import { CollectionStore } from './collectionStore'
 import { LibraryStore } from './libraryStore'
 
 /** What the Library needs from outside: the account's workouts and FTP, and the curated catalog. */
@@ -34,6 +35,23 @@ export function useLibraryStore(profileId: string): LibraryStore {
   let store = stores.current.get(profileId)
   if (store === undefined) {
     store = new LibraryStore({ backend, profileId })
+    stores.current.set(profileId, store)
+  }
+  return store
+}
+
+/** The store of one rider's own collections; the same store for the same rider as long as the backend stays. */
+export function useCollectionStore(profileId: string): CollectionStore {
+  const { backend } = useLibraryServices()
+  const stores = useRef(new Map<string, CollectionStore>())
+  const owner = useRef(backend)
+  if (owner.current !== backend) {
+    owner.current = backend
+    stores.current.clear()
+  }
+  let store = stores.current.get(profileId)
+  if (store === undefined) {
+    store = new CollectionStore({ backend, profileId })
     stores.current.set(profileId, store)
   }
   return store

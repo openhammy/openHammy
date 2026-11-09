@@ -76,12 +76,14 @@ describe('the curated list', () => {
     expect(cards()).toHaveLength(11)
   })
 
-  it('offers Edit a copy on a curated workout but nothing on an FTP test', async () => {
+  it('offers Add to collection first, then Edit a copy on a curated workout, and only Add to collection on an FTP test', async () => {
     mount()
     await screen.findByRole('link', { name: /3×12 Sweet Spot/u })
     await click(screen.getByRole('button', { name: 'Actions for 3×12 Sweet Spot' }))
-    expect(within(screen.getByRole('menu', { name: 'Actions for 3×12 Sweet Spot' })).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Edit a copy'])
-    expect(screen.queryByRole('button', { name: /Ramp Test/u })).toBeNull()
+    expect(within(screen.getByRole('menu', { name: 'Actions for 3×12 Sweet Spot' })).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Add to collection', 'Edit a copy'])
+    await click(screen.getByRole('button', { name: 'Actions for 3×12 Sweet Spot' }))
+    await click(screen.getByRole('button', { name: 'Actions for Ramp Test' }))
+    expect(within(screen.getByRole('menu', { name: 'Actions for Ramp Test' })).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Add to collection'])
   })
 })
 
@@ -172,7 +174,7 @@ describe('my workouts', () => {
     expect(cards().map((card) => within(card).getAllByRole('link')[0]!.textContent)).toEqual([expect.stringContaining('Second'), expect.stringContaining('First')])
     expect(screen.getByText(/1 workout in your account can't be shown/u)).toBeTruthy()
     await click(screen.getByRole('button', { name: 'Actions for First' }))
-    expect(within(screen.getByRole('menu', { name: 'Actions for First' })).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Edit', 'Duplicate', 'Delete'])
+    expect(within(screen.getByRole('menu', { name: 'Actions for First' })).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Add to collection', 'Edit', 'Duplicate', 'Delete'])
   })
 
   it('deletes after confirmation, and not when cancelled', async () => {
@@ -347,12 +349,12 @@ describe('the editor', () => {
 })
 
 describe('a workout’s actions', () => {
-  it('pins Edit a copy at the bottom of a curated workout, with only Export as FIT in its ⋯', async () => {
+  it('pins Edit a copy at the bottom of a curated workout, with only Add to collection and Export as FIT in its ⋯', async () => {
     mount('/library/workout/ss')
     await screen.findByRole('heading', { name: '3×12 Sweet Spot', level: 2 })
     expect(within(screen.getByTestId('pinned-actions')).getByRole('button', { name: 'Edit a copy' })).toBeTruthy()
     await click(screen.getByRole('button', { name: 'More for 3×12 Sweet Spot' }))
-    expect(within(screen.getByRole('menu', { name: 'More for 3×12 Sweet Spot' })).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Export as FIT'])
+    expect(within(screen.getByRole('menu', { name: 'More for 3×12 Sweet Spot' })).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Add to collection', 'Export as FIT'])
   })
 
   it('pins Edit on the rider’s own workout and keeps Duplicate, Export as FIT and Delete in its ⋯', async () => {
@@ -361,7 +363,7 @@ describe('a workout’s actions', () => {
     await screen.findByRole('heading', { name: 'First', level: 2 })
     expect(within(screen.getByTestId('pinned-actions')).getAllByRole('button').map((button) => button.textContent)).toEqual(['Edit'])
     await click(screen.getByRole('button', { name: 'More for First' }))
-    expect(within(screen.getByRole('menu', { name: 'More for First' })).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Duplicate', 'Export as FIT', 'Delete'])
+    expect(within(screen.getByRole('menu', { name: 'More for First' })).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Add to collection', 'Duplicate', 'Export as FIT', 'Delete'])
     await click(screen.getByRole('menuitem', { name: 'Delete' }))
     expect(screen.getByRole('alertdialog', { name: "Delete 'First'?" })).toBeTruthy()
   })

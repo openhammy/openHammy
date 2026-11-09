@@ -15,6 +15,7 @@ export const actionLabels: Record<LibraryMenuAction, string> = {
   duplicate: 'Duplicate',
   delete: 'Delete',
   editCopy: 'Edit a copy',
+  addToCollection: 'Add to collection',
 }
 
 /** The chart's blocks for a card, or none for a document that can't be drawn. */
@@ -50,7 +51,7 @@ export function WorkoutCard({
   onOpen: () => void
   onAction: (action: LibraryMenuAction) => void
 }) {
-  const actions = libraryMenu(workout, inMyWorkouts)
+  const actions = libraryMenu(workout, inMyWorkouts, true)
   let length: string
   try {
     length = durationLabel(workout)

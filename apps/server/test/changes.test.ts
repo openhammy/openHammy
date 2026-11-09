@@ -36,7 +36,7 @@ describe('the changes feed', () => {
     await put('workouts', 'w1', workout('Sweet spot'))
     await h.as('POST', `/api/profiles/${rider}/ftp-entries`, { id: 'e1', entry_date: '2026-10-01T07:00:00Z', watts: 250 })
     await put('plan-entries', 'p1', { base_revision: 0, day: '2026-11-10', workout_source: 'mine', workout_id: 'w1', name: 'Sweet spot', focus: '', detail: '', document: workoutDocument(), ride_id: null })
-    await put('collections', 'c1', { base_revision: 0, name: 'Block', goal: null, document: {} })
+    await put('collections', 'c1', { base_revision: 0, name: 'Block', goal: null, document: { schemaVersion: 1, about: '', items: [] } })
     await h.as('POST', `/api/profiles/${rider}/ftp-test-decisions/ride-1`, { choice: 'dismissed', watts: 240, decided_at: '2026-10-05T07:00:00Z' })
     await h.as('PUT', `/api/profiles/${rider}/details`, { base_revision: 0, unit: 'metric', age: null, goals: [], weights: [], onboarding_step: null, onboarded_at: null })
 

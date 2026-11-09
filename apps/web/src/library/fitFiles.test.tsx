@@ -243,7 +243,7 @@ describe('Export as FIT', () => {
     mount('/library/workout/a')
     await screen.findByRole('heading', { name: 'My tempo', level: 2 })
     await click(screen.getByRole('button', { name: 'More for My tempo' }))
-    expect(within(screen.getByRole('menu', { name: 'More for My tempo' })).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Duplicate', 'Export as FIT', 'Delete'])
+    expect(within(screen.getByRole('menu', { name: 'More for My tempo' })).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Add to collection', 'Duplicate', 'Export as FIT', 'Delete'])
     await click(screen.getByRole('menuitem', { name: 'Export as FIT' }))
     await waitFor(() => expect(downloadBytes).toHaveBeenCalledOnce())
     expect(exported().fileName).toBe('My-tempo.fit')

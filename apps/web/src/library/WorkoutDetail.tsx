@@ -45,6 +45,7 @@ export function WorkoutDetail({
   ftpWatts,
   mine,
   readOnly = false,
+  canAddToCollection = false,
   extraActions,
   planEntryId,
   canRide = true,
@@ -58,6 +59,8 @@ export function WorkoutDetail({
   mine: boolean
   /** A collection's workout: shown, not edited from here. */
   readOnly?: boolean
+  /** Add to collection is in the ⋯ menu, a read-only page included. */
+  canAddToCollection?: boolean
   /** Buttons of the page around the workout (a planned workout's Move and Delete), pinned with the workout's own. */
   extraActions?: ReactNode
   /** The plan entry this workout is on, so the ride is recorded against it. */
@@ -76,7 +79,7 @@ export function WorkoutDetail({
   const segments = safeSegments(workout, ftpWatts)
   const phases = rows === null ? [] : workoutPhases(profileOf(workout), rows)
   const items = rows === null ? [] : structureItems(workout, rows)
-  const actions = readOnly ? [] : libraryMenu(workout, mine)
+  const actions: readonly LibraryMenuAction[] = readOnly ? (canAddToCollection ? ['addToCollection'] : []) : libraryMenu(workout, mine, canAddToCollection)
   const pinned = actions.filter((action) => pinnedActions.includes(action))
   const more = actions.filter((action) => !pinnedActions.includes(action))
   const intensity = metrics?.displayed.intensityFactor ?? null

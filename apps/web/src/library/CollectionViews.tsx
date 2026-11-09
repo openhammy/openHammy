@@ -1,5 +1,6 @@
 import {
   type CollectionPhase,
+  type CollectionWorkout,
   type LibraryWorkout,
   type ProfileSegment,
   type WorkoutCollection,
@@ -179,11 +180,11 @@ export function CollectionDetail({
 }
 
 /** The workout a collection slot opens, found by its id in the collection's weeks and start test. */
-export function findCollectionWorkout(collection: WorkoutCollection, workoutId: string): { workout: LibraryWorkout; week: number | null } | null {
-  if (collection.startTest.id === workoutId) return { workout: collection.startTest.workout, week: 1 }
+export function findCollectionWorkout(collection: WorkoutCollection, workoutId: string): { workout: LibraryWorkout; week: number | null; slot: CollectionWorkout } | null {
+  if (collection.startTest.id === workoutId) return { workout: collection.startTest.workout, week: 1, slot: collection.startTest }
   for (const [index, week] of collection.weeks.entries()) {
     const found = week.workouts.find((item) => item.id === workoutId)
-    if (found !== undefined) return { workout: found.workout, week: index + 1 }
+    if (found !== undefined) return { workout: found.workout, week: index + 1, slot: found }
   }
   return null
 }

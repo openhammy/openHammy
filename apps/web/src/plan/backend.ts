@@ -1,4 +1,4 @@
-import type { PlannedWorkout } from '@openhammy/domain'
+import type { PlanOrigin, PlannedWorkout } from '@openhammy/domain'
 
 /** One row of the account's `plan_entries` table as the app syncs it. */
 export interface CloudPlanEntry {
@@ -16,6 +16,9 @@ export interface CloudPlanEntry {
   readonly document: unknown
   readonly rideId: string | null
   readonly schemaVersion: number
+  /** The custom collection and item the entry was added from; null for any other entry. */
+  readonly collectionId?: string | null
+  readonly collectionItemId?: string | null
   readonly deletedAt: string | null
 }
 
@@ -28,6 +31,8 @@ export interface PlanPush {
   readonly workout: PlannedWorkout
   readonly rideId: string | null
   readonly deleted: boolean
+  /** The collection the entry came from. Always sent, so an entry without one clears what the account holds. */
+  readonly origin?: PlanOrigin | null
 }
 
 /** The answer of `push_plan_entry`: applied at a revision, or refused because someone changed the row first (with the row as it is now). */

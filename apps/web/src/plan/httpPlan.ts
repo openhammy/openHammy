@@ -20,6 +20,8 @@ const cloudEntry = (row: WirePlanEntry): CloudPlanEntry => ({
   document: row.document,
   rideId: row.ride_id,
   schemaVersion: row.schema_version,
+  collectionId: row.collection_id,
+  collectionItemId: row.collection_item_id,
   deletedAt: row.deleted_at,
 })
 
@@ -50,6 +52,8 @@ export class HttpPlan implements PlanBackend {
       document: workoutToJSON(push.workout.workout),
       ride_id: push.rideId,
       deleted: push.deleted,
+      // The origin as the server takes it: the collection and item the entry came from, or an empty object that clears it, because this app holds the origin and the server stores what it holds.
+      origin: push.origin == null ? {} : { collection_id: push.origin.collectionId, item_id: push.origin.itemId },
     }
     try {
       const { body: answer } = await this.http.client.request<Answer>('PUT', `/api/profiles/${encodeURIComponent(profileId)}/plan-entries/${encodeURIComponent(push.id)}`, body, { accept: [409] })

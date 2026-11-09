@@ -24,6 +24,7 @@ import {
   plannedWorkout,
   removeEntry,
 } from './plan'
+import type { FtpTestKind } from './libraryWorkout'
 import { type PlanDay, addDays, weekStartOf } from './planDay'
 
 /** The goals onboarding offers, in the order its chips show them. */
@@ -31,7 +32,7 @@ export const riderGoalOrder: readonly string[] = ['raise_ftp', 'get_faster', 'cl
 
 /** The workout as a Plan entry holds it: a library workout by this id, with a copy of the workout, so the entry still rides when the catalog changes. */
 export function plannedFromSlot(item: CollectionWorkout): PlannedWorkout {
-  return plannedWorkout({ source: 'library', id: item.id, name: item.testName ?? item.name, focus: item.focus, detail: item.detail, workout: item.workout.document })
+  return plannedWorkout({ source: item.source ?? 'library', id: item.id, name: item.testName ?? item.name, focus: item.focus, detail: item.detail, workout: item.workout.document })
 }
 
 // MARK: What counts as added
@@ -41,18 +42,28 @@ export function slotIds(collection: WorkoutCollection): Set<string> {
   return new Set([...collection.weeks.flatMap((week) => week.workouts.map((item) => item.id)), collection.startTest.id])
 }
 
+/** The workout id of each FTP test. */
+export const ftpTestIds: Readonly<Record<FtpTestKind, string>> = { ramp: 'ftp-test-ramp', ftpRamp: 'ftp-test-ramp-ftp', twentyMinute: 'ftp-test-20min' }
+
+/** The test a Plan entry's workout id names: its own id, or one a collection slot added it under. */
+export function testOfPlannedId(plannedId: string): FtpTestKind | null {
+  const base = plannedId.split('@')[0] ?? plannedId
+  return (Object.keys(ftpTestIds) as FtpTestKind[]).find((test) => ftpTestIds[test] === base) ?? null
+}
+
 /** Whether a planned workout id names an FTP test (its own id, or one a collection slot added it under). */
-export const isTestId = (id: string): boolean => ['ftp-test-ramp', 'ftp-test-ramp-ftp', 'ftp-test-20min'].includes(id.split('@')[0] ?? id)
+export const isTestId = (id: string): boolean => testOfPlannedId(id) !== null
 
 /**
  * The collection's workouts the Plan still holds to ride: live entries made from one of its slots that
  * aren't ridden and are dated `today` or later, earliest first. A ridden or past entry never counts, and
- * neither does a workout the rider added from anywhere else, a Ramp Test from Curated included.
+ * neither does a workout the rider added from anywhere else, a Ramp Test from Curated included, nor an
+ * entry added from a custom collection (it has an origin), even when its workout was a slot of this one.
  */
 export function upcomingEntries(collection: WorkoutCollection, plan: Plan, today: PlanDay, deletedRides: ReadonlySet<string> = new Set()): PlanEntry[] {
   const slots = slotIds(collection)
   return liveEntries(plan).filter(
-    (entry) => entry.workout.source === 'library' && slots.has(entry.workout.id) && entry.day >= today && (entry.rideId === null || deletedRides.has(entry.rideId)),
+    (entry) => entry.origin == null && entry.workout.source === 'library' && slots.has(entry.workout.id) && entry.day >= today && (entry.rideId === null || deletedRides.has(entry.rideId)),
   )
 }
 
@@ -190,7 +201,7 @@ export function addPlacements(
         replaced.push(entry)
       }
     }
-    const result = addToPlan(current, planned, placement.day, options.newId())
+    const result = addToPlan(current, planned, placement.day, options.newId(), placement.workout.origin ?? null)
     current = result.plan
     added.push(result.entry.id)
   }
@@ -201,7 +212,7 @@ export function addPlacements(
 /** Puts a workout on a free day (a single workout from a collection). Throws `dayTaken` when the day has one. */
 export function addSlotOnFreeDay(plan: Plan, item: CollectionWorkout, day: PlanDay, id: string): { plan: Plan; addition: PlanAddition } {
   if (!isFree(plan, day)) throw new PlanError('dayTaken')
-  const result = addToPlan(plan, plannedFromSlot(item), day, id)
+  const result = addToPlan(plan, plannedFromSlot(item), day, id, item.origin ?? null)
   return { plan: result.plan, addition: { added: [result.entry.id], replaced: [], firstDay: result.entry.day } }
 }
 
@@ -228,7 +239,7 @@ export function undoAddition(plan: Plan, addition: PlanAddition, options: { at: 
     current = removeEntry(current, id, options.at)
   }
   for (const entry of addition.replaced) {
-    if (isFree(current, entry.day)) current = [...current, { ...newEntry(options.newId(), entry.day, entry.workout), rideId: entry.rideId }]
+    if (isFree(current, entry.day)) current = [...current, { ...newEntry(options.newId(), entry.day, entry.workout, entry.origin ?? null), rideId: entry.rideId }]
   }
   return current
 }

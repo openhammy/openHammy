@@ -4,6 +4,7 @@
 
 import { clock, roundHalfAway } from './format'
 import { type FtpTestKind, type LibraryWorkout, durationOf, metricsOf } from './libraryWorkout'
+import type { PlanOrigin, PlannedSource } from './plan'
 import { WorkoutError, parseWorkout } from './workout'
 
 export type CollectionPhase = 'base' | 'build' | 'peak' | 'easy'
@@ -34,6 +35,10 @@ export interface CollectionWorkout {
   readonly isLongRide: boolean
   /** The same workout the Library shows for it: a test slot is the built-in test itself. */
   readonly workout: LibraryWorkout
+  /** What kind of workout its Plan entry holds. A premade collection's workouts are all library workouts (the default); a custom collection can also hold one of the rider's own. */
+  readonly source?: PlannedSource
+  /** Set for a workout of a custom collection: the origin its Plan entry is given. */
+  readonly origin?: PlanOrigin
 }
 
 export interface CollectionWeek {

@@ -96,12 +96,17 @@ Bodies:
 |---|---|
 | workout | `name` (1–200), `focus` (≤100), `detail` (≤2000), `document` (a workout, read with `parseWorkout`) |
 | plan entry | `day` (`YYYY-MM-DD`), `workout_source` (`library` or `mine`), `workout_id`, `name`, `focus`, `detail`, `document`, `ride_id`, `origin?` |
-| collection | `name` (1–60), `goal` (a goal key or null), `document` (an object under 1 MB) |
+| collection | `name` (1–60), `goal` (a goal key or null), `document` (an object under 1 MB: `schemaVersion`, `about` ≤500, and up to 100 `items`, each `{ id, source, snapshot, isEdited? }`) |
 | details | `unit`, `age` (13–100), `goals`, `weights` (uuid, date, 20–300 kg), `onboarding_step`, `onboarded_at`, `heart_rate_consent`, `heart_rate_consent_at`, `heart_rate_erased_through` |
 
 Plan entries: a ride rides at most one live entry (`409 ride_already_planned`). `origin` is
 `{ "collection_id", "item_id" }` to set a collection origin, `{}` to clear it, and absent to keep the
 stored one while the entry's workout stays the same (another workout drops it).
+
+Collections: a document of the layout this server knows (`schemaVersion` 1, or none) has to be one the
+app can read, otherwise `400 invalid_document`; a newer `schemaVersion` is stored as it came. A
+collection edited on two devices is kept twice: the device that loses the compare-and-set makes its
+version a new collection named "… (conflict copy)".
 
 Details: a push without a heart rate answer leaves the stored answer; an answer older than the stored
 one is ignored; the deletion boundary only moves later (`storedConsentAfterPush` in the domain package).

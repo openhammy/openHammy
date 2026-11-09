@@ -76,6 +76,8 @@ export class FakePlan implements PlanBackend {
       detail: push.workout.detail,
       document: workoutToJSON(push.workout.workout),
       rideId: push.rideId,
+      collectionId: push.origin?.collectionId ?? null,
+      collectionItemId: push.origin?.itemId ?? null,
     }
     // A ride rides at most one live entry (a unique key): refused, not a conflict.
     if (!push.deleted && push.rideId !== null) {

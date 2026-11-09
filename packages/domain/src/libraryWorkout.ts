@@ -373,12 +373,17 @@ export function orderMine(listings: readonly WorkoutListing[], query: LibraryQue
 
 // MARK: Menu and editing
 
-export type LibraryMenuAction = 'edit' | 'duplicate' | 'delete' | 'editCopy'
+export type LibraryMenuAction = 'edit' | 'duplicate' | 'delete' | 'editCopy' | 'addToCollection'
 
-/** The actions on a card: Edit, Duplicate and Delete for the rider's own workouts, Edit a copy for a curated one, and nothing for a test, since a copy would no longer be one. */
-export function libraryMenu(workout: LibraryWorkout, inMyWorkouts: boolean): LibraryMenuAction[] {
-  if (inMyWorkouts) return ['edit', 'duplicate', 'delete']
-  return workout.test === null ? ['editCopy'] : []
+/**
+ * The actions on a card: Edit, Duplicate and Delete for the rider's own workouts, Edit a copy for a curated one,
+ * and nothing for a test, since a copy would no longer be one. With `canAddToCollection`, Add to collection comes
+ * first on every one of them, a test included: a collection keeps the test itself, so its Plan entry is still the test.
+ */
+export function libraryMenu(workout: LibraryWorkout, inMyWorkouts: boolean, canAddToCollection = false): LibraryMenuAction[] {
+  const add: LibraryMenuAction[] = canAddToCollection ? ['addToCollection'] : []
+  if (inMyWorkouts) return [...add, 'edit', 'duplicate', 'delete']
+  return [...add, ...(workout.test === null ? (['editCopy'] as const) : [])]
 }
 
 /** "Delete 'Endurance 60 Copy'?", the Delete confirmation's title. */

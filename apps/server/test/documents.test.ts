@@ -24,11 +24,22 @@ const planEntry = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 })
 
+const sweetSpot = {
+  source: 'library',
+  id: 'sweet-spot',
+  name: 'Sweet spot',
+  focus: 'Threshold',
+  detail: '',
+  workout: workoutDocument(),
+}
+
+const item = (id: string, overrides: Record<string, unknown> = {}) => ({ id, source: { kind: 'curated', id: 'sweet-spot' }, snapshot: sweetSpot, ...overrides })
+
 const collection = (overrides: Record<string, unknown> = {}) => ({
   base_revision: 0,
   name: 'My block',
   goal: null,
-  document: { description: 'Four weeks', items: [] },
+  document: { schemaVersion: 1, about: 'Four weeks', items: [] },
   ...overrides,
 })
 
@@ -232,7 +243,7 @@ describe('custom collections', () => {
     expect((await h.as('PUT', path('collections', 'c1'), collection())).body).toEqual({ status: 'ok', revision: 1 })
     const stale = await h.as('PUT', path('collections', 'c1'), collection({ base_revision: 0, name: 'Other' }))
     expect(stale.status).toBe(409)
-    expect(stale.body.current).toMatchObject({ id: 'c1', revision: 1, name: 'My block', goal: null, document: { description: 'Four weeks', items: [] } })
+    expect(stale.body.current).toMatchObject({ id: 'c1', revision: 1, name: 'My block', goal: null, document: { about: 'Four weeks', items: [] } })
     expect((await h.as('PUT', path('collections', 'c1'), collection({ base_revision: 1, goal: 'endurance' }))).body).toEqual({ status: 'ok', revision: 2 })
     expect((await h.as('PUT', path('collections', 'c1'), { base_revision: 2, deleted: true })).body).toEqual({ status: 'ok', revision: 3 })
     const back = await h.as('PUT', path('collections', 'c1'), collection({ base_revision: 3 }))
@@ -240,14 +251,90 @@ describe('custom collections', () => {
     expect(back.body.current.deleted_at).not.toBeNull()
   })
 
+  it('keeps the items of a collection and hands them back as stored', async () => {
+    const { h, path } = await setup()
+    const items = [item('0F1E2D3C-0000-4000-8000-000000000001'), item('0F1E2D3C-0000-4000-8000-000000000002', { isEdited: true })]
+    const reply = await h.as('PUT', path('collections', 'c1'), collection({ goal: 'raise_ftp', document: { schemaVersion: 1, about: '', items } }))
+    expect(reply.body).toEqual({ status: 'ok', revision: 1 })
+    const stale = await h.as('PUT', path('collections', 'c1'), collection({ base_revision: 0 }))
+    expect(stale.body.current.goal).toBe('raise_ftp')
+    expect(stale.body.current.document.items).toEqual(items)
+  })
+
+  it('deletes by tombstone: the row stays with its last content, changes nothing again, and a delete of one it never had stores nothing', async () => {
+    const { h, path } = await setup()
+    await h.as('PUT', path('collections', 'c1'), collection({ document: { schemaVersion: 1, about: 'Keep', items: [item('i1')] } }))
+    const deleted = await h.as('PUT', path('collections', 'c1'), { base_revision: 1, deleted: true })
+    expect(deleted.body).toEqual({ status: 'ok', revision: 2 })
+    const row = h.db.prepare('SELECT revision, deleted_at, name, document FROM collections WHERE id = ?').get('c1') as { revision: number; deleted_at: string; name: string; document: string }
+    expect(row.deleted_at).toBe('2026-11-08T10:00:00.000000Z')
+    expect(row.name).toBe('My block')
+    expect(JSON.parse(row.document).about).toBe('Keep')
+    // Deleting twice is a no-op that reports the revision it has; a stale delete of a live one is a conflict.
+    expect((await h.as('PUT', path('collections', 'c1'), { base_revision: 2, deleted: true })).body).toEqual({ status: 'ok', revision: 2 })
+    await h.as('PUT', path('collections', 'c2'), collection())
+    await h.as('PUT', path('collections', 'c2'), collection({ base_revision: 1, name: 'Edited elsewhere' }))
+    expect((await h.as('PUT', path('collections', 'c2'), { base_revision: 1, deleted: true })).status).toBe(409)
+    expect((await h.as('PUT', path('collections', 'never'), { base_revision: 0, deleted: true })).body).toEqual({ status: 'ok', revision: 0 })
+    expect(h.db.prepare("SELECT COUNT(*) AS n FROM collections WHERE id = 'never'").get()).toEqual({ n: 0 })
+  })
+
+  it('creates a collection it never had whatever revision the device names, and keeps each rider’s apart', async () => {
+    const { h, path } = await setup()
+    const ben = await h.rider('Ben')
+    expect((await h.as('PUT', path('collections', 'c1'), collection({ base_revision: 5 }))).body).toEqual({ status: 'ok', revision: 1 })
+    expect((await h.as('PUT', `/api/profiles/${ben}/collections/c1`, collection({ name: 'Ben’s own' }))).body).toEqual({ status: 'ok', revision: 1 })
+    expect(h.db.prepare('SELECT COUNT(*) AS n FROM collections').get()).toEqual({ n: 2 })
+  })
+
+  it('stores a document of a newer layout as it came and tells the feed which layout it is', async () => {
+    const { h, path } = await setup()
+    const newer = { schemaVersion: 2, blocks: [{ anything: true }] }
+    expect((await h.as('PUT', path('collections', 'c1'), collection({ document: newer }))).body).toEqual({ status: 'ok', revision: 1 })
+    const stale = await h.as('PUT', path('collections', 'c1'), collection({ base_revision: 0 }))
+    expect(stale.body.current).toMatchObject({ document: newer })
+  })
+
   it.each([
     ['a name over 60 characters', { name: 'x'.repeat(61) }],
+    ['a blank name', { name: '   ' }],
     ['a goal that is not a key', { goal: 'Get Fast!' }],
     ['a document that is a list', { document: [] }],
-    ['a document over 1 MB', { document: { text: 'x'.repeat(1_100_000) } }],
+    ['a document over 1 MB', { document: { schemaVersion: 1, items: [], text: 'x'.repeat(1_100_000) } }],
+    ['a layout version that is not a number', { document: { schemaVersion: 'one', items: [] } }],
+    ['a layout version below 1', { document: { schemaVersion: 0, items: [] } }],
+    ['a document with no items', { document: { schemaVersion: 1, about: '' } }],
+    ['a description over 500 characters', { document: { schemaVersion: 1, about: 'x'.repeat(501), items: [] } }],
+    ['more than 100 items', { document: { schemaVersion: 1, about: '', items: Array.from({ length: 101 }, (_, index) => item(`i${index}`)) } }],
+    ['two items with one id', { document: { schemaVersion: 1, about: '', items: [item('i1'), item('i1')] } }],
+    ['an item with no workout copy', { document: { schemaVersion: 1, about: '', items: [{ id: 'i1', source: { kind: 'curated', id: 'sweet-spot' } }] } }],
+    ['an item from an unknown kind of source', { document: { schemaVersion: 1, about: '', items: [item('i1', { source: { kind: 'import', id: 'x' } })] } }],
+    ['an item whose workout is not a workout', { document: { schemaVersion: 1, about: '', items: [item('i1', { snapshot: { ...sweetSpot, workout: { nope: true } } })] } }],
+    ['a base revision that is not a number', { base_revision: '1' }],
   ])('refuses %s', async (_name, change) => {
     const { h, path } = await setup()
     expect([400, 413]).toContain((await h.as('PUT', path('collections', 'c1'), collection(change))).status)
     expect(h.db.prepare('SELECT COUNT(*) AS n FROM collections').get()).toEqual({ n: 0 })
+  })
+
+  it('refuses an id with odd characters and a body that is not JSON', async () => {
+    const { h, path } = await setup()
+    expect((await h.as('PUT', path('collections', 'a b'), collection())).status).toBe(400)
+    const raw = await h.app.request(`http://openhammy.test${path('collections', 'c1')}`, { method: 'PUT', headers: { cookie: h.cookie, 'sec-fetch-site': 'same-origin' }, body: '{nope' })
+    expect(raw.status).toBe(400)
+  })
+
+  it('reaches the changes feed, tombstones included', async () => {
+    const { h, rider, path } = await setup()
+    await h.as('PUT', path('collections', 'c1'), collection({ document: { schemaVersion: 1, about: 'A', items: [item('i1')] } }))
+    await h.as('PUT', path('collections', 'c2'), collection({ name: 'Gone' }))
+    await h.as('PUT', path('collections', 'c2'), { base_revision: 1, deleted: true })
+    const feed = await h.as('GET', `/api/profiles/${rider}/changes?after=0`)
+    const rows = feed.body.changes.filter((change: { kind: string }) => change.kind === 'collection')
+    expect(rows.map((row: { id: string; revision: number; deleted_at: string | null }) => [row.id, row.revision, row.deleted_at !== null])).toEqual([
+      ['c1', 1, false],
+      ['c2', 2, true],
+    ])
+    expect(rows[0].document.items).toHaveLength(1)
   })
 })

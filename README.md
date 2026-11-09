@@ -51,7 +51,9 @@ serves the web client, which syncs with it):
 - **Library and editor.** The curated workouts and collections, and an editor for your own workouts
   with a profile chart. Any workout can be exported as a FIT workout file, and a FIT workout file can
   be imported as one of your own.
-- **Plan.** Week and month views, adding workouts and collections to days, planned load.
+- **Your own collections.** Put workouts together for a goal (Add to collection on any workout), reorder
+  and edit them, and add the whole collection to your Plan.
+- **Plan.** Week and month views, adding workouts and collections (curated or your own) to days, planned load.
 - **History.** Rides with a power chart, details and weekly training load.
 - **Profiles.** "Who's riding?", with up to eight riders, each with FTP and power zones, weight, goals, units
   and heart rate consent.
@@ -68,7 +70,7 @@ Coming, in the order of the [roadmap](#roadmap):
   Bluetooth. The ride screens are in. A finished ride is saved in the browser, uploaded to your
   server as soon as it answers (a ride finished while the server is out of reach waits, and survives a
   reload), and shows in History on every device; deleting it there deletes it on the server.
-- **After the ride** (Phase 3): FIT export, FTP tests, your own collections.
+- **After the ride** (Phase 3): FIT export, FTP tests.
 - **Data** (Phase 5): export everything, an optional nightly backup, an update notice.
 
 ## Quick start

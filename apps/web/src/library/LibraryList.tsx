@@ -1,7 +1,9 @@
 import { useMemo } from 'react'
 import {
-  type AddedCollection,
   type Catalog,
+  type CollectionSections,
+  type CollectionSources,
+  type CustomCollection,
   type DurationFilter,
   type LibraryMenuAction,
   type LibraryQuery,
@@ -17,7 +19,12 @@ import {
   listingOf,
   orderCurated,
   orderMine,
+  premadeMatches,
   rowLine,
+  sectionsAreEmpty,
+  sectionsMatching,
+  showsYourCollections,
+  showsYourCollectionsHint,
   stressFilterTitle,
   stressFilters,
   upcomingText,
@@ -26,6 +33,7 @@ import { FilterMenu } from '../ui/controls/FilterMenu'
 import { SegmentedControl } from '../ui/controls/SegmentedControl'
 import { Icon } from '../ui/Icon'
 import { stripSegments } from './CollectionViews'
+import { CustomCollectionCard, YourCollectionsSection } from './CustomCollectionViews'
 import type { SavedWorkout } from './libraryStore'
 import { ProfileChart } from './ProfileChart'
 import { type LibraryRoute, type LibraryTab, libraryPath } from './routes'
@@ -51,10 +59,13 @@ export function LibraryList({
   saved,
   hidden,
   ftpWatts,
-  added = [],
+  sections,
+  allCustom,
+  sources,
   go,
   onAction,
   onNew,
+  onNewCollection,
   mineCount = null,
 }: {
   tab: LibraryTab
@@ -64,11 +75,16 @@ export function LibraryList({
   saved: readonly SavedWorkout[]
   hidden: number
   ftpWatts: number | null
-  /** The collections with workouts still to ride on the Plan, soonest first: pinned above the rest. */
-  added?: readonly AddedCollection[]
+  /** What the Collections tab lists: the collections added to the Plan (premade and the rider's own, soonest first) pinned above the rest. */
+  sections: CollectionSections
+  /** Every collection of the rider's own, whether on the Plan or not. */
+  allCustom: readonly CustomCollection[]
+  /** What the rider's collections read their workouts from. */
+  sources: CollectionSources
   go: (route: LibraryRoute) => void
   onAction: (action: LibraryMenuAction, workout: LibraryWorkout) => void
   onNew: () => void
+  onNewCollection: () => void
   /** The rider's own workouts, counted on the My workouts tab; null while they load. */
   mineCount?: number | null
 }) {
@@ -97,26 +113,69 @@ export function LibraryList({
 
       {tab === 'collections' ? (
         <>
-          {added.length > 0 && (
-            <section className="collection-section" aria-labelledby="in-plan-title">
-              <h2 id="in-plan-title">In your plan</h2>
-              <div className="collection-grid" data-testid="collections-in-plan">
-                {added.map((item) => (
-                  <CollectionCard key={item.collection.id} collection={item.collection} note={upcomingText(item.upcoming)} go={go} />
-                ))}
-              </div>
-            </section>
-          )}
-          <section className="collection-section" aria-labelledby="all-collections-title">
-            {added.length > 0 && <h2 id="all-collections-title">All collections</h2>}
-            <div className="collection-grid" aria-label="Collections" role="group">
-              {catalog.collections
-                .filter((collection) => !added.some((item) => item.collection.id === collection.id))
-                .map((collection) => (
-                  <CollectionCard key={collection.id} collection={collection} go={go} />
-                ))}
+          <div className="filters">
+            <div className="search">
+              <Icon name="search" size={18} />
+              <label className="sr-only" htmlFor="library-search">
+                Search collections
+              </label>
+              <input
+                id="library-search"
+                type="search"
+                placeholder="Search collections"
+                enterKeyHint="search"
+                value={query.search}
+                onChange={(event) => onQuery({ ...query, search: event.target.value })}
+              />
             </div>
-          </section>
+          </div>
+          {(() => {
+            const shownSections = sectionsMatching(sections, query.search, sources)
+            const pinnedPremade = new Set(sections.inYourPlan.map((item) => item.collection.id))
+            const rest = catalog.collections.filter((collection) => !pinnedPremade.has(collection.id) && premadeMatches(collection, query.search))
+            const searching = query.search.trim() !== ''
+            return (
+              <>
+                {shownSections.pinned.length > 0 && (
+                  <section className="collection-section" aria-labelledby="in-plan-title">
+                    <h2 id="in-plan-title">In your plan</h2>
+                    <div className="collection-grid" data-testid="collections-in-plan">
+                      {shownSections.pinned.map((item) =>
+                        item.kind === 'premade' ? (
+                          <CollectionCard key={item.added.collection.id} collection={item.added.collection} note={upcomingText(item.added.upcoming)} go={go} />
+                        ) : (
+                          <CustomCollectionCard key={item.added.collection.id} collection={item.added.collection} sources={sources} note={upcomingText(item.added.upcoming)} go={go} />
+                        ),
+                      )}
+                    </div>
+                  </section>
+                )}
+                {showsYourCollections(shownSections, query.search) && (
+                  <YourCollectionsSection
+                    collections={shownSections.yourCollections}
+                    sources={sources}
+                    showHint={showsYourCollectionsHint(allCustom, query.search)}
+                    onNew={onNewCollection}
+                    go={go}
+                  />
+                )}
+                <section className="collection-section" aria-labelledby="all-collections-title">
+                  {(shownSections.pinned.length > 0 || showsYourCollections(shownSections, query.search)) && <h2 id="all-collections-title">All collections</h2>}
+                  <div className="collection-grid" aria-label="Collections" role="group">
+                    {rest.map((collection) => (
+                      <CollectionCard key={collection.id} collection={collection} go={go} />
+                    ))}
+                  </div>
+                </section>
+                {searching && sectionsAreEmpty(shownSections) && rest.length === 0 && (
+                  <div className="card empty-card">
+                    <h2>No collections match</h2>
+                    <p className="muted">Try a different search.</p>
+                  </div>
+                )}
+              </>
+            )
+          })()}
         </>
       ) : (
         <>

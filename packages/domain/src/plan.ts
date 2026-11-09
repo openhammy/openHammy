@@ -50,6 +50,20 @@ export function plannedKey(workout: PlannedWorkout): string {
   return JSON.stringify([workout.source, workout.id, workout.name, workout.focus, workout.detail, workoutToJSON(workout.workout)])
 }
 
+/**
+ * Which custom collection an entry was added from, and which of its items. "In your plan" and Remove
+ * from Plan for a custom collection read it, because a custom collection's workouts carry no slot ids of
+ * their own to match.
+ */
+export interface PlanOrigin {
+  readonly collectionId: string
+  /** The item of the collection; null for the Ramp Test that opens a collection for a rider with no FTP, which belongs to the collection but to none of its items. */
+  readonly itemId: string | null
+}
+
+export const sameOrigin = (a: PlanOrigin | null | undefined, b: PlanOrigin | null | undefined): boolean =>
+  (a ?? null) === (b ?? null) || (a != null && b != null && a.collectionId === b.collectionId && a.itemId === b.itemId)
+
 /** One workout on one day of a rider's plan. */
 export interface PlanEntry {
   readonly id: string
@@ -59,6 +73,8 @@ export interface PlanEntry {
   readonly rideId: string | null
   /** When the rider removed the entry. A removed entry is kept (and synced) but never shown. */
   readonly deletedAt: string | null
+  /** The custom collection and item it was added from; absent for every other entry. */
+  readonly origin?: PlanOrigin | null
 }
 
 export type Plan = readonly PlanEntry[]
@@ -85,8 +101,8 @@ export function statusOf(entry: PlanEntry, today: PlanDay, deletedRides: Readonl
 
 export const isDone = (status: EntryStatus): boolean => status.kind === 'done'
 
-export function newEntry(id: string, day: PlanDay, workout: PlannedWorkout): PlanEntry {
-  return { id, day, workout, rideId: null, deletedAt: null }
+export function newEntry(id: string, day: PlanDay, workout: PlannedWorkout, origin: PlanOrigin | null = null): PlanEntry {
+  return origin === null ? { id, day, workout, rideId: null, deletedAt: null } : { id, day, workout, rideId: null, deletedAt: null, origin }
 }
 
 // MARK: Reading a plan
@@ -144,8 +160,8 @@ function replaceAt(plan: Plan, id: string, edit: (entry: PlanEntry) => PlanEntry
 }
 
 /** Puts a workout on a day. */
-export function addToPlan(plan: Plan, workout: PlannedWorkout, day: PlanDay, id: string): { plan: Plan; entry: PlanEntry } {
-  const entry = newEntry(id, day, workout)
+export function addToPlan(plan: Plan, workout: PlannedWorkout, day: PlanDay, id: string, origin: PlanOrigin | null = null): { plan: Plan; entry: PlanEntry } {
+  const entry = newEntry(id, day, workout, origin)
   return { plan: [...plan, entry], entry }
 }
 
@@ -179,13 +195,13 @@ export function dropEntry(plan: Plan, id: string, day: PlanDay, deletedRides: Re
 
 /** Puts a removed entry back, for Undo: a new entry with the same day, workout and ride, so a Done entry is Done again. The removal itself stays. */
 export function reinstateEntry(plan: Plan, removed: PlanEntry, id: string): { plan: Plan; entry: PlanEntry } {
-  const entry: PlanEntry = { id, day: removed.day, workout: removed.workout, rideId: removed.rideId, deletedAt: null }
+  const entry: PlanEntry = { id, day: removed.day, workout: removed.workout, rideId: removed.rideId, deletedAt: null, ...(removed.origin == null ? {} : { origin: removed.origin }) }
   return { plan: [...plan, entry], entry }
 }
 
-/** Swaps the workout an entry stands for. */
+/** Swaps the workout an entry stands for. The entry is no longer the custom collection's item it came from, so it loses its origin. */
 export function replaceWorkout(plan: Plan, id: string, workout: PlannedWorkout): Plan {
-  return replaceAt(plan, id, (entry) => ({ ...entry, workout }))
+  return replaceAt(plan, id, ({ origin: _origin, ...entry }) => ({ ...entry, workout }))
 }
 
 /** Removes an entry (Delete). Its ride, if any, stays in History. Removing a removed entry does nothing. */
@@ -203,7 +219,7 @@ export function removeEntry(plan: Plan, id: string, when: string): Plan {
 export function copyWeek(plan: Plan, source: PlanDay, target: PlanDay, newId: () => string): { plan: Plan; copies: PlanEntry[] } {
   const offset = daysBetween(weekStartOf(source), weekStartOf(target))
   if (offset === 0 || weekEntries(plan, target).length > 0) return { plan, copies: [] }
-  const copies = weekEntries(plan, source).map((entry) => newEntry(newId(), addDays(entry.day, offset), entry.workout))
+  const copies = weekEntries(plan, source).map((entry) => newEntry(newId(), addDays(entry.day, offset), entry.workout, entry.origin ?? null))
   return { plan: [...plan, ...copies], copies }
 }
 
@@ -218,9 +234,9 @@ export function canCopyLastWeek(plan: Plan, monday: PlanDay): boolean {
 }
 
 /** Puts a workout on a day with nothing planned (one workout a day, for a collection's workout). Throws `dayTaken` otherwise. */
-export function addOnFreeDay(plan: Plan, workout: PlannedWorkout, day: PlanDay, id: string): { plan: Plan; entry: PlanEntry } {
+export function addOnFreeDay(plan: Plan, workout: PlannedWorkout, day: PlanDay, id: string, origin: PlanOrigin | null = null): { plan: Plan; entry: PlanEntry } {
   if (!isFree(plan, day)) throw new PlanError('dayTaken')
-  return addToPlan(plan, workout, day, id)
+  return addToPlan(plan, workout, day, id, origin)
 }
 
 // MARK: Joining two devices' versions
@@ -231,14 +247,16 @@ export interface Fingerprint {
   readonly workout: string
   readonly rideId: string | null
   readonly deleted: boolean
+  /** The collection the entry came from: an entry with an origin the account hasn't been told of yet differs from what was agreed, so the next sync sends it. */
+  readonly origin: PlanOrigin | null
 }
 
 export function fingerprintOf(entry: PlanEntry): Fingerprint {
-  return { day: entry.day, workout: plannedKey(entry.workout), rideId: entry.rideId, deleted: isDeleted(entry) }
+  return { day: entry.day, workout: plannedKey(entry.workout), rideId: entry.rideId, deleted: isDeleted(entry), origin: entry.origin ?? null }
 }
 
 export function sameFingerprint(a: Fingerprint, b: Fingerprint): boolean {
-  return a.day === b.day && a.workout === b.workout && a.rideId === b.rideId && a.deleted === b.deleted
+  return a.day === b.day && a.workout === b.workout && a.rideId === b.rideId && a.deleted === b.deleted && sameOrigin(a.origin, b.origin)
 }
 
 /**
@@ -251,10 +269,21 @@ export function sameFingerprint(a: Fingerprint, b: Fingerprint): boolean {
  *   reached the account first and never swaps rides back and forth.
  */
 export function mergeEntries(base: Fingerprint | null, local: PlanEntry, remote: PlanEntry): PlanEntry {
+  const joined = joinEntries(base, local, remote)
+  // A version without an origin is an app that doesn't know them: this device's stays with the same workout.
+  if (joined.origin == null && plannedKey(joined.workout) === plannedKey(local.workout) && local.origin != null) return { ...joined, origin: local.origin }
+  return joined
+}
+
+function joinEntries(base: Fingerprint | null, local: PlanEntry, remote: PlanEntry): PlanEntry {
   if (base !== null && sameFingerprint(base, fingerprintOf(local))) return remote
   let merged = remote
   if (base === null || base.day !== local.day) merged = { ...merged, day: local.day }
-  if (base === null || base.workout !== plannedKey(local.workout)) merged = { ...merged, workout: local.workout }
+  if (base === null || base.workout !== plannedKey(local.workout)) {
+    // The origin travels with the workout it was set for.
+    const { origin: _origin, ...rest } = merged
+    merged = { ...rest, workout: local.workout, ...(local.origin == null ? {} : { origin: local.origin }) }
+  }
   const remoteLinked = base === null ? remote.rideId !== null : base.rideId !== remote.rideId
   const localLinked = base === null ? local.rideId !== null : base.rideId !== local.rideId
   if (localLinked && !remoteLinked) merged = { ...merged, rideId: local.rideId }

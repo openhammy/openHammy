@@ -487,7 +487,11 @@ html[data-platform='android'] .detail-about {
 }
 
 /* The duration is the longest figure ("1:10:00"), so its tile is a little wider. */
-.stat-tiles:not(.three) {
+.stats.two {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.stat-tiles:not(.three):not(.two) {
   grid-template-columns: minmax(0, 1.3fr) repeat(3, minmax(0, 1fr));
 }
 
@@ -1451,4 +1455,156 @@ html[data-platform='android'] .btn-gray {
   margin: 0;
   color: var(--danger-ink);
   font-weight: 600;
+}
+
+/* ---------- the rider's own collections ---------- */
+.collection-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  width: 100%;
+}
+
+.collection-bars i {
+  flex: 1 1 0;
+  min-width: 3px;
+  max-width: 22px;
+  border-radius: 3px 3px 1px 1px;
+}
+
+html[data-platform='android'] .collection-bars i {
+  border-radius: 6px 6px 2px 2px;
+}
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs) var(--space-s);
+}
+
+.section-head h2 {
+  margin: 0;
+}
+
+/* A collection's workout row: the link, and its ⋯ menu at the trailing edge. */
+.custom-slot {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+}
+
+.custom-slot .slot-link {
+  flex: 1;
+  min-width: 0;
+  padding-right: 52px;
+}
+
+.slot-more {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  width: 40px;
+  height: 40px;
+  margin-top: -20px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--label-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.slot-more:hover,
+.slot-more[aria-expanded='true'] {
+  background: var(--fill);
+  color: var(--accent-ink);
+}
+
+@media (pointer: coarse) {
+  .slot-more {
+    width: var(--hit);
+    height: var(--hit);
+    margin-top: calc(var(--hit) / -2);
+  }
+}
+
+.edited-mark {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent-tint-strong);
+  color: var(--accent-ink);
+  font-size: 12px;
+  font-weight: 600;
+  vertical-align: 1px;
+}
+
+.collection-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+}
+
+.collection-form .field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field-area {
+  width: 100%;
+  min-height: 84px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--radius-field);
+  background: var(--field-bg, var(--inset));
+  color: var(--label);
+  font: inherit;
+  font-size: 16px;
+  resize: vertical;
+}
+
+.field-area:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+html[data-platform='android'] .field-area {
+  background: transparent;
+  border: 1px solid var(--outline, var(--label-3));
+}
+
+.reorder-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.reorder-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: 4px 6px 4px 16px;
+}
+
+.reorder-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.reorder-row .icon-button:disabled {
+  opacity: 0.3;
+}
+
+.reorder-row .icon-button.danger {
+  color: var(--danger-ink, var(--danger));
+}
+
+.new-collection-button {
+  align-self: flex-start;
 }

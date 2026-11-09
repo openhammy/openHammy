@@ -67,6 +67,19 @@ describe('the running server', () => {
   })
 })
 
+describe('the start-up log', () => {
+  it('names the address to open when it has been told one, and says nothing of the kind when it has not', async () => {
+    const dataDir = join(mkdtempSync(join(tmpdir(), 'openhammy-run-')), 'data')
+    const lines: string[] = []
+    running = await startServer(testConfig({ dataDir, webDir: join(dataDir, 'no-web'), allowedOrigins: ['https://openhammy.example.ts.net'] }), (line) => lines.push(line))
+    expect(lines).toContain('Open openHammy at https://openhammy.example.ts.net')
+    await running.close()
+    lines.length = 0
+    running = await startServer(testConfig({ dataDir, webDir: join(dataDir, 'no-web') }), (line) => lines.push(line))
+    expect(lines.some((line) => line.startsWith('Open openHammy at'))).toBe(false)
+  })
+})
+
 describe('openhammy reset-password', () => {
   const run = (dataDir: string, input: string) =>
     new Promise<{ code: number | null; out: string; err: string }>((resolve) => {
@@ -117,12 +130,34 @@ describe('openhammy reset-password', () => {
   }, 30_000)
 })
 
+describe('openhammy qr', () => {
+  const qr = (...args: string[]) => execFileAsync(process.execPath, ['--import', 'tsx', CLI, 'qr', ...args])
+
+  it('prints a code for an address, in black on white', async () => {
+    const { stdout } = await qr('https://openhammy.example.ts.net')
+    const lines = stdout.trimEnd().split('\n')
+    expect(lines.length).toBeGreaterThan(10)
+    expect(lines.every((line) => line.startsWith('\u001b[30;107m') && line.endsWith('\u001b[0m'))).toBe(true)
+  }, 30_000)
+
+  it('wants exactly one web address', async () => {
+    await expect(qr()).rejects.toMatchObject({ code: 2, stderr: expect.stringContaining('Give one address') })
+    await expect(qr('openhammy.example.ts.net')).rejects.toMatchObject({ code: 2, stderr: expect.stringContaining('must start with https://') })
+    await expect(qr('https://a.example', 'https://b.example')).rejects.toMatchObject({ code: 2 })
+  }, 30_000)
+
+  it('says when the address is too long to fit', async () => {
+    await expect(qr(`https://example.org/${'a'.repeat(300)}`)).rejects.toMatchObject({ stderr: expect.stringContaining('too long for a QR code') })
+  }, 30_000)
+})
+
 describe('the bundle', () => {
   it('prints its version and its help', async () => {
     const version = await execFileAsync(process.execPath, ['--import', 'tsx', CLI, '--version'])
     expect(version.stdout.trim()).toMatch(/^\d+\.\d+\.\d+/u)
     const help = await execFileAsync(process.execPath, ['--import', 'tsx', CLI, '--help'])
     expect(help.stdout).toContain('reset-password')
+    expect(help.stdout).toContain('openhammy qr <address>')
     await expect(execFileAsync(process.execPath, ['--import', 'tsx', CLI, 'nonsense'])).rejects.toMatchObject({ code: 2 })
   }, 30_000)
 })

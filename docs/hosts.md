@@ -49,13 +49,14 @@ worth more there than anywhere.
 
 ## What it talks to
 
-The browser only ever talks to your own openHammy: the page forbids any other address. The containers
-talk to the outside in these cases and no others:
+The browser only ever talks to your own openHammy: the page forbids any other address. The containers, and
+the start script, talk to the outside in these cases and no others:
 
 | Who | To | Why |
 |---|---|---|
 | Docker | `ghcr.io` and `registry-1.docker.io` | Download the openHammy image and Tailscale's image, when you install and update. |
 | The Tailscale container | Tailscale's servers | Sign in, find your other devices, relay traffic when two devices cannot reach each other directly, and get the HTTPS certificate. Only if you set a Tailscale key. |
+| `docker/start.sh`, on the computer itself | The `git` remote you cloned from (GitHub) | Only if the folder is a git clone: a `git fetch` of a few seconds at most, to tell you when the clone is behind. It changes nothing. |
 | openHammy | `www.strava.com` | Only if you connect a rider to Strava ([strava.md](strava.md)): to upload that rider's rides. |
 
 There is no analytics, no tracking and no account anywhere else.

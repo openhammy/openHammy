@@ -48,6 +48,9 @@ export function startServer(config: Config, log: (line: string) => void = consol
     const listening = (info: { address: string; port: number }): void => {
       log(`openHammy ${VERSION} is listening on ${scheme}://${info.address.includes(':') ? `[${info.address}]` : info.address}:${info.port}`)
       log(`Your data is in ${config.dataDir}/${DATABASE_FILE}`)
+      // The address the household opens it at, when it has been told (OPENHAMMY_ORIGIN). The listening
+      // line above is the address inside the container, which nobody types.
+      if (config.allowedOrigins.length > 0) log(`Open openHammy at ${config.allowedOrigins.join(' or ')}`)
       strava.start()
       backups.start()
       updates.start()

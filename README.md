@@ -69,8 +69,9 @@ serves the web client, which syncs with it):
   says so. You can turn the check off there; it is the only call openHammy makes besides the Strava
   app you set up yourself.
 - **Installable.** A web app manifest and a service worker keep the app shell available offline.
-- **One command to run.** `docker compose up -d` starts the server and, if you want phone access, a
-  Tailscale container that provides the HTTPS address.
+- **One command to run.** `./start.sh` (or `docker compose up -d`) starts the server and, if you want
+  phone access, a Tailscale container that provides the HTTPS address. The script prints that address
+  and a QR code of it.
 
 Coming, in the order of the [roadmap](#roadmap):
 
@@ -95,22 +96,28 @@ work; [docs/hosts.md](docs/hosts.md) has the details. On a Mac, read
 git clone https://github.com/openhammy/openHammy.git
 cd openHammy/docker
 cp .env.example .env
-docker compose up -d
+./start.sh
 ```
 
-Docker downloads the release image (about 65 MB) and starts it. Then open <http://127.0.0.1:8080> on
-that computer and choose the household password. That is the whole local setup, with no account
-anywhere.
+`./start.sh` runs `docker compose up -d`, which downloads the release image (about 65 MB) and starts it,
+waits until openHammy answers, and then prints the address to open it at. With no Tailscale key that is
+<http://127.0.0.1:8080> on that computer: open it and choose the household password. That is the whole
+local setup, with no account anywhere. Once Tailscale is set up (below), the same script prints the
+`https://` address and a QR code of it, so a phone can open it by scanning the screen.
 
-> **Until the first release** there is no image to download. Use this instead of the last line, which
-> builds the image from the files you cloned (a few minutes the first time):
+`docker compose up -d` does the same starting without the message at the end, and is the way to go if
+you prefer to run Compose yourself.
+
+> **Until the first release** there is no image to download. Use `./start.sh --build` instead, which
+> builds the image from the files you cloned (a few minutes the first time). Without the script:
 > `docker compose -f compose.yaml -f compose.build.yaml up -d --build`
 
 To open it on a phone, a Tailscale container in the same compose file gives the app an HTTPS address
 that your devices can reach from anywhere, and only your devices. That part takes a free Tailscale
 account, one key in `.env` and two settings in its admin console. [docs/install.md](docs/install.md)
 has every step, the home-screen install, resetting the password and a section for the Mac. To update
-later: `docker compose pull && docker compose up -d` ([docs/update.md](docs/update.md)).
+later: `git pull`, then `docker compose pull`, then `./start.sh` (the image does not carry the script or
+the compose file, so `docker compose pull` alone is not enough; [docs/update.md](docs/update.md)).
 
 To work on the code instead, see [Develop](CONTRIBUTING.md#develop). The dev client forwards `/api` to a
 server on port 8080; [apps/server/README.md](apps/server/README.md) covers running it, its settings

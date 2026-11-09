@@ -1,17 +1,33 @@
 # Update openHammy
 
-You update openHammy by pulling the new image and starting it again. Your data stays in its folder.
+You update openHammy in three steps: get the newest files, get the newest image, start it again. Your
+data stays in its folder.
 
 ```sh
-cd openHammy/docker
+cd openHammy
+git pull
+cd docker
 docker compose pull
-docker compose up -d
+./start.sh
 ```
 
-`docker compose pull` downloads the newest release of the image, and also the newest Tailscale
-container. `docker compose up -d` replaces the running containers with the new ones. It takes a few
-seconds, and nobody can use openHammy while it restarts. A ride in progress on a phone keeps going,
-and is saved to the server when it answers again.
+- `git pull` updates the files that come with the repository: `start.sh`, `compose.yaml`, `serve.json` and
+  the documentation. `docker compose pull` does not touch them, because they are not in the image, so a
+  new release that needs a change there only works after `git pull`.
+- `docker compose pull` downloads the newest release of the image, and also the newest Tailscale
+  container.
+- `./start.sh` runs `docker compose up -d`, which replaces the running containers with the new ones, and
+  prints the address again. (`docker compose up -d` alone does the same without the address.) It takes a
+  few seconds, and nobody can use openHammy while it restarts. A ride in progress on a phone keeps going,
+  and is saved to the server when it answers again.
+
+`./start.sh` also checks, when the folder is a git clone, whether the clone is behind its remote, and
+prints the `git pull` command if it is. It only tells you: it never updates anything by itself, it says
+nothing when you are offline or when the folder is not a clone, and it gives up on the check after a few
+seconds.
+
+If you run the image you built yourself (see [Build it yourself instead](#build-it-yourself-instead)),
+skip `docker compose pull` and use `./start.sh --build` for the last step.
 
 To see which version is running:
 
@@ -68,28 +84,24 @@ Then tell us what went wrong, in
 
 ## When the compose file changes
 
-The files in the `docker` folder (`compose.yaml`, `serve.json`) come with the repository, not with the
-image. A release that needs a change in them says so in its notes. Then, before `docker compose up -d`:
-
-```sh
-cd openHammy
-git pull
-cd docker
-```
-
-Your `.env` and your data folder are not in the repository, so `git pull` leaves them alone.
+The files in the `docker` folder (`compose.yaml`, `serve.json`, `start.sh`) come with the repository, not
+with the image, which is why the update above starts with `git pull`. A release that needs a change in
+them says so in its notes. Your `.env` and your data folder are not in the repository, so `git pull` leaves
+them alone.
 
 ## Build it yourself instead
 
 To run the code of the repository, not a release (a change that is not released yet, or a computer that
-cannot reach GitHub's container registry), add `compose.build.yaml` to every command:
+cannot reach GitHub's container registry), use the script with `--build`, which adds `compose.build.yaml` and builds the image:
 
 ```sh
-git pull
-docker compose -f compose.yaml -f compose.build.yaml up -d --build
+./start.sh --build
 ```
 
-The first build takes a few minutes. Update the same way: `git pull`, then the same command.
+(That is `docker compose -f compose.yaml -f compose.build.yaml up -d --build` without the message at the
+end.) Building needs Docker's BuildKit, the `buildx` plugin; the script checks for it and says what to
+install if it is missing ([install.md](install.md#building-from-source-needs-buildx)). The first build
+takes a few minutes. Update the same way: `git pull`, then `./start.sh --build`.
 
 ## If Tailscale is already on this computer
 

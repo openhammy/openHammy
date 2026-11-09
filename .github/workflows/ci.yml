@@ -66,6 +66,11 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
+      # The start script is plain sh for the sh of a Mac and of Linux; shellcheck is on the runner already.
+      # Its behaviour is tested in apps/server/test/startScript.test.ts, against a stand-in for docker.
+      - name: Shell check
+        run: shellcheck --shell=sh docker/start.sh
+
       # The compose file has to be valid, with no key set (the "try it on this computer" case).
       - name: Check the compose files
         run: |

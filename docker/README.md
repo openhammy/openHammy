@@ -5,6 +5,7 @@ How openHammy is packaged. To install it, follow [docs/install.md](../docs/insta
 | File | What it is |
 |---|---|
 | `Dockerfile` | One multi-stage image: builds the web app and the server, then runs the server on port 8080 with the data in `/data`. Runs as a non-root user and checks `GET /api/health`. |
+| `start.sh` | Starts the containers (`docker compose up -d`), waits until openHammy answers, and prints the address and a QR code of it. Explains the usual faults. `./start.sh --build` builds the image from this repository. Says so when the clone is behind its remote (`git pull` updates these files; `docker compose pull` only the image). |
 | `compose.yaml` | The app plus a Tailscale container that gives it an HTTPS address. Pulls the release image from GHCR. Every line is commented. |
 | `compose.build.yaml` | Add it to `compose.yaml` to build the image from this repository instead of pulling it. |
 | `compose.tls.yaml` | The app alone, serving HTTPS from a certificate of your own (`TLS_CERT`, `TLS_KEY`), with no Tailscale. Use it instead of `compose.yaml`; see [docs/https.md](../docs/https.md). |

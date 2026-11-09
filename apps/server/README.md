@@ -106,5 +106,6 @@ reads has a `seq` column, stamped from one counter (`counters.seq`) inside the w
 | `db/` | opening the file, the migrations, the `seq` counter |
 | `static.ts` | serves `apps/web/dist`, falling back to `index.html` for the app's pages |
 | `resetPassword.ts` | the `reset-password` command |
+| `system/qr.ts` | the QR encoder behind `openhammy qr <address>`, which `docker/start.sh` uses to show a phone where to go |
 
 The wire format is described in [`docs/server-api.md`](../../docs/server-api.md).

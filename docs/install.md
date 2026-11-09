@@ -23,9 +23,11 @@ What you need:
 On a Mac, read [On a Mac](#on-a-mac) first.
 
 > **Until the first release.** openHammy has no released image yet, so there is nothing for Docker to
-> download. Wherever this guide says `docker compose up -d`, type
-> `docker compose -f compose.yaml -f compose.build.yaml up -d --build` instead: it builds the image from
-> the files you downloaded, which takes a few minutes the first time. This note disappears with the
+> download. Wherever this guide says `./start.sh`, type `./start.sh --build` instead: it builds the image
+> from the files you downloaded, which takes a few minutes the first time. (Without the script, the
+> command is `docker compose -f compose.yaml -f compose.build.yaml up -d --build`.) Building needs Docker's
+> BuildKit (the `buildx` plugin): Docker Desktop and OrbStack have it; with Colima, or on Linux, see
+> [Building from source needs buildx](#building-from-source-needs-buildx). This note disappears with the
 > first release.
 
 ## 1. Get the files
@@ -36,17 +38,27 @@ cd openHammy/docker
 cp .env.example .env
 ```
 
-Run every `docker compose` command below from this `docker` folder. Your data will live in
-`docker/openhammy-data`, next to the clone. To keep it somewhere else, set `OPENHAMMY_DATA` in `.env`.
+Run every `docker compose` command below, and `./start.sh`, from this `docker` folder. Your data will
+live in `docker/openhammy-data`, next to the clone. To keep it somewhere else, set `OPENHAMMY_DATA` in
+`.env`.
 
 ## 2. Try it on this computer
 
 ```sh
-docker compose up -d
+./start.sh
 ```
 
-The first time, this downloads openHammy's image (about 65 MB) and Tailscale's, which takes a minute or
-two. Then open <http://127.0.0.1:8080> in a browser on the same computer.
+The script runs `docker compose up -d`, waits until openHammy answers and prints where to open it. The
+first time, it downloads openHammy's image (about 65 MB) and Tailscale's, which takes a minute or two.
+With no Tailscale key yet, it ends with `openHammy is running at http://127.0.0.1:8080`: open that in a
+browser on the same computer.
+
+`./start.sh` is a convenience. You can run `docker compose up -d` yourself, which starts the same
+containers and prints nothing about where to open them. The script also tells you in plain words what is
+wrong when it can see it: Tailscale not signed in, a folder Docker's Linux machine cannot see (Colima), or
+a folder written with other capital letters than the disk has. It needs nothing beyond Docker on the
+computer. When the folder is a git clone, it also asks the clone's own remote whether there is a newer
+version of these files (a `git fetch` of a few seconds at most) and only tells you; see [Update](#update).
 
 1. Choose the **household password**. Everyone in the household signs in with it, once per device.
    There is no email and no way to turn it off. Do this before you share any address: the first person
@@ -104,16 +116,19 @@ sent again.
 **d. Start it again.**
 
 ```sh
-docker compose up -d
+./start.sh
 ```
 
+This time the script waits for Tailscale to sign in, then prints the address and a QR code of it (see e).
 After a minute a machine called **openhammy** appears on the **Machines** page of the admin console.
 Open its menu (**...**) and choose **Disable key expiry**. Without this, the machine signs itself out
 after the key's expiry date, usually 180 days, and the address stops working until you sign it in again.
 
-**e. Open the address.** It is `https://openhammy.<your-tailnet>.ts.net`: the machine's full name is
-shown in the admin console, and in `docker compose logs tailscale`. The first visit can take up to half a
-minute while Tailscale gets the certificate. Sign in with your household password.
+**e. Open the address.** The script printed it as `openHammy is running at https://openhammy.<your-tailnet>.ts.net`,
+with a QR code under it: scan the code with the phone's camera (Tailscale switched on in the phone) to open it. The
+address is the machine's full name, which the admin console shows too (and `docker compose logs tailscale`).
+Run `./start.sh` again any time to see it again. The first visit can take up to half a minute while
+Tailscale gets the certificate. Sign in with your household password.
 
 **f. Tell openHammy its own address.** Put the address from step e in `.env`, in the `docker` folder:
 
@@ -121,7 +136,8 @@ minute while Tailscale gets the certificate. Sign in with your household passwor
 OPENHAMMY_ORIGIN=https://openhammy.<your-tailnet>.ts.net
 ```
 
-Then run `docker compose up -d` again. openHammy only accepts changes (signing in, saving a workout) that
+Then run `./start.sh` (or `docker compose up -d`) again; the script reminds you of this line while it is
+missing. openHammy only accepts changes (signing in, saving a workout) that
 come from its own pages, and it has to know its own address to tell: it does not believe the address
 that Tailscale passes on, because anyone on your tailnet could forge that. Current browsers prove where
 a request comes from by themselves, so everything seems to work without this line. A browser from before
@@ -145,7 +161,8 @@ devices apart, so the sign-in limit (5 tries a minute) is shared: a few wrong pa
 the others wait a minute too.
 
 If you already run Tailscale on this computer and do not want a second machine, see
-[If Tailscale is already on this computer](#if-tailscale-is-already-on-this-computer).
+[If Tailscale is already on this computer](#if-tailscale-is-already-on-this-computer). The script
+notices it too: with no key in `.env` it prints the `tailscale serve` command and the address you would get.
 
 ## 4. Put it on the home screen
 
@@ -165,12 +182,17 @@ in the Bluefy browser. [ios.md](ios.md) has the steps.
 ## Update
 
 ```sh
-cd openHammy/docker
+cd openHammy
+git pull
+cd docker
 docker compose pull
-docker compose up -d
+./start.sh
 ```
 
-This downloads the newest release and restarts openHammy with it. Your data stays in its folder, and the
+`git pull` brings the newest `start.sh`, `compose.yaml` and documentation (`docker compose pull` only
+updates the image, not these files). `docker compose pull` downloads the newest release, and `./start.sh`
+restarts openHammy with it and prints the address again (`docker compose up -d` alone does the same
+without the address). If you built the image yourself, run `git pull` and then `./start.sh --build`. Your data stays in its folder, and the
 database is brought up to date on start (if that changes it, a copy is kept in `backups/` first).
 Profile tells you when a new release is out. Read the release notes first (they say if anything needs
 doing by hand). [update.md](update.md) covers following one release, going back, and a change to the
@@ -246,6 +268,9 @@ Docker needs a small Linux machine on a Mac. Pick one:
   colima start
   ```
 
+  (If you will build the image from source with `./start.sh --build`, also run `brew install docker-buildx`;
+  see [Building from source needs buildx](#building-from-source-needs-buildx).)
+
   Homebrew installs the Compose plugin, but the Docker command does not look in its folder, so
   `docker compose up -d` fails with "unknown shorthand flag: d" (or "unknown command"). Tell Docker where
   the plugin is: add this line to `~/.docker/config.json`, inside the outer braces (create the file with
@@ -294,6 +319,27 @@ Three things are specific to a Mac:
   laptop is fine for trying it out; a Mac mini or a Raspberry Pi is better for good.
 - **Chrome on this Mac needs no Tailscale** for step 2: `127.0.0.1` counts as a secure address.
 
+## Building from source needs buildx
+
+`./start.sh --build` builds the image from the files you cloned, and the Dockerfile needs Docker's
+BuildKit, which comes as the `buildx` plugin. Docker Desktop and OrbStack have it. Colima with Homebrew's
+`docker` command does not, and the build then stops with `failed to parse platform : "" is an invalid OS
+component`, which does not mention buildx. The script checks for it first (`docker buildx version`) and
+tells you what to install:
+
+- **Mac with Homebrew (Colima):** `brew install docker-buildx`. Homebrew puts it in the same folder as
+  the Compose plugin, so the `cliPluginsExtraDirs` line you added to `~/.docker/config.json` for Compose
+  (see [On a Mac](#on-a-mac)) covers it too. Only if that line is missing, add it; keep one, not two:
+
+  ```json
+  "cliPluginsExtraDirs": ["/opt/homebrew/lib/docker/cli-plugins"]
+  ```
+
+- **Linux:** install the `docker-buildx-plugin` package (see
+  [Docker's install guide](https://docs.docker.com/engine/install/)).
+
+Running the release image needs none of this; it is only for building.
+
 ## When something does not work
 
 - **The address does not open on the phone.** Is the Tailscale app on the phone switched on? Is **HTTPS
@@ -309,6 +355,13 @@ Three things are specific to a Mac:
   line about permissions on `/data` means the folder cannot be written; restart with
   `docker compose up -d` so the helper container can set the owner, or on a share that refuses that, make
   the folder writable for user 1000.
+- **`./start.sh` says the folder is spelled differently from the disk.** On a Mac you opened the folder with other
+  capital letters than it has (for example `/volumes/data` for `/Volumes/Data`). The Mac does not mind,
+  but Docker's Linux machine does, and would not find `serve.json`. Run the `cd` command the script prints,
+  with the exact spelling, and start again.
+- **`./start.sh` says Tailscale is not signed in, or that the Tailscale container keeps restarting.** The key in
+  `.env` has expired, was used up, or has a typo. Make a new one (step 3c), put it in `.env`, and run
+  `./start.sh` again. The end of the container's log is printed with the message.
 - **`unknown shorthand flag: 'd' in -d` (or `docker: unknown command: docker compose`).** Docker cannot find
   the Compose plugin. See [On a Mac](#on-a-mac): add `cliPluginsExtraDirs` to `~/.docker/config.json`, or
   use `docker-compose` instead of `docker compose`.

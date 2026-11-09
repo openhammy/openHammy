@@ -90,10 +90,11 @@ services:
   # openHammy itself: the server and the web app, in one container.
   openhammy:
     # The release image from GitHub's container registry, for amd64 and arm64. ":1" follows the newest
-    # 1.x release, so "docker compose pull && docker compose up -d" updates it and never jumps to a
-    # 2.0 on its own. Set OPENHAMMY_VERSION in .env to pin one release (for example 1.2.3) or to follow
-    # every release (latest). To build the image from this repository instead of pulling it, add
-    # compose.build.yaml (docs/update.md says how).
+    # 1.x release, so "docker compose pull" then "./start.sh" (or "docker compose up -d") updates it and
+    # never jumps to a 2.0 on its own. The files next to this one come with the git clone, not the image:
+    # "git pull" updates them (docs/update.md). Set OPENHAMMY_VERSION in .env to pin one release (for
+    # example 1.2.3) or to follow every release (latest). To build the image from this repository instead
+    # of pulling it, add compose.build.yaml (docs/update.md says how).
     image: ghcr.io/openhammy/openhammy:${OPENHAMMY_VERSION:-1}
     # Uses the Tailscale container's network instead of its own. That is how it gets the address
     # https://openhammy.<tailnet>.ts.net: Tailscale's HTTPS passes requests to port 8080 on its own

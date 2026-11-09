@@ -35,6 +35,8 @@ export interface CallOptions {
   readonly headers?: Record<string, string>
   /** The socket address of the connection. */
   readonly peer?: string
+  /** A body of bytes, sent as they are (a ride's samples). */
+  readonly bytes?: Uint8Array
   /** Leave Sec-Fetch-Site and Origin out, as a script or a foreign page would. */
   readonly bare?: boolean
 }
@@ -42,6 +44,8 @@ export interface CallOptions {
 export interface Reply {
   readonly status: number
   readonly body: any
+  /** The body as it came. */
+  readonly bytes: Uint8Array
   readonly headers: Headers
   readonly setCookies: string[]
 }
@@ -76,21 +80,24 @@ export function harness(options: { config?: Partial<Config>; headerRules?: Param
     const headers = new Headers(callOptions.headers)
     if (!callOptions.bare && !headers.has('sec-fetch-site') && !headers.has('origin')) headers.set('sec-fetch-site', 'same-origin')
     if (callOptions.cookie !== undefined) headers.set('cookie', callOptions.cookie)
-    let body: string | undefined
-    if (callOptions.body !== undefined) {
+    let body: string | ArrayBuffer | undefined
+    if (callOptions.bytes !== undefined) {
+      body = callOptions.bytes.buffer.slice(callOptions.bytes.byteOffset, callOptions.bytes.byteOffset + callOptions.bytes.byteLength) as ArrayBuffer
+    } else if (callOptions.body !== undefined) {
       body = JSON.stringify(callOptions.body)
       headers.set('content-type', 'application/json')
     }
     const env = { incoming: { socket: { remoteAddress: callOptions.peer ?? '198.51.100.7' } } }
     const response = await app.request(`http://openhammy.test${path}`, { method, headers, ...(body === undefined ? {} : { body }) }, env)
-    const text = await response.text()
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    const text = new TextDecoder().decode(bytes)
     let parsed: unknown = text
     try {
       parsed = text === '' ? null : JSON.parse(text)
     } catch {
       // not JSON
     }
-    return { status: response.status, body: parsed, headers: response.headers, setCookies: response.headers.getSetCookie() }
+    return { status: response.status, body: parsed, bytes, headers: response.headers, setCookies: response.headers.getSetCookie() }
   }
 
   const cookieOf = (reply: Reply): string => {

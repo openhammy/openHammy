@@ -41,6 +41,10 @@ The code is in `apps/server/src/` and the tests in `apps/server/test/`.
 | `PUT /api/profiles/:profile/workouts/:id` | Saved workouts, compare-and-set. |
 | `PUT /api/profiles/:profile/plan-entries/:id` | Plan entries, compare-and-set. |
 | `PUT /api/profiles/:profile/collections/:id` | Custom collections, compare-and-set. |
+| `PUT /api/profiles/:profile/rides/:id/samples` | A finished ride's samples: a gzip body with its SHA-256 in `X-Content-SHA256`. Sent first. |
+| `PUT /api/profiles/:profile/rides/:id` | A finished ride's row. Sent second; immutable, idempotent by id. |
+| `GET /api/profiles/:profile/rides/:id/samples` | The samples object as stored (`application/gzip`, `X-Content-SHA256`). |
+| `DELETE /api/profiles/:profile/rides/:id` | Deletes the ride: its row becomes a tombstone and its samples go. |
 
 A household holds at most 8 riders (`MAXIMUM_RIDERS` in `packages/domain/src/riders.ts`). A profile id
 the household doesn't have is `404 not_your_profile`.
@@ -77,6 +81,47 @@ stored one while the entry's workout stays the same (another workout drops it).
 Details: a push without a heart rate answer leaves the stored answer; an answer older than the stored
 one is ignored; the deletion boundary only moves later (`storedConsentAfterPush` in the domain package).
 
+## Rides
+
+A finished ride is two uploads, in this order, each idempotent, so a browser that lost an answer or went
+offline in between just sends them again. Rides are not compare-and-set documents: a stored ride never
+changes, except to be deleted.
+
+1. `PUT …/rides/:id/samples` with the gzip bytes as the body and their SHA-256 (hex) in `X-Content-SHA256`.
+   The body is the samples object the browser writes (`RideSyncCodec` in `packages/ride/src/codec.ts`):
+   gzip of columnar JSON `{ "version": 1, "count": n, "t": […], "power": […], … }`, up to 10 MiB.
+   `400 invalid_checksum / checksum_mismatch` when the header is missing or is not the hash of the body,
+   `400 invalid_samples` when it is not gzip of a samples document, `413 samples_too_large`.
+   The same bytes again are `200` and change nothing; other bytes for a ride that has no row yet replace
+   the first; other bytes for a stored ride are `409 samples_changed`.
+2. `PUT …/rides/:id` with the row, in the columns the Swift app's `rides` table has, snake_case:
+   `started_at`, `ftp_watts` (absent only with `schema_version` 2: a Ramp Test ridden before an FTP was
+   entered), `workout_id`, `workout_name`, `source` (`trainer` or `simulated`), `planned_seconds`,
+   `tolerance`, `ending` (`completed`, `ended_early` or `interrupted`), `duration_seconds`, `summary`,
+   `step_results`, `events` (each under 1 MB), `sample_count`, `samples_sha256`, `samples_bytes`,
+   `schema_version` (1 or 2), `calc_version`. A ride with samples names the object it uploaded: if the
+   server does not have samples with that hash and count, the row is refused with `409 samples_missing`
+   (the browser starts over from the samples). The same ride again is `200`; another ride under the same
+   id is `409 ride_exists`. The server sets `created_at` and ignores `profile_id`, `samples_path` and
+   anything else it does not know.
+
+Both answer `200 { "status": "ok" }`, or `200 { "status": "deleted" }` when the rider deleted this ride (on
+another device, say): nothing is stored, and the browser can forget the ride.
+
+`DELETE …/rides/:id` answers `200 { "status": "ok", "deleted_at": … }`. The row becomes a **tombstone**:
+the id and the server's time of the delete, with every other field emptied, so nothing of the ride is
+kept; its samples are deleted in the same transaction. A tombstone never changes again (deleting twice
+answers with the first time), and a ride the server never received gets one too, so a device that still
+holds it can't bring it back. Other devices see the delete as a `ride` change with `deleted_at` set.
+
+Limits, to keep a script or a stuck browser from filling the disk, applied to the whole household in any
+24 hours: **50 new rides** (a tombstone for a ride the server never had counts, a ride deleted the same
+day still counts, a ride that is already stored does not) and **50 new samples objects** (an object the
+server already has is not new, and deleting objects frees no place). Past either, the answer is
+`400 daily_ride_limit` or `400 daily_samples_limit`: a 400 and not a 429, because the browser retries a 429
+with a backoff, while a 400 is a refusal of that one ride, which it keeps and tries again the next time the
+app is opened. Samples whose row never came are removed after a day.
+
 ## The changes feed
 
 `GET /api/profiles/:profile/changes?after=<seq>&limit=<n>` replaces a database pull. `after` is the
@@ -92,8 +137,12 @@ cursor the last page returned (0 for everything); `limit` is 1–500, 100 by def
   after one with a higher: a pull can't skip a row that lands late.
 - A document changed several times appears once, at its latest `seq`. A tombstone is a change.
 - `kind` is one of `profile_details`, `ftp_entry`, `ftp_test_decision`, `workout`, `plan_entry`,
-  `collection`; a client skips a kind it doesn't know and moves its cursor past it. Rides arrive as new
-  kinds in Phase 2.
+  `collection`, `ride`; a client skips a kind it doesn't know and moves its cursor past it.
+- A `ride` change is the row as the Rides section lists it, plus `id`, `created_at`, `deleted_at` (null) and
+  `samples_path`, the path the samples are fetched from (null for a ride without samples); the summary,
+  step results and events are real JSON. A deleted ride is only `{ id, deleted_at }`. The web reads a
+  live row with the reader the Swift app's rows use (`parseRideDetail`), and skips a `schema_version` it
+  doesn't know.
 - `cursor` is the last returned `seq`, or `after` when there were none. Page while `has_more` is true.
 - `head` is the latest `seq` in the house. A client whose cursor is **above** `head` is talking to a
   server restored from an older copy and should pull again from 0.

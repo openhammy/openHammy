@@ -9,12 +9,12 @@ const tables = (db: ReturnType<typeof openMemoryDatabase>): string[] =>
   (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all() as { name: string }[]).map((row) => row.name)
 
 describe('the database', () => {
-  it('has a table for everything but rides and Strava, which later steps add', () => {
+  it('has a table for everything but Strava, which a later step adds', () => {
     const db = openMemoryDatabase()
     expect(tables(db)).toEqual(
-      ['collections', 'counters', 'ftp_entries', 'ftp_test_decisions', 'household', 'plan_entries', 'profile_details', 'profiles', 'schema_migrations', 'sessions', 'settings', 'workouts'].sort(),
+      ['collections', 'counters', 'ftp_entries', 'ftp_test_decisions', 'household', 'plan_entries', 'profile_details', 'profiles', 'ride_sample_uploads', 'ride_samples', 'rides', 'schema_migrations', 'sessions', 'settings', 'workouts'].sort(),
     )
-    expect(schemaVersion(db)).toBe('0001_foundation')
+    expect(schemaVersion(db)).toBe('0002_rides')
   })
 
   it('creates the data folder and the file on first run, in WAL mode with foreign keys on', () => {
@@ -30,7 +30,7 @@ describe('the database', () => {
     const dir = mkdtempSync(join(tmpdir(), 'openhammy-data-'))
     openDatabase(dir).close()
     const again = openDatabase(dir)
-    expect(again.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get()).toEqual({ n: 1 })
+    expect(again.prepare('SELECT COUNT(*) AS n FROM schema_migrations').get()).toEqual({ n: MIGRATIONS.length })
     again.close()
     expect(existsSync(join(dir, 'backups'))).toBe(false)
   })
@@ -41,24 +41,24 @@ describe('the database', () => {
     first.prepare("INSERT INTO settings (key, value, updated_at) VALUES ('kept', 'yes', 'now')").run()
     first.close()
 
-    const next = { id: '0002_later', sql: 'CREATE TABLE later (id TEXT PRIMARY KEY) STRICT;' }
+    const next = { id: '0003_later', sql: 'CREATE TABLE later (id TEXT PRIMARY KEY) STRICT;' }
     const upgraded = openDatabase(dir, { migrations: [...MIGRATIONS, next], now: () => new Date('2026-12-01T10:00:00Z') })
-    expect(schemaVersion(upgraded)).toBe('0002_later')
+    expect(schemaVersion(upgraded)).toBe('0003_later')
     expect(tables(upgraded)).toContain('later')
     upgraded.close()
 
     const copies = readdirSync(join(dir, 'backups'))
-    expect(copies).toEqual(['openhammy-before-0002_later-2026-12-01.sqlite'])
+    expect(copies).toEqual(['openhammy-before-0003_later-2026-12-01.sqlite'])
   })
 
   it('a failed step leaves no half-applied schema', () => {
     const dir = mkdtempSync(join(tmpdir(), 'openhammy-data-'))
     openDatabase(dir).close()
-    const broken = { id: '0002_broken', sql: 'CREATE TABLE half (id TEXT); THIS IS NOT SQL;' }
+    const broken = { id: '0003_broken', sql: 'CREATE TABLE half (id TEXT); THIS IS NOT SQL;' }
     expect(() => openDatabase(dir, { migrations: [...MIGRATIONS, broken] })).toThrow()
     const db = openDatabase(dir)
     expect(tables(db)).not.toContain('half')
-    expect(schemaVersion(db)).toBe('0001_foundation')
+    expect(schemaVersion(db)).toBe('0002_rides')
     db.close()
   })
 
@@ -74,9 +74,13 @@ describe('the database', () => {
     db.prepare("INSERT INTO profiles (id, slot, name, name_key, created_at, seq) VALUES ('p', 1, 'Anna', 'anna', 'now', 1)").run()
     db.prepare("INSERT INTO ftp_entries (profile_id, id, entry_date, watts, created_at, seq) VALUES ('p', 'e', 'now', 250, 'now', 2)").run()
     db.prepare("INSERT INTO workouts (profile_id, id, revision, name, focus, detail, document, created_at, updated_at, seq) VALUES ('p', 'w', 1, 'n', 'f', 'd', '{}', 'now', 'now', 3)").run()
+    db.prepare("INSERT INTO rides (profile_id, id, created_at, deleted_at, seq) VALUES ('p', 'r', 'now', 'now', 4)").run()
+    db.prepare("INSERT INTO ride_samples (profile_id, ride_id, sha256, sample_count, data, created_at) VALUES ('p', 's', ?, 1, x'00', 'now')").run('a'.repeat(64))
     db.prepare("DELETE FROM profiles WHERE id = 'p'").run()
     expect(db.prepare('SELECT COUNT(*) AS n FROM ftp_entries').get()).toEqual({ n: 0 })
     expect(db.prepare('SELECT COUNT(*) AS n FROM workouts').get()).toEqual({ n: 0 })
+    expect(db.prepare('SELECT COUNT(*) AS n FROM rides').get()).toEqual({ n: 0 })
+    expect(db.prepare('SELECT COUNT(*) AS n FROM ride_samples').get()).toEqual({ n: 0 })
   })
 
   it('refuses data that breaks the schema’s own checks', () => {

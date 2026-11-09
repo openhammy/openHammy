@@ -267,7 +267,7 @@ describe('RideHost: the ride', () => {
     expect(host.getState().ride).toBeNull()
     expect(host.getState().completion?.ride).toBe(stored)
     expect(host.getState().completion?.workout.name).toBe('Short Spin')
-    expect(finished).toStrictEqual([{ ride: stored, planEntryId: entryId }])
+    expect(finished).toStrictEqual([{ riderId: 'anna', ride: stored, planEntryId: entryId }])
     host.dismissCompletion()
     expect(host.getState().completion).toBeNull()
   })
@@ -279,7 +279,7 @@ describe('RideHost: the ride', () => {
     const stored: StoredRide = { id: 'ride-1', startedAt: 1_790_000_000, ftpWatts: 250, context: null, samples: [], events: [], outcome: 'finalized' }
     engines[0]!.engine.recorder = savedRecorder(stored)
     await Promise.all([host.end(), host.end()])
-    expect(finished).toStrictEqual([{ ride: stored, planEntryId: entryId }])
+    expect(finished).toStrictEqual([{ riderId: 'anna', ride: stored, planEntryId: entryId }])
     expect(host.getState().completion?.ride).toBe(stored)
   })
 
@@ -380,6 +380,7 @@ describe('RideHost: an interrupted ride', () => {
     expect(host.getState().recovery).toBeNull()
     expect(finished).toHaveLength(1)
     expect(finished[0]!.planEntryId).toBe(entryId)
+    expect(finished[0]!.riderId).toBe('anna')
     expect((await RideJournal.saved(storage)).rides.map((ride) => ride.id)).toStrictEqual([ids.one])
     expect((await RideJournal.unfinished(storage)).rides).toHaveLength(0)
     await host.checkRecovery([anna], 'anna')

@@ -5,6 +5,7 @@ import { pullChanges, readCursor, readLimit } from './changes'
 import { pushDetails } from './details'
 import { pushCollection, pushPlanEntry, pushWorkout } from './documents'
 import { addFtpEntry, recordDecision } from './ftp'
+import { deleteRide, putRide, putSamples, readSamples, rideIdParam } from './rides'
 import { addProfile, listProfiles, renameProfileById, requireProfile } from './profiles'
 import { wireProfile } from './rows'
 
@@ -64,5 +65,28 @@ export function registerProfileRoutes(api: Hono<AppEnv>, services: Services): vo
     const profile = requireProfile(db, c.req.param('profile'))
     const outcome = pushCollection(db, clock(), profile, c.req.param('id'), await readObject(c))
     return c.json(outcome, answer(outcome))
+  })
+
+  // A finished ride: its samples first (gzip, with their SHA-256 in X-Content-SHA256), then its row.
+  api.put('/profiles/:profile/rides/:id/samples', async (c) => {
+    const profile = requireProfile(db, c.req.param('profile'))
+    const bytes = new Uint8Array(await c.req.arrayBuffer())
+    return c.json(putSamples(db, clock(), profile, rideIdParam(c.req.param('id')), bytes, c.req.header('x-content-sha256')))
+  })
+
+  api.get('/profiles/:profile/rides/:id/samples', (c) => {
+    const profile = requireProfile(db, c.req.param('profile'))
+    const { bytes, sha256 } = readSamples(db, profile, rideIdParam(c.req.param('id')))
+    return c.body(new Uint8Array(bytes), 200, { 'Content-Type': 'application/gzip', 'X-Content-SHA256': sha256, 'Content-Length': String(bytes.length) })
+  })
+
+  api.put('/profiles/:profile/rides/:id', async (c) => {
+    const profile = requireProfile(db, c.req.param('profile'))
+    return c.json(putRide(db, clock(), profile, rideIdParam(c.req.param('id')), await readObject(c)))
+  })
+
+  api.delete('/profiles/:profile/rides/:id', (c) => {
+    const profile = requireProfile(db, c.req.param('profile'))
+    return c.json(deleteRide(db, clock(), profile, rideIdParam(c.req.param('id'))))
   })
 }

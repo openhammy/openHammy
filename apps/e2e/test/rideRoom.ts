@@ -3,7 +3,8 @@ import type { FakeHeartRateStrap, FakeTrainer } from '@openhammy/ride/fakeBlueto
 import type { BluetoothBridge } from './fakeBluetooth'
 import { fakeBluetoothInitScript } from './fakeBluetooth'
 import type { RunningServer } from './server'
-import { waitForWrites, watchForProblems } from './watch'
+import { expect } from 'vitest'
+import { type Problems, waitForWrites, watchForProblems } from './watch'
 
 // What the ride tests share: a household with an FTP, a very short workout planned for today, and a room
 // with a scripted trainer and heart rate strap (the ride package's fake navigator.bluetooth, installed
@@ -101,6 +102,8 @@ export async function fillRoom(page: Page): Promise<void> {
     const bridge = (globalThis as unknown as { openhammyBluetooth: BluetoothBridge & { trainer?: FakeTrainer; strap?: FakeHeartRateStrap } }).openhammyBluetooth
     bridge.trainer = bridge.fake.addTrainer({ connectSeconds: 0.05 })
     bridge.strap = bridge.fake.addHeartRateStrap({ connectSeconds: 0.05 })
+    // The scripted trainer pedals by default; the rider sits still until a test calls `pedal`.
+    bridge.trainer.mode = 'coast'
     bridge.trainer.startStreaming(0.25)
     bridge.strap.startStreaming(0.5)
   })
@@ -134,4 +137,64 @@ export async function shows(locator: Locator, text: string | RegExp, timeout = 8
 /** Waits until `locator`'s text is exactly `text`. */
 export async function showsExactly(locator: Locator, text: string, timeout = 8_000): Promise<void> {
   await locator.filter({ hasText: new RegExp(`^\\s*${escaped(text)}\\s*$`, 'u') }).waitFor({ timeout })
+}
+
+/** Opens Preflight from Today's planned card, pairs the trainer and the strap, and starts the workout. */
+export async function pairAndStart(page: Page): Promise<void> {
+  await page.getByTestId('today-ride').click()
+  const preflight = page.getByRole('dialog', { name: 'Ready to ride?' })
+  await preflight.waitFor()
+  await shows(preflight.getByTestId('preflight-verdict'), 'Can’t start yet')
+  expect(await preflight.getByRole('button', { name: 'Start Workout' }).isDisabled()).toBe(true)
+  await preflight.getByRole('button', { name: 'Pair trainer' }).click()
+  await shows(preflight.getByTestId('preflight-trainer'), 'connected · ERG ready')
+  await preflight.getByRole('button', { name: 'Pair heart rate strap' }).click()
+  await shows(preflight.getByTestId('preflight-heart-rate'), 'Scripted strap')
+  await shows(preflight.getByTestId('preflight-verdict'), 'Ready')
+  await preflight.getByRole('button', { name: 'Start Workout' }).click()
+  await page.getByTestId('ride-screen').waitFor()
+}
+
+/**
+ * Rides a few seconds of the workout and ends it there: the ride is saved as it stands (an early
+ * ending) and Completion shows it. Leaves Completion open.
+ */
+export async function rideAFewSeconds(page: Page, seconds = 6): Promise<void> {
+  await fillRoom(page)
+  await pairAndStart(page)
+  const ride = page.getByTestId('ride-screen')
+  await pedal(page, 'pedal')
+  await shows(ride.getByTestId('ride-state'), 'ERG on', 15_000)
+  await page.waitForTimeout(seconds * 1000)
+  await ride.getByTestId('ride-end').click()
+  await page.getByRole('dialog', { name: 'End the ride?' }).getByRole('button', { name: 'End and save' }).click()
+  await page.getByTestId('completion-screen').waitFor()
+}
+
+/** How many finished rides this browser still has to upload (the outbox in IndexedDB). */
+export async function ridesWaitingToUpload(page: Page): Promise<number> {
+  return page.evaluate(async () => {
+    // Opening a database that does not exist would create an empty one the app could not use.
+    if (!(await indexedDB.databases()).some((database) => database.name === 'openhammy-outbox')) return 0
+    return new Promise<number>((resolve, reject) => {
+      const opening = indexedDB.open('openhammy-outbox')
+      opening.onerror = () => reject(new Error('could not open the outbox'))
+      opening.onsuccess = () => {
+        const database = opening.result
+        const names = database.transaction('files').objectStore('files').getAllKeys()
+        names.onsuccess = () => {
+          database.close()
+          resolve(names.result.filter((name) => String(name).endsWith('.upload')).length)
+        }
+      }
+    })
+  })
+}
+
+/** Waits until the browser has uploaded every finished ride and the server has answered every write. */
+export async function settleUploads(page: Page, problems: Problems): Promise<void> {
+  // The ride is kept a moment after it ends; look twice, apart, so "nothing yet" is not taken for "all done".
+  await page.waitForTimeout(500)
+  await expect.poll(() => ridesWaitingToUpload(page), { message: 'rides are still waiting to upload', timeout: 20_000 }).toBe(0)
+  await waitForWrites(problems)
 }

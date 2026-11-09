@@ -18,7 +18,7 @@ import { type PairResult, type WebBluetoothSupport, WebBluetoothSensors, webBlue
 import type { RideTrainer } from '@openhammy/ride/engine'
 import { BrowserCapabilityStorage } from './capabilityStorage'
 import type { FtpCondition } from './preflightChecks'
-import { type FinishedRides, finishedRides as localFinishedRides } from './finishedRides'
+import { type FinishedRides, noFinishedRides } from './finishedRides'
 import type { RideEngineView, RideSensorsView } from './rideEngineView'
 import type { RiderFigures } from './rideModel'
 import { vibrateForMoment } from './vibrate'
@@ -110,6 +110,7 @@ export interface RideHostOptions {
   /** The folder of a rider's ride journals. */
   readonly journalStorage?: (riderId: string) => JournalStorage
   readonly wakeLock?: Pick<ScreenWakeLock, 'acquire' | 'release'>
+  /** Where a finished ride goes next (the app: the outbox that uploads it). */
   readonly finishedRides?: FinishedRides
   readonly haptic?: (moment: RideHapticMoment) => void
   readonly createSensors?: (support: WebBluetoothSupport, storage: CapabilityStorage) => RideSensors
@@ -158,7 +159,7 @@ export class RideHost {
   constructor(options: RideHostOptions = {}) {
     this.options = options
     this.wakeLock = options.wakeLock ?? new ScreenWakeLock()
-    this.finished = options.finishedRides ?? localFinishedRides
+    this.finished = options.finishedRides ?? noFinishedRides
     this.capabilityStorage = options.capabilityStorage ?? new BrowserCapabilityStorage()
     this.locks = 'locks' in options ? options.locks : (globalThis.navigator as Navigator | undefined)?.locks
     this.current = {
@@ -392,7 +393,7 @@ export class RideHost {
       const stored = recorder.soFar() as StoredRide | undefined
       if (stored !== undefined) {
         completion = { ride: stored, workout: request.workout }
-        this.finished.add({ ride: stored, planEntryId: request.planEntryId })
+        this.finished.add({ riderId: request.riderId, ride: stored, planEntryId: request.planEntryId })
       }
     }
     this.stopEngine?.()
@@ -455,7 +456,7 @@ export class RideHost {
     }
     if (save) {
       const saved: StoredRide = { ...offer.ride, outcome: 'finalized' }
-      this.finished.add({ ride: saved, planEntryId: offer.ride.context?.planEntryId })
+      this.finished.add({ riderId: offer.riderId, ride: saved, planEntryId: offer.ride.context?.planEntryId })
     }
     this.update({ recovery: null })
   }
@@ -493,6 +494,6 @@ export function pairingMessage(result: PairResult): string | null {
 }
 
 /** The host the app uses: the browser's Bluetooth, IndexedDB and Screen Wake Lock. */
-export function createBrowserRideHost(): RideHost {
-  return new RideHost({ document })
+export function createBrowserRideHost(options: Pick<RideHostOptions, 'finishedRides'> = {}): RideHost {
+  return new RideHost({ document, ...options })
 }

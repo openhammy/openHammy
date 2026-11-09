@@ -76,7 +76,7 @@ data/
 ```
 
 The schema is a list of numbered steps in `src/db/migrations.ts`, applied on start. A step that has run
-is never edited. Rides, ride samples and the Strava tables arrive as later steps. Every table that sync
+is never edited. The Strava tables arrive as a later step. Every table that sync
 reads has a `seq` column, stamped from one counter (`counters.seq`) inside the write's transaction.
 
 ## What is in `src/`
@@ -87,7 +87,7 @@ reads has a `seq` column, stamped from one counter (`counters.seq`) inside the w
 | `app.ts` | the Hono app: headers, CSRF, the sign-in gate, the routes |
 | `auth/` | scrypt, sessions, the guess limit, the auth routes |
 | `security/` | the CSRF rule, the header file, the client address |
-| `sync/` | profiles, details, FTP, workouts, plan entries, collections and the changes feed |
+| `sync/` | profiles, details, FTP, workouts, plan entries, collections, rides (a row and its gzip samples) and the changes feed |
 | `db/` | opening the file, the migrations, the `seq` counter |
 | `static.ts` | serves `apps/web/dist`, falling back to `index.html` for the app's pages |
 | `resetPassword.ts` | the `reset-password` command |

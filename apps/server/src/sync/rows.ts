@@ -95,6 +95,31 @@ export interface CollectionDb {
   seq: number
 }
 
+export interface RideDb {
+  profile_id: string
+  id: string
+  started_at: string | null
+  ftp_watts: number | null
+  workout_id: string | null
+  workout_name: string | null
+  source: string | null
+  planned_seconds: number | null
+  tolerance: number | null
+  ending: string | null
+  duration_seconds: number | null
+  summary: string | null
+  step_results: string | null
+  events: string | null
+  sample_count: number | null
+  samples_sha256: string | null
+  samples_bytes: number | null
+  schema_version: number | null
+  calc_version: number | null
+  created_at: string
+  deleted_at: string | null
+  seq: number
+}
+
 export const wireProfile = (row: ProfileDb) => ({ id: row.id, slot: row.slot, name: row.name, created_at: row.created_at })
 
 export const wireDetails = (row: DetailsDb) => ({
@@ -160,6 +185,40 @@ export const wireCollection = (row: CollectionDb) => ({
   created_at: row.created_at,
   deleted_at: row.deleted_at,
 })
+
+/** Where a ride's samples are fetched from: the row names the object by this path. */
+export const samplesPath = (profileId: string, rideId: string): string => `/api/profiles/${encodeURIComponent(profileId)}/rides/${encodeURIComponent(rideId)}/samples`
+
+/**
+ * A ride as the web reads it: the same columns the hosted service's `rides` table has, with documents
+ * as real JSON and `samples_path` naming the samples. A tombstone is only its id and the time of the delete.
+ */
+export const wireRide = (row: RideDb) =>
+  row.deleted_at !== null
+    ? { id: row.id, deleted_at: row.deleted_at }
+    : {
+        id: row.id,
+        started_at: row.started_at,
+        ftp_watts: row.ftp_watts,
+        workout_id: row.workout_id,
+        workout_name: row.workout_name,
+        source: row.source,
+        planned_seconds: row.planned_seconds,
+        tolerance: row.tolerance,
+        ending: row.ending,
+        duration_seconds: row.duration_seconds,
+        summary: JSON.parse(row.summary ?? 'null') as unknown,
+        step_results: JSON.parse(row.step_results ?? 'null') as unknown,
+        events: JSON.parse(row.events ?? 'null') as unknown,
+        sample_count: row.sample_count,
+        samples_path: (row.sample_count ?? 0) > 0 ? samplesPath(row.profile_id, row.id) : null,
+        samples_sha256: row.samples_sha256,
+        samples_bytes: row.samples_bytes,
+        schema_version: row.schema_version,
+        calc_version: row.calc_version,
+        created_at: row.created_at,
+        deleted_at: null,
+      }
 
 /** The answer to a compare-and-set write: applied at a revision, or refused with the row as it is now. */
 export type PushOutcome<Wire> = { readonly status: 'ok'; readonly revision: number } | { readonly status: 'conflict'; readonly current: Wire }

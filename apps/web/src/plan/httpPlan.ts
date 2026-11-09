@@ -61,9 +61,14 @@ export class HttpPlan implements PlanBackend {
     }
   }
 
-  /** Rides arrive with the riding phase; until then no ride exists to have been deleted. */
-  deletedRides(_profileId: string, _rideIds: readonly string[]): Promise<string[]> {
-    return Promise.resolve([])
+  /** Which of these rides the rider deleted: the server keeps a tombstone for each. */
+  async deletedRides(profileId: string, rideIds: readonly string[]): Promise<string[]> {
+    try {
+      const { rides } = await this.http.changes.sync(profileId)
+      return rideIds.filter((id) => typeof rides.get(id)?.deleted_at === 'string')
+    } catch (error) {
+      throw toBackendError(error)
+    }
   }
 
   async fetchGoals(profileId: string): Promise<string[]> {

@@ -1,10 +1,10 @@
 import { readFileSync } from 'node:fs'
-import { type Browser, type Page, chromium } from 'playwright-core'
+import { type Browser, chromium } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { devices } from './devices'
 import { type RunningServer, startBuiltServer } from './server'
-import { WORKOUT, dropTrainer, fillRoom, newRidingContext, openToday, pedal, seedRidingHousehold, shows, showsExactly, targetWrites } from './rideRoom'
-import { waitForWrites, watchForProblems } from './watch'
+import { WORKOUT, dropTrainer, fillRoom, newRidingContext, openToday, pairAndStart, pedal, seedRidingHousehold, settleUploads, shows, showsExactly, targetWrites } from './rideRoom'
+import { watchForProblems } from './watch'
 
 // A short workout ridden end to end in Chrome, over the ride package's fake navigator.bluetooth and its
 // simulated trainer: Preflight (pairing, the checks), the first pedal stroke, ERG, pause, intensity, a
@@ -28,22 +28,6 @@ afterAll(async () => {
 
 const desktop = { viewport: { width: 1280, height: 900 } }
 const pixel = devices.find((device) => device.name === 'pixel')!.options
-
-/** Opens Preflight from Today's planned card and pairs the trainer and the strap. */
-async function pairAndStart(page: Page): Promise<void> {
-  await page.getByTestId('today-ride').click()
-  const preflight = page.getByRole('dialog', { name: 'Ready to ride?' })
-  await preflight.waitFor()
-  await shows(preflight.getByTestId('preflight-verdict'), 'Can’t start yet')
-  expect(await preflight.getByRole('button', { name: 'Start Workout' }).isDisabled()).toBe(true)
-  await preflight.getByRole('button', { name: 'Pair trainer' }).click()
-  await shows(preflight.getByTestId('preflight-trainer'), 'connected · ERG ready')
-  await preflight.getByRole('button', { name: 'Pair heart rate strap' }).click()
-  await shows(preflight.getByTestId('preflight-heart-rate'), 'Scripted strap')
-  await shows(preflight.getByTestId('preflight-verdict'), 'Ready')
-  await preflight.getByRole('button', { name: 'Start Workout' }).click()
-  await page.getByTestId('ride-screen').waitFor()
-}
 
 describe('riding a short workout', () => {
   // The tests below run in order, after this one, on the household it makes.
@@ -147,7 +131,7 @@ describe('riding a short workout', () => {
 
     await completion.getByTestId('completion-done').click()
     await completion.waitFor({ state: 'detached' })
-    await waitForWrites(problems)
+    await settleUploads(page, problems)
     await context.close()
     expect(problems.list).toEqual([])
   })
@@ -180,6 +164,7 @@ describe('riding a short workout', () => {
     await completion.getByTestId('completion-done').click()
     // The ride is over: Today offers the ride again, and nothing is left running.
     await expect.poll(() => page.getByTestId('ride-strip').count()).toBe(0)
+    await settleUploads(page, problems)
     await context.close()
     expect(problems.list).toEqual([])
   })
@@ -205,6 +190,7 @@ describe('riding a short workout', () => {
     await page.getByRole('alertdialog', { name: 'Discard this ride?' }).getByRole('button', { name: 'Cancel' }).click()
     await offer.getByTestId('recovery-save').click()
     await offer.waitFor({ state: 'detached' })
+    await settleUploads(page, problems)
 
     // It is not offered again.
     await page.reload()

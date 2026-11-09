@@ -50,7 +50,7 @@ function tile(figure: Figure | number | undefined, format: (value: number) => st
  * The ride, after it: how much of the workout was ridden as a ring, the figures worked out from what was
  * recorded (and left out, with the reason, where they can't be), power against target, time in each zone
  * and each interval's result. The FIT file of the ride downloads from here. Nothing is filled in: a stretch
- * without power is a gap. The ride is kept on this device, in the ride journal.
+ * without power is a gap. The ride is kept on this device, in the ride journal, and uploaded to the server (`ride/rideUploader.ts`).
  */
 export function CompletionScreen({ host, completion }: { host: RideHost; completion: CompletedRide }) {
   const dialog = useRef<HTMLDialogElement>(null)

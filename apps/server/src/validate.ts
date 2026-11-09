@@ -57,6 +57,13 @@ export function integer(body: Json, key: string, options: { min: number; max: nu
   return value
 }
 
+/** A finite number, whole or not. */
+export function finite(body: Json, key: string, options: { min: number; max: number }): number {
+  const value = body[key]
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < options.min || value > options.max) throw badRequest(`invalid_${key}`)
+  return value
+}
+
 export function boolean(body: Json, key: string, fallback: boolean): boolean {
   const value = body[key]
   if (value === undefined) return fallback

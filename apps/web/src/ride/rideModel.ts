@@ -85,7 +85,7 @@ export function rideModelOf(engine: RideEngineView, sensors: RideSensorsView, fi
     planner,
     trainerRange: sensors.capabilities.range ?? null,
     state,
-    // "Saved to History" is for when History lists a ride this screen has recorded; until then the ride is only kept on this device.
+    // "Saved to History" is for a ride this screen knows History lists. The ride is uploaded after it ends, so while it runs it is only kept on this device.
     saved: false,
     power,
     next: state === null ? null : board.nextDescription(state),

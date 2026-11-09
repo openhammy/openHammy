@@ -14,6 +14,7 @@ import { inMemoryRiderMemory } from '../riders/memory'
 import { HistoryPage } from './HistoryPage'
 import { RideDetailPage } from './RideDetailPage'
 import { FakeHistory } from './fakeHistory'
+import { syncPulse } from '../sync/pulse'
 import { addRide, profileId } from './testRides'
 
 const rider: Rider = { id: profileId, slot: 1, name: 'Anna' }
@@ -119,6 +120,48 @@ describe('History', () => {
     history.unreadable = 2
     await showHistory()
     expect((await screen.findByTestId('history-unreadable')).textContent).toMatch(/2 rides were saved by a newer version/u)
+  })
+
+  it('says how many finished rides are waiting to upload', async () => {
+    history.waiting = 1
+    await showHistory()
+    expect((await screen.findByTestId('history-waiting')).textContent).toMatch(/^1 ride is saved on this device and waiting to upload/u)
+    cleanup()
+    history.waiting = 3
+    await showHistory()
+    expect((await screen.findByTestId('history-waiting')).textContent).toMatch(/^3 rides are saved on this device and waiting to upload/u)
+    cleanup()
+    history.waiting = 0
+    await showHistory()
+    await screen.findByTestId('history-empty')
+    expect(screen.queryByTestId('history-waiting')).toBeNull()
+  })
+
+  it('brings in a ride that arrived since, on the pulse, without blanking the list', async () => {
+    addRide(history, 'structured-intervals', { id: 'r1', startedAt: new Date(2026, 9, 28, 18, 30) })
+    await showHistory()
+    expect(await screen.findAllByRole('link')).toHaveLength(1)
+    addRide(history, 'ended-early', { id: 'r2', startedAt: new Date(2026, 9, 28, 19, 30) })
+    let sawLoading = false
+    const watcher = new MutationObserver(() => {
+      if (screen.queryByText('Loading rides…') !== null) sawLoading = true
+    })
+    watcher.observe(document.body, { childList: true, subtree: true })
+    await act(async () => syncPulse.fire())
+    await waitFor(() => expect(screen.getAllByRole('link')).toHaveLength(2))
+    watcher.disconnect()
+    expect(sawLoading).toBe(false)
+  })
+
+  it('keeps the rides on screen when a pulse cannot reach the server', async () => {
+    addRide(history, 'structured-intervals', { id: 'r1', startedAt: new Date(2026, 9, 28, 18, 30) })
+    await showHistory()
+    expect(await screen.findAllByRole('link')).toHaveLength(1)
+    history.failNext.set('listRides', new BackendError('network'))
+    await act(async () => syncPulse.fire())
+    expect(history.calls.filter((call) => call.startsWith('listRides'))).toHaveLength(2)
+    expect(screen.getAllByRole('link')).toHaveLength(1)
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('says when rides could not be loaded and tries again', async () => {

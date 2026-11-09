@@ -19,7 +19,7 @@ that talks to the openHammy server that served the page; the in-memory fakes sta
 | `auth/backend.ts` | `auth/httpBackend.ts` | `auth/fakeBackend.ts` | the household password, the session, the riders |
 | `library/backend.ts` | `library/httpLibrary.ts` | `library/fakeLibrary.ts` | the rider's saved workouts |
 | `plan/backend.ts` | `plan/httpPlan.ts` | `plan/fakePlan.ts` | the Plan |
-| `history/backend.ts` | `history/httpHistory.ts` | `history/fakeHistory.ts` | rides and their samples (rides arrive in Phase 2) |
+| `history/backend.ts` | `history/httpHistory.ts` | `history/fakeHistory.ts` | rides and their samples; a delete leaves a tombstone for the other devices |
 | `profile/backend.ts` | `profile/httpProfileBackend.ts` | `profile/fakeProfileBackend.ts` | details, FTP, heart rate, export |
 
 The adapters share `src/http/`: a same-origin `fetch` wrapper and a cache that keeps each rider's data
@@ -29,6 +29,22 @@ endpoints and show up in the next pull. There is no push channel: the screens pu
 focus, after each of their own writes, and every 60 seconds while the page is visible
 (`src/sync/pulse.ts`). A 401 sends the app back to the household password screen, and sign-out drops
 everything pulled.
+
+### Rides: the outbox
+
+A finished ride does not need the server to be saved. The ride journal (IndexedDB, one database per rider)
+keeps it as it was ridden, and `ride/rideUploader.ts` puts it in the outbox (`ride/rideOutbox.ts`, the
+IndexedDB database `openhammy-outbox`): the ride's row and its gzip samples object, encoded once with the
+ride package's codec so every attempt sends the same bytes. The uploader then sends the samples
+(`PUT /api/profiles/:p/rides/:id/samples`, with `X-Content-SHA256`) and then the row
+(`PUT /api/profiles/:p/rides/:id`), oldest ride first, and forgets the ride once the server has both. A
+server that does not answer (no network, 5xx, 401, 429) is "waiting", not a failure: the next attempt is
+15 seconds later, then 30, doubling to an hour; coming back online, signing in, a ride just ending and
+opening the app try at once, and nothing is sent while a ride is being recorded. A ride the server refuses
+for good (the daily limits, a row it cannot read) is kept as a problem and tried again the next time the app
+is opened. History lists the rides the server has, and says how many of this rider's rides are still waiting
+to upload; Delete ride asks the server (which leaves a tombstone, so the ride disappears on every device) and
+then removes this browser's copy.
 
 The household password screen is real: on a server's first run it asks to create the password, and after
 that everyone in the household signs in with it before the "Who's riding?" picker.

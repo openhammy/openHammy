@@ -8,6 +8,7 @@ export class FakeHistory implements HistoryBackend {
   objects = new Map<string, Uint8Array>()
   decisions = new Map<string, FtpTestDecision>()
   unreadable = 0
+  waiting = 0
   calls: string[] = []
   failNext = new Map<string, BackendError>()
   /** Resolved by tests to hold a call open. */
@@ -32,7 +33,7 @@ export class FakeHistory implements HistoryBackend {
   async listRides(profileId: string): Promise<RideList> {
     await this.enter(`listRides ${profileId}`)
     const rides = [...(this.rides.get(profileId) ?? [])].sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())
-    return { rides, unreadable: this.unreadable }
+    return { rides, unreadable: this.unreadable, waiting: this.waiting }
   }
 
   async loadRide(profileId: string, rideId: string): Promise<RideDetail | null> {

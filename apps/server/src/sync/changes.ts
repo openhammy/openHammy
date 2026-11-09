@@ -6,12 +6,14 @@ import {
   type DetailsDb,
   type FtpEntryDb,
   type PlanEntryDb,
+  type RideDb,
   type WorkoutDb,
   wireCollection,
   wireDecision,
   wireDetails,
   wireFtpEntry,
   wirePlanEntry,
+  wireRide,
   wireWorkout,
 } from './rows'
 
@@ -19,7 +21,7 @@ export const DEFAULT_LIMIT = 100
 export const MAXIMUM_LIMIT = 500
 
 /** The kinds of change a profile's feed carries. A client skips a kind it doesn't know. */
-export type ChangeKind = 'profile_details' | 'ftp_entry' | 'ftp_test_decision' | 'workout' | 'plan_entry' | 'collection'
+export type ChangeKind = 'profile_details' | 'ftp_entry' | 'ftp_test_decision' | 'workout' | 'plan_entry' | 'collection' | 'ride'
 
 export type Change = { readonly seq: number; readonly kind: ChangeKind } & Record<string, unknown>
 
@@ -63,6 +65,7 @@ export function pullChanges(db: Db, profileId: string, after: number, limit: num
     ...rows<WorkoutDb>('workouts').map((row) => ({ seq: row.seq, kind: 'workout' as const, ...wireWorkout(row) })),
     ...rows<PlanEntryDb>('plan_entries').map((row) => ({ seq: row.seq, kind: 'plan_entry' as const, ...wirePlanEntry(row) })),
     ...rows<CollectionDb>('collections').map((row) => ({ seq: row.seq, kind: 'collection' as const, ...wireCollection(row) })),
+    ...rows<RideDb>('rides').map((row) => ({ seq: row.seq, kind: 'ride' as const, ...wireRide(row) })),
   ].sort((a, b) => a.seq - b.seq)
   const changes = found.slice(0, limit)
   return { changes, cursor: changes.at(-1)?.seq ?? after, has_more: found.length > limit, head: headSeq(db) }

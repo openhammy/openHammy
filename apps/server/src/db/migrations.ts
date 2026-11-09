@@ -1,6 +1,6 @@
 // The schema, as numbered steps. A step that has run is never edited: change the schema with a new
-// step at the end. Phase 2 adds `rides` and `ride_samples`, Phase 4 the Strava tables, as steps 0002
-// and later; nothing here has to change for them.
+// step at the end. 0002 adds `rides` and `ride_samples`; Phase 4 adds the Strava tables as a step
+// after it; nothing here has to change for them.
 //
 // Every table that sync reads has a `seq` column. One counter (`counters.seq`) hands out the next
 // number to every write in the house, so a pull can say "everything after seq N" for one profile.
@@ -154,6 +154,75 @@ export const MIGRATIONS: readonly Migration[] = [
         PRIMARY KEY (profile_id, id)
       ) STRICT, WITHOUT ROWID;
       CREATE INDEX collections_seq ON collections (profile_id, seq);
+    `,
+  },
+  {
+    id: '0002_rides',
+    sql: `
+      -- A finished ride never changes. Its row is the figures the rider's browser worked out; a delete
+      -- turns it into a tombstone (the id and the time of the delete, every other field emptied) that
+      -- stays, so a device that missed the delete can't bring the ride back.
+      CREATE TABLE rides (
+        profile_id      TEXT NOT NULL REFERENCES profiles (id) ON DELETE CASCADE,
+        id              TEXT NOT NULL,
+        started_at      TEXT,
+        ftp_watts       INTEGER CHECK (ftp_watts IS NULL OR ftp_watts BETWEEN 50 AND 2000),
+        workout_id      TEXT,
+        workout_name    TEXT,
+        source          TEXT CHECK (source IS NULL OR source IN ('trainer', 'simulated')),
+        planned_seconds REAL,
+        tolerance       REAL,
+        ending          TEXT CHECK (ending IS NULL OR ending IN ('completed', 'ended_early', 'interrupted')),
+        duration_seconds REAL,
+        summary         TEXT,
+        step_results    TEXT,
+        events          TEXT,
+        sample_count    INTEGER CHECK (sample_count IS NULL OR sample_count >= 0),
+        samples_sha256  TEXT,
+        samples_bytes   INTEGER,
+        schema_version  INTEGER,
+        calc_version    INTEGER,
+        created_at      TEXT NOT NULL,
+        deleted_at      TEXT,
+        seq             INTEGER NOT NULL,
+        PRIMARY KEY (profile_id, id),
+        CHECK (
+          (deleted_at IS NULL AND started_at IS NOT NULL AND ending IS NOT NULL AND duration_seconds IS NOT NULL
+            AND summary IS NOT NULL AND step_results IS NOT NULL AND events IS NOT NULL AND sample_count IS NOT NULL
+            AND schema_version IS NOT NULL AND calc_version IS NOT NULL
+            AND ((sample_count > 0) = (samples_sha256 IS NOT NULL)))
+          OR
+          (deleted_at IS NOT NULL AND started_at IS NULL AND ftp_watts IS NULL AND workout_id IS NULL AND workout_name IS NULL
+            AND source IS NULL AND planned_seconds IS NULL AND tolerance IS NULL AND ending IS NULL AND duration_seconds IS NULL
+            AND summary IS NULL AND step_results IS NULL AND events IS NULL AND sample_count IS NULL AND samples_sha256 IS NULL
+            AND samples_bytes IS NULL AND schema_version IS NULL AND calc_version IS NULL)
+        )
+      ) STRICT, WITHOUT ROWID;
+      CREATE INDEX rides_seq ON rides (profile_id, seq);
+      CREATE INDEX rides_created ON rides (created_at);
+
+      -- One gzip object of the 1 Hz samples per ride, in the columnar format the browser writes. It is
+      -- stored before the ride's row, so a row never names samples the server doesn't have.
+      CREATE TABLE ride_samples (
+        profile_id   TEXT NOT NULL REFERENCES profiles (id) ON DELETE CASCADE,
+        ride_id      TEXT NOT NULL,
+        sha256       TEXT NOT NULL CHECK (length(sha256) = 64),
+        sample_count INTEGER NOT NULL CHECK (sample_count >= 0),
+        data         BLOB NOT NULL,
+        created_at   TEXT NOT NULL,
+        PRIMARY KEY (profile_id, ride_id)
+      ) STRICT;
+
+      -- Every samples object the server accepted as new, kept after the object is deleted so deleting
+      -- and uploading again can't get around the daily limit. Trimmed when it is two days old.
+      CREATE TABLE ride_sample_uploads (
+        profile_id  TEXT NOT NULL REFERENCES profiles (id) ON DELETE CASCADE,
+        ride_id     TEXT NOT NULL,
+        sha256      TEXT NOT NULL,
+        uploaded_at TEXT NOT NULL,
+        PRIMARY KEY (profile_id, ride_id, sha256)
+      ) STRICT, WITHOUT ROWID;
+      CREATE INDEX ride_sample_uploads_at ON ride_sample_uploads (uploaded_at);
     `,
   },
 ]

@@ -7,6 +7,7 @@ import { rideTitle, rowSubtitle } from '@openhammy/domain/rideWording'
 import { loadText } from '@openhammy/domain/rideWording'
 import { dayColumn, groupByWeek, weekTitle, weeklyLoad } from '@openhammy/domain/weeklyLoad'
 import { usePage, ridePath } from '../router'
+import { usePulse } from '../sync/pulse'
 import { Icon } from '../ui/Icon'
 import { WeeklyTssCard } from './WeeklyTssCard'
 import { describeHistoryError } from './errors'
@@ -18,7 +19,9 @@ import { useLoad } from './useLoad'
 export function HistoryPage({ rider, now }: { rider: Rider; now?: Date }) {
   const { history } = useServices()
   const [mountedAt] = useState(() => now ?? new Date())
-  const [state, retry] = useLoad(() => history.listRides(rider.id), [history, rider.id])
+  const [state, retry, refresh] = useLoad(() => history.listRides(rider.id), [history, rider.id])
+  // Rides that finished uploading, or were ridden on another device, show up without a visit.
+  usePulse(refresh)
 
   return (
     <>
@@ -47,16 +50,23 @@ export function HistoryPage({ rider, now }: { rider: Rider; now?: Date }) {
         </section>
       )}
       {state.status === 'loaded' && (
-        <Rides rides={state.value.rides} unreadable={state.value.unreadable} now={mountedAt} />
+        <Rides rides={state.value.rides} unreadable={state.value.unreadable} waiting={state.value.waiting} now={mountedAt} />
       )}
     </>
   )
 }
 
-function Rides({ rides, unreadable, now }: { rides: readonly RideListItem[]; unreadable: number; now: Date }) {
+function Rides({ rides, unreadable, waiting, now }: { rides: readonly RideListItem[]; unreadable: number; waiting: number; now: Date }) {
   const weeks = groupByWeek(rides, (ride) => ride.startedAt)
   return (
     <>
+      {waiting > 0 && (
+        <p className="muted small" role="status" data-testid="history-waiting">
+          {waiting === 1
+            ? '1 ride is saved on this device and waiting to upload. It shows here once openHammy can be reached.'
+            : `${waiting} rides are saved on this device and waiting to upload. They show here once openHammy can be reached.`}
+        </p>
+      )}
       {rides.length === 0 ? (
         <section className="card" aria-label="No rides yet" data-testid="history-empty">
           <div className="empty-state tall">

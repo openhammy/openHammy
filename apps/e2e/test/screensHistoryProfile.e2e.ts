@@ -8,7 +8,7 @@ import { type Device, devices, screenshots } from './devices'
 // History, a ride, Profile (and the screens it pushes), sign-in, who's riding, the rider switcher and the
 // splash in each look, light and dark: Hammy's iOS look on an iPhone and an iPad, Material 3 on an Android
 // phone, the sidebar on a computer. They run on the development-only screens page (apps/web/screens.html:
-// the whole app on in-memory data), because the server records no rides yet. Screenshots go to
+// the whole app on in-memory data), so that every look has rides to show without riding them. Screenshots go to
 // E2E_SCREENSHOT_DIR next to the others; the test checks what a screenshot can't be trusted to show.
 
 let server: DevServer

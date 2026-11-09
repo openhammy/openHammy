@@ -61,10 +61,11 @@ serves the web client, which syncs with it):
 Coming, in the order of the [roadmap](#roadmap):
 
 - **Riding** (Phase 2, in progress): a smart trainer in ERG mode, heart rate and cadence over Web
-  Bluetooth. The ride screens are in; for now a finished ride stays in the browser it was ridden in
-  (with its FIT file to download) and does not reach the server or History yet.
-- **After the ride** (Phase 3): recorded rides in History, FIT export, FIT workout import and
-  export, FTP tests, your own collections.
+  Bluetooth. The ride screens are in. A finished ride is saved in the browser, uploaded to your
+  server as soon as it answers (a ride finished while the server is out of reach waits, and survives a
+  reload), and shows in History on every device; deleting it there deletes it on the server.
+- **After the ride** (Phase 3): FIT export, FIT workout import and export, FTP tests, your own
+  collections.
 - **Strava** (Phase 4): upload rides through a Strava app you create yourself.
 - **Data** (Phase 5): export everything, an optional nightly backup, an update notice.
 
@@ -147,8 +148,8 @@ release on GitHub and, from Phase 4, uploads to the Strava app you set up yourse
 |---|---|
 | 1B | The server (Node, Hono, SQLite): household login, profiles, sync, and the client's real adapters |
 | 1C | Docker image, compose with a Tailscale sidecar, the install guide, end-to-end tests |
-| 2 | Riding in the browser over Web Bluetooth (trainer, heart rate, cadence) |
-| 3 | Recorded rides in History, FIT export, FIT workout import, FTP tests, custom collections |
+| 2 | Riding in the browser over Web Bluetooth (trainer, heart rate, cadence), with rides saved to the server and shown in History |
+| 3 | FIT export, FIT workout import, FTP tests, custom collections |
 | 4 | Strava, with an app you create yourself |
 | 5 | Export everything, nightly backup, update notice, the release pipeline |
 

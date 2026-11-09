@@ -11,12 +11,14 @@ export interface RideList {
   readonly rides: readonly RideListItem[]
   /** Rows written by a newer version of openHammy, which History skips. */
   readonly unreadable: number
+  /** Rides finished on this device that the server doesn't have yet (they upload when it answers). */
+  readonly waiting: number
 }
 
 /**
  * Everything History and the ride page need from the server, so they can be tested without a network.
  * A delete writes a tombstone, so the ride disappears on the rider's other devices too. The app
- * runs on `HttpHistory` (rides arrive in Phase 2); `FakeHistory` is for tests.
+ * runs on `HttpHistory`; `FakeHistory` is for tests.
  */
 export interface HistoryBackend {
   /** Every live ride of the profile, newest first. */

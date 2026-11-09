@@ -13,6 +13,7 @@ import { ApiError } from './errors'
 import { csrf } from './security/csrf'
 import { type HeaderRule, loadHeaderRules, securityHeaders } from './security/headers'
 import { serveWebApp } from './static'
+import { MAXIMUM_SAMPLES_BYTES } from './sync/rides'
 import { registerProfileRoutes } from './sync/routes'
 import { VERSION } from './version'
 import type { Clock } from './time'
@@ -40,8 +41,13 @@ export interface AppOptions {
   readonly headerRules?: readonly HeaderRule[]
 }
 
-/** The largest request body the API takes: a 1 MB document plus its envelope. */
+/** The largest JSON body the API takes: a 1 MB document plus its envelope. */
 const MAXIMUM_BODY_BYTES = 1_500_000
+/** A ride's row carries three documents of up to 1 MB each. */
+const MAXIMUM_RIDE_BODY_BYTES = 3_500_000
+const tooLarge = () => new Response(JSON.stringify({ error: { code: 'body_too_large' } }), { status: 413, headers: { 'Content-Type': 'application/json' } })
+const SAMPLES_UPLOAD = /^\/api\/profiles\/[^/]+\/rides\/[^/]+\/samples$/u
+const RIDE_UPLOAD = /^\/api\/profiles\/[^/]+\/rides\/[^/]+$/u
 
 export function createApp(options: AppOptions): Hono<AppEnv> {
   const services: Services = {
@@ -65,7 +71,14 @@ export function createApp(options: AppOptions): Hono<AppEnv> {
     c.res.headers.set('Cache-Control', 'no-store')
   })
   api.use('*', csrf(services.config))
-  api.use('*', bodyLimit({ maxSize: MAXIMUM_BODY_BYTES, onError: () => new Response(JSON.stringify({ error: { code: 'body_too_large' } }), { status: 413, headers: { 'Content-Type': 'application/json' } }) }))
+  const jsonLimit = bodyLimit({ maxSize: MAXIMUM_BODY_BYTES, onError: tooLarge })
+  const rideLimit = bodyLimit({ maxSize: MAXIMUM_RIDE_BODY_BYTES, onError: tooLarge })
+  const samplesLimit = bodyLimit({ maxSize: MAXIMUM_SAMPLES_BYTES, onError: tooLarge })
+  api.use('*', (c, next) => {
+    if (c.req.method === 'PUT' && SAMPLES_UPLOAD.test(c.req.path)) return samplesLimit(c, next)
+    if (c.req.method === 'PUT' && RIDE_UPLOAD.test(c.req.path)) return rideLimit(c, next)
+    return jsonLimit(c, next)
+  })
 
   // Reachable by anyone who can reach the server, signed in or not.
   api.get('/health', (c) => {

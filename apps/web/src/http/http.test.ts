@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { type AccountIdentity, emptyDetails, steady, makeWorkout, workoutToJSON } from '@openhammy/domain'
 import { BackendError, UNIQUE_VIOLATION } from '../auth/backend'
 import { HttpAccountBackend } from '../auth/httpBackend'
+import { asDataApiRow, loadFixture } from '@openhammy/domain/fixtures/rides'
 import { HttpHistory } from '../history/httpHistory'
+import type { LocalRides } from '../history/localRides'
 import { HttpLibrary } from '../library/httpLibrary'
 import { HttpPlan } from '../plan/httpPlan'
 import { ProfileBackendError } from '../profile/backend'
@@ -15,6 +17,7 @@ interface Call {
   method: string
   path: string
   body: unknown
+  headers: Record<string, string>
 }
 interface Reply {
   status: number
@@ -28,15 +31,19 @@ class FakeServer {
   head: number | null = null
   calls: Call[] = []
   scripted = new Map<string, Reply>()
+  /** Answers of bytes, by path (a ride's samples). */
+  objects = new Map<string, Uint8Array>()
   offline = false
   pageCalls = 0
 
   fetch: typeof fetch = async (input, init) => {
     const url = new URL(String(input), 'https://openhammy.test')
     const method = init?.method ?? 'GET'
-    const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined
-    this.calls.push({ method, path: url.pathname + url.search, body })
+    const body = typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : init?.body ?? undefined
+    this.calls.push({ method, path: url.pathname + url.search, body, headers: { ...(init?.headers as Record<string, string> | undefined) } })
     if (this.offline) throw new TypeError('Failed to fetch')
+    const object = method === 'GET' ? this.objects.get(url.pathname) : undefined
+    if (object !== undefined) return new Response(object as BodyInit, { status: 200, headers: { 'Content-Type': 'application/gzip' } })
     const reply = this.answer(method, url, body)
     return new Response(JSON.stringify(reply.body), { status: reply.status, headers: { 'Content-Type': 'application/json' } })
   }
@@ -130,6 +137,33 @@ describe('the http client', () => {
     await http.client.request('POST', '/api/x', { a: 1 })
     expect(seen?.credentials).toBe('same-origin')
     expect(seen?.body).toBe('{"a":1}')
+  })
+})
+
+describe('the http client and bytes', () => {
+  it('sends a body of bytes as they are, with the headers asked for', async () => {
+    const { server, http } = setup()
+    server.scripted.set('PUT /api/x/samples', { status: 200, body: { status: 'ok' } })
+    const bytes = new Uint8Array([31, 139, 8, 0])
+    await expect(http.client.request('PUT', '/api/x/samples', undefined, { bytes, headers: { 'X-Content-SHA256': 'abc' } })).resolves.toEqual({ status: 200, body: { status: 'ok' } })
+    const call = server.calls.at(-1)!
+    expect(call.body).toBe(bytes)
+    expect(call.headers).toMatchObject({ 'Content-Type': 'application/gzip', 'X-Content-SHA256': 'abc', Accept: 'application/json' })
+  })
+
+  it('reads bytes, and reports a failure with the server’s code or as "network"', async () => {
+    const { server, http } = setup()
+    server.objects.set('/api/x/samples', new Uint8Array([1, 2, 3]))
+    expect(Array.from(await http.client.getBytes('/api/x/samples'))).toEqual([1, 2, 3])
+    server.scripted.set('GET /api/y/samples', { status: 404, body: { error: { code: 'samples_not_found' } } })
+    await expect(http.client.getBytes('/api/y/samples')).rejects.toMatchObject({ code: 'samples_not_found', status: 404 })
+    server.scripted.set('GET /api/z/samples', { status: 401, body: { error: { code: 'not_signed_in' } } })
+    let announced = 0
+    http.client.onSignedOut(() => (announced += 1))
+    await expect(http.client.getBytes('/api/z/samples')).rejects.toMatchObject({ code: 'not_signed_in' })
+    expect(announced).toBe(1)
+    server.offline = true
+    await expect(http.client.getBytes('/api/x/samples')).rejects.toMatchObject({ code: 'network', status: 0 })
   })
 })
 
@@ -261,6 +295,8 @@ describe('the Plan adapter', () => {
     ])
     expect(await plan.fetchGoals('p1')).toEqual(['endurance'])
     expect(await plan.deletedRides('p1', ['r'])).toEqual([])
+    server.changes = [...server.changes, { seq: 5, kind: 'ride', id: 'gone', deleted_at: '2026-10-12T08:00:00.000000Z' }]
+    expect(await plan.deletedRides('p1', ['r', 'gone'])).toEqual(['gone'])
   })
 
   it('maps a second live entry for one ride to the unique-key violation, and a conflict to the stored entry', async () => {
@@ -283,15 +319,94 @@ describe('the Plan adapter', () => {
 })
 
 describe('the History adapter', () => {
-  it('has no rides yet, and reads the answers to FTP test rides', async () => {
+  const fixture = loadFixture('structured-intervals')
+  const ride = (seq: number, id: string, startedAt: string, extra: Record<string, unknown> = {}): Change => ({
+    seq,
+    kind: 'ride',
+    ...asDataApiRow(fixture),
+    id,
+    started_at: startedAt,
+    samples_path: `/api/profiles/p1/rides/${id}/samples`,
+    deleted_at: null,
+    ...extra,
+  })
+  const tombstone = (seq: number, id: string): Change => ({ seq, kind: 'ride', id, deleted_at: '2026-10-12T08:00:00.000000Z' })
+
+  it('lists the live rides newest first, leaves out the deleted and the unreadable, and counts the ones waiting on this device', async () => {
+    const { server, http } = setup()
+    server.changes = [
+      ride(1, 'old', '2026-10-01T08:00:00.000000Z'),
+      ride(2, 'new', '2026-10-09T08:00:00.000000Z'),
+      ride(3, 'gone', '2026-10-05T08:00:00.000000Z'),
+      tombstone(4, 'gone'),
+      ride(5, 'future', '2026-10-06T08:00:00.000000Z', { schema_version: 99 }),
+    ]
+    const local: LocalRides = { waiting: () => Promise.resolve(2), forget: () => Promise.resolve() }
+    const list = await new HttpHistory(http, local).listRides('p1')
+    expect(list.rides.map((each) => each.id)).toEqual(['new', 'old'])
+    expect(list).toMatchObject({ unreadable: 1, waiting: 2 })
+    expect(list.rides[0]).toMatchObject({ workoutName: fixture.row['workout_name'], samplesPath: '/api/profiles/p1/rides/new/samples' })
+    expect(await new HttpHistory(http).listRides('p1')).toMatchObject({ waiting: 0 })
+  })
+
+  it('has no rides before any is recorded, and reads the answers to FTP test rides', async () => {
     const { server, http } = setup()
     server.changes = [{ seq: 1, kind: 'ftp_test_decision', ride_id: 'r1', choice: 'accepted', watts: 260, decided_at: '2026-10-10T08:00:00.000000Z', entry_id: null }]
     const history = new HttpHistory(http)
-    expect(await history.listRides('p1')).toEqual({ rides: [], unreadable: 0 })
+    expect(await history.listRides('p1')).toEqual({ rides: [], unreadable: 0, waiting: 0 })
     expect(await history.loadRide('p1', 'r1')).toBeNull()
     expect(await history.ftpTestDecision('p1', 'r1')).toEqual({ choice: 'accepted', watts: 260, decidedAt: new Date('2026-10-10T08:00:00.000Z') })
     expect(await history.ftpTestDecision('p1', 'other')).toBeNull()
-    await expect(history.deleteRide('p1', 'r1')).rejects.toMatchObject({ code: 'rides_unavailable' })
+  })
+
+  it('opens a ride with its intervals and events, and finds nothing for a deleted or unknown one', async () => {
+    const { server, http } = setup()
+    server.changes = [ride(1, 'r1', '2026-10-09T08:00:00.000000Z'), ride(2, 'r2', '2026-10-09T09:00:00.000000Z'), tombstone(3, 'r2'), ride(4, 'r3', '2026-10-09T10:00:00.000000Z', { step_results: 'nonsense' })]
+    const history = new HttpHistory(http)
+    const opened = await history.loadRide('p1', 'r1')
+    expect(opened).toMatchObject({ id: 'r1', samplesSha256: fixture.row['samples_sha256'] })
+    expect(opened?.intervals.steps.length).toBeGreaterThan(0)
+    expect(await history.loadRide('p1', 'r2')).toBeNull()
+    expect(await history.loadRide('p1', 'nobody')).toBeNull()
+    await expect(history.loadRide('p1', 'r3')).rejects.toMatchObject({ code: 'ride_unreadable' })
+  })
+
+  it('downloads a ride’s samples from the server’s own path only', async () => {
+    const { server, http } = setup()
+    server.objects.set('/api/profiles/p1/rides/r1/samples', new Uint8Array([9, 8, 7]))
+    const history = new HttpHistory(http)
+    expect(Array.from(await history.downloadSamples('/api/profiles/p1/rides/r1/samples'))).toEqual([9, 8, 7])
+    await expect(history.downloadSamples('https://elsewhere.example/samples')).rejects.toMatchObject({ code: 'samples_failed' })
+    expect(server.calls.some((call) => call.path.includes('elsewhere'))).toBe(false)
+    await expect(history.downloadSamples('/api/profiles/p1/rides/r2/samples')).rejects.toMatchObject({ code: 'samples_failed' })
+    server.offline = true
+    await expect(history.downloadSamples('/api/profiles/p1/rides/r1/samples')).rejects.toMatchObject({ code: 'network' })
+  })
+
+  it('deletes on the server, removes this device’s copy, and reads the tombstone on the next pull', async () => {
+    const { server, http } = setup()
+    server.changes = [ride(1, 'r1', '2026-10-09T08:00:00.000000Z')]
+    const forgotten: string[] = []
+    const history = new HttpHistory(http, { waiting: () => Promise.resolve(0), forget: (profile, id) => Promise.resolve(void forgotten.push(`${profile}/${id}`)) })
+    expect((await history.listRides('p1')).rides).toHaveLength(1)
+    server.scripted.set('DELETE /api/profiles/p1/rides/r1', { status: 200, body: { status: 'ok', deleted_at: '2026-10-12T08:00:00.000000Z' } })
+    await history.deleteRide('p1', 'r1')
+    expect(server.calls.at(-1)).toMatchObject({ method: 'DELETE', path: '/api/profiles/p1/rides/r1' })
+    expect(forgotten).toEqual(['p1/r1'])
+    server.changes = [...server.changes, tombstone(2, 'r1')]
+    expect((await history.listRides('p1')).rides).toEqual([])
+    expect(await history.loadRide('p1', 'r1')).toBeNull()
+  })
+
+  it('keeps this device’s copy when the server could not delete the ride, and says why', async () => {
+    const { server, http } = setup()
+    const forgotten: string[] = []
+    const history = new HttpHistory(http, { waiting: () => Promise.resolve(0), forget: (_profile, id) => Promise.resolve(void forgotten.push(id)) })
+    server.scripted.set('DELETE /api/profiles/p1/rides/r1', { status: 500, body: { error: { code: 'internal_error' } } })
+    await expect(history.deleteRide('p1', 'r1')).rejects.toMatchObject({ code: 'delete_failed' })
+    server.offline = true
+    await expect(history.deleteRide('p1', 'r1')).rejects.toMatchObject({ code: 'network' })
+    expect(forgotten).toEqual([])
   })
 })
 

@@ -55,6 +55,16 @@ export interface WireDecision {
   readonly entry_id: string | null
 }
 
+/**
+ * A `ride` change: the ride's row as `parseRideDetail` reads it, or a tombstone (`id` and `deleted_at`
+ * only). It has more fields than these two, which the reader checks.
+ */
+export interface WireRide {
+  readonly id: string
+  readonly deleted_at: string | null
+  readonly [field: string]: unknown
+}
+
 /** A `profile_details` change, which `detailsFromRow` reads. */
 export type WireDetails = Record<string, unknown>
 
@@ -73,6 +83,7 @@ export class Snapshot {
   readonly workouts = new Map<string, WireWorkout>()
   readonly planEntries = new Map<string, WirePlanEntry>()
   readonly collections = new Map<string, WireCollection>()
+  readonly rides = new Map<string, WireRide>()
   cursor = 0
 
   /** Takes one change in. A kind this version doesn't know is skipped (the cursor still moves past it). */
@@ -95,6 +106,9 @@ export class Snapshot {
         break
       case 'collection':
         this.collections.set(String(change['id']), change as unknown as WireCollection)
+        break
+      case 'ride':
+        this.rides.set(String(change['id']), change as unknown as WireRide)
         break
     }
   }

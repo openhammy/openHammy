@@ -8,7 +8,8 @@ import { waitForWrites, watchForProblems } from './watch'
 
 // The Library, a workout, the workout editor and the Plan in each look, light and dark: Hammy's iOS look
 // on an iPhone and an iPad, Material 3 on an Android phone, and on a computer the flat desktop look (the
-// Library as tables, the week as a board, the month as a grid). Screenshots go to
+// Library as tables, the week as a board, the month as a grid, and the inspector at the right edge for
+// the row, the workout or the day that is picked). Screenshots go to
 // E2E_SCREENSHOT_DIR next to Today's; the test checks what a screenshot can't be trusted to show: where
 // the toolbar and the pinned actions sit, that the editor fills a phone's screen with Cancel and Save in
 // its top bar, that a step can be dragged into place with a finger, and that nothing is wider than the screen.
@@ -92,6 +93,25 @@ async function addRowsAreCompact(dialog: Locator, device: Device): Promise<void>
   expect(chart.x + chart.width, 'chart, then name, then Add, left to right').toBeLessThanOrEqual(name.x + 1)
   expect(name.x + name.width).toBeLessThanOrEqual(add.x + 1)
   expect(add.x + add.width).toBeLessThanOrEqual(row.x + row.width + 1)
+}
+
+/**
+ * The inspector at rest: in the shell's slot at the window's right edge, 332 px wide and as tall as the window, with
+ * the page ending where it begins (`beside`: something of the page that reaches its right edge).
+ */
+async function inspectorSitsBesideThePage(page: Page, device: Device, inspector: Locator, beside: Locator): Promise<void> {
+  const { width, height } = device.options.viewport!
+  const pane = await box(inspector)
+  expect(pane.width).toBe(332)
+  expect(pane.x + pane.width).toBe(width)
+  expect(pane.y).toBe(0)
+  expect(pane.height).toBe(height)
+  const content = await box(beside)
+  expect(content.x + content.width).toBeLessThanOrEqual(pane.x)
+  expect(await inspector.evaluate((element) => element.parentElement?.className)).toBe('inspector-slot')
+  // Its bar lines up with the page's.
+  expect((await box(inspector.locator('.pane-head'))).height).toBe((await box(page.locator('.page-head'))).height)
+  await noWiderThanTheScreen(page, device)
 }
 
 async function noWiderThanTheScreen(page: Page, device: Device): Promise<void> {
@@ -203,6 +223,21 @@ describe('The Library, a workout, the editor and the Plan in each look', () => {
         }
         await shot('library-collections')
         if (isDesktop(device)) {
+          // A collection's row, picked: the inspector says what it is for and how big it is, and puts it on the Plan.
+          const table = page.getByRole('table', { name: 'Collections' })
+          await table.locator('tr[data-collection="ftp-builder-8"]').getByRole('link').click()
+          await page.waitForURL((url) => url.searchParams.get('collection') === 'ftp-builder-8')
+          const collection = page.getByRole('complementary', { name: 'Collection' })
+          await collection.getByRole('heading', { level: 3, name: 'FTP Builder · 8 weeks' }).waitFor()
+          await collection.getByTestId('collection-plan-status').getByText('Not on your Plan yet').waitFor()
+          await collection.getByRole('button', { name: 'Add to Plan' }).waitFor()
+          await inspectorSitsBesideThePage(page, device, collection, table)
+          await shot('library-collection-inspector')
+          await page.keyboard.press('Escape')
+          await collection.waitFor({ state: 'detached' })
+          await page.waitForURL((url) => url.search === '')
+        }
+        if (isDesktop(device)) {
           // My workouts with none yet: a quiet line and what to do, no card.
           await page.getByRole('tab', { name: /^My workouts/u }).click()
           await page.getByRole('heading', { name: 'Nothing of your own yet' }).waitFor()
@@ -213,7 +248,48 @@ describe('The Library, a workout, the editor and the Plan in each look', () => {
         await page.waitForURL((url) => url.pathname === '/library')
 
         // ---------- a workout: pushed, its ⋯ and Back in the top bar on a phone, Edit a copy pinned at the bottom ----------
-        await page.getByRole('main').getByRole('link', { name: /2×20 Threshold/u }).first().click()
+        if (isDesktop(device)) {
+          // On a computer a click picks the row first: the inspector shows the workout beside the table.
+          const table = page.getByRole('table', { name: 'Curated' })
+          const row = table.getByRole('row', { name: /2×20 Threshold/u })
+          await row.getByRole('link').click()
+          await page.waitForURL((url) => url.pathname === '/library' && url.searchParams.has('workout'))
+          const workout = page.getByRole('complementary', { name: 'Workout' })
+          await workout.getByRole('heading', { level: 3, name: '2×20 Threshold' }).waitFor()
+          expect(await workout.getByLabel('Planned load').locator('div').allTextContents()).toEqual(['Duration1:10:00', 'IF0.86', 'TSS87', 'Peak243 W'])
+          expect(await workout.getByRole('region', { name: 'Structure' }).getByRole('listitem').count()).toBeGreaterThanOrEqual(4)
+          expect(await row.getAttribute('data-selected')).toBe('')
+          expect(await row.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)')
+          await inspectorSitsBesideThePage(page, device, workout, table)
+          for (const name of ['Add to Plan', 'Edit a copy']) expect((await box(workout.getByRole('button', { name, exact: true }))).height).toBeGreaterThanOrEqual(hitSize(device))
+          await shot('library-inspector')
+
+          // The arrow keys move the selection down the table, and the inspector follows.
+          await page.keyboard.press('ArrowDown')
+          await expect.poll(() => workout.getByRole('heading', { level: 3 }).textContent()).not.toBe('2×20 Threshold')
+          await page.keyboard.press('ArrowUp')
+          await workout.getByRole('heading', { level: 3, name: '2×20 Threshold' }).waitFor()
+
+          // Add to Plan: the days of this week, in the inspector.
+          await workout.getByRole('button', { name: 'Add to Plan' }).click()
+          const chooser = workout.getByRole('region', { name: 'Add 2×20 Threshold to a day' })
+          expect(await chooser.getByRole('button', { name: /^Add to / }).count()).toBe(7)
+          const today = chooser.locator('.day-pick', { hasText: 'Today' })
+          expect(await today.textContent()).toContain('2×20 Threshold')
+          expect((await box(today)).height).toBeGreaterThanOrEqual(hitSize(device))
+          await shot('library-inspector-add')
+          await chooser.getByRole('button', { name: 'Cancel' }).click()
+          await chooser.waitFor({ state: 'detached' })
+
+          // Escape closes it; then its page, from Details.
+          await page.keyboard.press('Escape')
+          await workout.waitFor({ state: 'detached' })
+          await page.waitForURL((url) => url.pathname === '/library' && url.search === '')
+          await row.getByRole('link').click()
+          await workout.getByRole('link', { name: 'Details' }).click()
+        } else {
+          await page.getByRole('main').getByRole('link', { name: /2×20 Threshold/u }).first().click()
+        }
         await page.waitForURL(/\/library\/workout\//u)
         await page.getByRole('heading', { level: 2, name: '2×20 Threshold' }).waitFor()
         await noWiderThanTheScreen(page, device)
@@ -325,6 +401,25 @@ describe('The Library, a workout, the editor and the Plan in each look', () => {
           expect(await page.locator('.week-board').count()).toBe(0)
         }
         await shot('plan-week')
+        if (isDesktop(device)) {
+          // A workout's block, picked: the inspector has its day, its profile and load, and Details, Move and Remove.
+          const block = days.locator('li.today .board-block')
+          await block.getByRole('link', { name: /2×20 Threshold/u }).click()
+          await page.waitForURL((url) => url.searchParams.has('entry'))
+          const planned = page.getByRole('complementary', { name: 'Planned workout' })
+          await planned.getByTestId('inspector-day').getByText(/ · Today$/u).waitFor()
+          await planned.getByRole('heading', { level: 3, name: '2×20 Threshold' }).waitFor()
+          expect(await planned.getByRole('link', { name: 'Details' }).getAttribute('href')).toMatch(/^\/plan\/workout\//u)
+          for (const name of ['Move', 'Remove']) expect((await box(planned.getByRole('button', { name, exact: true }))).height).toBeGreaterThanOrEqual(hitSize(device))
+          expect(await block.getAttribute('data-selected')).toBe('')
+          await inspectorSitsBesideThePage(page, device, planned, page.locator('.week-board'))
+          // The board keeps its seven columns in the width that is left.
+          expect(await days.locator('li[data-day]').count()).toBe(7)
+          await shot('plan-week-inspector')
+          await page.keyboard.press('Escape')
+          await planned.waitFor({ state: 'detached' })
+          await page.waitForURL((url) => !url.searchParams.has('entry'))
+        }
 
         // A workout's row: its ⋯ menu.
         await days.getByRole('button', { name: 'Actions for 2×20 Threshold' }).evaluate((button: HTMLButtonElement) => button.click())
@@ -342,15 +437,33 @@ describe('The Library, a workout, the editor and the Plan in each look', () => {
           expect(cell.height).toBeGreaterThanOrEqual(40)
         }
         if (isDesktop(device)) {
-          // A grid whose days name their workouts; the chosen day's workouts are in the list beside it.
+          // A grid whose days name their workouts, the width of the page until a day is picked.
           const todayCell = page.locator('.day-cell.today')
           expect(await todayCell.locator('.day-chip').allTextContents()).toEqual(['Today: 2×20 Threshold'])
-          const grid = await box(page.locator('.month-grid'))
-          const side = await box(page.locator('.month-side'))
-          expect(side.x).toBeGreaterThan(grid.x + grid.width)
-          await page.getByRole('region', { name: /Today$/u }).getByRole('link', { name: /2×20 Threshold/u }).waitFor()
+          expect(await page.locator('.day-cell.selected').count()).toBe(0)
+          expect(await page.getByTestId('inspector').count()).toBe(0)
         }
         await shot('plan-month')
+        if (isDesktop(device)) {
+          // A day, picked: its workouts are in the inspector, with Details, Move and Remove.
+          const todayCell = page.locator('.day-cell.today')
+          await todayCell.getByRole('button').click()
+          await page.waitForURL((url) => url.searchParams.has('sel'))
+          const day = page.getByRole('complementary', { name: 'Day' })
+          const workouts = day.getByRole('region', { name: /Today$/u })
+          await workouts.getByRole('heading', { level: 3, name: '2×20 Threshold' }).waitFor()
+          expect(await workouts.getByRole('link', { name: 'Details' }).getAttribute('href')).toMatch(/^\/plan\/workout\//u)
+          expect(await todayCell.getAttribute('class')).toContain('selected')
+          await inspectorSitsBesideThePage(page, device, day, page.locator('.month-grid'))
+          await shot('plan-month-inspector')
+          // The arrow keys move through the grid: a rest day offers a workout.
+          await page.keyboard.press('ArrowRight')
+          await day.getByText('Rest day').waitFor()
+          await day.getByRole('button', { name: 'Add workout' }).waitFor()
+          await shot('plan-month-inspector-rest')
+          await page.keyboard.press('Escape')
+          await day.waitFor({ state: 'detached' })
+        }
         if (isDesktop(device)) {
           // A week with nothing on it: the board stays, under one quiet line.
           await page.getByRole('radio', { name: 'Week' }).click()

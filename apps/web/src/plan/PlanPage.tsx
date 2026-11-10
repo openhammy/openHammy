@@ -4,6 +4,9 @@ import {
   type PlanEntry,
   type PlanViewMode,
   type Rider,
+  addDays,
+  buildMonth,
+  buildWeek,
   defaultMonthSelection,
   deletedMessage,
   firstAddDay,
@@ -12,12 +15,14 @@ import {
   monthStartAdding,
   monthStartOf,
   movingWeeks,
+  parsePlanDay,
   planViewMode,
   planViewStorageKey,
   weekRange,
   weekStartOf,
 } from '@openhammy/domain'
 import { useRideLauncher } from '../ride/RideProvider'
+import { type ArrowKey, stepInList, useSelection, useSelectionKeys, withSelection } from '../nav/selection'
 import { goBack, navigate, previousEntry, replaceAddress, usePathname, useSearch } from '../router'
 import { SegmentedControl } from '../ui/controls/SegmentedControl'
 import { Toolbar, ToolbarButton } from '../nav/Toolbar'
@@ -25,6 +30,7 @@ import { useDesktop } from '../ui/useMediaQuery'
 import { PeriodStepper } from './PlanDesktop'
 import { AddWorkoutDialog, MoveDialog } from './PlanPicker'
 import { MonthView } from './MonthView'
+import { DayInspector, EntryInspector } from './PlanInspector'
 import { PlannedWorkoutPage } from './PlannedWorkoutPage'
 import { useNotice } from './PlanProvider'
 import { parsePlanPath, planBackPath, planDayFromSearch, planListPath } from './planRoutes'
@@ -83,6 +89,10 @@ function Loading({ view }: { view: PlanView }) {
  * The Plan, as Hammy's: a large title with + in the toolbar, Week or Month, then one week at a time
  * (Monday to Sunday) with its load, or the month as a calendar. Workouts move between days by dragging,
  * by a swipe or the row's ⋯ (Move to…), are deleted with Undo, and are added to a rest day from the Library.
+ *
+ * On a computer a workout clicked on the week's board, or a day clicked in the month's grid, is picked
+ * for the inspector (PlanInspector.tsx): it is named in the address (`?entry=`, `?sel=`), the arrow keys
+ * move from one to the next, and Escape closes it.
  */
 export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
   const view = usePlanView(rider, now)
@@ -102,14 +112,47 @@ export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
   const switchMode = (next: PlanViewMode): void => {
     setMode(next)
     storeMode(next)
+    // What was picked belongs to the view it was picked in.
+    if (window.location.search.includes('entry=') || window.location.search.includes('sel=')) replaceAddress(planListPath(shown, view.today, next))
   }
   const backFrom = (day: PlanDay): string => planBackPath(day, previousEntry(), view.today, mode)
-  const selected = picked !== null && picked.slice(0, 7) === shown.slice(0, 7) ? picked : defaultMonthSelection(shown, view.today)
+
+  // What the inspector shows: a workout of the week on show, or a day of the month on show.
+  const listed = desktop && route.kind === 'list' && view.ready
+  const entrySelection = useSelection('entry', listed && mode === 'week')
+  const daySelection = useSelection('sel', listed && mode === 'month')
+  const week = listed && mode === 'week' ? buildWeek(view.inputs, shown) : null
+  const month = listed && mode === 'month' ? buildMonth(view.inputs, shown) : null
+  const weekRows = week === null ? [] : week.rows.filter((row) => row.item !== null)
+  const pickedRow = weekRows.find((row) => row.item?.entry.id === entrySelection.id)
+  const monthDays = month === null ? [] : month.weeks.flat()
+  const pickedDay = daySelection.id === null ? null : parsePlanDay(daySelection.id)
+  const pickedCell = pickedDay === null ? undefined : monthDays.find((cell) => cell.date === pickedDay)
+  const selected = desktop ? (pickedCell?.date ?? null) : picked !== null && picked.slice(0, 7) === shown.slice(0, 7) ? picked : defaultMonthSelection(shown, view.today)
+  useSelectionKeys({
+    enabled: listed,
+    selected: mode === 'week' ? (pickedRow?.item?.entry.id ?? null) : (pickedCell?.date ?? null),
+    step: (current: string, key: ArrowKey): string | null => {
+      if (mode === 'week') {
+        // The board reads left to right: Left and Up go to the workout before, Right and Down to the one after.
+        const order = weekRows.flatMap((row) => (row.item === null ? [] : [row.item.entry.id]))
+        return stepInList(order, current, key === 'ArrowLeft' ? 'ArrowUp' : key === 'ArrowRight' ? 'ArrowDown' : key)
+      }
+      // The grid: a day to the side, a week up or down, as far as the days on show go.
+      const day = parsePlanDay(current)
+      if (day === null) return null
+      const next = addDays(day, key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : key === 'ArrowUp' ? -7 : 7)
+      return monthDays.some((cell) => cell.date === next) ? next : null
+    },
+    onSelect: mode === 'week' ? entrySelection.select : daySelection.select,
+  })
 
   const remove = async (entry: PlanEntry): Promise<void> => {
     const outcome = await view.store.remove(entry.id)
     if (outcome.kind === 'failed') return
     if (route.kind === 'workout') goBack(backFrom(entry.day))
+    // The inspector closes with the workout it showed.
+    else if (entrySelection.id === entry.id) entrySelection.clear()
     showNotice(deletedMessage(entry), async () => void (await view.store.reinstate(outcome.value)))
   }
 
@@ -123,10 +166,12 @@ export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
     copyLastWeek: (monday: PlanDay) => void view.store.copyLastWeek(monday),
     browseCollections: () => navigate('/library/collections'),
     showDay,
-    select: setPicked,
+    // A day of the month: on a computer it is picked for the inspector, and a second click lets it go.
+    select: desktop ? (day: PlanDay) => (daySelection.id === day ? daySelection.clear() : daySelection.select(day)) : setPicked,
+    selectEntry: desktop ? entrySelection.select : undefined,
   }
 
-  const addDay = mode === 'week' || route.kind === 'workout' ? firstAddDay(weekStartOf(shown), view.today) : selected
+  const addDay = mode === 'week' || route.kind === 'workout' ? firstAddDay(weekStartOf(shown), view.today) : (selected ?? defaultMonthSelection(shown, view.today))
 
   const viewSwitch = (
     <SegmentedControl
@@ -196,7 +241,7 @@ export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
       ) : (
         <>
           {mode === 'week' ? (
-            <WeekView view={view} day={shown} actions={actions} />
+            <WeekView view={view} day={shown} actions={actions} selected={pickedRow?.item?.entry.id ?? null} />
           ) : (
             <MonthView view={view} day={shown} selected={selected} actions={actions} />
           )}
@@ -206,6 +251,17 @@ export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
             </p>
           )}
         </>
+      )}
+
+      {pickedRow !== undefined && pickedRow.item !== null && <EntryInspector row={pickedRow} item={pickedRow.item} view={view} actions={actions} onClose={entrySelection.clear} />}
+      {pickedCell !== undefined && (
+        <DayInspector
+          day={pickedCell.day}
+          view={view}
+          actions={actions}
+          pathFor={(day) => withSelection(planListPath(day, view.today, mode), 'sel', day)}
+          onClose={daySelection.clear}
+        />
       )}
 
       {dialog?.kind === 'add' && (

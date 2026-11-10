@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAccountState, useStore } from '../app-context'
 import { activeRider } from '../auth/accountStore'
 import { initial } from '@openhammy/domain'
@@ -18,6 +18,7 @@ import { NoticeBar } from '../plan/NoticeBar'
 import { RideScope } from '../ride/RideProvider'
 import { PlanPage } from '../plan/PlanPage'
 import { ProfilePage } from './ProfilePage'
+import { InspectorContext } from './Inspector'
 import { TodayPage } from './TodayPage'
 import { useLargeTitle } from './useLargeTitle'
 
@@ -40,6 +41,9 @@ const icons: Record<PageId, IconName> = {
  * its list and slides in, its Back sits in the top bar, and on iOS's home-screen app a swipe from the
  * left edge goes back. A tab brings its section back on the screen it was left on; the tab of the
  * section on show goes back to its first screen.
+ *
+ * On a computer the shell has a third part: the inspector's slot at the right edge (Inspector.tsx), which
+ * the page on show fills with what belongs to its selected item. The page makes room while it is taken.
  */
 export function Shell() {
   const store = useStore()
@@ -57,6 +61,14 @@ export function Shell() {
   // The screen on show says where its Back goes (nav/NavContext's BackButton); the edge swipe uses it too.
   const [back, setBack] = useState<string | null>(null)
   const nav = useMemo(() => ({ setBack }), [])
+  // The inspector's slot: where a page's inspector is drawn, and whether one is in it.
+  const [inspectorHost, setInspectorHost] = useState<HTMLElement | null>(null)
+  const [inspectors, setInspectors] = useState(0)
+  const occupy = useCallback(() => {
+    setInspectors((count) => count + 1)
+    return () => setInspectors((count) => count - 1)
+  }, [])
+  const inspector = useMemo(() => ({ inShell: true, host: inspectorHost, occupy }), [inspectorHost, occupy])
   useEdgeSwipe(main, back !== null && currentPlatform() === 'ios' && ownsSwipeBack(), () => {
     if (back !== null) goBack(back, { animate: false })
   })
@@ -74,7 +86,7 @@ export function Shell() {
 
   return (
     <RideScope rider={rider}>
-    <div className="app" data-has-back={back === null ? undefined : ''}>
+    <div className="app" data-has-back={back === null ? undefined : ''} data-inspector={inspectors > 0 ? '' : undefined}>
       <aside className="sidebar">
         <a className="wordmark" href="/" onClick={(event) => navigateTo(event, () => go('/'))}>
           <AppIcon />
@@ -119,15 +131,18 @@ export function Shell() {
       <main ref={main} className="main">
         <div className="main-inner">
           <NavContext.Provider value={nav}>
+          <InspectorContext.Provider value={inspector}>
           {page.id === 'today' && <TodayPage rider={rider} />}
           {page.id === 'plan' && <PlanPage rider={rider} />}
           {page.id === 'library' && <LibraryPage rider={rider} />}
           {page.id === 'history' && rideId === null && <HistoryPage rider={rider} />}
           {page.id === 'history' && rideId !== null && <RideDetailPage key={rideId} rider={rider} rideId={rideId} />}
           {page.id === 'profile' && <ProfilePage rider={rider} />}
+          </InspectorContext.Provider>
           </NavContext.Provider>
         </div>
       </main>
+      <div ref={setInspectorHost} className="inspector-slot" />
       {state.switching && <SwitchRiderDialog />}
       <NoticeBar />
     </div>

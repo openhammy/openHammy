@@ -3,8 +3,11 @@ import { type Bin, binSeconds } from '@openhammy/domain/rideChart'
 import type { SpanResult } from '@openhammy/domain/rideRows'
 import { clock, powerText, roundedWhole, spanName } from '@openhammy/domain/rideWording'
 
-const height = 250
-const margin = { top: 26, right: 46, bottom: 28, left: 46 }
+const fullHeight = 250
+const fullMargin = { top: 26, right: 46, bottom: 28, left: 46 }
+/** In a pane (the inspector): shorter, with less room around the plot. */
+const compactHeight = 164
+const compactMargin = { top: 26, right: 30, bottom: 28, left: 34 }
 
 /** A round upper limit with room for the highest reading: 100, 150, 200, 250, 300... */
 function niceTop(value: number): number {
@@ -68,8 +71,13 @@ function linePath(run: Run): string {
   return run.points.map(([px, py], index) => `${index === 0 ? 'M' : 'L'}${px.toFixed(1)} ${py.toFixed(1)}`).join(' ')
 }
 
-/** Power against target and heart rate in 20 s bins, with a reading of the bin under the pointer or the arrow keys. */
-export function RideChart({ bins, spans }: { bins: readonly Bin[]; spans: readonly SpanResult[] }) {
+/**
+ * Power against target and heart rate in 20 s bins, with a reading of the bin under the pointer or the arrow keys.
+ * `compact` draws it for a pane: shorter, and silent until a bin is read.
+ */
+export function RideChart({ bins, spans, compact = false }: { bins: readonly Bin[]; spans: readonly SpanResult[]; compact?: boolean }) {
+  const height = compact ? compactHeight : fullHeight
+  const margin = compact ? compactMargin : fullMargin
   const [ref, width] = useWidth()
   const readoutId = useId()
   const [active, setActive] = useState<number | null>(null)
@@ -117,7 +125,7 @@ export function RideChart({ bins, spans }: { bins: readonly Bin[]; spans: readon
 
   const bin = active === null ? null : (bins[active] ?? null)
   return (
-    <div className="ride-chart" ref={ref}>
+    <div className={compact ? 'ride-chart compact' : 'ride-chart'} ref={ref}>
       <div className="chart-key" aria-hidden="true">
         <span className="key-power">Power</span>
         <span className="key-target">Target</span>
@@ -125,7 +133,7 @@ export function RideChart({ bins, spans }: { bins: readonly Bin[]; spans: readon
       </div>
       <p className="chart-readout" id={readoutId} data-testid="chart-readout" aria-live="polite">
         {bin === null ? (
-          'Hover the chart, or focus it and use the arrow keys, to read a 20-second bin.'
+          compact ? null : 'Hover the chart, or focus it and use the arrow keys, to read a 20-second bin.'
         ) : (
           <>
             <b>

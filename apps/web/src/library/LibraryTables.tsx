@@ -20,6 +20,7 @@ import {
   upcomingText,
   yourCollectionsText,
 } from '@openhammy/domain'
+import { type RowSelection, stepInList, useSelectionKeys } from '../nav/selection'
 import { Icon } from '../ui/Icon'
 import { Menu } from '../ui/sheet/Menu'
 import { stripSegments } from './CollectionViews'
@@ -29,8 +30,9 @@ import { type LibraryRoute, libraryPath } from './routes'
 import { actionItems, safeSegments } from './WorkoutCard'
 
 // The Library on a computer (styles/desktop.css): the workouts and the collections as tables, a row
-// each, with the profile in a column of its own. A row's name is its link; a click anywhere on the row
-// follows it.
+// each, with the profile in a column of its own. A row's name is its link. A click anywhere on the row
+// picks it for the inspector (shell/Inspector.tsx), and a click on the row that is picked opens its page;
+// Up and Down move from row to row. A modified click on the name is the browser's, as on any link.
 
 const plainClick = (event: MouseEvent): boolean => !(event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
 
@@ -51,6 +53,19 @@ function linkClick(event: MouseEvent, open: () => void): void {
 
 const none = '–'
 
+/** What a click on a row does: picks it, or opens it when it is the one picked already (or the table has no inspector). */
+const opener = (selection: RowSelection | undefined, id: string, open: () => void) => (): void => (selection === undefined || selection.id === id ? open() : selection.select(id))
+
+/** Up and Down through a table's rows, in the order they are listed. */
+function useRowKeys(selection: RowSelection | undefined, order: readonly string[]): void {
+  useSelectionKeys({
+    enabled: selection !== undefined,
+    selected: selection?.id ?? null,
+    step: (current, key) => stepInList(order, current, key),
+    onSelect: (id) => selection?.select(id),
+  })
+}
+
 /** The workouts of a Library tab as a table: name, focus, profile, length, IF and TSS at the rider's FTP, and the row's ⋯. */
 export function WorkoutTable({
   workouts,
@@ -59,6 +74,7 @@ export function WorkoutTable({
   inMyWorkouts,
   go,
   onAction,
+  selection,
 }: {
   workouts: readonly LibraryWorkout[]
   /** The tab's name, which names the table. */
@@ -67,7 +83,13 @@ export function WorkoutTable({
   inMyWorkouts: boolean
   go: (route: LibraryRoute) => void
   onAction: (action: LibraryMenuAction, workout: LibraryWorkout) => void
+  /** The workout the inspector shows, and how a row is picked for it. */
+  selection?: RowSelection | undefined
 }) {
+  useRowKeys(
+    selection,
+    workouts.map((workout) => workout.id),
+  )
   return (
     <table className="data-table workout-table" aria-label={label}>
       <thead>
@@ -102,10 +124,12 @@ export function WorkoutTable({
           } catch {
             length = '—'
           }
+          const picked = selection?.id === workout.id
+          const open = opener(selection, workout.id, () => go(route))
           return (
-            <tr key={workout.id} data-workout={workout.id} onClick={(event) => rowClick(event, () => go(route))}>
+            <tr key={workout.id} data-workout={workout.id} data-selected={picked ? '' : undefined} onClick={(event) => rowClick(event, open)}>
               <th scope="row">
-                <a className="row-link" href={libraryPath(route)} onClick={(event) => linkClick(event, () => go(route))}>
+                <a className="row-link" href={libraryPath(route)} data-select-id={workout.id} aria-current={picked ? 'true' : undefined} onClick={(event) => linkClick(event, open)}>
                   {workout.name}
                 </a>
               </th>
@@ -149,12 +173,26 @@ function Dots() {
 
 const columns = 6
 
-function PremadeRow({ collection, note, suggested, go }: { collection: WorkoutCollection; note?: string; suggested: boolean; go: (route: LibraryRoute) => void }) {
+function PremadeRow({
+  collection,
+  note,
+  suggested,
+  go,
+  selection,
+}: {
+  collection: WorkoutCollection
+  note?: string
+  suggested: boolean
+  go: (route: LibraryRoute) => void
+  selection: RowSelection | undefined
+}) {
   const route: LibraryRoute = { kind: 'collection', id: collection.id }
+  const picked = selection?.id === collection.id
+  const open = opener(selection, collection.id, () => go(route))
   return (
-    <tr data-collection={collection.id} onClick={(event) => rowClick(event, () => go(route))}>
+    <tr data-collection={collection.id} data-selected={picked ? '' : undefined} onClick={(event) => rowClick(event, open)}>
       <th scope="row">
-        <a className="row-link" href={libraryPath(route)} onClick={(event) => linkClick(event, () => go(route))}>
+        <a className="row-link" href={libraryPath(route)} data-select-id={collection.id} aria-current={picked ? 'true' : undefined} onClick={(event) => linkClick(event, open)}>
           {collection.name}
           <span className="sr-only">, {collectionSummaryLine(collection)}</span>
         </a>
@@ -172,12 +210,26 @@ function PremadeRow({ collection, note, suggested, go }: { collection: WorkoutCo
   )
 }
 
-function CustomRow({ collection, sources, note, go }: { collection: CustomCollection; sources: CollectionSources; note?: string; go: (route: LibraryRoute) => void }) {
+function CustomRow({
+  collection,
+  sources,
+  note,
+  go,
+  selection,
+}: {
+  collection: CustomCollection
+  sources: CollectionSources
+  note?: string
+  go: (route: LibraryRoute) => void
+  selection: RowSelection | undefined
+}) {
   const route: LibraryRoute = { kind: 'collection', id: collection.id }
+  const picked = selection?.id === collection.id
+  const open = opener(selection, collection.id, () => go(route))
   return (
-    <tr data-collection={collection.id} onClick={(event) => rowClick(event, () => go(route))}>
+    <tr data-collection={collection.id} data-selected={picked ? '' : undefined} onClick={(event) => rowClick(event, open)}>
       <th scope="row">
-        <a className="row-link" href={libraryPath(route)} onClick={(event) => linkClick(event, () => go(route))}>
+        <a className="row-link" href={libraryPath(route)} data-select-id={collection.id} aria-current={picked ? 'true' : undefined} onClick={(event) => linkClick(event, open)}>
           {collection.name}
         </a>
         <span className="row-tag quiet">Yours</span>
@@ -221,6 +273,7 @@ export function CollectionTable({
   showYoursHint,
   onNew,
   go,
+  selection,
 }: {
   /** The sections as the search leaves them. */
   sections: CollectionSections
@@ -233,8 +286,15 @@ export function CollectionTable({
   showYoursHint: boolean
   onNew: () => void
   go: (route: LibraryRoute) => void
+  /** The collection the inspector shows, and how a row is picked for it. */
+  selection?: RowSelection | undefined
 }) {
   const grouped = sections.pinned.length > 0 || showYours
+  useRowKeys(selection, [
+    ...sections.pinned.map((item) => item.added.collection.id),
+    ...(showYours ? sections.yourCollections.map((collection) => collection.id) : []),
+    ...rest.map((collection) => collection.id),
+  ])
   return (
     <table className="data-table collection-table" aria-label="Collections">
       <thead>
@@ -258,9 +318,9 @@ export function CollectionTable({
           <GroupRow id="in-plan-title">In your plan</GroupRow>
           {sections.pinned.map((item) =>
             item.kind === 'premade' ? (
-              <PremadeRow key={item.added.collection.id} collection={item.added.collection} note={upcomingText(item.added.upcoming)} suggested={false} go={go} />
+              <PremadeRow key={item.added.collection.id} collection={item.added.collection} note={upcomingText(item.added.upcoming)} suggested={false} go={go} selection={selection} />
             ) : (
-              <CustomRow key={item.added.collection.id} collection={item.added.collection} sources={sources} note={upcomingText(item.added.upcoming)} go={go} />
+              <CustomRow key={item.added.collection.id} collection={item.added.collection} sources={sources} note={upcomingText(item.added.upcoming)} go={go} selection={selection} />
             ),
           )}
         </tbody>
@@ -283,7 +343,7 @@ export function CollectionTable({
             </tr>
           )}
           {sections.yourCollections.map((collection) => (
-            <CustomRow key={collection.id} collection={collection} sources={sources} go={go} />
+            <CustomRow key={collection.id} collection={collection} sources={sources} go={go} selection={selection} />
           ))}
         </tbody>
       )}
@@ -291,7 +351,7 @@ export function CollectionTable({
         <tbody data-testid="collections-all" aria-labelledby={grouped ? 'all-collections-title' : undefined}>
           {grouped && <GroupRow id="all-collections-title">All collections</GroupRow>}
           {rest.map((collection) => (
-            <PremadeRow key={collection.id} collection={collection} suggested={suitsGoals(collection, goals)} go={go} />
+            <PremadeRow key={collection.id} collection={collection} suggested={suitsGoals(collection, goals)} go={go} selection={selection} />
           ))}
         </tbody>
       )}

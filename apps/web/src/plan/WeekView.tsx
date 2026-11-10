@@ -31,6 +31,8 @@ export interface WeekActions {
   readonly copyLastWeek: (monday: PlanDay) => void
   readonly browseCollections: () => void
   readonly showDay: (day: PlanDay) => void
+  /** On a computer: picks a workout for the inspector. */
+  readonly selectEntry?: ((entryId: string) => void) | undefined
 }
 
 /** Week load: ridden against planned, as the three parts the bar draws. */
@@ -132,9 +134,9 @@ function WeekRow({
 /**
  * The Plan's week: its load, the chevrons between weeks, and Monday to Sunday one row per workout or rest day.
  * On a computer (styles/desktop.css) the days are a board of seven columns, with the load of each under it;
- * the page's bar steps between weeks there.
+ * the page's bar steps between weeks there, and a workout that is clicked is picked for the inspector.
  */
-export function WeekView({ view, day, actions }: { view: PlanView; day: PlanDay; actions: WeekActions }) {
+export function WeekView({ view, day, actions, selected = null }: { view: PlanView; day: PlanDay; actions: WeekActions; /** The workout the inspector shows. */ selected?: string | null }) {
   const week = buildWeek(view.inputs, day)
   const offset = weeksFrom(week.start, view.today)
   const [dragging, setDragging] = useState<string | null>(null)
@@ -181,7 +183,7 @@ export function WeekView({ view, day, actions }: { view: PlanView; day: PlanDay;
             </div>
           </section>
         )}
-        <WeekBoard week={week} view={view} actions={actions} />
+        <WeekBoard week={week} view={view} actions={actions} selected={selected} />
         <DayLoadChart week={week} />
       </>
     )

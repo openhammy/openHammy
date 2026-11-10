@@ -364,6 +364,9 @@ export function entryCaption(entry: PlanEntry, today: PlanDay, deletedRides: Rea
 /** "2×20 Threshold deleted": the Undo bar after a delete. */
 export const deletedMessage = (entry: PlanEntry): string => `${entry.workout.name} deleted`
 
+/** "2×20 Threshold added to Wednesday 14 October": the Undo bar after a workout is put on a day from the Library. */
+export const addedMessage = (entry: PlanEntry): string => `${entry.workout.name} added to ${dayHeading(entry.day, false)}`
+
 /** "3 workouts still to ride". */
 export function stillToRideLine(count: number): string {
   if (count === 0) return 'No workouts still to ride'

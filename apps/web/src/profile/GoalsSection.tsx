@@ -5,8 +5,13 @@ import { TileIcon } from '../ui/TileIcon'
 import { Footnote, Status } from './parts'
 import { useProfileState, useProfileStore } from './profile-context'
 
-/** What the rider is training for, picked from the cards onboarding shows. They only choose what Today and the Library suggest; changing them never changes the Plan. */
-export function GoalsSection() {
+export const goalsTitle = 'What are you training for?'
+
+/**
+ * What the rider is training for, picked from the cards onboarding shows. They only choose what Today and the Library suggest; changing them never changes the Plan.
+ * With `bare` the section has no title of its own: it is in the desktop's inspector, whose bar says it.
+ */
+export function GoalsSection({ bare = false }: { bare?: boolean } = {}) {
   const store = useProfileStore()
   const { details, saving } = useProfileState()
   const saved = details.goals.join(',')
@@ -24,11 +29,13 @@ export function GoalsSection() {
   }
 
   return (
-    <section className="card" aria-labelledby="goals-title">
-      <div className="card-title">
-        <TileIcon glyph="target" color={rowTint.goal} />
-        <h2 id="goals-title">What are you training for?</h2>
-      </div>
+    <section className="card" aria-labelledby={bare ? undefined : 'goals-title'} aria-label={bare ? goalsTitle : undefined}>
+      {!bare && (
+        <div className="card-title">
+          <TileIcon glyph="target" color={rowTint.goal} />
+          <h2 id="goals-title">{goalsTitle}</h2>
+        </div>
+      )}
       <p className="muted">
         openHammy suggests collections and workouts for these on Today and in the Library. Changing them never changes your Plan.
       </p>

@@ -87,7 +87,38 @@ describe('History, a ride, Profile and the account screens in each look', () => 
         await shot('history')
 
         // ---------- a ride: Back in the top bar on a phone, the figures, the chart in light or dark, Delete at the foot ----------
-        await page.getByRole('link', { name: /Sweet Spot 3×10/u }).first().click()
+        if (isDesktop(device)) {
+          // On a computer a click picks the ride first: the inspector shows it beside the table, with power against target.
+          const table = page.getByRole('table', { name: 'Rides' })
+          await table.getByRole('link', { name: /Sweet Spot 3×10/u }).first().click()
+          await page.waitForURL((url) => url.searchParams.has('ride'))
+          const ride = page.getByRole('complementary', { name: 'Ride' })
+          await ride.getByRole('heading', { level: 3, name: 'Sweet Spot 3×10' }).waitFor()
+          await ride.getByTestId('ride-chart').waitFor()
+          expect((await ride.getByLabel('Figures', { exact: true }).locator('div').allTextContents())[0]).toBe('Time24:59')
+          const pane = await box(ride)
+          expect(pane.width).toBe(332)
+          expect(pane.x + pane.width).toBe(width)
+          expect(pane.y).toBe(0)
+          expect(pane.height).toBe(device.options.viewport!.height)
+          const rides = await box(table)
+          expect(rides.x + rides.width).toBeLessThanOrEqual(pane.x)
+          // The chart fits the pane.
+          const chart = await box(ride.getByTestId('ride-chart'))
+          expect(chart.x).toBeGreaterThanOrEqual(pane.x)
+          expect(chart.x + chart.width).toBeLessThanOrEqual(pane.x + pane.width)
+          await noWiderThanTheScreen(page, device)
+          await shot('history-inspector')
+          // Down goes to the ride under it; Escape closes the inspector.
+          const picked = await page.evaluate(() => window.location.search)
+          await page.keyboard.press('ArrowDown')
+          await expect.poll(() => page.evaluate(() => window.location.search)).not.toBe(picked)
+          await page.keyboard.press('ArrowUp')
+          await expect.poll(() => page.evaluate(() => window.location.search)).toBe(picked)
+          await ride.getByRole('link', { name: 'Open ride' }).click()
+        } else {
+          await page.getByRole('link', { name: /Sweet Spot 3×10/u }).first().click()
+        }
         await page.waitForURL(/\/history\/ride-/u)
         await page.getByRole('heading', { level: 1, name: 'Sweet Spot 3×10' }).waitFor()
         await page.locator('.chart-focus').first().waitFor()
@@ -125,7 +156,7 @@ describe('History, a ride, Profile and the account screens in each look', () => 
           await page.getByRole('button', { name: 'Sign out', exact: true }).waitFor()
         } else if (isDesktop(device)) {
           // The desktop look: Training and Settings as tabs in the page's bar. Training has the figures as one
-          // strip between hairlines, FTP and weight as rows, and the goals in a pane at the window's right edge.
+          // strip between hairlines, FTP and weight as rows, and the goals in the inspector at the window's right edge.
           const tabs = page.getByRole('navigation', { name: 'Profile' })
           expect(await tabs.getByRole('link', { name: 'Training' }).getAttribute('aria-current')).toBe('page')
           const bar = await box(page.locator('.page-head'))
@@ -140,6 +171,10 @@ describe('History, a ride, Profile and the account screens in each look', () => 
           expect(pane.x + pane.width).toBe(width)
           expect(pane.y).toBe(0)
           expect(pane.height).toBe(device.options.viewport!.height)
+          expect(pane.width).toBe(332)
+          // The pane belongs to the page: it is in the shell's slot, with nothing to close it.
+          expect(await page.getByRole('complementary', { name: 'Goals' }).evaluate((element) => element.parentElement?.className)).toBe('inspector-slot')
+          expect(await page.getByRole('complementary', { name: 'Goals' }).getByRole('button', { name: /^Close/u }).count()).toBe(0)
           const ftp = await box(page.getByRole('region', { name: 'FTP and zones' }))
           expect(ftp.x + ftp.width).toBeLessThanOrEqual(pane.x)
           // FTP's entry is a row: its label at the start, the field and Save at the end, on one line.

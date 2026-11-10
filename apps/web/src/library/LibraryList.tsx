@@ -37,6 +37,7 @@ import { Icon } from '../ui/Icon'
 import { useDesktop } from '../ui/useMediaQuery'
 import { stripSegments } from './CollectionViews'
 import { CustomCollectionCard, YourCollectionsSection } from './CustomCollectionViews'
+import type { RowSelection } from '../nav/selection'
 import { CollectionTable, WorkoutTable } from './LibraryTables'
 import type { SavedWorkout } from './libraryStore'
 import { ProfileChart } from './ProfileChart'
@@ -94,6 +95,7 @@ export function LibraryList({
   mineCount = null,
   goals = [],
   showTabs = true,
+  selection,
 }: {
   tab: LibraryTab
   query: LibraryQuery
@@ -118,6 +120,8 @@ export function LibraryList({
   goals?: readonly string[]
   /** False where the page draws `LibraryTabs` itself. */
   showTabs?: boolean
+  /** On a computer: the row the inspector shows (a workout, or a collection on the Collections tab), and how one is picked. */
+  selection?: RowSelection | undefined
 }) {
   const desktop = useDesktop()
   const workouts = tab === 'mine' ? saved.map((item) => item.workout) : catalog.library
@@ -179,6 +183,7 @@ export function LibraryList({
                     showYoursHint={showsYourCollectionsHint(allCustom, query.search)}
                     onNew={onNewCollection}
                     go={go}
+                    selection={selection}
                   />
                   {nothing && (
                     <div className="card empty-card">
@@ -304,6 +309,7 @@ export function LibraryList({
               inMyWorkouts={tab === 'mine'}
               go={go}
               onAction={onAction}
+              selection={selection}
             />
           ) : (
             <section className="workout-grid" aria-label={tabTitles[tab]}>

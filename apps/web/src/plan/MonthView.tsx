@@ -93,16 +93,34 @@ function DayCard({ day, view, actions }: { day: PlanDayModel; view: PlanView; ac
 
 /**
  * The Plan's month: a Monday-first calendar with Done, Missed and Planned days, the selected day's card, and what is coming up.
- * On a computer (styles/desktop.css) the calendar is a grid whose days name their workouts, and the page's bar steps between months.
+ * On a computer (styles/desktop.css) the calendar is a grid whose days name their workouts, and the page's bar steps between months;
+ * the day that is picked there (none until one is) is shown by the Plan's inspector, not beside the grid.
  */
-export function MonthView({ view, day, selected, actions }: { view: PlanView; day: PlanDay; selected: PlanDay; actions: MonthActions }) {
+export function MonthView({ view, day, selected, actions }: { view: PlanView; day: PlanDay; selected: PlanDay | null; actions: MonthActions }) {
   const month = buildMonth(view.inputs, day)
-  const start = monthStartOf(day)
-  const { year, month: monthNumber } = { year: Number(start.slice(0, 4)), month: Number(start.slice(5, 7)) }
-  const shown = month.weeks.flat().find((cell) => cell.date === selected) ?? month.weeks.flat().find((cell) => cell.date === month.defaultSelection)
-  const coming = comingUp(selected, view.inputs, 4)
   const desktop = useDesktop()
-  const legend = (
+  if (desktop) {
+    const picked = selected === null ? undefined : month.weeks.flat().find((cell) => cell.date === selected)
+    const start = monthStartOf(day)
+    return (
+      <div className="month-layout month-desktop">
+        <section className="month-main" aria-label="Month">
+          <MonthGrid month={month} title={`${monthNames[Number(start.slice(5, 7)) - 1]} ${start.slice(0, 4)}`} shown={picked?.date} view={view} onSelect={actions.select} />
+          <div className="month-foot">
+            <Legend />
+            <span className="muted t" data-testid="month-still">
+              {stillToRideLine(month.stillToRide)}
+            </span>
+          </div>
+        </section>
+      </div>
+    )
+  }
+  return <MonthCalendar view={view} day={day} selected={selected ?? month.defaultSelection} actions={actions} />
+}
+
+function Legend() {
+  return (
     <ul className="legend" aria-label="Legend">
       <li>
         <MarkerGlyph marker="done" /> Done
@@ -115,6 +133,15 @@ export function MonthView({ view, day, selected, actions }: { view: PlanView; da
       </li>
     </ul>
   )
+}
+
+/** The month where a finger points: the calendar card, the selected day's card, and what is coming up. */
+function MonthCalendar({ view, day, selected, actions }: { view: PlanView; day: PlanDay; selected: PlanDay; actions: MonthActions }) {
+  const month = buildMonth(view.inputs, day)
+  const start = monthStartOf(day)
+  const { year, month: monthNumber } = { year: Number(start.slice(0, 4)), month: Number(start.slice(5, 7)) }
+  const shown = month.weeks.flat().find((cell) => cell.date === selected) ?? month.weeks.flat().find((cell) => cell.date === month.defaultSelection)
+  const coming = comingUp(selected, view.inputs, 4)
   const side = (
     <div className="month-side">
       {shown !== undefined && <DayCard day={shown.day} view={view} actions={actions} />}
@@ -140,22 +167,6 @@ export function MonthView({ view, day, selected, actions }: { view: PlanView; da
       )}
     </div>
   )
-  if (desktop) {
-    return (
-      <div className="month-layout month-desktop">
-        <section className="month-main" aria-label="Month">
-          <MonthGrid month={month} title={`${monthNames[monthNumber - 1]} ${year}`} shown={shown?.date} view={view} onSelect={actions.select} />
-          <div className="month-foot">
-            {legend}
-            <span className="muted t" data-testid="month-still">
-              {stillToRideLine(month.stillToRide)}
-            </span>
-          </div>
-        </section>
-        {side}
-      </div>
-    )
-  }
   return (
     <div className="month-layout">
       <section className="card month-card" aria-label="Month">
@@ -206,7 +217,7 @@ export function MonthView({ view, day, selected, actions }: { view: PlanView; da
             </div>
           ))}
         </div>
-        {legend}
+        <Legend />
       </section>
       {side}
     </div>

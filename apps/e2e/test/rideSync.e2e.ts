@@ -32,7 +32,7 @@ async function goToHistory(page: Page): Promise<void> {
   await page.getByRole('heading', { level: 1, name: 'History' }).waitFor()
 }
 
-/** A ride in History: its row in the list on a phone, its row in the rides' table on a computer. Either opens the ride. */
+/** A ride in History: its row in the list on a phone, its row in the rides' table on a computer. */
 const rideRow = 'a.ride-row, tr.ride-line'
 
 /** History's rides, once it has finished loading. */
@@ -47,7 +47,9 @@ async function openTheRide(page: Page): Promise<void> {
   expect(await rows.count()).toBe(1)
   await shows(rows.first(), WORKOUT)
   await shows(rows.first(), 'Ended early')
-  await rows.first().click()
+  // In the table a click picks the ride for the inspector, and a second one opens its page; a phone's row opens it.
+  if (await rows.first().evaluate((row) => row.tagName === 'TR')) await rows.first().dblclick()
+  else await rows.first().click()
   await page.getByRole('heading', { level: 1, name: WORKOUT }).waitFor()
   await shows(page.getByTestId('ride-ending'), 'Ended early')
   await page.getByTestId('ride-chart').waitFor()

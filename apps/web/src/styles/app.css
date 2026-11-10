@@ -460,6 +460,11 @@ svg {
   min-height: 100dvh;
 }
 
+/* The inspector's slot (shell/Inspector.tsx) is no box of its own: the desktop look places what a page puts in it. */
+.inspector-slot {
+  display: contents;
+}
+
 .sidebar {
   min-width: 0;
   background: var(--surface);

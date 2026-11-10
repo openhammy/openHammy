@@ -14,6 +14,7 @@ import {
   type WorkoutCollection,
   addToCollection,
   addToCollectionRows,
+  addedMessage,
   additionMessage,
   applyDraft,
   collectionSections,
@@ -32,6 +33,7 @@ import {
   resolvedItems,
   revertItem,
   slotSource,
+  suitsGoals,
   upcomingCustomEntries,
   upcomingEntries,
 } from '@openhammy/domain'
@@ -40,6 +42,7 @@ import { useNotice } from '../plan/PlanProvider'
 import { planPath } from '../plan/planRoutes'
 import { usePlanView } from '../plan/usePlan'
 import { BackButton } from '../nav/NavContext'
+import { useSelection } from '../nav/selection'
 import { navigate, usePathname } from '../router'
 import { Alert } from '../ui/sheet/Alert'
 import { useDesktop } from '../ui/useMediaQuery'
@@ -48,6 +51,7 @@ import { CollectionDetail, type CollectionPlanning, findCollectionWorkout } from
 import { exportWorkoutAsFit } from './exportFit'
 import { ImportFitSheet } from './ImportFitSheet'
 import { type CollectionRowAction, AddToCollectionSheet, CollectionFormSheet, CustomCollectionDetail, DeleteCollectionAlert } from './CustomCollectionViews'
+import { CollectionInspector, CustomCollectionInspector, WorkoutInspector } from './LibraryInspector'
 import { LibraryList, LibraryTabs } from './LibraryList'
 import { usePulse } from '../sync/pulse'
 import { useCatalog, useCollectionStore, useLibraryStore } from './LibraryProvider'
@@ -85,6 +89,10 @@ interface AddToCollectionRequest {
  * workout's page, and the editor in a panel. Riding isn't available on the web, so no page has a Ride
  * button. A collection's page adds it, or one of its weeks, to the Plan, and says whether it is on the Plan.
  * The rider's own collections are made, filled, edited and deleted here, and planned like the premade ones.
+ *
+ * On a computer a row that is clicked is picked for the inspector (LibraryInspector.tsx) and named in the
+ * address (`?workout=`, `?collection=`): the workout or collection is looked at, put on the Plan or edited
+ * from there, and its page is one more click away.
  */
 export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
   const store = useLibraryStore(rider.id)
@@ -184,6 +192,7 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
     }
     const removed = pendingDelete
     setPendingDelete(null)
+    if (outcome.kind === 'removed' && workoutSelection.id === removed.id) workoutSelection.clear()
     setToast(outcome.kind === 'removed' ? `Deleted '${removed.name}'.` : outcome.message)
     if (route.kind === 'workout' && route.id === removed.id && outcome.kind === 'removed') go({ kind: 'list', tab: 'mine' })
   }
@@ -217,6 +226,12 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
           },
         }
       : null
+  // The row the inspector shows: a workout on Curated and My workouts, a collection on Collections.
+  const listTab = route.kind === 'list' ? route.tab : null
+  const workoutSelection = useSelection('workout', desktop && listTab !== null && listTab !== 'collections')
+  const collectionSelection = useSelection('collection', desktop && listTab === 'collections')
+  const selection = !desktop || listTab === null ? undefined : listTab === 'collections' ? collectionSelection : workoutSelection
+
   const sections = collectionSections(plan.state.goals, plan.state.status === 'ready' ? plan.state.plan : [], plan.today, catalog?.collections ?? [], own, plan.state.deletedRides)
 
   const confirmRemove = async (): Promise<void> => {
@@ -395,6 +410,7 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
           mineCount={mineCount}
           goals={plan.state.goals}
           showTabs={!desktop}
+          selection={selection}
         />
       )
     }
@@ -517,6 +533,34 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
     }
   }
 
+  // The inspector, once what its row names is known: a workout of the tab on show, or a collection.
+  let inspector: React.ReactNode = null
+  if (workoutSelection.id !== null && listTab !== null) {
+    const found = workoutFor(workoutSelection.id)
+    if (found !== null && found.mine === (listTab === 'mine')) {
+      inspector = (
+        <WorkoutInspector
+          key={found.workout.id}
+          workout={found.workout}
+          mine={found.mine}
+          ftpWatts={ftpWatts}
+          plan={plan}
+          onAction={(action) => startEditing(action, found.workout)}
+          onAdded={(entry) => showNotice(addedMessage(entry), async () => void (await plan.store.remove(entry.id)))}
+          onClose={workoutSelection.clear}
+        />
+      )
+    }
+  } else if (collectionSelection.id !== null) {
+    const custom = collections.find(collectionSelection.id)
+    const premade = catalog?.collections.find((item) => item.id === collectionSelection.id)
+    if (custom !== undefined) {
+      inspector = <CustomCollectionInspector collection={custom} sources={sources} planning={customPlanning(custom)} onClose={collectionSelection.clear} />
+    } else if (premade !== undefined) {
+      inspector = <CollectionInspector collection={premade} suggested={suitsGoals(premade, plan.state.goals)} planning={planning(premade)} onClose={collectionSelection.clear} />
+    }
+  }
+
   const editingCollection = itemEditing === null ? undefined : collections.find(itemEditing.collectionId)
   const addRows = addingToCollection === null ? [] : addToCollectionRows(addingToCollection.source, own, { edited: addingToCollection.edited !== undefined })
 
@@ -568,6 +612,7 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
         </p>
       )}
       {body}
+      {inspector}
 
       {editing !== null && (
         <WorkoutEditor

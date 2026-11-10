@@ -160,7 +160,9 @@ describe('Navigation and sheets in each look', () => {
 
         // A workout pushed on the Library: its Back is in the top bar on a phone, above the page otherwise.
         await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Library', exact: true }).click()
-        await page.getByRole('main').getByRole('link', { name: /2×20 Threshold/u }).first().click()
+        // On a computer a click picks the row for the inspector, and a second one opens the workout's page.
+        const workoutLink = page.getByRole('main').getByRole('link', { name: /2×20 Threshold/u }).first()
+        await (isDesktop(device) ? workoutLink.dblclick() : workoutLink.click())
         await page.waitForURL(/\/library\/workout\//u)
         const back = page.getByRole('main').getByRole('link', { name: 'Library', exact: true })
         const backBox = (await back.boundingBox())!

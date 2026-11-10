@@ -33,7 +33,8 @@ export async function openRampTest(page: Page): Promise<void> {
   await page.getByRole('heading', { level: 1, name: 'Library' }).waitFor()
   await page.getByRole('button', { name: 'Focus: All' }).click()
   await page.getByRole('menu', { name: 'Focus' }).getByRole('menuitemradio', { name: 'Tests' }).click()
-  await page.getByRole('main').getByRole('link', { name: /^Ramp Test(?! \(FTP)/u }).first().click()
+  // On a computer a click picks the row for the inspector, and a second one opens the workout's page.
+  await page.getByRole('main').getByRole('link', { name: /^Ramp Test(?! \(FTP)/u }).first().dblclick()
   await page.getByRole('heading', { level: 2, name: 'Ramp Test' }).waitFor()
 }
 

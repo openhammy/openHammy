@@ -6,7 +6,7 @@ import { AccountSection } from '../profile/AccountSection'
 import { BackupsSection } from '../profile/BackupsSection'
 import { FigureTiles } from '../profile/FigureTiles'
 import { FtpSection } from '../profile/FtpSection'
-import { GoalsSection } from '../profile/GoalsSection'
+import { GoalsSection, goalsTitle } from '../profile/GoalsSection'
 import { HammyLine } from '../profile/HammyLine'
 import { HeartRateSection } from '../profile/HeartRateSection'
 import { RidersSection } from '../profile/RidersSection'
@@ -35,6 +35,7 @@ import { rowTint } from '../ui/colors'
 import { InsetSection, Row } from '../ui/controls/InsetList'
 import { TileIcon } from '../ui/TileIcon'
 import { compactQuery, useDesktop, useMediaQuery } from '../ui/useMediaQuery'
+import { Inspector } from './Inspector'
 import '../styles/profile.css'
 
 /**
@@ -42,7 +43,7 @@ import '../styles/profile.css'
  * household shares: riders, Strava, the household password, backups and the export, update notices and signing out.
  *
  * On a computer Profile has two tabs in its bar: Training (the figures, FTP and zones, weight, and the
- * goals in a pane at the right) and Settings (everything else as rows of a label and its control, with a
+ * goals in the shell's inspector at the right, where the window has room for it) and Settings (everything else as rows of a label and its control, with a
  * list of the sections). On an iPad in landscape every section is on the page, in two columns. On a
  * phone, or an iPad in portrait, Profile is Hammy's: a large title with ⚙, the rider card, the figures,
  * FTP, weight and heart rate, then grouped settings rows that push a screen each for riders, units, goals,
@@ -87,6 +88,9 @@ function useDetailsNotice(rider: Rider): React.ReactNode {
   return null
 }
 
+/** Where the page keeps a comfortable width beside the inspector (styles/desktop.css); narrower, Profile keeps its goals inline. */
+const inspectorBesideQuery = '(min-width: 1181px)'
+
 function reveal(id: SettingsSectionId) {
   document.getElementById(`settings-${id}`)?.scrollIntoView?.({ block: 'start' })
 }
@@ -99,6 +103,8 @@ function DesktopProfile({ rider }: { rider: Rider }) {
   const tab = profileTabFor(path)
   const section = settingsSectionFor(path)
   const loaded = status === 'loaded'
+  // The goals are in the inspector where the page keeps its width beside it; in a narrower window they follow the page.
+  const roomy = useMediaQuery(inspectorBesideQuery)
 
   // A section's link, or an address that names one, brings it into view under the bar.
   useEffect(() => {
@@ -153,9 +159,15 @@ function DesktopProfile({ rider }: { rider: Rider }) {
                 <FtpSection />
                 <WeightSection />
               </div>
-              <aside className="side-pane" aria-label="Goals">
-                <GoalsSection />
-              </aside>
+              {roomy ? (
+                <Inspector label="Goals" title={goalsTitle}>
+                  <GoalsSection bare />
+                </Inspector>
+              ) : (
+                <aside className="side-pane" aria-label="Goals">
+                  <GoalsSection />
+                </aside>
+              )}
             </div>
           )}
         </>

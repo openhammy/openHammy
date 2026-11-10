@@ -91,7 +91,8 @@ async function seedHousehold(): Promise<void> {
 
   // Base block goes on the Plan: next week, on Tuesday, Thursday and Saturday.
   await page.getByRole('tab', { name: 'Collections' }).click()
-  await page.getByRole('main').getByRole('link', { name: /Base block/u }).first().click()
+  // A click picks the collection for the inspector; a second one opens its page.
+  await page.getByRole('main').getByRole('link', { name: /Base block/u }).first().dblclick()
   await page.getByRole('heading', { level: 2, name: 'Base block' }).waitFor()
   await page.getByRole('button', { name: 'Add to Plan' }).click()
   await page.getByRole('dialog', { name: 'Add to Plan' }).getByRole('button', { name: 'Add 3 workouts' }).click()
@@ -173,7 +174,20 @@ describe("A rider's own collections in each look", () => {
         await created.waitFor({ state: 'detached' })
 
         // ---------- a collection of the rider's own: its page, its rows and their menus ----------
-        await yours.getByRole('link', { name: /Winter/u }).click()
+        if (isDesktop(device)) {
+          // A click picks the collection for the inspector: what it is, its workouts as bars, and Add to Plan.
+          await yours.getByRole('link', { name: /Winter/u }).click()
+          const inspector = page.getByRole('complementary', { name: 'Collection' })
+          await inspector.getByRole('heading', { level: 3, name: 'Winter' }).waitFor()
+          await inspector.getByText('Your collection · Stay fit through winter').waitFor()
+          await inspector.getByRole('button', { name: 'Add to Plan' }).waitFor()
+          await noWiderThanTheScreen(page, device)
+          await shot('collection-custom-inspector')
+          // Its page is one more click away.
+          await inspector.getByRole('link', { name: 'Details' }).click()
+        } else {
+          await yours.getByRole('link', { name: /Winter/u }).click()
+        }
         await page.getByRole('heading', { level: 2, name: 'Winter' }).waitFor()
         await page.getByText('Your collection · Stay fit through winter').waitFor()
         await noWiderThanTheScreen(page, device)
@@ -235,7 +249,17 @@ describe("A rider's own collections in each look", () => {
 
         // ---------- the collection on the Plan: where it is, and Remove from Plan ----------
         await open(page, '/library/collections')
-        await page.getByTestId('collections-in-plan').getByRole('link', { name: /Base block/u }).click()
+        const onPlan = page.getByTestId('collections-in-plan').getByRole('link', { name: /Base block/u })
+        if (isDesktop(device)) {
+          // The inspector says where the collection stands on the Plan, and takes it off.
+          await onPlan.click()
+          const inspector = page.getByRole('complementary', { name: 'Collection' })
+          await inspector.getByTestId('collection-plan-status').getByText('3 upcoming workouts in your Plan').waitFor()
+          await inspector.getByRole('button', { name: 'Remove from Plan' }).waitFor()
+          await inspector.getByRole('link', { name: 'Details' }).click()
+        } else {
+          await onPlan.click()
+        }
         await page.getByRole('heading', { level: 2, name: 'Base block' }).waitFor()
         await page.getByTestId('collection-plan-status').getByText('3 upcoming workouts in your Plan').waitFor()
         await page.getByRole('button', { name: 'Remove from Plan' }).waitFor()

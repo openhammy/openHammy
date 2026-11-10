@@ -25,7 +25,8 @@ import { asDesktop } from './ui/testDesktop'
 // The desktop look's tables: the Library's workouts and collections, the Plan's week as a board and its
 // month as a grid, History's rides. What they look like is the screenshot pass's to check (apps/e2e);
 // these check what is on the page, where its links go and what its controls do. The same screens on a
-// phone and an iPad are checked by each screen's own tests, which run without the desktop look.
+// phone and an iPad are checked by each screen's own tests, which run without the desktop look. What the
+// inspector shows of a row that is picked, and the keyboard, are inspector.test.tsx's.
 
 const rider: Rider = { id: profileId, slot: 1, name: 'Anna' }
 // Wednesday 14 October 2026, 10:00.
@@ -97,7 +98,7 @@ describe('the Library on a computer', () => {
     expect(within(open).getAllByRole('cell').slice(2, 5).map((cell) => cell.textContent)).toEqual(['Open-ended', '–', '–'])
   })
 
-  it('opens a workout by its name, or by a click anywhere on its row, but not by its menu', async () => {
+  it('picks a workout by its name, or by a click anywhere on its row, but not by its menu; a second click opens its page', async () => {
     showLibrary()
     const table = await screen.findByRole('table', { name: 'Curated' })
     const row = within(table).getByRole('row', { name: /3×12 Sweet Spot/u })
@@ -107,6 +108,9 @@ describe('the Library on a computer', () => {
     expect(window.location.pathname).toBe('/library')
     expect(within(screen.getByRole('menu', { name: 'Actions for 3×12 Sweet Spot' })).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Add to collection', 'Edit a copy'])
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+    await click(within(row).getAllByRole('cell')[2]!)
+    expect(window.location.pathname + window.location.search).toBe('/library?workout=ss')
+    expect(row.hasAttribute('data-selected')).toBe(true)
     await click(within(row).getAllByRole('cell')[2]!)
     expect(window.location.pathname).toBe(link.getAttribute('href'))
   })
@@ -165,6 +169,9 @@ describe('the Library on a computer', () => {
     // The rider's own collections have their heading and New collection in the table, before any exists.
     expect(within(table).getByRole('heading', { name: 'Your collections' })).toBeTruthy()
     expect(within(table).getByRole('button', { name: 'New collection' })).toBeTruthy()
+    // A click picks the collection for the inspector; a second one opens its page.
+    await click(builder.querySelectorAll('td')[1]!)
+    expect(window.location.pathname + window.location.search).toBe('/library/collections?collection=ftp-builder-8')
     await click(builder.querySelectorAll('td')[1]!)
     expect(window.location.pathname).toBe('/library/collection/ftp-builder-8')
   })
@@ -365,9 +372,10 @@ describe('the Plan on a computer', () => {
     expect(within(cellOf('2026-10-20')).getByRole('button').getAttribute('aria-label')).toBe('Tuesday 20 October, Planned, Recovery Spin 40, 2×20 Threshold, Endurance 60')
     expect(cellOf('2026-10-20').querySelector('.day-chips')?.getAttribute('aria-hidden')).toBe('true')
     expect(cellOf('2026-10-14').className).toContain('today')
-    expect(cellOf('2026-10-14').className).toContain('selected')
+    // No day is picked until one is clicked.
+    expect(document.querySelector('.day-cell.selected')).toBeNull()
     expect(screen.getByTestId('month-still').textContent).toBe('4 workouts still to ride')
-    // A day's workouts open from the list beside the grid.
+    // A day's workouts open from the inspector, once the day is picked.
     await click(within(cellOf('2026-10-20')).getByRole('button'))
     expect(cellOf('2026-10-20').className).toContain('selected')
     const day = screen.getByRole('region', { name: 'Tuesday 20 October' })
@@ -433,6 +441,9 @@ describe('History on a computer', () => {
     expect(within(lines[2]!).getByLabelText('No TSS').textContent).toBe('–')
     expect(within(lines[0]!).getByRole('link').getAttribute('href')).toBe('/history/r1')
     expect(document.querySelector('.ride-row')).toBeNull()
+    // A click picks the ride for the inspector; a second one opens its page.
+    await click(within(lines[1]!).getAllByRole('cell')[2]!)
+    expect(window.location.pathname + window.location.search).toBe('/history?ride=r2')
     await click(within(lines[1]!).getAllByRole('cell')[2]!)
     expect(window.location.pathname).toBe('/history/r2')
   })

@@ -68,6 +68,8 @@ function EntryProfile({ item, view, height }: { item: PlanItem; view: PlanView; 
 export interface BoardActions extends EntryActions {
   readonly add: (day: PlanDay) => void
   readonly drop: (entryId: string, day: PlanDay) => void
+  /** Picks a workout for the inspector. A workout that is picked already opens its page instead. */
+  readonly selectEntry?: ((entryId: string) => void) | undefined
 }
 
 /** What a day's foot says of its load: what was ridden once there is a ride, else what is planned. */
@@ -83,6 +85,7 @@ function BoardBlock({
   item,
   view,
   actions,
+  selected,
   lifted,
   onDragging,
   onDropDay,
@@ -91,17 +94,22 @@ function BoardBlock({
   item: PlanItem
   view: PlanView
   actions: BoardActions
+  selected: boolean
   lifted: boolean
   onDragging: (id: string | null) => void
   onDropDay: (day: PlanDay | null) => void
 }) {
   const path = rowPath(row)
   const stress = item.status.kind === 'missed' ? null : item.shownStress
+  const select = actions.selectEntry
+  // A click picks the workout for the inspector; a click on the one that is picked opens its page.
+  const open = (to: string): void => (select === undefined || selected ? navigate(to) : select(item.entry.id))
   return (
     <div
       className={`board-block${lifted ? ' lifted' : ''}`}
       data-entry={item.entry.id}
       data-state={item.status.kind}
+      data-selected={selected ? '' : undefined}
       draggable={row.isMovable}
       onDragStart={(event) => {
         event.dataTransfer.setData('text/plain', item.entry.id)
@@ -113,7 +121,14 @@ function BoardBlock({
         onDropDay(null)
       }}
     >
-      <a className="board-open" href={path ?? '#'} draggable={false} onClick={(event) => path !== null && followInApp(event, path, navigate)}>
+      <a
+        className="board-open"
+        href={path ?? '#'}
+        draggable={false}
+        data-select-id={item.entry.id}
+        aria-current={selected ? 'true' : undefined}
+        onClick={(event) => path !== null && followInApp(event, path, open)}
+      >
         <b>{item.entry.workout.name}</b>
         <EntryProfile item={item} view={view} height={30} />
         <span className="board-figures t">
@@ -135,7 +150,7 @@ function BoardBlock({
  * The week as a board: Monday to Sunday in seven columns, each with its date, its workouts (open one,
  * drag it to another day, or use its ⋯) or Rest and a + to add one, and the day's load at its foot.
  */
-export function WeekBoard({ week, view, actions }: { week: PlanWeekModel; view: PlanView; actions: BoardActions }) {
+export function WeekBoard({ week, view, actions, selected = null }: { week: PlanWeekModel; view: PlanView; actions: BoardActions; /** The workout the inspector shows. */ selected?: string | null }) {
   const [dragging, setDragging] = useState<string | null>(null)
   const [dropDay, setDropDay] = useState<PlanDay | null>(null)
   return (
@@ -178,7 +193,7 @@ export function WeekBoard({ week, view, actions }: { week: PlanWeekModel; view: 
                   row.item === null ? (
                     <RestButton key={row.id} day={day.day} onAdd={actions.add} />
                   ) : (
-                    <BoardBlock key={row.id} row={row} item={row.item} view={view} actions={actions} lifted={dragging === row.item.entry.id} onDragging={setDragging} onDropDay={setDropDay} />
+                    <BoardBlock key={row.id} row={row} item={row.item} view={view} actions={actions} selected={selected === row.item.entry.id} lifted={dragging === row.item.entry.id} onDragging={setDragging} onDropDay={setDropDay} />
                   ),
                 )}
               </div>
@@ -262,7 +277,7 @@ const weekdayHeads = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] as const
 
 /**
  * The month as a grid: a cell a day, with its workouts as one-line chips (a state mark, the name, the
- * profile under it). A cell picks its day; the day's workouts open from the list beside the grid.
+ * profile under it). A cell picks its day, and the inspector shows the day's workouts.
  */
 export function MonthGrid({
   month,
@@ -296,6 +311,7 @@ export function MonthGrid({
                   type="button"
                   className="day"
                   data-day={cell.date}
+                  data-select-id={cell.date}
                   data-marker={cell.marker ?? 'none'}
                   aria-label={cellLabel(cell)}
                   aria-pressed={cell.date === shown}

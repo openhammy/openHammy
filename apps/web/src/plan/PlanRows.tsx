@@ -42,7 +42,7 @@ export function StateBadge({ status }: { status: EntryStatus }) {
         )}
         {status.kind === 'today' && <circle cx="12" cy="12" r="5" fill="currentColor" />}
       </svg>
-      {word}
+      <span className="state-word">{word}</span>
     </span>
   )
 }

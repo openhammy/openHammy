@@ -7,7 +7,7 @@
 // never removed unless they chose the collection's for that day, and a ridden workout is never replaced.
 // Whether a collection counts as added is worked out from the Plan each time; nothing is stored.
 
-import { type CollectionWorkout, type WorkoutCollection, summaryParts, weekTitle, workoutsInWeek } from './catalog'
+import { type CollectionWorkout, type WorkoutCollection, goalTitle, summaryParts, weekTitle, workoutsInWeek } from './catalog'
 import {
   type Plan,
   type PlanEntry,
@@ -110,6 +110,21 @@ export function forYourGoals(goals: ReadonlySet<string> | readonly string[], col
     .filter((goal) => chosen.has(goal))
     .flatMap((goal) => collections.find((collection) => collection.goals.includes(goal)) ?? [])
     .filter((collection) => !seen.has(collection.id) && seen.add(collection.id))
+}
+
+/** Whether a collection is built for one of the rider's goals: the Library marks it Suggested. */
+export function suitsGoals(collection: Pick<WorkoutCollection, 'goals'>, goals: ReadonlySet<string> | readonly string[]): boolean {
+  const chosen = new Set(goals)
+  return collection.goals.some((goal) => chosen.has(goal))
+}
+
+/** "Raise my FTP, Climb better": the rider's goals in onboarding order, as the Library names them over its suggestions. A goal this version doesn't know is left out. */
+export function goalsLine(goals: ReadonlySet<string> | readonly string[]): string {
+  const chosen = new Set(goals)
+  return riderGoalOrder
+    .filter((goal) => chosen.has(goal))
+    .map((goal) => goalTitle[goal] ?? goal)
+    .join(', ')
 }
 
 /** The Plan picker's collections: those for the rider's goals first, then the rest in catalog order, each once. */

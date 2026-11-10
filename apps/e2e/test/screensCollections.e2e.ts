@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { type Browser, type BrowserContext, type Locator, type Page, chromium } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { type Device, devices, hitSize, screenshots } from './devices'
+import { type Device, devices, hitSize, isDesktop, screenshots } from './devices'
 import { type RunningServer, startBuiltServer } from './server'
 import { waitForWrites, watchForProblems } from './watch'
 
@@ -149,9 +149,10 @@ describe("A rider's own collections in each look", () => {
         await page.getByRole('heading', { level: 1, name: 'Library' }).waitFor()
         const pinned = page.getByTestId('collections-in-plan')
         await pinned.getByText('3 upcoming workouts in your Plan').waitFor()
-        const yours = page.getByRole('group', { name: 'Your collections' })
+        // Cards in a group on a phone and an iPad; on a computer a group of rows in the collections' table.
+        const yours = isDesktop(device) ? page.getByTestId('collections-yours') : page.getByRole('group', { name: 'Your collections' })
         await yours.getByRole('link', { name: /Winter/u }).waitFor()
-        expect(await yours.getByRole('article').count()).toBe(1)
+        expect(await (isDesktop(device) ? yours.locator('tr[data-collection]') : yours.getByRole('article')).count()).toBe(1)
         expect(await page.getByRole('button', { name: 'New collection' }).count()).toBe(1)
         expect((await box(page.getByRole('button', { name: 'New collection' }))).height).toBeGreaterThanOrEqual(Math.min(36, hitSize(device)))
         await noWiderThanTheScreen(page, device)

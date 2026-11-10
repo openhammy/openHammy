@@ -2,12 +2,13 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { type Browser, type BrowserContext, type Locator, type Page, chromium } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { type Device, devices, hitSize, screenshots } from './devices'
+import { type Device, devices, hitSize, isDesktop, screenshots } from './devices'
 import { type RunningServer, startBuiltServer } from './server'
 import { waitForWrites, watchForProblems } from './watch'
 
 // The Library, a workout, the workout editor and the Plan in each look, light and dark: Hammy's iOS look
-// on an iPhone and an iPad, Material 3 on an Android phone, the sidebar on a computer. Screenshots go to
+// on an iPhone and an iPad, Material 3 on an Android phone, and on a computer the flat desktop look (the
+// Library as tables, the week as a board, the month as a grid). Screenshots go to
 // E2E_SCREENSHOT_DIR next to Today's; the test checks what a screenshot can't be trusted to show: where
 // the toolbar and the pinned actions sit, that the editor fills a phone's screen with Cancel and Save in
 // its top bar, that a step can be dragged into place with a finger, and that nothing is wider than the screen.
@@ -156,6 +157,24 @@ describe('The Library, a workout, the editor and the Plan in each look', () => {
         }
         expect(await page.getByRole('tablist', { name: 'Library sections' }).getByRole('tab').allTextContents()).toEqual(['Curated', 'Collections', 'My workouts · 0'])
         for (const filter of ['Focus', 'Duration', 'TSS']) await page.getByRole('button', { name: new RegExp(`^${filter}: `, 'u') }).waitFor()
+        if (isDesktop(device)) {
+          // A table, a row a workout, with its columns named; the sections are tabs in the page's bar.
+          const table = page.getByRole('table', { name: 'Curated' })
+          expect(await table.getByRole('columnheader').allTextContents()).toEqual(['Name', 'Focus', 'Profile', 'Time', 'IF', 'TSS', 'Actions'])
+          expect(await table.locator('tbody tr').count()).toBeGreaterThanOrEqual(10)
+          const row = table.getByRole('row', { name: /2×20 Threshold/u })
+          // The focus, the profile (a picture), the length, and IF and TSS at the rider's FTP; the last cell is the row's ⋯.
+          expect((await row.getByRole('cell').allTextContents()).slice(0, 5)).toEqual(['Threshold', '', '1:10:00', '0.86', '87'])
+          expect((await box(row)).height).toBeLessThanOrEqual(46)
+          const bar = await box(page.locator('.page-head'))
+          const tabs = await box(page.getByRole('tablist', { name: 'Library sections' }))
+          expect(tabs.y).toBeGreaterThanOrEqual(bar.y)
+          expect(tabs.y + tabs.height).toBeLessThanOrEqual(bar.y + bar.height + 1)
+          expect(await page.locator('.workout-card').count()).toBe(0)
+        } else {
+          expect(await page.getByRole('region', { name: 'Curated' }).getByRole('article').count()).toBeGreaterThanOrEqual(10)
+          expect(await page.getByRole('table').count()).toBe(0)
+        }
         await shot('library')
 
         // A filter menu open, then a filter on.
@@ -167,14 +186,29 @@ describe('The Library, a workout, the editor and the Plan in each look', () => {
         expect(menuBox.x + menuBox.width).toBeLessThanOrEqual(width)
         await shot('library-filter')
         await focus.getByRole('menuitemradio', { name: 'Threshold' }).click()
-        await expect.poll(() => page.getByRole('region', { name: 'Curated' }).getByRole('article').count()).toBe(2)
+        const listed = isDesktop(device) ? page.getByRole('table', { name: 'Curated' }).locator('tbody tr') : page.getByRole('region', { name: 'Curated' }).getByRole('article')
+        await expect.poll(() => listed.count()).toBe(2)
+        if (isDesktop(device)) await shot('library-filtered')
         await page.getByRole('button', { name: 'Clear' }).click()
 
         await page.getByRole('tab', { name: 'Collections' }).click()
         await page.waitForURL((url) => url.pathname === '/library/collections')
         await page.getByRole('main').getByRole('link', { name: /FTP Builder/u }).first().waitFor()
         await noWiderThanTheScreen(page, device)
+        if (isDesktop(device)) {
+          const table = page.getByRole('table', { name: 'Collections' })
+          expect(await table.getByRole('columnheader').allTextContents()).toEqual(['Collection', 'Goals', 'Weeks', 'Rides a week', 'Hours a week', 'Shape'])
+          expect(await page.getByTestId('collection-count').textContent()).toBe(`${await table.locator('tr[data-collection]').count()} collections`)
+          expect(await page.getByRole('button', { name: 'New collection' }).count()).toBe(1)
+        }
         await shot('library-collections')
+        if (isDesktop(device)) {
+          // My workouts with none yet: a quiet line and what to do, no card.
+          await page.getByRole('tab', { name: /^My workouts/u }).click()
+          await page.getByRole('heading', { name: 'Nothing of your own yet' }).waitFor()
+          expect(await page.locator('.empty-card').evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
+          await shot('library-mine-empty')
+        }
         await page.getByRole('tab', { name: 'Curated' }).click()
         await page.waitForURL((url) => url.pathname === '/library')
 
@@ -267,7 +301,29 @@ describe('The Library, a workout, the editor and the Plan in each look', () => {
           expect(addWorkout.x + addWorkout.width).toBeGreaterThan(width - 70)
         }
         const days = page.getByRole('region', { name: 'Days of the week' })
+        // On a computer the bar names the week before the plan is in: wait for the days themselves.
+        await days.locator('li[data-day]').first().waitFor()
         expect(await days.locator('li[data-day]').count()).toBe(7)
+        if (isDesktop(device)) {
+          // A board: the seven days side by side, today's workout in its column with its load at the foot, and the bar stepping the weeks.
+          const columns = await Promise.all((await days.locator('li[data-day]').all()).map((day) => box(day)))
+          for (const [index, column] of columns.entries()) {
+            expect(column.y).toBe(columns[0]!.y)
+            if (index > 0) expect(column.x).toBeGreaterThan(columns[index - 1]!.x)
+          }
+          const todayColumn = days.locator('li.today')
+          await todayColumn.getByRole('link', { name: /2×20 Threshold/u }).waitFor()
+          expect(await todayColumn.getByTestId('day-load').textContent()).toBe('Planned87')
+          const bar = await box(page.locator('.page-head'))
+          for (const name of ['Previous week', 'Next week', 'Today']) {
+            const button = await box(page.getByRole('button', { name, exact: true }))
+            expect(button.y).toBeGreaterThanOrEqual(bar.y)
+            expect(button.y + button.height).toBeLessThanOrEqual(bar.y + bar.height)
+            expect(Math.min(button.width, button.height)).toBeGreaterThanOrEqual(hitSize(device))
+          }
+        } else {
+          expect(await page.locator('.week-board').count()).toBe(0)
+        }
         await shot('plan-week')
 
         // A workout's row: its ⋯ menu.
@@ -285,7 +341,27 @@ describe('The Library, a workout, the editor and the Plan in each look', () => {
           expect(cell.width).toBeGreaterThanOrEqual(40)
           expect(cell.height).toBeGreaterThanOrEqual(40)
         }
+        if (isDesktop(device)) {
+          // A grid whose days name their workouts; the chosen day's workouts are in the list beside it.
+          const todayCell = page.locator('.day-cell.today')
+          expect(await todayCell.locator('.day-chip').allTextContents()).toEqual(['Today: 2×20 Threshold'])
+          const grid = await box(page.locator('.month-grid'))
+          const side = await box(page.locator('.month-side'))
+          expect(side.x).toBeGreaterThan(grid.x + grid.width)
+          await page.getByRole('region', { name: /Today$/u }).getByRole('link', { name: /2×20 Threshold/u }).waitFor()
+        }
         await shot('plan-month')
+        if (isDesktop(device)) {
+          // A week with nothing on it: the board stays, under one quiet line.
+          await page.getByRole('radio', { name: 'Week' }).click()
+          await page.getByRole('button', { name: 'Next week' }).click()
+          await page.getByRole('region', { name: 'Nothing planned this week' }).waitFor()
+          expect(await days.locator('li[data-day]').count()).toBe(7)
+          await shot('plan-week-empty')
+          await page.getByRole('button', { name: 'Today', exact: true }).click()
+          await days.getByText('2×20 Threshold').waitFor()
+          await page.getByRole('radio', { name: 'Month' }).click()
+        }
         await page.getByRole('radio', { name: 'Week' }).click()
         await page.getByTestId('week-range').waitFor()
 

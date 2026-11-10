@@ -39,7 +39,7 @@ export function WeeklyTssCard({ weeks }: { weeks: readonly LoadWeek[] }) {
           </div>
         )}
       </div>
-      <div className="tss-plot" style={{ ['--weeks' as string]: weeks.length }}>
+      <div className="tss-plot" data-dense={weeks.length > 12 ? '' : undefined} style={{ ['--weeks' as string]: weeks.length }}>
         <div className="tss-grid" aria-hidden="true">
           {[top, top / 2, 0].map((tick) => (
             <span key={tick} style={{ ['--at' as string]: `${(1 - tick / top) * 100}%` }}>

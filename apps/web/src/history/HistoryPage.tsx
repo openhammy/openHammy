@@ -3,30 +3,48 @@ import { type ReactNode, useState } from 'react'
 import { useServices } from '../app-context'
 import type { Rider } from '@openhammy/domain'
 import type { RideListItem } from '@openhammy/domain/rideRows'
-import { rideTitle, rowSubtitle } from '@openhammy/domain/rideWording'
+import { partWord, rideTitle, rowSubtitle } from '@openhammy/domain/rideWording'
 import { loadText } from '@openhammy/domain/rideWording'
-import { dayColumn, groupByWeek, weekTitle, weeklyLoad } from '@openhammy/domain/weeklyLoad'
+import { type RideWeek, dayColumn, defaultWeekCount, groupByWeek, weekTitle, weeklyLoad } from '@openhammy/domain/weeklyLoad'
 import { usePage, ridePath } from '../router'
 import { usePulse } from '../sync/pulse'
+import { SegmentedControl } from '../ui/controls/SegmentedControl'
 import { Icon } from '../ui/Icon'
+import { useDesktop } from '../ui/useMediaQuery'
 import { WeeklyTssCard } from './WeeklyTssCard'
 import { describeHistoryError } from './errors'
 import { Glyph } from './glyphs'
 import { followInApp } from './links'
 import { useLoad } from './useLoad'
 
-/** History: the weekly load card, then the rider's rides by week, newest first. */
+/** How many weeks the chart can show on a computer; the app's eight is the middle one. */
+const weekCounts = [4, defaultWeekCount, 26] as const
+
+/**
+ * History: the weekly load card, then the rider's rides by week, newest first. On a computer
+ * (styles/desktop.css) the rides are a table, and the page's bar chooses how many weeks the chart shows.
+ */
 export function HistoryPage({ rider, now }: { rider: Rider; now?: Date }) {
   const { history } = useServices()
   const [mountedAt] = useState(() => now ?? new Date())
   const [state, retry, refresh] = useLoad(() => history.listRides(rider.id), [history, rider.id])
   // Rides that finished uploading, or were ridden on another device, show up without a visit.
   usePulse(refresh)
+  const desktop = useDesktop()
+  const [weekCount, setWeekCount] = useState<number>(defaultWeekCount)
 
   return (
     <>
-      <header className="page-head">
+      <header className="page-head history-bar">
         <h1>History</h1>
+        {desktop && (
+          <SegmentedControl
+            label="Weeks in the chart"
+            segments={weekCounts.map((count) => ({ value: String(count), label: `${count} weeks` }))}
+            value={String(weekCount)}
+            onChange={(value) => setWeekCount(Number(value))}
+          />
+        )}
       </header>
       {state.status === 'loading' && (
         <p className="muted" role="status">
@@ -50,13 +68,13 @@ export function HistoryPage({ rider, now }: { rider: Rider; now?: Date }) {
         </section>
       )}
       {state.status === 'loaded' && (
-        <Rides rides={state.value.rides} unreadable={state.value.unreadable} waiting={state.value.waiting} now={mountedAt} />
+        <Rides rides={state.value.rides} unreadable={state.value.unreadable} waiting={state.value.waiting} now={mountedAt} weekCount={desktop ? weekCount : defaultWeekCount} table={desktop} />
       )}
     </>
   )
 }
 
-function Rides({ rides, unreadable, waiting, now }: { rides: readonly RideListItem[]; unreadable: number; waiting: number; now: Date }) {
+function Rides({ rides, unreadable, waiting, now, weekCount, table }: { rides: readonly RideListItem[]; unreadable: number; waiting: number; now: Date; weekCount: number; table: boolean }) {
   const weeks = groupByWeek(rides, (ride) => ride.startedAt)
   return (
     <>
@@ -84,10 +102,12 @@ function Rides({ rides, unreadable, waiting, now }: { rides: readonly RideListIt
           weeks={weeklyLoad(
             rides.map((ride) => ({ startedAt: ride.startedAt, trainingStress: ride.summary.trainingStressScore })),
             now,
+            weekCount,
           )}
         />
       )}
-      {weeks.map((week) => (
+      {table && weeks.length > 0 && <RideTable weeks={weeks} now={now} />}
+      {!table && weeks.map((week) => (
         <section key={week.start.getTime()} className="week" aria-labelledby={`week-${week.start.getTime()}`}>
           <h2 id={`week-${week.start.getTime()}`} className="week-title">
             {weekTitle(week.start, now)}
@@ -127,15 +147,14 @@ function RideRow({ ride }: { ride: RideListItem }) {
       <span className="ride-main">
         <b>{rideTitle(ride)}</b>
         <span className="ride-sub">
-          {parts.map((part, index): ReactNode => {
-            const text = part.kind === 'duration' ? part.text : part.kind === 'endedEarly' ? 'Ended early' : part.kind === 'recovered' ? 'Recovered' : 'Simulated'
-            return (
+          {parts.map(
+            (part, index): ReactNode => (
               <span key={part.kind} className={part.kind === 'endedEarly' || part.kind === 'recovered' ? 'warn' : undefined}>
                 {index > 0 && ' · '}
-                {text}
+                {partWord(part)}
               </span>
-            )
-          })}
+            ),
+          )}
         </span>
       </span>
       <span className="ride-load">
@@ -152,5 +171,73 @@ function RideRow({ ride }: { ride: RideListItem }) {
         <Glyph name="chevron" size={18} />
       </span>
     </a>
+  )
+}
+
+/** The rides as a table, a group of rows a week: the day, the ride (its link), how it ended, its length and its TSS. */
+function RideTable({ weeks, now }: { weeks: readonly RideWeek<RideListItem>[]; now: Date }) {
+  const { go } = usePage()
+  return (
+    <table className="data-table ride-table" aria-label="Rides">
+      <thead>
+        <tr>
+          <th scope="col">Day</th>
+          <th scope="col">Ride</th>
+          <th scope="col">Notes</th>
+          <th scope="col" className="num">
+            Time
+          </th>
+          <th scope="col" className="num">
+            TSS
+          </th>
+        </tr>
+      </thead>
+      {weeks.map((week) => (
+        <tbody key={week.start.getTime()} aria-labelledby={`week-${week.start.getTime()}`}>
+          <tr className="group-row">
+            <th colSpan={5} scope="rowgroup">
+              <h2 id={`week-${week.start.getTime()}`}>{weekTitle(week.start, now)}</h2>
+            </th>
+          </tr>
+          {week.rides.map((ride) => {
+            const path = ridePath(ride.id)
+            const date = dayColumn(ride.startedAt)
+            const stress = ride.summary.trainingStressScore
+            const parts = rowSubtitle(ride)
+            const notes = parts.flatMap((part) => (part.kind === 'duration' ? [] : [part]))
+            return (
+              <tr
+                key={ride.id}
+                className="ride-line"
+                onClick={(event) => {
+                  if ((event.target as Element).closest('a') === null) followInApp(event, path, go)
+                }}
+              >
+                <td className="ride-day">
+                  <small>{date.weekday}</small> <b>{date.day}</b>
+                </td>
+                <th scope="row">
+                  <a className="row-link" href={path} onClick={(event) => followInApp(event, path, go)}>
+                    {rideTitle(ride)}
+                  </a>
+                </th>
+                <td className="dim">
+                  {notes.length === 0
+                    ? '–'
+                    : notes.map((part, index) => (
+                        <span key={part.kind} className={part.kind === 'simulated' ? undefined : 'warn'}>
+                          {index > 0 && ' · '}
+                          {partWord(part)}
+                        </span>
+                      ))}
+                </td>
+                <td className="num">{parts.flatMap((part) => (part.kind === 'duration' ? [part.text] : []))[0] ?? '–'}</td>
+                <td className="num">{stress === null ? <span aria-label="No TSS">–</span> : loadText(stress)}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      ))}
+    </table>
   )
 }

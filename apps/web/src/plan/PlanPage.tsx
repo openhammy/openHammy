@@ -8,14 +8,21 @@ import {
   deletedMessage,
   firstAddDay,
   libraryWorkoutOf,
+  monthNames,
+  monthStartAdding,
+  monthStartOf,
+  movingWeeks,
   planViewMode,
   planViewStorageKey,
+  weekRange,
   weekStartOf,
 } from '@openhammy/domain'
 import { useRideLauncher } from '../ride/RideProvider'
 import { goBack, navigate, previousEntry, replaceAddress, usePathname, useSearch } from '../router'
 import { SegmentedControl } from '../ui/controls/SegmentedControl'
 import { Toolbar, ToolbarButton } from '../nav/Toolbar'
+import { useDesktop } from '../ui/useMediaQuery'
+import { PeriodStepper } from './PlanDesktop'
 import { AddWorkoutDialog, MoveDialog } from './PlanPicker'
 import { MonthView } from './MonthView'
 import { PlannedWorkoutPage } from './PlannedWorkoutPage'
@@ -85,6 +92,7 @@ export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
   const [mode, setMode] = useState<PlanViewMode>(storedMode)
   const [dialog, setDialog] = useState<Dialog>(null)
   const [picked, setPicked] = useState<PlanDay | null>(null)
+  const desktop = useDesktop()
 
   const shown = planDayFromSearch(search) ?? view.today
   const showDay = (day: PlanDay): void => {
@@ -120,9 +128,51 @@ export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
 
   const addDay = mode === 'week' || route.kind === 'workout' ? firstAddDay(weekStartOf(shown), view.today) : selected
 
+  const viewSwitch = (
+    <SegmentedControl
+      wide
+      label="View"
+      segments={[
+        { value: 'week', label: 'Week' },
+        { value: 'month', label: 'Month' },
+      ]}
+      value={mode}
+      onChange={switchMode}
+    />
+  )
+  const monthStart = monthStartOf(shown)
+
   return (
     <>
-      {route.kind === 'list' ? (
+      {route.kind !== 'list' ? (
+        // A planned workout's title is its name; the section's stays for the outline.
+        <h1 className="sr-only">Plan</h1>
+      ) : desktop ? (
+        // On a computer the bar holds it all: Week or Month, the weeks or months back and forth, and Add workout.
+        <header className="page-head plan-head plan-bar">
+          <h1>Plan</h1>
+          {viewSwitch}
+          {mode === 'week' ? (
+            <PeriodStepper
+              unit="week"
+              onPrevious={() => showDay(movingWeeks(weekStartOf(shown), -1))}
+              onNext={() => showDay(movingWeeks(weekStartOf(shown), 1))}
+              onToday={() => showDay(view.today)}
+            >
+              <span data-testid="week-range">{weekRange(weekStartOf(shown))}</span>
+            </PeriodStepper>
+          ) : (
+            <PeriodStepper unit="month" onPrevious={() => showDay(monthStartAdding(monthStart, -1))} onNext={() => showDay(monthStartAdding(monthStart, 1))} onToday={() => showDay(view.today)}>
+              <span data-testid="month-title">
+                {monthNames[Number(monthStart.slice(5, 7)) - 1]} {monthStart.slice(0, 4)}
+              </span>
+            </PeriodStepper>
+          )}
+          <Toolbar>
+            <ToolbarButton icon="plus" label="Add workout" onClick={() => actions.add(addDay)} />
+          </Toolbar>
+        </header>
+      ) : (
         <>
           <header className="page-head plan-head">
             <h1>Plan</h1>
@@ -130,22 +180,8 @@ export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
               <ToolbarButton icon="plus" label="Add workout" onClick={() => actions.add(addDay)} />
             </Toolbar>
           </header>
-          <div className="plan-view-switch">
-            <SegmentedControl
-              wide
-              label="View"
-              segments={[
-                { value: 'week', label: 'Week' },
-                { value: 'month', label: 'Month' },
-              ]}
-              value={mode}
-              onChange={switchMode}
-            />
-          </div>
+          <div className="plan-view-switch">{viewSwitch}</div>
         </>
-      ) : (
-        // A planned workout's title is its name; the section's stays for the outline.
-        <h1 className="sr-only">Plan</h1>
       )}
 
       {view.state.error !== null && view.state.status === 'ready' && (

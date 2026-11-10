@@ -14,6 +14,7 @@ import {
   durationFilters,
   emptyQuery,
   focusesIn,
+  goalsLine,
   goalsText,
   hasFilters,
   listingOf,
@@ -27,13 +28,16 @@ import {
   showsYourCollectionsHint,
   stressFilterTitle,
   stressFilters,
+  suitsGoals,
   upcomingText,
 } from '@openhammy/domain'
 import { FilterMenu } from '../ui/controls/FilterMenu'
 import { SegmentedControl } from '../ui/controls/SegmentedControl'
 import { Icon } from '../ui/Icon'
+import { useDesktop } from '../ui/useMediaQuery'
 import { stripSegments } from './CollectionViews'
 import { CustomCollectionCard, YourCollectionsSection } from './CustomCollectionViews'
+import { CollectionTable, WorkoutTable } from './LibraryTables'
 import type { SavedWorkout } from './libraryStore'
 import { ProfileChart } from './ProfileChart'
 import { type LibraryRoute, type LibraryTab, libraryPath } from './routes'
@@ -51,6 +55,27 @@ function inApp(event: React.MouseEvent, go: () => void): void {
   go()
 }
 
+/** The Library's sections as tabs: Curated, Collections, and My workouts with how many there are (null while they load). */
+export function LibraryTabs({ tab, mineCount, go }: { tab: LibraryTab; mineCount: number | null; go: (route: LibraryRoute) => void }) {
+  return (
+    <SegmentedControl
+      kind="tabs"
+      wide
+      label="Library sections"
+      segments={(Object.keys(tabTitles) as LibraryTab[]).map((key) => ({
+        value: key,
+        label: key === 'mine' && mineCount !== null ? `${tabTitles[key]} · ${mineCount}` : tabTitles[key],
+      }))}
+      value={tab}
+      onChange={(key) => go({ kind: 'list', tab: key })}
+    />
+  )
+}
+
+/**
+ * A Library tab's list: cards in a grid, or on a computer (styles/desktop.css) a table with a row each.
+ * The tabs are over it, unless the page has put them in its bar.
+ */
 export function LibraryList({
   tab,
   query,
@@ -67,6 +92,8 @@ export function LibraryList({
   onNew,
   onNewCollection,
   mineCount = null,
+  goals = [],
+  showTabs = true,
 }: {
   tab: LibraryTab
   query: LibraryQuery
@@ -87,29 +114,29 @@ export function LibraryList({
   onNewCollection: () => void
   /** The rider's own workouts, counted on the My workouts tab; null while they load. */
   mineCount?: number | null
+  /** The rider's goals: the collections built for one are marked Suggested on a computer. */
+  goals?: readonly string[]
+  /** False where the page draws `LibraryTabs` itself. */
+  showTabs?: boolean
 }) {
+  const desktop = useDesktop()
   const workouts = tab === 'mine' ? saved.map((item) => item.workout) : catalog.library
   const byId = useMemo(() => new Map(workouts.map((workout) => [workout.id, workout])), [workouts])
   const listings = useMemo(() => workouts.map((workout) => listingOf(workout, ftpWatts)), [workouts, ftpWatts])
   const shown = tab === 'mine' ? orderMine(listings, query) : orderCurated(listings, query)
   const focuses = focusesIn(listings)
   const filtering = hasFilters(query) || query.search.trim() !== ''
-  /** How many of the rider's own workouts there are, once they have loaded: the My workouts tab shows it. */
-  const listedMine = mineCount
+  // The Collections tab: its sections and the premade collections under them, as the search leaves them.
+  const shownSections = sectionsMatching(sections, query.search, sources)
+  const pinnedPremade = new Set(sections.inYourPlan.map((item) => item.collection.id))
+  const rest = catalog.collections.filter((collection) => !pinnedPremade.has(collection.id) && premadeMatches(collection, query.search))
+  const searching = query.search.trim() !== ''
+  const nothing = searching && sectionsAreEmpty(shownSections) && rest.length === 0
+  const shownCount = shownSections.pinned.length + shownSections.yourCollections.length + rest.length
 
   return (
     <>
-      <SegmentedControl
-        kind="tabs"
-        wide
-        label="Library sections"
-        segments={(Object.keys(tabTitles) as LibraryTab[]).map((key) => ({
-          value: key,
-          label: key === 'mine' && listedMine !== null ? `${tabTitles[key]} · ${listedMine}` : tabTitles[key],
-        }))}
-        value={tab}
-        onChange={(key) => go({ kind: 'list', tab: key })}
-      />
+      {showTabs && <LibraryTabs tab={tab} mineCount={mineCount} go={go} />}
 
       {tab === 'collections' ? (
         <>
@@ -128,12 +155,40 @@ export function LibraryList({
                 onChange={(event) => onQuery({ ...query, search: event.target.value })}
               />
             </div>
+            {desktop && (
+              <p className="list-count t" data-testid="collection-count">
+                {shownCount === 1 ? '1 collection' : `${shownCount} collections`}
+              </p>
+            )}
           </div>
           {(() => {
-            const shownSections = sectionsMatching(sections, query.search, sources)
-            const pinnedPremade = new Set(sections.inYourPlan.map((item) => item.collection.id))
-            const rest = catalog.collections.filter((collection) => !pinnedPremade.has(collection.id) && premadeMatches(collection, query.search))
-            const searching = query.search.trim() !== ''
+            if (desktop) {
+              return (
+                <>
+                  {rest.some((collection) => suitsGoals(collection, goals)) && (
+                    <p className="list-note" data-testid="collection-goals">
+                      Suggested for your goals: <b>{goalsLine(goals)}</b>
+                    </p>
+                  )}
+                  <CollectionTable
+                    sections={shownSections}
+                    rest={rest}
+                    sources={sources}
+                    goals={goals}
+                    showYours={showsYourCollections(shownSections, query.search)}
+                    showYoursHint={showsYourCollectionsHint(allCustom, query.search)}
+                    onNew={onNewCollection}
+                    go={go}
+                  />
+                  {nothing && (
+                    <div className="card empty-card">
+                      <h2>No collections match</h2>
+                      <p className="muted">Try a different search.</p>
+                    </div>
+                  )}
+                </>
+              )
+            }
             return (
               <>
                 {shownSections.pinned.length > 0 && (
@@ -167,7 +222,7 @@ export function LibraryList({
                     ))}
                   </div>
                 </section>
-                {searching && sectionsAreEmpty(shownSections) && rest.length === 0 && (
+                {nothing && (
                   <div className="card empty-card">
                     <h2>No collections match</h2>
                     <p className="muted">Try a different search.</p>
@@ -241,6 +296,15 @@ export function LibraryList({
                 <p className="muted">Try a different search or clear the filters.</p>
               </div>
             )
+          ) : desktop ? (
+            <WorkoutTable
+              workouts={shown.flatMap((listing) => byId.get(listing.id) ?? [])}
+              label={tabTitles[tab]}
+              ftpWatts={ftpWatts}
+              inMyWorkouts={tab === 'mine'}
+              go={go}
+              onAction={onAction}
+            />
           ) : (
             <section className="workout-grid" aria-label={tabTitles[tab]}>
               {shown.map((listing) => {

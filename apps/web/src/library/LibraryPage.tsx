@@ -42,12 +42,13 @@ import { usePlanView } from '../plan/usePlan'
 import { BackButton } from '../nav/NavContext'
 import { navigate, usePathname } from '../router'
 import { Alert } from '../ui/sheet/Alert'
+import { useDesktop } from '../ui/useMediaQuery'
 import { Toolbar, ToolbarButtonMenu } from '../nav/Toolbar'
 import { CollectionDetail, type CollectionPlanning, findCollectionWorkout } from './CollectionViews'
 import { exportWorkoutAsFit } from './exportFit'
 import { ImportFitSheet } from './ImportFitSheet'
 import { type CollectionRowAction, AddToCollectionSheet, CollectionFormSheet, CustomCollectionDetail, DeleteCollectionAlert } from './CustomCollectionViews'
-import { LibraryList } from './LibraryList'
+import { LibraryList, LibraryTabs } from './LibraryList'
 import { usePulse } from '../sync/pulse'
 import { useCatalog, useCollectionStore, useLibraryStore } from './LibraryProvider'
 import type { SaveOutcome } from './libraryStore'
@@ -92,6 +93,7 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
   const collectionsState = useSyncExternalStore(collections.subscribe, collections.getState)
   const { state: catalogState, retry } = useCatalog()
   const route = parseLibraryPath(usePathname())
+  const desktop = useDesktop()
   const [query, setQuery] = useState<LibraryQuery>(emptyQuery)
   const [editing, setEditing] = useState<EditorRequest | null>(null)
   const [pendingDelete, setPendingDelete] = useState<LibraryWorkout | null>(null)
@@ -344,6 +346,7 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
   }
 
   const needsCatalog = route.kind !== 'list' || route.tab !== 'mine'
+  const mineCount = state.status === 'ready' ? state.saved.length : null
   let body: React.ReactNode
   if (needsCatalog && catalogState.status === 'failed') {
     body = (
@@ -389,7 +392,9 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
           onAction={startEditing}
           onNew={startNew}
           onNewCollection={() => setForm({ collection: null })}
-          mineCount={state.status === 'ready' ? state.saved.length : null}
+          mineCount={mineCount}
+          goals={plan.state.goals}
+          showTabs={!desktop}
         />
       )
     }
@@ -520,6 +525,8 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
       {route.kind === 'list' ? (
         <header className="page-head library-head">
           <h1>Library</h1>
+          {/* On a computer the sections are tabs in the page's bar, whatever the list under them is doing. */}
+          {desktop && <LibraryTabs tab={route.tab} mineCount={mineCount} go={go} />}
           <Toolbar>
             <ToolbarButtonMenu
               icon="plus"

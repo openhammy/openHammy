@@ -16,6 +16,8 @@ import {
 } from '@openhammy/domain'
 import { followInApp } from '../history/links'
 import { navigate } from '../router'
+import { useDesktop } from '../ui/useMediaQuery'
+import { MonthGrid } from './PlanDesktop'
 import { Chevron, DateColumn, ItemText, RestButton, RowMenu, StateBadge, SwipeRow, entryActions, rowPath, spokenDay } from './PlanRows'
 import type { PlanView } from './usePlan'
 
@@ -89,13 +91,71 @@ function DayCard({ day, view, actions }: { day: PlanDayModel; view: PlanView; ac
   )
 }
 
-/** The Plan's month: a Monday-first calendar with Done, Missed and Planned days, the selected day's card, and what is coming up. */
+/**
+ * The Plan's month: a Monday-first calendar with Done, Missed and Planned days, the selected day's card, and what is coming up.
+ * On a computer (styles/desktop.css) the calendar is a grid whose days name their workouts, and the page's bar steps between months.
+ */
 export function MonthView({ view, day, selected, actions }: { view: PlanView; day: PlanDay; selected: PlanDay; actions: MonthActions }) {
   const month = buildMonth(view.inputs, day)
   const start = monthStartOf(day)
   const { year, month: monthNumber } = { year: Number(start.slice(0, 4)), month: Number(start.slice(5, 7)) }
   const shown = month.weeks.flat().find((cell) => cell.date === selected) ?? month.weeks.flat().find((cell) => cell.date === month.defaultSelection)
   const coming = comingUp(selected, view.inputs, 4)
+  const desktop = useDesktop()
+  const legend = (
+    <ul className="legend" aria-label="Legend">
+      <li>
+        <MarkerGlyph marker="done" /> Done
+      </li>
+      <li>
+        <MarkerGlyph marker="missed" /> Missed
+      </li>
+      <li>
+        <MarkerGlyph marker="planned" /> Planned
+      </li>
+    </ul>
+  )
+  const side = (
+    <div className="month-side">
+      {shown !== undefined && <DayCard day={shown.day} view={view} actions={actions} />}
+      {coming.length > 0 && (
+        <section className="grouped" aria-labelledby="coming-up">
+          <h2 id="coming-up" className="grouped-header">
+            Coming up
+          </h2>
+          <ul className="inset-list plan-rows">
+            {coming.map((item) => (
+              <li key={item.entry.id} className="plan-row" data-state={item.status.kind}>
+                <div className="plan-row-content">
+                  <DateColumn day={item.entry.day} isToday={false} />
+                  <a className="plan-open" href={`/plan/workout/${item.entry.id}`} onClick={(event) => followInApp(event, `/plan/workout/${item.entry.id}`, navigate)}>
+                    <ItemText item={item} catalog={view.catalog} />
+                    <Chevron />
+                  </a>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  )
+  if (desktop) {
+    return (
+      <div className="month-layout month-desktop">
+        <section className="month-main" aria-label="Month">
+          <MonthGrid month={month} title={`${monthNames[monthNumber - 1]} ${year}`} shown={shown?.date} view={view} onSelect={actions.select} />
+          <div className="month-foot">
+            {legend}
+            <span className="muted t" data-testid="month-still">
+              {stillToRideLine(month.stillToRide)}
+            </span>
+          </div>
+        </section>
+        {side}
+      </div>
+    )
+  }
   return (
     <div className="month-layout">
       <section className="card month-card" aria-label="Month">
@@ -146,41 +206,9 @@ export function MonthView({ view, day, selected, actions }: { view: PlanView; da
             </div>
           ))}
         </div>
-        <ul className="legend" aria-label="Legend">
-          <li>
-            <MarkerGlyph marker="done" /> Done
-          </li>
-          <li>
-            <MarkerGlyph marker="missed" /> Missed
-          </li>
-          <li>
-            <MarkerGlyph marker="planned" /> Planned
-          </li>
-        </ul>
+        {legend}
       </section>
-      <div className="month-side">
-        {shown !== undefined && <DayCard day={shown.day} view={view} actions={actions} />}
-        {coming.length > 0 && (
-          <section className="grouped" aria-labelledby="coming-up">
-            <h2 id="coming-up" className="grouped-header">
-              Coming up
-            </h2>
-            <ul className="inset-list plan-rows">
-              {coming.map((item) => (
-                <li key={item.entry.id} className="plan-row" data-state={item.status.kind}>
-                  <div className="plan-row-content">
-                    <DateColumn day={item.entry.day} isToday={false} />
-                    <a className="plan-open" href={`/plan/workout/${item.entry.id}`} onClick={(event) => followInApp(event, `/plan/workout/${item.entry.id}`, navigate)}>
-                      <ItemText item={item} catalog={view.catalog} />
-                      <Chevron />
-                    </a>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-      </div>
+      {side}
     </div>
   )
 }

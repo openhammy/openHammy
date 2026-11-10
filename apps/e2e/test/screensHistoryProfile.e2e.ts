@@ -65,9 +65,25 @@ describe('History, a ride, Profile and the account screens in each look', () => 
         await page.getByRole('link', { name: /Sweet Spot 3×10/u }).first().waitFor()
         expect(await page.evaluate(() => document.documentElement.dataset['platform'])).toBe(device.platform)
         await noWiderThanTheScreen(page, device)
-        expect(await page.getByRole('main').locator('.ride-row').count()).toBeGreaterThanOrEqual(3)
+        // Rows of a list where a finger points; on a computer rows of a table, a group a week.
+        const rideRows = page.getByRole('main').locator(isDesktop(device) ? '.ride-line' : '.ride-row')
+        expect(await rideRows.count()).toBeGreaterThanOrEqual(3)
         // Every ride is one row you can hit.
-        for (const row of await page.getByRole('main').locator('.ride-row').all()) expect((await box(row)).height).toBeGreaterThanOrEqual(56)
+        for (const row of await rideRows.all()) expect((await box(row)).height).toBeGreaterThanOrEqual(isDesktop(device) ? 44 : 56)
+        if (isDesktop(device)) {
+          const table = page.getByRole('table', { name: 'Rides' })
+          expect(await table.getByRole('columnheader').allTextContents()).toEqual(['Day', 'Ride', 'Notes', 'Time', 'TSS'])
+          expect(await page.locator('.tss-card').evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
+          // The bar chooses how many weeks the chart shows.
+          expect(await page.getByRole('group', { name: 'Weekly TSS, oldest week first' }).getByRole('button').count()).toBe(8)
+          await page.getByRole('radio', { name: '26 weeks' }).click()
+          await expect.poll(() => page.getByRole('group', { name: 'Weekly TSS, oldest week first' }).getByRole('button').count()).toBe(26)
+          await noWiderThanTheScreen(page, device)
+          await shot('history-26-weeks')
+          await page.getByRole('radio', { name: '8 weeks' }).click()
+        } else {
+          expect(await page.getByRole('table').count()).toBe(0)
+        }
         await shot('history')
 
         // ---------- a ride: Back in the top bar on a phone, the figures, the chart in light or dark, Delete at the foot ----------

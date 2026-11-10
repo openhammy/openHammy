@@ -32,10 +32,13 @@ async function goToHistory(page: Page): Promise<void> {
   await page.getByRole('heading', { level: 1, name: 'History' }).waitFor()
 }
 
-/** History's rows, once it has finished loading. */
+/** A ride in History: its row in the list on a phone, its row in the rides' table on a computer. Either opens the ride. */
+const rideRow = 'a.ride-row, tr.ride-line'
+
+/** History's rides, once it has finished loading. */
 async function rideRows(page: Page) {
-  await page.waitForFunction(() => document.querySelector('[data-testid="history-empty"], a.ride-row') !== null)
-  return page.locator('a.ride-row')
+  await page.waitForFunction((link) => document.querySelector(`[data-testid="history-empty"], ${link}`) !== null, rideRow)
+  return page.locator(rideRow)
 }
 
 /** Opens the only ride in History and waits for its samples: the chart and the time in zone are drawn from them. */

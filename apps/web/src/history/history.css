@@ -144,6 +144,15 @@
   color: var(--label);
 }
 
+/* Many weeks (half a year): a label every fourth week, counted back from this one, and thinner gaps. */
+.tss-plot[data-dense] .tss-bars {
+  gap: 2px;
+}
+
+.tss-plot[data-dense] .tss-col:not(:nth-last-child(4n + 1)) .tss-label {
+  visibility: hidden;
+}
+
 /* ---------- ride list ---------- */
 .week {
   display: flex;

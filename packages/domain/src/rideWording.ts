@@ -61,10 +61,13 @@ export function rowSubtitle(ride: Pick<RideListItem, 'summary' | 'ending' | 'sou
   return parts
 }
 
+/** What one part of a History row says: the duration, "Ended early", "Recovered" or "Simulated". */
+export function partWord(part: RowPart): string {
+  return part.kind === 'duration' ? part.text : part.kind === 'endedEarly' ? 'Ended early' : part.kind === 'recovered' ? 'Recovered' : 'Simulated'
+}
+
 export function rowSubtitleText(parts: readonly RowPart[]): string {
-  return parts
-    .map((part) => (part.kind === 'duration' ? part.text : part.kind === 'endedEarly' ? 'Ended early' : part.kind === 'recovered' ? 'Recovered' : 'Simulated'))
-    .join(' · ')
+  return parts.map(partWord).join(' · ')
 }
 
 /** "Thursday, 24 September · 18:42". */

@@ -1,0 +1,286 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { type Rider, emptyDetails, newWeightEntry, withGoals, withWeight } from '@openhammy/domain'
+import { plannedFromFixture } from '@openhammy/domain/planFixtures'
+import { catalog } from '@openhammy/domain/swiftFixtures'
+import { App } from './App'
+import { AppContext } from './app-context'
+import { AccountStore } from './auth/accountStore'
+import { FakeBackend } from './auth/fakeBackend'
+import { FakeHistory } from './history/fakeHistory'
+import { profileId } from './history/testRides'
+import { FakeLibrary } from './library/fakeLibrary'
+import { LibraryProvider } from './library/LibraryProvider'
+import { FakePlan } from './plan/fakePlan'
+import { PlanProvider } from './plan/PlanProvider'
+import { seedEntry } from './plan/testPlan'
+import { PlanTestProviders } from './plan/testProviders'
+import { type TestProfileServices, testProfileServices } from './profile/testServices'
+import { inMemoryRiderMemory } from './riders/memory'
+import { TodayPage } from './shell/TodayPage'
+import { FakeStrava } from './strava/fakeStrava'
+import { asDesktop } from './ui/testDesktop'
+import { useDesktop } from './ui/useMediaQuery'
+
+// The desktop look's own markup: a computer's browser at regular width. What it looks like is the
+// screenshot pass's to check (apps/e2e); these check what is on the page and where its links go.
+
+const anna: Rider = { id: 'rider-a', slot: 1, name: 'Anna' }
+const ben: Rider = { id: 'rider-b', slot: 2, name: 'Ben' }
+
+let restore: () => void
+
+afterEach(() => {
+  cleanup()
+  restore?.()
+})
+
+describe('the desktop look', () => {
+  it('is a computer’s browser at regular width, and nothing else', () => {
+    // jsdom can't tell how wide it is: the regular layout, as on an iPad in landscape.
+    expect(renderHook(() => useDesktop()).result.current).toBe(false)
+    restore = asDesktop()
+    expect(renderHook(() => useDesktop()).result.current).toBe(true)
+    // An iPad in landscape is as wide, and keeps the iOS look.
+    document.documentElement.dataset['platform'] = 'ios'
+    expect(renderHook(() => useDesktop()).result.current).toBe(false)
+    document.documentElement.dataset['platform'] = 'android'
+    expect(renderHook(() => useDesktop()).result.current).toBe(false)
+    // A computer's narrow window keeps the compact layout.
+    document.documentElement.dataset['platform'] = 'web'
+    window.matchMedia = ((query: string) => ({ matches: query.includes('max-width'), media: query })) as unknown as typeof window.matchMedia
+    expect(renderHook(() => useDesktop()).result.current).toBe(false)
+  })
+})
+
+describe('Profile on a computer', () => {
+  let backend: FakeBackend
+  let server: TestProfileServices
+
+  async function mount(path: string, options: { desktop?: boolean } = {}): Promise<void> {
+    if (options.desktop !== false) restore = asDesktop()
+    window.history.replaceState(null, '', path)
+    backend.session = { id: 'household-1' }
+    backend.password = 'correct horse'
+    backend.ridersByHousehold.set('household-1', [anna, ben])
+    const store = new AccountStore({ backend, memory: inMemoryRiderMemory({ 'household-1': 'rider-a' }), newId: () => 'created-rider' })
+    render(
+      <AppContext.Provider value={{ store, history: new FakeHistory(), profile: server.services, strava: new FakeStrava() }}>
+        <PlanProvider services={{ backend: new FakePlan() }}>
+          <App />
+        </PlanProvider>
+      </AppContext.Provider>,
+    )
+    await act(async () => {
+      await store.start()
+    })
+    await screen.findByRole('heading', { level: 1, name: 'Profile' })
+  }
+
+  const tabs = (): HTMLElement => screen.getByRole('navigation', { name: 'Profile' })
+  const sections = (): HTMLElement => screen.getByRole('navigation', { name: 'Settings sections' })
+  const press = (element: HTMLElement) =>
+    act(async () => {
+      fireEvent.click(element)
+    })
+
+  beforeEach(() => {
+    backend = new FakeBackend()
+    server = testProfileServices()
+    server.backend.rows.set('rider-a', {
+      revision: 3,
+      details: withGoals(withWeight(emptyDetails, newWeightEntry(72, '2026-09-01T08:00:00.000000Z', 'w1')), ['raise_ftp']),
+    })
+    server.backend.ftp.set('rider-a', [{ id: 'f1', date: '2026-09-01T08:00:00.000000Z', watts: 250 }])
+  })
+
+  it('opens on Training: the figures, FTP and zones, weight and the goals, and none of the settings', async () => {
+    await mount('/profile')
+    expect(within(tabs()).getByRole('link', { name: 'Training' }).getAttribute('aria-current')).toBe('page')
+    expect(within(tabs()).getByRole('link', { name: 'Settings' }).getAttribute('aria-current')).toBeNull()
+    await screen.findByRole('region', { name: 'FTP and zones' })
+    expect(screen.getByTestId('figure-ftp').textContent).toBe('FTP250 W')
+    expect(screen.getByRole('region', { name: 'Weight' })).toBeTruthy()
+    // The goals are in the pane beside the page.
+    const pane = screen.getByRole('complementary', { name: 'Goals' })
+    expect(within(pane).getByRole('button', { name: 'Raise my FTP' }).getAttribute('aria-pressed')).toBe('true')
+    expect(within(pane).getByTestId('goals-summary').textContent).toBe('Raise my FTP')
+    for (const name of ['Riders', 'Units', 'Heart rate', 'Strava', 'Household']) expect(screen.queryByRole('region', { name })).toBeNull()
+    expect(screen.queryByRole('navigation', { name: 'Settings sections' })).toBeNull()
+    // The rider the page belongs to is named in its bar.
+    expect(screen.getByTestId('profile-rider').textContent).toBe('AAnna')
+  })
+
+  it('moves to Settings by its tab, with every section and their list, and back', async () => {
+    await mount('/profile')
+    await press(within(tabs()).getByRole('link', { name: 'Settings' }))
+    expect(window.location.pathname).toBe('/profile/settings')
+    expect(within(tabs()).getByRole('link', { name: 'Settings' }).getAttribute('aria-current')).toBe('page')
+    for (const name of ['Riders', 'Units', 'Heart rate', 'Strava', 'Backups', 'Updates', 'Household']) {
+      expect(await screen.findByRole('region', { name })).toBeTruthy()
+      expect(within(sections()).getByRole('link', { name })).toBeTruthy()
+    }
+    expect(screen.queryByRole('region', { name: 'FTP and zones' })).toBeNull()
+    expect(screen.queryByRole('complementary', { name: 'Goals' })).toBeNull()
+    // Units is a row there: what it sets, and the control.
+    const units = screen.getByRole('region', { name: 'Units' })
+    expect(within(units).getByText('Weight and watts per kilo')).toBeTruthy()
+    expect(within(units).getByRole('radio', { name: 'Metric' })).toBeTruthy()
+    expect(within(units).getByText(/^Kept with Anna’s profile/u)).toBeTruthy()
+
+    await press(within(tabs()).getByRole('link', { name: 'Training' }))
+    expect(window.location.pathname).toBe('/profile')
+    expect(await screen.findByRole('region', { name: 'FTP and zones' })).toBeTruthy()
+  })
+
+  it('keeps the section of Settings in the address, the first one marked until another is chosen', async () => {
+    await mount('/profile/settings')
+    const link = (name: string): HTMLElement => within(sections()).getByRole('link', { name })
+    expect(link('Riders').getAttribute('aria-current')).toBe('true')
+    expect(link('Backups').getAttribute('aria-current')).toBeNull()
+    const entries = window.history.length
+    await press(link('Backups'))
+    expect(window.location.pathname).toBe('/profile/settings/backups')
+    expect(link('Backups').getAttribute('aria-current')).toBe('true')
+    expect(link('Riders').getAttribute('aria-current')).toBeNull()
+    // Choosing a section is not a step Back has to undo.
+    expect(window.history.length).toBe(entries)
+    expect(document.getElementById('settings-backups')?.contains(screen.getByRole('region', { name: 'Backups' }))).toBe(true)
+  })
+
+  it('opens the section a path names, a phone’s path for it included', async () => {
+    await mount('/profile/settings/heart-rate')
+    expect(within(sections()).getByRole('link', { name: 'Heart rate' }).getAttribute('aria-current')).toBe('true')
+    cleanup()
+    restore()
+    // /profile/account is the screen a phone pushes for the household's account.
+    await mount('/profile/account')
+    expect(within(tabs()).getByRole('link', { name: 'Settings' }).getAttribute('aria-current')).toBe('page')
+    expect(within(sections()).getByRole('link', { name: 'Household' }).getAttribute('aria-current')).toBe('true')
+    cleanup()
+    restore()
+    // A phone's Goals screen is on Training.
+    await mount('/profile/goals')
+    expect(within(tabs()).getByRole('link', { name: 'Training' }).getAttribute('aria-current')).toBe('page')
+    expect(screen.getByRole('complementary', { name: 'Goals' })).toBeTruthy()
+  })
+
+  it('brings the section an address names into view once it is on the page, and again when its link is chosen again', async () => {
+    const scrolled: string[] = []
+    const original = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.id)
+    }
+    try {
+      await mount('/profile/settings/heart-rate')
+      await screen.findByRole('region', { name: 'Heart rate' })
+      await waitFor(() => expect(scrolled).toContain('settings-heart-rate'))
+      scrolled.length = 0
+      await press(within(sections()).getByRole('link', { name: 'Heart rate' }))
+      expect(window.location.pathname).toBe('/profile/settings/heart-rate')
+      expect(scrolled).toContain('settings-heart-rate')
+    } finally {
+      Element.prototype.scrollIntoView = original
+    }
+  })
+
+  it('still offers the household’s settings when the rider’s details can’t be loaded', async () => {
+    server.backend.failNext.set('fetchDetails', new (await import('./profile/backend')).ProfileBackendError('network'))
+    await mount('/profile/settings')
+    expect(await screen.findByText('Couldn’t load Anna’s details')).toBeTruthy()
+    for (const name of ['Riders', 'Backups', 'Updates', 'Household']) expect(screen.getByRole('region', { name })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Units' })).toBeNull()
+  })
+
+  it('stays one page of every section, with no tabs, on an iPad in landscape', async () => {
+    await mount('/profile', { desktop: false })
+    await screen.findByRole('region', { name: 'FTP and zones' })
+    expect(screen.queryByRole('navigation', { name: 'Profile' })).toBeNull()
+    for (const name of ['Weight', 'What are you training for?', 'Units', 'Heart rate', 'Riders', 'Household']) expect(screen.getByRole('region', { name })).toBeTruthy()
+    const units = screen.getByRole('region', { name: 'Units' })
+    expect(within(units).queryByText('Weight and watts per kilo')).toBeNull()
+    expect(within(units).getByText(/^Used for weight and watts per kilo\. Kept with Anna’s profile/u)).toBeTruthy()
+  })
+})
+
+describe('Today on a computer', () => {
+  const now = new Date(2026, 9, 14, 10, 0)
+  const rider: Rider = { id: profileId, slot: 1, name: 'Anna' }
+  let plan: FakePlan
+  let library: FakeLibrary
+
+  function show() {
+    window.history.replaceState(null, '', '/')
+    window.localStorage.clear()
+    return render(
+      <PlanTestProviders plan={plan}>
+        <LibraryProvider services={{ backend: library, loadCatalog: () => Promise.resolve(catalog) }}>
+          <TodayPage rider={rider} now={now} />
+        </LibraryProvider>
+      </PlanTestProviders>,
+    )
+  }
+
+  beforeEach(() => {
+    plan = new FakePlan()
+    library = new FakeLibrary()
+    library.ftpWatts = null
+    seedEntry(plan, profileId, 1, '2026-10-14', plannedFromFixture('th'))
+  })
+
+  it('lists the planned workout’s structure under its profile, and what to set up first over both columns', async () => {
+    restore = asDesktop()
+    show()
+    const card = await screen.findByTestId('today-planned')
+    const steps = within(card).getByRole('list')
+    expect(within(steps).getAllByRole('listitem').length).toBeGreaterThanOrEqual(4)
+    expect(steps.textContent).toContain('20:00')
+    expect(card.querySelector('.structure-head')?.textContent).toBe('StructureTargetTime')
+    // The profile and the structure are both in view: the profile is 210 px tall.
+    expect((card.querySelector('.chart-plot') as HTMLElement).style.height).toBe('210px')
+    // Before the first ride: one line across the page, not in the left column.
+    const first = screen.getByTestId('today-first-ride')
+    expect(within(first).getByRole('link', { name: 'Enter your FTP' }).getAttribute('href')).toBe('/profile')
+    expect(document.querySelector('.today-main')?.contains(first)).toBe(false)
+    expect(first.compareDocumentPosition(document.querySelector('.today-grid')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it('keeps the card as it was everywhere else: no structure, and the first-ride list in the column', async () => {
+    show()
+    const card = await screen.findByTestId('today-planned')
+    expect(within(card).queryByRole('list')).toBeNull()
+    expect((card.querySelector('.chart-plot') as HTMLElement).style.height).toBe('120px')
+    await waitFor(() => expect(document.querySelector('.today-main')?.contains(screen.getByTestId('today-first-ride'))).toBe(true))
+  })
+})
+
+describe('the account screens on a computer', () => {
+  async function signIn(): Promise<void> {
+    const backend = new FakeBackend()
+    backend.password = 'correct horse'
+    const store = new AccountStore({ backend, memory: inMemoryRiderMemory() })
+    render(
+      <AppContext.Provider value={{ store, history: new FakeHistory(), profile: testProfileServices().services, strava: new FakeStrava() }}>
+        <App />
+      </AppContext.Provider>,
+    )
+    await act(async () => {
+      await store.start()
+    })
+    await screen.findByRole('heading', { level: 1, name: 'Sign in' })
+  }
+
+  it('draw a workout’s profile along the foot of the page, as a picture', async () => {
+    restore = asDesktop()
+    await signIn()
+    const art = document.querySelector('.auth-art')
+    expect(art?.getAttribute('aria-hidden')).toBe('true')
+    expect(art?.querySelectorAll('path').length).toBeGreaterThan(3)
+  })
+
+  it('draw none on a phone or an iPad', async () => {
+    await signIn()
+    expect(document.querySelector('.auth-art')).toBeNull()
+  })
+})

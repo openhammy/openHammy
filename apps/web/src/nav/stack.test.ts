@@ -8,6 +8,15 @@ describe('depthOf', () => {
     }
   })
 
+  it('keeps Profile’s Settings tab on a computer, and its sections, at Profile’s own level', () => {
+    for (const path of ['/profile/settings', '/profile/settings/', '/profile/settings/backups']) expect(depthOf(path), path).toBe(0)
+    expect(directionBetween('/profile', '/profile/settings')).toBe('none')
+    expect(directionBetween('/profile/settings', '/profile/settings/backups')).toBe('none')
+    expect(parentOf('/profile/settings/backups')).toBeNull()
+    // The screens a phone pushes are still pushed.
+    expect(depthOf('/profile/units')).toBe(1)
+  })
+
   it('puts a pushed screen one level up, and a collection’s workout two', () => {
     expect(depthOf('/library/workout/w1')).toBe(1)
     expect(depthOf('/library/collection/c1')).toBe(1)

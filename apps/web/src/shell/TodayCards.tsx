@@ -16,6 +16,7 @@ import {
   goalWorkoutDetail,
   libraryWorkoutOf,
   nextLine,
+  outlineOf,
   plannedSummary,
   shownSuggestion,
   showsNoLoadYet,
@@ -29,6 +30,7 @@ import { rideTitle } from '@openhammy/domain/rideWording'
 import { weekdayDayMonth } from '@openhammy/domain/shortDates'
 import { followInApp } from '../history/links'
 import { ProfileChart } from '../library/ProfileChart'
+import { StructureList } from '../library/StructureList'
 import { safeSegments } from '../library/WorkoutCard'
 import { libraryPath } from '../library/routes'
 import type { PlanView } from '../plan/usePlan'
@@ -39,6 +41,7 @@ import { Icon } from '../ui/Icon'
 import { TileIcon } from '../ui/TileIcon'
 import { rowTint } from '../ui/colors'
 import { stripSegments } from '../library/CollectionViews'
+import { useDesktop } from '../ui/useMediaQuery'
 
 function Link({ href, className, children, label }: { href: string; className?: string; children: ReactNode; label?: string }) {
   return (
@@ -54,7 +57,7 @@ function Link({ href, className, children, label }: { href: string; className?: 
  */
 export function FirstRideChecklist() {
   return (
-    <section className="today-section" aria-labelledby="first-ride-title" data-testid="today-first-ride">
+    <section className="today-section first-ride" aria-labelledby="first-ride-title" data-testid="today-first-ride">
       <h2 id="first-ride-title" className="section-label">
         Before your first ride
       </h2>
@@ -74,11 +77,16 @@ export function FirstRideChecklist() {
   )
 }
 
-/** The workout the plan puts on today: its name and line, its profile at the rider's FTP, and where to read more. */
+/**
+ * The workout the plan puts on today: its name and line, its profile at the rider's FTP, and where to read
+ * more. On a computer the profile is taller and the workout's structure is listed under it.
+ */
 export function PlannedCard({ item, view }: { item: PlanItem; view: PlanView }) {
   const launch = useRideLauncher()
   const ftp = view.library.ftpWatts
   const workout = libraryWorkoutOf(item.entry.workout, view.catalog)
+  const desktop = useDesktop()
+  const rows = desktop ? outlineOf(workout, ftp) : null
   return (
     <section className="today-section" aria-labelledby="planned-title" data-testid="today-planned">
       <p className="section-label">Planned for today</p>
@@ -86,8 +94,9 @@ export function PlannedCard({ item, view }: { item: PlanItem; view: PlanView }) 
         <Link href={plannedWorkoutPath(item.entry.id)} className="planned-link">
           <h2 id="planned-title">{workout.name}</h2>
           <span className="t muted">{plannedSummary(workout, ftp)}</span>
-          <ProfileChart segments={safeSegments(workout, ftp)} label="Workout profile" decorative height={120} ftpWatts={ftp} showFtpLine={ftp !== null} />
+          <ProfileChart segments={safeSegments(workout, ftp)} label="Workout profile" decorative height={desktop ? 210 : 120} ftpWatts={ftp} showFtpLine={ftp !== null} />
         </Link>
+        {rows !== null && <StructureList workout={workout} rows={rows} head />}
         {ftp === null && <p className="muted t planned-status">No FTP yet</p>}
         <div className="planned-actions">
           {launch !== null && (

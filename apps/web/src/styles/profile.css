@@ -552,3 +552,9 @@ a.strava-link,
   font-weight: 700;
   text-decoration: none;
 }
+
+/* Wrappers a computer lays out as a row or as columns (styles/desktop.css); everywhere else they have no box. */
+.entry-row,
+.ftp-columns {
+  display: contents;
+}

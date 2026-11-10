@@ -190,3 +190,53 @@
     animation: none;
   }
 }
+
+/* ---------- the desktop look (styles/desktop.css): a computer's browser at regular width ---------- */
+@media (min-width: 921px) {
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .panel {
+    width: min(100%, 380px);
+    padding: 20px;
+    border: 1px solid var(--separator);
+    border-radius: 12px;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    text-align: left;
+  }
+
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .title {
+    font-size: 16px;
+    font-weight: 650;
+  }
+
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .message {
+    font-size: 14px;
+  }
+
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .actions {
+    justify-content: flex-end;
+    margin-top: 16px;
+  }
+
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .actions[data-stacked] {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .button {
+    flex: none;
+    min-height: var(--control);
+    padding: 0 12px;
+    border-radius: var(--radius-field);
+    font-size: 13px;
+    font-weight: 550;
+  }
+
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .cancel {
+    border: 1px solid var(--separator);
+    background: none;
+  }
+
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .cancel:hover:not(:disabled) {
+    background: var(--row-hover);
+  }
+}

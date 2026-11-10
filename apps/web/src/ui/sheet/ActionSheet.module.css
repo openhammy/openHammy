@@ -205,3 +205,59 @@
     animation: none;
   }
 }
+
+/* ---------- the desktop look (styles/desktop.css): a computer's browser at regular width ---------- */
+@media (min-width: 921px) {
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .panel {
+    gap: 0;
+    overflow: hidden;
+    border: 1px solid var(--separator);
+    border-radius: 12px;
+    background: var(--menu-bg);
+    box-shadow: var(--shadow-pop);
+  }
+
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .group {
+    border-radius: 0;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: none;
+  }
+
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .group + .group {
+    border-top: 1px solid var(--separator);
+  }
+
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .header {
+    padding: 14px 16px 10px;
+    border-bottom: 1px solid var(--separator);
+    text-align: left;
+  }
+
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .title {
+    font-size: 14px;
+    font-weight: 650;
+    color: var(--label);
+  }
+
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .action {
+    min-height: 40px;
+    border-top: 1px solid var(--separator-soft);
+    font-size: 14px;
+    text-align: left;
+    color: var(--label);
+  }
+
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .action:hover:not(:disabled) {
+    background: var(--row-hover);
+  }
+
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .destructive {
+    color: var(--danger-ink);
+  }
+
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .cancel {
+    font-weight: 550;
+    color: var(--label-2);
+  }
+}

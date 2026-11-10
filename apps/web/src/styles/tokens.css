@@ -4,7 +4,8 @@
  *   1. the shared base: spacing, radii, sizes and type, the same in every look;
  *   2. the Apple set, light and dark: Apple's system colours, for the iOS look on iPhone and iPad and
  *      for the sidebar layout on the web;
- *   3. the Material 3 set, light and dark, for Android (`html[data-platform='android']`).
+ *   3. the Material 3 set, light and dark, for Android (`html[data-platform='android']`);
+ *   4. the desktop set, light and dark, for a computer's browser at regular width.
  *
  * Light or dark follows the system (`prefers-color-scheme`); there is no switch in the app.
  * src/platform.ts marks <html> with the platform at start-up.
@@ -374,5 +375,116 @@ html[data-platform='android'] {
 
     --chart-ftp-line: rgba(225, 226, 236, 0.6);
     --chart-tag: rgba(29, 32, 39, 0.9);
+  }
+}
+
+/* ---------- 4. the desktop set (a computer's browser at regular width) ----------
+ * Flat and quiet: the page is the surface, so a card has no background of its own; hairlines separate;
+ * radii stay at 8 px or under; controls are 30 px and bars 56 px. Given to the shell, the account screens
+ * and the splash (styles/desktop.css has the rules). The ride's screens are drawn outside the shell and
+ * keep the Apple set until they are redrawn for the desktop. Each pair that carries text is 4.5:1 or
+ * better: label-2 and label-3 on page, side and pane, accent-ink on page and on accent-tint, on-accent
+ * on accent in the light set (the dark set's filled button keeps the Apple set's white on blue). */
+:root {
+  /* A softer hairline between the rows of one list; the plain separator wherever the desktop set isn't. */
+  --separator-soft: var(--separator);
+}
+
+@media (min-width: 921px) {
+  /* The page behind the shell, for the browser's overscroll. */
+  html[data-platform='web'],
+  html[data-platform='web'] body {
+    background: #ffffff;
+  }
+
+  html[data-platform='web'] :is(.app, .auth-page, .splash) {
+    --radius-field: 7px;
+    --radius-group: 8px;
+    --radius-sheet: 8px;
+    --list-radius: 8px;
+    --control: 30px;
+    --control-large: 36px;
+    --page-bar: 56px;
+
+    --brand: #1e6fe0;
+    --accent: #1e6fe0;
+    --accent-hover: #1557c0;
+    --on-accent: #ffffff;
+    --accent-ink: #1557c0;
+    --accent-tint: #e8f0fc;
+    --accent-tint-strong: #d6e4fa;
+
+    --page: #ffffff;
+    --group: #ffffff;
+    --surface: #ffffff;
+    /* The sidebar, and a pane beside the page */
+    --side: #f5f6f8;
+    --pane: #fafbfc;
+    --inset: #eff1f5;
+    --row-hover: #f3f5f8;
+    --sheet-bg: #ffffff;
+    --sheet-cell: #ffffff;
+    --alert-bg: #ffffff;
+    --menu-bg: #ffffff;
+    --label: #14161b;
+    --label-2: #596071;
+    --label-3: #6f7685;
+    --separator: #e4e6eb;
+    --separator-soft: #eff1f4;
+    --fill: #eff1f4;
+    --fill-strong: #c5cad3;
+    --knob: #ffffff;
+
+    --switch-on: #1e6fe0;
+    --danger-ink: #c4001a;
+
+    --shadow-pop: 0 20px 60px rgba(15, 18, 25, 0.22);
+    --shadow-control: 0 1px 2px rgba(15, 18, 25, 0.12);
+    --shadow-knob: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --chart-tag: rgba(255, 255, 255, 0.9);
+  }
+}
+
+@media (min-width: 921px) and (prefers-color-scheme: dark) {
+  html[data-platform='web'],
+  html[data-platform='web'] body {
+    background: #14161b;
+  }
+
+  html[data-platform='web'] :is(.app, .auth-page, .splash) {
+    --brand: #2f7cf0;
+    --accent: #2f7cf0;
+    --accent-hover: #4a8ff5;
+    --on-accent: #ffffff;
+    --accent-ink: #8db8ff;
+    --accent-tint: #18273f;
+    --accent-tint-strong: #1f3355;
+
+    --page: #14161b;
+    --group: #14161b;
+    --surface: #14161b;
+    --side: #0f1115;
+    --pane: #181b21;
+    --inset: #1a1e25;
+    --row-hover: #1b1f27;
+    --sheet-bg: #181b21;
+    --sheet-cell: #181b21;
+    --alert-bg: #1b1f27;
+    --menu-bg: #1b1f27;
+    --label: #e9ebf1;
+    --label-2: #a3a9b7;
+    --label-3: #868d9c;
+    --separator: #272b34;
+    --separator-soft: #1e2229;
+    --fill: #1e2229;
+    --fill-strong: #444b58;
+    --knob: #ffffff;
+
+    --switch-on: #2f7cf0;
+    --danger-ink: #ff6961;
+
+    --shadow-pop: 0 20px 60px rgba(0, 0, 0, 0.55);
+    --shadow-control: 0 1px 2px rgba(0, 0, 0, 0.5);
+    --chart-tag: rgba(20, 22, 27, 0.9);
   }
 }

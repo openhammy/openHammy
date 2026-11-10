@@ -6,27 +6,21 @@ import {
   detailCaption,
   durationLabel,
   intensityText,
-  isFreeEffort,
   libraryMenu,
   metricsOf,
-  openEndedTitle,
   outlineOf,
   phaseTitle,
   phaseZonesText,
   previewSteps,
   profileOf,
-  rowDepth,
-  rowTitle,
-  structureItems,
-  targetLine,
   workoutPhases,
-  zoneName,
 } from '@openhammy/domain'
 import type { ReactNode } from 'react'
 import { Toolbar, ToolbarMenu } from '../nav/Toolbar'
 import { useRideLauncher } from '../ride/RideProvider'
 import type { MenuItem } from '../ui/sheet/Menu'
-import { ProfileChart, ZoneLegend, zoneFill } from './ProfileChart'
+import { ProfileChart, ZoneLegend } from './ProfileChart'
+import { StructureList } from './StructureList'
 import { actionItems, actionLabels, safeSegments } from './WorkoutCard'
 
 /** A workout's main action, pinned at the bottom of its page: Edit a copy of a curated one, Edit for the rider's own. */
@@ -78,7 +72,6 @@ export function WorkoutDetail({
   const scale = chartScale(workout, ftpWatts)
   const segments = safeSegments(workout, ftpWatts)
   const phases = rows === null ? [] : workoutPhases(profileOf(workout), rows)
-  const items = rows === null ? [] : structureItems(workout, rows)
   const actions: readonly LibraryMenuAction[] = readOnly ? (canAddToCollection ? ['addToCollection'] : []) : libraryMenu(workout, mine, canAddToCollection)
   const pinned = actions.filter((action) => pinnedActions.includes(action))
   const more = actions.filter((action) => !pinnedActions.includes(action))
@@ -169,35 +162,7 @@ export function WorkoutDetail({
         {rows === null ? (
           <p className="muted grouped-footer">This workout&apos;s steps can&apos;t be shown.</p>
         ) : (
-          <ol className="inset-list structure-list">
-            {items.map((item, index) => {
-              if (item.kind === 'openEnded') {
-                return (
-                  <li key={`open-${index}`} className="structure-row">
-                    <span className="bar" style={{ background: 'var(--label-3)' }} aria-hidden="true" />
-                    <span className="step-text">
-                      <b>{openEndedTitle}</b>
-                    </span>
-                  </li>
-                )
-              }
-              const row = item.row
-              const free = isFreeEffort(workout, row)
-              const detail = free ? 'Resistance is yours' : targetLine(row)
-              const zone = row.target?.endZone ?? null
-              return (
-                <li key={row.path.join('.')} className="structure-row" style={{ '--depth': rowDepth(row) } as React.CSSProperties}>
-                  <span className="bar" style={{ background: row.target === null ? 'var(--label-3)' : zoneFill(zone) }} aria-hidden="true" />
-                  <span className="step-text">
-                    <b>{free ? 'Free effort' : rowTitle(row)}</b>
-                    {detail !== null && <span>{detail}</span>}
-                    {zone !== null && !free && row.role.kind !== 'repeat' && <span className="sr-only">{zoneName(zone)}</span>}
-                  </span>
-                  <span className="step-time t">{clock(row.seconds)}</span>
-                </li>
-              )
-            })}
-          </ol>
+          <StructureList workout={workout} rows={rows} />
         )}
       </section>
 

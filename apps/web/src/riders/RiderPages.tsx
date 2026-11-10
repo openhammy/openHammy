@@ -2,6 +2,7 @@ import { type FormEvent, useState } from 'react'
 import { useAccountState, useStore } from '../app-context'
 import { type Rider, initial } from '@openhammy/domain'
 import { AppIcon } from '../ui/AppIcon'
+import { AuthArt } from '../auth/AuthArt'
 import { Button } from '../ui/controls/Button'
 import { TextField } from '../ui/controls/TextField'
 
@@ -48,6 +49,7 @@ export function CreateRiderPage() {
           {busy ? 'One moment…' : 'Start riding'}
         </Button>
       </form>
+      <AuthArt />
     </main>
   )
 }
@@ -102,6 +104,7 @@ export function ChooseRiderPage() {
         <p className="lead">Pick the rider. You can switch any time.</p>
         <RiderChoices riders={riders} preselected={preselectedRiderId} onChoose={(id) => store.chooseRider(id)} />
       </section>
+      <AuthArt />
     </main>
   )
 }

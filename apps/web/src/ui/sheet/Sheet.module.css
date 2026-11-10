@@ -238,3 +238,43 @@
     animation: none;
   }
 }
+
+/* ---------- the desktop look (styles/desktop.css): a computer's browser at regular width ---------- */
+@media (min-width: 921px) {
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .panel {
+    border: 1px solid var(--separator);
+    border-radius: 12px;
+    background: var(--sheet-bg);
+    --label-bg: var(--sheet-bg);
+    --cell-bg: var(--sheet-bg);
+    font-size: 14px;
+  }
+
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .handle {
+    padding: 16px 20px 0;
+  }
+
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .title {
+    font-size: 18px;
+    font-weight: 650;
+  }
+
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .subtitle {
+    font-size: 13px;
+  }
+
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .close {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-field);
+    background: none;
+  }
+
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .close:hover {
+    background: var(--row-hover);
+  }
+
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .body {
+    padding: 14px 20px 20px;
+  }
+}

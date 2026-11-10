@@ -110,3 +110,28 @@
     animation: none;
   }
 }
+
+/* ---------- the desktop look (styles/desktop.css): a computer's browser at regular width ---------- */
+@media (min-width: 921px) {
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .menu {
+    min-width: 200px;
+    padding: 4px;
+    border: 1px solid var(--separator);
+    border-radius: 8px;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: var(--shadow-pop);
+  }
+
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .item {
+    min-height: var(--control);
+    padding: 0 10px 0 6px;
+    border-radius: 5px;
+    font-size: 13px;
+  }
+
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .item:hover:not(:disabled),
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .item:focus-visible {
+    background: var(--row-hover);
+  }
+}

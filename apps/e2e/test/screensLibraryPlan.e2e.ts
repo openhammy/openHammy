@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { type Browser, type BrowserContext, type Locator, type Page, chromium } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { type Device, devices, screenshots } from './devices'
+import { type Device, devices, hitSize, screenshots } from './devices'
 import { type RunningServer, startBuiltServer } from './server'
 import { waitForWrites, watchForProblems } from './watch'
 
@@ -148,7 +148,7 @@ describe('The Library, a workout, the editor and the Plan in each look', () => {
         await noWiderThanTheScreen(page, device)
         const add = page.getByRole('button', { name: 'Add workout', exact: true })
         const addBox = await box(add)
-        expect(Math.min(addBox.width, addBox.height)).toBeGreaterThanOrEqual(44)
+        expect(Math.min(addBox.width, addBox.height)).toBeGreaterThanOrEqual(hitSize(device))
         if (device.compact) {
           // In the top bar, at its trailing edge.
           expect(addBox.y).toBeLessThan(64)
@@ -192,7 +192,7 @@ describe('The Library, a workout, the editor and the Plan in each look', () => {
           expect(pinnedBox.y + pinnedBox.height).toBeLessThanOrEqual(barTop)
           expect(barTop - (pinnedBox.y + pinnedBox.height)).toBeLessThan(40)
         }
-        expect((await box(editCopy)).height).toBeGreaterThanOrEqual(44)
+        expect((await box(editCopy)).height).toBeGreaterThanOrEqual(hitSize(device))
         await shot('workout-detail')
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
         await page.waitForTimeout(150)
@@ -219,7 +219,7 @@ describe('The Library, a workout, the editor and the Plan in each look', () => {
         for (const name of ['Cancel', 'Save workout']) {
           const button = await box(editor.getByRole('button', { name }))
           expect(button.y - panel.y).toBeLessThan(70)
-          expect(button.height).toBeGreaterThanOrEqual(40)
+          expect(button.height).toBeGreaterThanOrEqual(Math.min(40, hitSize(device)))
         }
         expect(await page.evaluate(() => document.querySelector('dialog.editor')?.matches(':modal'))).toBe(true)
         await shot('editor')

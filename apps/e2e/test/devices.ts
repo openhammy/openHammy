@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import type { BrowserContextOptions } from 'playwright-core'
 
 // The devices the screenshot passes run on: Hammy's iOS look on an iPhone and an iPad, Material 3 on an
-// Android phone, the sidebar on a computer.
+// Android phone, the flat desktop look on a computer.
 
 const agents = {
   iPhone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1',
@@ -18,6 +18,15 @@ export interface Device {
   readonly compact: boolean
   readonly options: BrowserContextOptions
 }
+
+/** The desktop look (apps/web/src/styles/desktop.css): a computer's browser, where a mouse points and the controls are denser. */
+export const isDesktop = (device: Device): boolean => device.platform === 'web' && !device.compact
+
+/**
+ * The smallest a control may be: 44 px where a finger points (Apple's and Material's minimum), and `desktop`
+ * px in the desktop look, whose controls are 30 px and its sidebar rows 32.
+ */
+export const hitSize = (device: Device, desktop = 30): number => (isDesktop(device) ? desktop : 44)
 
 export const devices: readonly Device[] = [
   { name: 'iphone', platform: 'ios', compact: true, options: { viewport: { width: 393, height: 852 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, userAgent: agents.iPhone } },

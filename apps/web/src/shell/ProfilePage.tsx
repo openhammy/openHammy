@@ -15,21 +15,35 @@ import { UnitsSection } from '../profile/UnitsSection'
 import { UpdatesSection } from '../profile/UpdatesSection'
 import { WeightSection } from '../profile/WeightSection'
 import { ProfileProvider, useProfileState } from '../profile/profile-context'
-import { type ProfilePageId, profilePageFor, profilePath } from '../profile/routes'
+import {
+  type ProfilePageId,
+  type SettingsSectionId,
+  profilePageFor,
+  profilePath,
+  profileTabFor,
+  settingsPath,
+  settingsSectionFor,
+  settingsSectionPath,
+  settingsSections,
+} from '../profile/routes'
 import { useStravaState } from '../strava/useStrava'
 import { useSystem } from '../system/useSystem'
+import { useEffect } from 'react'
+import { followInApp } from '../history/links'
 import { navigate, usePathname } from '../router'
 import { rowTint } from '../ui/colors'
 import { InsetSection, Row } from '../ui/controls/InsetList'
 import { TileIcon } from '../ui/TileIcon'
-import { compactQuery, useMediaQuery } from '../ui/useMediaQuery'
+import { compactQuery, useDesktop, useMediaQuery } from '../ui/useMediaQuery'
 import '../styles/profile.css'
 
 /**
  * Profile: the riding rider's details, FTP and zones, weight, goals, units and heart rate, then what the
  * household shares: riders, Strava, the household password, backups and the export, update notices and signing out.
  *
- * At regular widths (a computer, an iPad in landscape) every section is on the page, in two columns. On a
+ * On a computer Profile has two tabs in its bar: Training (the figures, FTP and zones, weight, and the
+ * goals in a pane at the right) and Settings (everything else as rows of a label and its control, with a
+ * list of the sections). On an iPad in landscape every section is on the page, in two columns. On a
  * phone, or an iPad in portrait, Profile is Hammy's: a large title with ⚙, the rider card, the figures,
  * FTP, weight and heart rate, then grouped settings rows that push a screen each for riders, units, goals,
  * Strava and the household account, with Sign out at the foot.
@@ -44,11 +58,12 @@ export function ProfilePage({ rider }: { rider: Rider }) {
 
 function ProfileContent({ rider }: { rider: Rider }) {
   const compact = useMediaQuery(compactQuery)
+  const desktop = useDesktop()
   const pushed = profilePageFor(usePathname())
   if (compact) {
     return <div className="profile-stack">{pushed === null ? <PhoneProfile rider={rider} /> : <PushedScreen page={pushed} rider={rider} />}</div>
   }
-  return <WideProfile rider={rider} />
+  return desktop ? <DesktopProfile rider={rider} /> : <WideProfile rider={rider} />
 }
 
 /** What Profile shows while the rider's details load, or when they can't: in place of the sections that need them. */
@@ -70,6 +85,117 @@ function useDetailsNotice(rider: Rider): React.ReactNode {
     )
   }
   return null
+}
+
+function reveal(id: SettingsSectionId) {
+  document.getElementById(`settings-${id}`)?.scrollIntoView?.({ block: 'start' })
+}
+
+/** Profile on a computer: Training and Settings as tabs in the page's bar. The tab, and the section of Settings, are in the address. */
+function DesktopProfile({ rider }: { rider: Rider }) {
+  const { status } = useProfileState()
+  const notice = useDetailsNotice(rider)
+  const path = usePathname()
+  const tab = profileTabFor(path)
+  const section = settingsSectionFor(path)
+  const loaded = status === 'loaded'
+
+  // A section's link, or an address that names one, brings it into view under the bar.
+  useEffect(() => {
+    if (section !== null) reveal(section)
+  }, [section, loaded])
+
+  const tabs = [
+    { id: 'training', title: 'Training', href: '/profile' },
+    { id: 'settings', title: 'Settings', href: settingsPath },
+  ] as const
+  const part = (id: SettingsSectionId, content: React.ReactNode) => (
+    <div id={`settings-${id}`} className="settings-section">
+      {content}
+    </div>
+  )
+
+  return (
+    <>
+      <header className="page-head profile-bar">
+        <h1>Profile</h1>
+        <nav className="bar-tabs" aria-label="Profile">
+          {tabs.map((item) => (
+            <a
+              key={item.id}
+              href={item.href}
+              aria-current={item.id === tab ? 'page' : undefined}
+              onClick={(event) =>
+                followInApp(event, item.href, (to) => {
+                  navigate(to)
+                  if (window.scrollY > 0) window.scrollTo(0, 0)
+                })
+              }
+            >
+              {item.title}
+            </a>
+          ))}
+        </nav>
+        <span className="bar-rider" data-testid="profile-rider">
+          <span className="avatar" aria-hidden="true">
+            {initial(rider.name)}
+          </span>
+          {rider.name}
+        </span>
+      </header>
+      {tab === 'training' ? (
+        <>
+          {notice}
+          {loaded && (
+            <div className="profile-training">
+              <div className="profile-main">
+                <FigureTiles />
+                <FtpSection />
+                <WeightSection />
+              </div>
+              <aside className="side-pane" aria-label="Goals">
+                <GoalsSection />
+              </aside>
+            </div>
+          )}
+        </>
+      ) : (
+        <div className="settings-layout">
+          <nav className="settings-nav" aria-label="Settings sections">
+            <h2>Settings</h2>
+            {settingsSections.map((item) => (
+              <a
+                key={item.id}
+                href={settingsSectionPath(item.id)}
+                aria-current={(section ?? settingsSections[0].id) === item.id ? 'true' : undefined}
+                onClick={(event) =>
+                  followInApp(event, settingsSectionPath(item.id), (to) => {
+                    navigate(to, { replace: true })
+                    reveal(item.id)
+                  })
+                }
+              >
+                {item.title}
+              </a>
+            ))}
+          </nav>
+          <div className="settings-column">
+            {part('riders', <RidersSection />)}
+            {!loaded && notice}
+            {loaded && part('units', <UnitsSection riderName={rider.name} />)}
+            {loaded && part('heart-rate', <HeartRateSection riderName={rider.name} />)}
+            {loaded && part('strava', <StravaSection rider={rider} />)}
+          </div>
+          <div className="settings-column">
+            {part('backups', <BackupsSection />)}
+            {part('updates', <UpdatesSection />)}
+            {part('household', <AccountSection />)}
+          </div>
+        </div>
+      )}
+      <HammyLine />
+    </>
+  )
 }
 
 function WideProfile({ rider }: { rider: Rider }) {

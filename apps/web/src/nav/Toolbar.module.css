@@ -99,3 +99,28 @@
     box-shadow: 0 0 0 1px var(--label-3);
   }
 }
+
+/* ---------- the desktop look (styles/desktop.css): a computer's browser at regular width ---------- */
+@media (min-width: 921px) {
+  :global(html[data-platform='web']) .toolbar {
+    margin-left: auto;
+  }
+
+  :global(html[data-platform='web']) .button svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  :global(html[data-platform='web']) .more {
+    width: var(--control);
+    height: var(--control);
+    border: 1px solid var(--separator);
+    border-radius: var(--radius-field);
+    background: none;
+    color: var(--label-2);
+  }
+
+  :global(html[data-platform='web']) .more:hover {
+    background: var(--row-hover);
+  }
+}

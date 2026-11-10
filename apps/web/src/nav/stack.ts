@@ -33,6 +33,8 @@ export function depthOf(path: string): number {
     return 0
   }
   if (section === 'plan') return kind === 'workout' && parts.length > 2 ? 1 : 0
+  // Profile's Settings tab on a computer, and the section of it a path names: Profile's own screen, not a pushed one.
+  if (section === 'profile' && kind === 'settings') return 0
   return Math.max(0, parts.length - 1)
 }
 

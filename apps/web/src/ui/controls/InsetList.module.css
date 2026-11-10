@@ -232,3 +232,64 @@ button.main:hover {
 .titleDanger {
   color: var(--danger-ink);
 }
+
+/* ---------- the desktop look (styles/desktop.css): a computer's browser at regular width ---------- */
+@media (min-width: 921px) {
+  :global(html[data-platform='web']) .section {
+    gap: 0;
+  }
+
+  :global(html[data-platform='web']) .header {
+    padding: 0 0 8px;
+    border-bottom: 1px solid var(--separator);
+    font-size: 15px;
+    font-weight: 650;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--label);
+  }
+
+  :global(html[data-platform='web']) .footer {
+    padding: 10px 0 0;
+    font-size: 12.5px;
+  }
+
+  :global(html[data-platform='web']) .list {
+    overflow: visible;
+    border-radius: 0;
+    background: none;
+  }
+
+  :global(html[data-platform='web']) .row {
+    border-bottom: 1px solid var(--separator-soft);
+  }
+
+  :global(html[data-platform='web']) .row + .row::before {
+    display: none;
+  }
+
+  :global(html[data-platform='web']) .content {
+    background: var(--cell-bg, var(--page));
+  }
+
+  :global(html[data-platform='web']) .main {
+    min-height: 46px;
+    padding: 6px 0;
+  }
+
+  :global(html[data-platform='web']) .leading {
+    display: none;
+  }
+
+  :global(html[data-platform='web']) .title,
+  :global(html[data-platform='web']) .detail {
+    font-size: 14px;
+  }
+
+  :global(html[data-platform='web']) .subtitle {
+    max-width: 560px;
+    font-size: 12.5px;
+    line-height: 1.35;
+    color: var(--label-3);
+  }
+}

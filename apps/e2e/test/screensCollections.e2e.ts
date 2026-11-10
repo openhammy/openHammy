@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { type Browser, type BrowserContext, type Locator, type Page, chromium } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { type Device, devices, screenshots } from './devices'
+import { type Device, devices, hitSize, screenshots } from './devices'
 import { type RunningServer, startBuiltServer } from './server'
 import { waitForWrites, watchForProblems } from './watch'
 
@@ -153,7 +153,7 @@ describe("A rider's own collections in each look", () => {
         await yours.getByRole('link', { name: /Winter/u }).waitFor()
         expect(await yours.getByRole('article').count()).toBe(1)
         expect(await page.getByRole('button', { name: 'New collection' }).count()).toBe(1)
-        expect((await box(page.getByRole('button', { name: 'New collection' }))).height).toBeGreaterThanOrEqual(36)
+        expect((await box(page.getByRole('button', { name: 'New collection' }))).height).toBeGreaterThanOrEqual(Math.min(36, hitSize(device)))
         await noWiderThanTheScreen(page, device)
         await shot('collections-custom')
 
@@ -162,7 +162,7 @@ describe("A rider's own collections in each look", () => {
         const created = page.getByRole('dialog', { name: 'New collection' })
         await created.waitFor()
         await fitsTheScreen(created, device)
-        expect((await box(created.getByRole('button', { name: 'Save' }))).height).toBeGreaterThanOrEqual(36)
+        expect((await box(created.getByRole('button', { name: 'Save' }))).height).toBeGreaterThanOrEqual(Math.min(36, hitSize(device)))
         await created.getByLabel('Name').fill('Climbing')
         await created.getByRole('button', { name: /Climb better/u }).click()
         await shot('collection-form-new')

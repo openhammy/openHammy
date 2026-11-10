@@ -40,7 +40,8 @@ describe('Strava with an app of the household’s own', () => {
     const context = await newRidingContext(browser, server, session, desktop)
     const problems = await watchForProblems(context, server.origin, { navigateTo: [strava.origin] })
     const page = await context.newPage()
-    await page.goto('/profile')
+    // Strava's section: on Profile's Settings tab on a computer.
+    await page.goto('/profile/settings/strava')
     const card = page.getByRole('region', { name: 'Strava' })
     await card.getByTestId('strava-status').filter({ hasText: 'Not connected' }).waitFor()
 
@@ -113,7 +114,8 @@ describe('Strava with an app of the household’s own', () => {
     const context = await newRidingContext(browser, server, session, desktop)
     const problems = await watchForProblems(context, server.origin, { navigateTo: [strava.origin] })
     const page = await context.newPage()
-    await page.goto('/profile')
+    // Strava's section: on Profile's Settings tab on a computer.
+    await page.goto('/profile/settings/strava')
     const card = page.getByRole('region', { name: 'Strava' })
     await card.getByTestId('strava-status').filter({ hasText: 'Connected as Ada Rider' }).waitFor()
     await card.getByRole('button', { name: 'Disconnect' }).click()

@@ -100,3 +100,18 @@
     box-shadow: 0 0 0 1px var(--label-3);
   }
 }
+
+/* ---------- the desktop look (styles/desktop.css): a computer's browser at regular width ---------- */
+@media (min-width: 921px) {
+  :global(html[data-platform='web']) .back {
+    min-height: var(--control);
+    font-size: 13px;
+    font-weight: 550;
+    color: var(--label-2);
+  }
+
+  :global(html[data-platform='web']) .chevron {
+    width: 16px;
+    height: 16px;
+  }
+}

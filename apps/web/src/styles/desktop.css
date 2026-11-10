@@ -1,0 +1,1551 @@
+/*
+ * The desktop look: a computer's browser at regular width (`html[data-platform='web']`, 921 px and wider).
+ * Flat and quiet: the page is the surface, hairlines and type weight separate things, cards have no
+ * background, and the type and the controls are denser than a phone's. Phones and iPad keep the iOS and
+ * Material looks; a computer's window narrower than 921 px keeps the compact layout.
+ *
+ * The colours, radii and sizes are the desktop set in tokens.css, which is given to the shell, the account
+ * screens and the splash. The ride's own screens are drawn outside the shell and keep their look for now,
+ * so rules for the buttons they share are scoped to those three containers too.
+ */
+
+@media (min-width: 921px) {
+  /* ---------- type ---------- */
+  html[data-platform='web'] :is(.app, .auth-page, .splash) {
+    font-size: 14px;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+  }
+
+  html[data-platform='web'] :is(.app, .auth-page, .splash) :focus-visible {
+    outline-width: 2px;
+  }
+
+  html[data-platform='web'] .eyebrow,
+  html[data-platform='web'] .today-section .section-label,
+  html[data-platform='web'] .grouped-header,
+  html[data-platform='web'] .card h3,
+  html[data-platform='web'] .settings-nav h2 {
+    padding: 0;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.4;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--label-3);
+  }
+
+  html[data-platform='web'] .footnote,
+  html[data-platform='web'] .small,
+  html[data-platform='web'] .grouped-footer {
+    font-size: 12.5px;
+    line-height: 1.35;
+    color: var(--label-3);
+  }
+
+  html[data-platform='web'] .form-error,
+  html[data-platform='web'] .form-notice,
+  html[data-platform='web'] .field-problem,
+  html[data-platform='web'] .field-error {
+    font-size: 13px;
+  }
+
+  /* ---------- buttons: 30 px, the main one filled, the others outlined ---------- */
+  html[data-platform='web'] :is(.app, .auth-page, .splash) .btn {
+    height: var(--control-large);
+    padding: 0 16px;
+    border-radius: var(--radius-field);
+    font-size: 14px;
+    font-weight: 550;
+    gap: 6px;
+    box-shadow: none;
+  }
+
+  html[data-platform='web'] :is(.app, .auth-page, .splash) .btn-small {
+    height: var(--control);
+    padding: 0 12px;
+    font-size: 13px;
+  }
+
+  html[data-platform='web'] :is(.app, .auth-page, .splash) :is(.btn-soft, .btn-ghost, .btn-danger-soft) {
+    border: 1px solid var(--separator);
+    background: transparent;
+    color: var(--label);
+  }
+
+  html[data-platform='web'] :is(.app, .auth-page, .splash) :is(.btn-soft, .btn-ghost, .btn-danger-soft):hover:not(:disabled) {
+    background: var(--row-hover);
+  }
+
+  html[data-platform='web'] :is(.app, .auth-page, .splash) .btn-danger-soft {
+    color: var(--danger-ink);
+  }
+
+  html[data-platform='web'] :is(.app, .auth-page, .splash) .link-button {
+    padding: 2px 0;
+    font-size: 13px;
+    font-weight: 550;
+  }
+
+  html[data-platform='web'] .icon-button {
+    width: var(--control);
+    height: var(--control);
+    border-radius: var(--radius-field);
+  }
+
+  html[data-platform='web'] .icon-button:hover {
+    background: var(--row-hover);
+  }
+
+  html[data-platform='web'] :is(.app, .auth-page) .avatar {
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 650;
+  }
+
+  /* ---------- fields: outlined, on the page ---------- */
+  html[data-platform='web'] .field label {
+    font-size: 13px;
+    font-weight: 550;
+  }
+
+  html[data-platform='web'] .field input {
+    height: var(--control);
+    padding: 0 10px;
+    border: 1px solid var(--separator);
+    border-radius: var(--radius-field);
+    background: var(--page);
+    font-size: 14px;
+  }
+
+  html[data-platform='web'] .with-unit input {
+    width: 132px;
+    padding-right: 34px;
+  }
+
+  html[data-platform='web'] .with-unit span {
+    right: 10px;
+    font-size: 12px;
+    color: var(--label-3);
+  }
+
+  /* ---------- the shell: a quiet sidebar, and a 56 px bar over each page ---------- */
+  html[data-platform='web'] .app {
+    grid-template-columns: 208px minmax(0, 1fr);
+  }
+
+  html[data-platform='web'] .sidebar {
+    background: var(--side);
+    padding: 16px 10px 8px;
+    gap: 0;
+  }
+
+  html[data-platform='web'] .sidebar .wordmark {
+    gap: 9px;
+    padding: 2px 8px 16px;
+    font-size: 15px;
+    font-weight: 650;
+    letter-spacing: 0;
+  }
+
+  html[data-platform='web'] .sidebar .wordmark img {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+  }
+
+  html[data-platform='web'] .nav {
+    gap: 0;
+  }
+
+  html[data-platform='web'] .nav a {
+    height: 32px;
+    gap: 10px;
+    padding: 0 9px;
+    border-radius: var(--radius-field);
+    font-size: 14px;
+    font-weight: 520;
+    color: var(--label-2);
+  }
+
+  html[data-platform='web'] .nav a svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  html[data-platform='web'] .nav a:hover {
+    background: var(--row-hover);
+  }
+
+  html[data-platform='web'] .nav a[aria-current='page'] {
+    background: var(--accent-tint);
+    color: var(--accent-ink);
+  }
+
+  /* The rider at the sidebar's foot: the avatar, the name over Sign out, and the switcher at the end. */
+  html[data-platform='web'] .sidebar-foot {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr) auto;
+    gap: 0 9px;
+    align-items: center;
+    padding: 8px;
+  }
+
+  html[data-platform='web'] .account-card {
+    display: contents;
+  }
+
+  html[data-platform='web'] .account-card .avatar {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    width: 24px;
+    height: 24px;
+    font-size: 11px;
+  }
+
+  html[data-platform='web'] .account-card > div {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  html[data-platform='web'] .account-card b {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.3;
+  }
+
+  html[data-platform='web'] .sidebar-foot > .link-button {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: start;
+    padding: 0;
+    font-size: 11.5px;
+    font-weight: 400;
+    line-height: 1.3;
+    color: var(--label-3);
+  }
+
+  html[data-platform='web'] .account-card .icon-button {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    color: var(--label-3);
+  }
+
+  html[data-platform='web'] .account-card .icon-button svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  html[data-platform='web'] .main {
+    padding: 0;
+  }
+
+  html[data-platform='web'] .main-inner {
+    max-width: none;
+    margin: 0;
+    padding: 20px 24px 28px;
+    gap: 20px;
+  }
+
+  html[data-platform='web'] .page-head {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    height: var(--page-bar);
+    margin: -20px -24px 0;
+    padding: 0 24px;
+    border-bottom: 1px solid var(--separator);
+    background: var(--page);
+  }
+
+  html[data-platform='web'] .page-head h1 {
+    font-size: 17px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+  }
+
+  /* ---------- no cards: a section is its content, under a hairline where it has a title ---------- */
+  html[data-platform='web'] .card {
+    padding: 0;
+    gap: 12px;
+    border-radius: 0;
+    background: none;
+  }
+
+  html[data-platform='web'] .card h2 {
+    font-size: 15px;
+    font-weight: 650;
+  }
+
+  html[data-platform='web'] .card > .card-title {
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--separator);
+  }
+
+  html[data-platform='web'] .card > .card-title .tile-icon {
+    display: none;
+  }
+
+  /* A quiet empty state: one line, and its button if it has one. */
+  html[data-platform='web'] .empty-state {
+    padding: 10px 0;
+    border-top: 1px solid var(--separator);
+    border-radius: 0;
+    background: none;
+    font-size: 14px;
+  }
+
+  html[data-platform='web'] .empty-state.tall {
+    min-height: 0;
+  }
+
+  html[data-platform='web'] .empty-state .icon-tile {
+    display: none;
+  }
+
+  html[data-platform='web'] .empty-state b {
+    font-size: 14px;
+  }
+
+  /* ---------- lists of rows: hairlines, no card ---------- */
+  html[data-platform='web'] .grouped {
+    gap: 6px;
+  }
+
+  html[data-platform='web'] .inset-list {
+    overflow: visible;
+    border-radius: 0;
+    background: none;
+    --cell-bg: var(--page);
+  }
+
+  html[data-platform='web'] .inset-list > li + li::before {
+    left: 0;
+    height: 1px;
+    background: var(--separator-soft);
+  }
+
+  /* A workout's structure as a table: the zone, the step, its target, its length. */
+  html[data-platform='web'] .structure-head,
+  html[data-platform='web'] .structure-row {
+    display: grid;
+    grid-template-columns: calc(8px + var(--depth, 0) * 18px) minmax(0, 1fr) 36% 64px;
+    align-items: center;
+    gap: 0 10px;
+  }
+
+  html[data-platform='web'] .structure-head {
+    padding: 0 10px 8px;
+    border-bottom: 1px solid var(--separator);
+    font-size: 12px;
+    font-weight: 550;
+    color: var(--label-3);
+  }
+
+  html[data-platform='web'] .structure-head span:first-child {
+    grid-column: 1 / span 2;
+  }
+
+  html[data-platform='web'] .structure-head span:last-child {
+    text-align: right;
+  }
+
+  /* The head sits on the list, whatever gap its container keeps between its parts. */
+  html[data-platform='web'] .structure-head + .structure-list {
+    margin-top: calc(-1 * var(--space-m));
+  }
+
+  html[data-platform='web'] .structure-list,
+  html[data-platform='web'] .phase-split {
+    border-bottom: 1px solid var(--separator-soft);
+  }
+
+  html[data-platform='web'] .structure-row,
+  html[data-platform='web'] .phase-split li {
+    min-height: 40px;
+    padding: 0 10px;
+  }
+
+  html[data-platform='web'] .structure-row .bar {
+    align-self: center;
+    justify-self: end;
+    width: 8px;
+    height: 8px;
+    min-height: 0;
+    border-radius: 2px;
+  }
+
+  html[data-platform='web'] .structure-row .step-text {
+    display: contents;
+  }
+
+  html[data-platform='web'] .step-text b {
+    font-size: 14px;
+  }
+
+  html[data-platform='web'] .step-text span {
+    font-size: 14px;
+  }
+
+  html[data-platform='web'] .step-time {
+    grid-column: 4;
+    font-size: 14px;
+    font-weight: 400;
+    text-align: right;
+  }
+
+  html[data-platform='web'] .phase-split .step-text span {
+    font-size: 12.5px;
+  }
+
+  /* ---------- charts ---------- */
+  html[data-platform='web'] .chart-plot {
+    border-radius: 6px;
+  }
+
+  html[data-platform='web'] .chart-axis {
+    font-size: 11.5px;
+    font-weight: 400;
+    color: var(--label-3);
+  }
+
+  html[data-platform='web'] .zone-legend {
+    gap: 6px 16px;
+    font-size: 12.5px;
+    font-weight: 400;
+    color: var(--label-3);
+  }
+
+  html[data-platform='web'] .zone-legend i {
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+  }
+
+  /* ---------- the divided stat strip: one row of figures between hairlines, not a tile each ---------- */
+  html[data-platform='web'] .figures,
+  html[data-platform='web'] .stats.stat-tiles,
+  html[data-platform='web'] .stat-grid {
+    gap: 0;
+    border-bottom: 1px solid var(--separator);
+  }
+
+  html[data-platform='web'] .figures li,
+  html[data-platform='web'] .stat-tiles .stat,
+  html[data-platform='web'] .stat-grid .tile {
+    gap: 1px;
+    padding: 12px 12px 14px 20px;
+    border-left: 1px solid var(--separator);
+    border-radius: 0;
+    background: none;
+  }
+
+  html[data-platform='web'] .figures li:first-child,
+  html[data-platform='web'] .stat-tiles .stat:first-child,
+  html[data-platform='web'] .stat-grid .tile:first-child {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  html[data-platform='web'] .figure-label,
+  html[data-platform='web'] .stat-tiles .stat span,
+  html[data-platform='web'] .stat-grid .tile-label {
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--label-3);
+  }
+
+  html[data-platform='web'] .figure-value,
+  html[data-platform='web'] .stat-tiles .stat b,
+  html[data-platform='web'] .stat-grid .tile b {
+    font-size: 22px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+  }
+
+  html[data-platform='web'] .figure-value small,
+  html[data-platform='web'] .stat-grid .tile small {
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0;
+    color: var(--label-3);
+  }
+
+  /* ---------- key/value rows: the label and its hint on the left, the control on the right ---------- */
+  html[data-platform='web'] .entry-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 0 12px;
+    min-height: 46px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--separator-soft);
+  }
+
+  html[data-platform='web'] .entry-row .inline-form,
+  html[data-platform='web'] .entry-row .inline-form .field,
+  html[data-platform='web'] .entry-row .switch-row {
+    display: contents;
+  }
+
+  html[data-platform='web'] .entry-row .field label,
+  html[data-platform='web'] .entry-row .switch-row label,
+  html[data-platform='web'] .entry-row .entry-label {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: end;
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--label);
+  }
+
+  html[data-platform='web'] .entry-row .footnote {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: start;
+    max-width: 560px;
+  }
+
+  html[data-platform='web'] .entry-row .with-unit {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
+  html[data-platform='web'] .entry-row .inline-form .btn {
+    grid-column: 3;
+    grid-row: 1 / span 2;
+  }
+
+  html[data-platform='web'] .entry-row > [role='radiogroup'],
+  html[data-platform='web'] .entry-row .switch-row [role='switch'] {
+    grid-column: 2 / -1;
+    grid-row: 1 / span 2;
+    justify-self: end;
+  }
+
+  html[data-platform='web'] .entry-row > :is(.form-error, .form-notice, .btn) {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-top: 6px;
+  }
+
+  html[data-platform='web'] .row,
+  html[data-platform='web'] .settings-rows li {
+    gap: 12px;
+    min-height: 46px;
+    padding-block: 6px;
+    border-bottom: 1px solid var(--separator-soft);
+  }
+
+  html[data-platform='web'] .settings-rows li.row:last-child {
+    border-bottom: 1px solid var(--separator-soft);
+  }
+
+  html[data-platform='web'] .row .tile-icon {
+    display: none;
+  }
+
+  html[data-platform='web'] .settings-rows .grow b {
+    font-size: 14px;
+    font-weight: 400;
+  }
+
+  html[data-platform='web'] .settings-rows .avatar + .grow b {
+    font-weight: 600;
+  }
+
+  html[data-platform='web'] .settings-rows .grow span {
+    font-size: 12.5px;
+    line-height: 1.35;
+    color: var(--label-3);
+  }
+
+  html[data-platform='web'] .row .avatar {
+    width: 24px;
+    height: 24px;
+    font-size: 11px;
+  }
+
+  /* A quiet action at the end of a row (Rename), and one under a list (Add rider): links, not buttons. */
+  html[data-platform='web'] .settings-rows .row .btn-ghost,
+  html[data-platform='web'] .card > .btn-soft.add-link {
+    height: auto;
+    padding: 4px 2px;
+    border: 0;
+    background: none;
+    color: var(--accent-ink);
+  }
+
+  html[data-platform='web'] .settings-rows .row .btn-ghost:hover:not(:disabled),
+  html[data-platform='web'] .card > .btn-soft.add-link:hover:not(:disabled) {
+    background: none;
+    text-decoration: underline;
+  }
+
+  html[data-platform='web'] .card > .btn-soft.add-link::before {
+    content: '+';
+    font-weight: 400;
+  }
+
+  html[data-platform='web'] .card > p.value-line {
+    align-items: center;
+    min-height: 46px;
+    border-bottom: 1px solid var(--separator-soft);
+  }
+
+  html[data-platform='web'] .card > p.value-line b {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--label-2);
+  }
+
+  html[data-platform='web'] .card > p.value-line.current-value b {
+    font-weight: 650;
+    color: var(--label);
+  }
+
+  html[data-platform='web'] .plain-list li,
+  html[data-platform='web'] .plain-list li:last-child {
+    min-height: 44px;
+    border-bottom: 1px solid var(--separator-soft);
+  }
+
+  html[data-platform='web'] .plain-list li span {
+    color: var(--label);
+  }
+
+  html[data-platform='web'] .plain-list li b {
+    font-weight: 650;
+  }
+
+  html[data-platform='web'] .subsection {
+    gap: 8px;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  html[data-platform='web'] .value-line .muted {
+    font-size: 12.5px;
+    color: var(--label-3);
+  }
+
+  /* ---------- Profile ---------- */
+  html[data-platform='web'] .bar-tabs {
+    display: flex;
+    align-self: stretch;
+    gap: 18px;
+    margin-left: 14px;
+  }
+
+  html[data-platform='web'] .bar-tabs a {
+    display: flex;
+    align-items: center;
+    font-weight: 550;
+    color: var(--label-2);
+    text-decoration: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  html[data-platform='web'] .bar-tabs a:hover {
+    color: var(--label);
+  }
+
+  html[data-platform='web'] .bar-tabs a[aria-current='page'] {
+    color: var(--label);
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+
+  html[data-platform='web'] .bar-rider {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+    color: var(--label-3);
+  }
+
+  html[data-platform='web'] .bar-rider .avatar {
+    width: 24px;
+    height: 24px;
+    font-size: 11px;
+  }
+
+  html[data-platform='web'] .profile-main,
+  html[data-platform='web'] .settings-column {
+    display: flex;
+    flex-direction: column;
+    gap: 26px;
+    min-width: 0;
+  }
+
+  html[data-platform='web'] .profile-main .card,
+  html[data-platform='web'] .settings-column .card,
+  html[data-platform='web'] .side-pane .card {
+    gap: 4px;
+  }
+
+  html[data-platform='web'] :is(.profile-main, .settings-column, .side-pane) .card > :is(p.muted, .btn, .form-actions, .strava-connect, .strava-powered, div[role='alert']) {
+    margin-top: 8px;
+  }
+
+  html[data-platform='web'] .profile-training {
+    display: flex;
+    flex-direction: column;
+    gap: 26px;
+  }
+
+  html[data-platform='web'] .ftp-columns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 36px;
+    margin-top: 14px;
+  }
+
+  html[data-platform='web'] .card > .subsection {
+    margin-top: 14px;
+  }
+
+  html[data-platform='web'] .ftp-chart {
+    max-height: 120px;
+  }
+
+  html[data-platform='web'] .ftp-line {
+    stroke-width: 2;
+  }
+
+  html[data-platform='web'] .ftp-dot {
+    fill: var(--page);
+    stroke-width: 2;
+  }
+
+  html[data-platform='web'] .ftp-axis {
+    font-size: 15px;
+    fill: var(--label-3);
+  }
+
+  html[data-platform='web'] table.zones {
+    font-size: 14px;
+  }
+
+  /* The columns are named for a screen reader; on the page each row reads on its own. */
+  html[data-platform='web'] table.zones thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  html[data-platform='web'] table.zones td {
+    height: 44px;
+    padding: 0 10px 0 0;
+    border-top: 0;
+    border-bottom: 1px solid var(--separator-soft);
+  }
+
+  html[data-platform='web'] table.zones td:nth-child(2) {
+    color: var(--label-2);
+  }
+
+  html[data-platform='web'] table.zones td:last-child {
+    padding-right: 0;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  html[data-platform='web'] .zone-chip {
+    gap: 5px;
+    height: 20px;
+    padding: 0 7px;
+    border: 0;
+    border-radius: 5px;
+    background: var(--row-hover);
+    font-weight: 600;
+  }
+
+  html[data-platform='web'] .zone-chip::before {
+    width: 9px;
+    height: 9px;
+  }
+
+  /* Goals: a list of checkboxes. */
+  html[data-platform='web'] .goal-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  html[data-platform='web'] .goal-card,
+  html[data-platform='web'] .goal-card[aria-pressed='true'] {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 12px;
+    min-height: 42px;
+    padding: 0;
+    border: 0;
+    border-bottom: 1px solid var(--separator-soft);
+    border-radius: 0;
+    background: none;
+    font-size: 14px;
+    font-weight: 450;
+  }
+
+  html[data-platform='web'] .goal-card[aria-pressed='true'] {
+    font-weight: 600;
+  }
+
+  html[data-platform='web'] .goal-card .tile-icon,
+  html[data-platform='web'] .goal-card .goal-check {
+    display: none;
+  }
+
+  html[data-platform='web'] .goal-card::before {
+    content: '';
+    flex: none;
+    width: 16px;
+    height: 16px;
+    border: 1.5px solid var(--fill-strong);
+    border-radius: 4px;
+  }
+
+  html[data-platform='web'] .goal-card[aria-pressed='true']::before {
+    border-color: var(--accent);
+    background: var(--accent);
+  }
+
+  html[data-platform='web'] .goal-card[aria-pressed='true']::after {
+    content: '';
+    position: absolute;
+    left: 5.5px;
+    top: 50%;
+    width: 5px;
+    height: 9px;
+    border: solid var(--on-accent);
+    border-width: 0 2px 2px 0;
+    transform: translateY(-62%) rotate(45deg);
+  }
+
+  html[data-platform='web'] .form-actions .muted {
+    font-size: 12.5px;
+    color: var(--label-3);
+  }
+
+  /* Settings: a list of the sections, then the sections in two columns. */
+  html[data-platform='web'] .settings-layout {
+    display: grid;
+    grid-template-columns: 160px minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 44px;
+    max-width: 1160px;
+  }
+
+  html[data-platform='web'] .settings-nav {
+    position: sticky;
+    top: calc(var(--page-bar) + 20px);
+    display: flex;
+    flex-direction: column;
+  }
+
+  html[data-platform='web'] .settings-nav h2 {
+    margin-bottom: 8px;
+  }
+
+  html[data-platform='web'] .settings-nav a {
+    padding: 6px 10px;
+    border-radius: 6px;
+    color: var(--label-2);
+    text-decoration: none;
+  }
+
+  html[data-platform='web'] .settings-nav a:hover {
+    background: var(--row-hover);
+  }
+
+  html[data-platform='web'] .settings-nav a[aria-current='true'] {
+    background: var(--accent-tint);
+    color: var(--accent-ink);
+    font-weight: 600;
+  }
+
+  html[data-platform='web'] .settings-section {
+    scroll-margin-top: calc(var(--page-bar) + 20px);
+  }
+
+  html[data-platform='web'] .hammy-line {
+    margin-top: 12px;
+  }
+
+  /* ---------- Today ---------- */
+  html[data-platform='web'] .main-inner:has(> .today-hero) {
+    max-width: 1156px;
+    padding: 28px 48px 40px;
+  }
+
+  html[data-platform='web'] .page-head.today-hero {
+    position: static;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    height: auto;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    color: var(--label);
+  }
+
+  html[data-platform='web'] .page-head.today-hero .sub {
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--label-3);
+  }
+
+  html[data-platform='web'] .page-head.today-hero h1 {
+    font-size: 26px;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+    color: var(--label);
+  }
+
+  html[data-platform='web'] .today-main,
+  html[data-platform='web'] .today-side {
+    gap: 30px;
+  }
+
+  html[data-platform='web'] .today-section {
+    position: relative;
+    gap: 10px;
+  }
+
+  html[data-platform='web'] .today-section .section-head {
+    padding: 0;
+  }
+
+  html[data-platform='web'] .today-section .back-link {
+    min-height: 0;
+    font-size: 13px;
+    font-weight: 550;
+  }
+
+  /* Before the first ride: one line between hairlines. */
+  html[data-platform='web'] .first-ride .section-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  html[data-platform='web'] .first-ride .card.grouped-rows {
+    padding: 0;
+    border-top: 1px solid var(--separator);
+    border-bottom: 1px solid var(--separator);
+    border-radius: 0;
+  }
+
+  html[data-platform='web'] .first-ride .grouped-row {
+    gap: 12px;
+    min-height: 0;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--separator-soft);
+  }
+
+  html[data-platform='web'] .first-ride .grouped-row:last-child {
+    border-bottom: 0;
+  }
+
+  html[data-platform='web'] .first-ride .tile-icon {
+    width: auto !important;
+    height: auto !important;
+    background: none !important;
+    color: var(--tint-orange);
+  }
+
+  html[data-platform='web'] .first-ride .grouped-text {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 6px;
+  }
+
+  html[data-platform='web'] .first-ride .grouped-text b,
+  html[data-platform='web'] .first-ride .grouped-text span {
+    font-size: 14px;
+    line-height: 1.4;
+  }
+
+  html[data-platform='web'] .first-ride .grouped-text span::before {
+    content: '· ';
+  }
+
+  html[data-platform='web'] .first-ride .btn.btn-pill {
+    height: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: 14px;
+    color: var(--accent-ink);
+  }
+
+  html[data-platform='web'] .first-ride .btn.btn-pill:hover {
+    background: none;
+    text-decoration: underline;
+  }
+
+  /* The planned workout: its name, its line, the profile, its structure, then the actions in a row. */
+  html[data-platform='web'] .card.planned-card {
+    padding: 0;
+    gap: 16px;
+    border-radius: 0;
+  }
+
+  html[data-platform='web'] .planned-link h2,
+  html[data-platform='web'] .today-main > .card > h2 {
+    font-size: 22px;
+    font-weight: 650;
+    letter-spacing: -0.015em;
+    line-height: 1.2;
+  }
+
+  html[data-platform='web'] .planned-link .t {
+    margin-top: 4px;
+    font-size: 14px;
+  }
+
+  html[data-platform='web'] .planned-link .chart {
+    margin-top: 14px;
+  }
+
+  html[data-platform='web'] .planned-status {
+    order: 1;
+    text-align: left;
+    font-size: 12.5px;
+    color: var(--label-3);
+  }
+
+  html[data-platform='web'] .planned-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  html[data-platform='web'] .planned-actions .btn {
+    width: auto;
+    height: 32px;
+    padding: 0 13px;
+    font-size: 14px;
+  }
+
+  html[data-platform='web'] .card.rest-card {
+    gap: 12px;
+    padding: 12px 0;
+    border-top: 1px solid var(--separator);
+    border-bottom: 1px solid var(--separator);
+  }
+
+  html[data-platform='web'] .rest-card .icon-tile {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--radius-field);
+  }
+
+  html[data-platform='web'] .rest-card .icon-tile svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  html[data-platform='web'] .rest-card h2 {
+    font-size: 15px;
+  }
+
+  html[data-platform='web'] .next-link,
+  html[data-platform='web'] .next-line {
+    font-size: 13px;
+  }
+
+  /* What to ride instead: rows with the profile at the start, not tiles. */
+  html[data-platform='web'] .tile-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    border-top: 1px solid var(--separator);
+  }
+
+  html[data-platform='web'] .tile-row {
+    flex-direction: column;
+    gap: 0;
+    padding-bottom: 0;
+    overflow: visible;
+    border-top: 1px solid var(--separator);
+  }
+
+  html[data-platform='web'] .tile-row + .tile-grid {
+    margin-top: -12px;
+    border-top: 0;
+  }
+
+  html[data-platform='web'] .tile.pick-tile {
+    display: grid;
+    grid-template-columns: 90px minmax(0, 1fr);
+    align-items: center;
+    gap: 0 12px;
+    min-height: 52px;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--separator-soft);
+    border-radius: 0;
+    background: none;
+  }
+
+  html[data-platform='web'] .tile.pick-tile:hover {
+    background: var(--row-hover);
+  }
+
+  html[data-platform='web'] .tile.pick-tile .chart {
+    grid-row: 1 / span 2;
+  }
+
+  html[data-platform='web'] .tile.pick-tile .chart-plot {
+    height: 26px !important;
+    border-radius: 3px;
+  }
+
+  html[data-platform='web'] .tile.pick-tile b {
+    align-self: end;
+    font-size: 14px;
+    font-weight: 580;
+  }
+
+  html[data-platform='web'] .tile.pick-tile span {
+    align-self: start;
+    font-size: 12.5px;
+    color: var(--label-3);
+  }
+
+  html[data-platform='web'] .collection-tile {
+    flex: none;
+  }
+
+  html[data-platform='web'] .chip {
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 13px;
+    background: none;
+    font-size: 12.5px;
+    font-weight: 550;
+    color: var(--label-2);
+  }
+
+  html[data-platform='web'] .chip:hover {
+    background: var(--row-hover);
+  }
+
+  html[data-platform='web'] .chip.on {
+    background: var(--accent-tint);
+    color: var(--accent-ink);
+  }
+
+  /* This week: the load beside the label, seven bars, the next workout as a line. */
+  html[data-platform='web'] .card.this-week {
+    gap: 8px;
+  }
+
+  html[data-platform='web'] .this-week .load-head {
+    position: absolute;
+    top: 0;
+    right: 0;
+    font-size: 12px;
+    line-height: 16px;
+    color: var(--label-3);
+  }
+
+  html[data-platform='web'] .this-week .load-head b {
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  html[data-platform='web'] .day-bars {
+    gap: 6px;
+  }
+
+  html[data-platform='web'] .day-bars li {
+    gap: 6px;
+  }
+
+  html[data-platform='web'] .bar-track {
+    height: 92px;
+  }
+
+  html[data-platform='web'] .bar-track i {
+    border-radius: 3px 3px 0 0;
+  }
+
+  html[data-platform='web'] .day-bars small {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--label-3);
+  }
+
+  html[data-platform='web'] .day-bars .bar-today small {
+    font-weight: 650;
+    color: var(--accent-ink);
+  }
+
+  html[data-platform='web'] .next-line {
+    padding: 8px 0 0;
+    border-top: 1px solid var(--separator);
+  }
+
+  /* Recent rides: rows under a hairline. */
+  html[data-platform='web'] .today-side .plan-rows {
+    border-top: 1px solid var(--separator);
+  }
+
+  html[data-platform='web'] .today-side .plan-row,
+  html[data-platform='web'] .today-side .card .plan-rows:not(.inset-list) .plan-row + .plan-row {
+    min-height: 46px;
+    padding: 6px 0;
+    border-top: 0;
+    border-bottom: 1px solid var(--separator-soft);
+  }
+
+  html[data-platform='web'] .today-side .plan-text b {
+    font-size: 14px;
+    font-weight: 580;
+  }
+
+  html[data-platform='web'] .today-side .plan-text span {
+    font-size: 12.5px;
+    color: var(--label-3);
+  }
+
+  html[data-platform='web'] .settings-column .card > p.muted {
+    font-size: 12.5px;
+    line-height: 1.35;
+    color: var(--label-3);
+  }
+
+  html[data-platform='web'] .form-actions .btn.danger-text {
+    color: var(--danger-ink);
+  }
+
+  /* ---------- the screens whose tables, inspector and pages come in later steps: flat for now ---------- */
+  html[data-platform='web'] .workout-card {
+    border: 1px solid var(--separator);
+  }
+
+  html[data-platform='web'] .workout-card .card-title {
+    font-size: 14px;
+    font-weight: 580;
+  }
+
+  html[data-platform='web'] .workout-card :is(.card-length, .card-meta) {
+    font-size: 12.5px;
+  }
+
+  html[data-platform='web'] .search input {
+    height: var(--control);
+    border: 1px solid var(--separator);
+    background: var(--page);
+    font-size: 14px;
+  }
+
+  html[data-platform='web'] .detail-title,
+  html[data-platform='web'] .ride-head h1 {
+    font-size: 24px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    line-height: 1.15;
+  }
+
+  html[data-platform='web'] .detail-caption {
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--label-3);
+  }
+
+  html[data-platform='web'] .detail-about,
+  html[data-platform='web'] .ride-head .sub {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--label-3);
+  }
+
+  html[data-platform='web'] .ride-head {
+    gap: 4px;
+  }
+
+  html[data-platform='web'] .pinned-actions .btn {
+    min-width: 0;
+  }
+
+  html[data-platform='web'] .ftp-note {
+    padding: 0;
+    font-size: 12.5px;
+    color: var(--label-3);
+  }
+
+  html[data-platform='web'] .section-title {
+    margin-bottom: 0;
+    padding: 0 0 8px;
+    border-bottom: 1px solid var(--separator);
+    font-size: 15px;
+    font-weight: 650;
+  }
+
+  html[data-platform='web'] .plan-text b {
+    font-size: 14px;
+    font-weight: 580;
+  }
+
+  html[data-platform='web'] .plan-text span {
+    font-size: 12.5px;
+  }
+
+  html[data-platform='web'] .load-head h2,
+  html[data-platform='web'] .card .load-head h2,
+  html[data-platform='web'] .load-head b {
+    font-size: 14px;
+  }
+
+  /* ---------- sign in, the first rider, who's riding, the splash: a quiet column, no card ---------- */
+  html[data-platform='web'] .auth-page {
+    align-items: stretch;
+    padding: 0 0 100px;
+    background: var(--page);
+  }
+
+  html[data-platform='web'] .auth-top {
+    max-width: none;
+    margin: 0;
+    padding: 22px 40px;
+  }
+
+  html[data-platform='web'] .auth-top .wordmark {
+    gap: 9px;
+    font-size: 17px;
+    font-weight: 650;
+    letter-spacing: 0;
+  }
+
+  html[data-platform='web'] .auth-top .wordmark img {
+    border-radius: 8px;
+  }
+
+  html[data-platform='web'] .auth-top .link-button {
+    font-size: 14px;
+  }
+
+  html[data-platform='web'] .auth-card {
+    width: 380px;
+    max-width: calc(100% - 48px);
+    margin: auto;
+    padding: 0;
+    gap: 14px;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+
+  html[data-platform='web'] .auth-card:has(+ .auth-perks) {
+    margin-bottom: 0;
+  }
+
+  html[data-platform='web'] .auth-card:has(.rider-list) {
+    width: 420px;
+  }
+
+  html[data-platform='web'] .auth-card h1 {
+    font-size: 30px;
+    font-weight: 650;
+    text-align: left;
+  }
+
+  html[data-platform='web'] .auth-card .lead {
+    margin: -8px 0 8px;
+    font-size: 14px;
+    text-align: left;
+  }
+
+  html[data-platform='web'] .auth-card .btn {
+    height: 40px;
+    font-size: 15px;
+  }
+
+  html[data-platform='web'] .auth-fine {
+    color: var(--label-3);
+  }
+
+  /* A sheet's two actions side by side at its end, the main one last. */
+  html[data-platform='web'] .dialog-actions {
+    flex-direction: row-reverse;
+    justify-content: flex-start;
+    gap: 8px;
+  }
+
+  html[data-platform='web'] .dialog-actions .btn {
+    height: var(--control);
+    padding: 0 12px;
+    font-size: 13px;
+  }
+
+  html[data-platform='web'] .auth-error {
+    font-size: 13px;
+  }
+
+  html[data-platform='web'] .auth-perks {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: 6px;
+    width: 380px;
+    max-width: calc(100% - 48px);
+    margin: 22px auto auto;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--label-3);
+  }
+
+  html[data-platform='web'] .auth-perks span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  html[data-platform='web'] .auth-perks svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  /* A workout's profile along the foot of the page, faint. */
+  html[data-platform='web'] .auth-art {
+    position: fixed;
+    inset: auto 0 0 0;
+    height: 80px;
+    opacity: 0.28;
+    pointer-events: none;
+  }
+
+  html[data-platform='web'] .auth-art svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  html[data-platform='web'] .auth-card .rider-list {
+    margin-top: 8px;
+    overflow: visible;
+    border-top: 1px solid var(--separator);
+    border-radius: 0;
+    background: none;
+  }
+
+  html[data-platform='web'] .auth-card .rider-list li,
+  html[data-platform='web'] .auth-card .rider-list li + li {
+    border-top: 0;
+    border-bottom: 1px solid var(--separator);
+  }
+
+  html[data-platform='web'] .auth-card .rider-choice {
+    gap: 14px;
+    padding: 0 12px 0 4px;
+    font-size: 16px;
+  }
+
+  html[data-platform='web'] .auth-card .rider-choice small {
+    font-size: 12.5px;
+    font-weight: 400;
+    color: var(--label-3);
+  }
+
+  html[data-platform='web'] .auth-card .rider-choice:not([aria-current='true'])::after {
+    content: '';
+    width: 7px;
+    height: 7px;
+    margin-left: auto;
+    border-top: 1.5px solid var(--label-3);
+    border-right: 1.5px solid var(--label-3);
+    transform: rotate(45deg);
+  }
+
+  html[data-platform='web'] .splash {
+    background: var(--page);
+  }
+
+  html[data-platform='web'] .splash .app-icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 14px;
+  }
+
+  html[data-platform='web'] .splash h1 {
+    font-size: 17px;
+    font-weight: 650;
+  }
+}
+
+/* The planned workout beside This week and the last rides, where there is room for both. */
+@media (min-width: 1181px) {
+  html[data-platform='web'] .today-grid {
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 56px;
+  }
+
+  /* Profile's goals in a pane at the right edge, the height of the window. */
+  html[data-platform='web'] .main:has(.side-pane) {
+    padding-right: 332px;
+  }
+
+  html[data-platform='web'] .side-pane {
+    position: fixed;
+    inset: 0 0 0 auto;
+    z-index: 21;
+    width: 332px;
+    overflow-y: auto;
+    border-left: 1px solid var(--separator);
+    background: var(--pane);
+  }
+
+  html[data-platform='web'] .side-pane .card {
+    padding: 0 20px 18px;
+  }
+
+  html[data-platform='web'] .side-pane .card-title {
+    height: var(--page-bar);
+    margin: 0 -20px 14px;
+    padding: 0 20px;
+  }
+
+  html[data-platform='web'] .side-pane .card-title h2 {
+    font-size: 14px;
+  }
+
+  html[data-platform='web'] .side-pane .card > p.muted {
+    margin-bottom: 8px;
+    font-size: 13px;
+  }
+}
+
+@media (min-width: 921px) and (max-width: 1180px) {
+  html[data-platform='web'] .settings-layout {
+    grid-template-columns: 160px minmax(0, 1fr);
+    gap: 32px;
+  }
+
+  html[data-platform='web'] .settings-column {
+    grid-column: 2;
+  }
+
+  html[data-platform='web'] .ftp-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+}

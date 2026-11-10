@@ -1,7 +1,11 @@
 import { useCallback, useSyncExternalStore } from 'react'
+import { currentPlatform } from '../platform'
 
 /** The compact layout's breakpoint: a phone, or an iPad in portrait (the tab bar at the bottom, sheets from the bottom). */
 export const compactQuery = '(max-width: 920px)'
+
+/** The regular layout's breakpoint: the sidebar beside the page. The other side of `compactQuery`. */
+export const regularQuery = '(min-width: 921px)'
 
 /** A touch screen: a finger, not a mouse, is what points. */
 export const coarsePointerQuery = '(pointer: coarse)'
@@ -22,4 +26,14 @@ export function useMediaQuery(query: string): boolean {
     [query],
   )
   return useSyncExternalStore(subscribe, () => matches(query), () => false)
+}
+
+/**
+ * The desktop look: a computer's browser (not an iPhone, an iPad or Android) at regular width. It is what
+ * styles/desktop.css draws, for the screens whose markup differs there. False where the browser can't tell
+ * (a test's jsdom), which then shows the regular layout an iPad in landscape has.
+ */
+export function useDesktop(): boolean {
+  const regular = useMediaQuery(regularQuery)
+  return regular && currentPlatform() === 'web'
 }

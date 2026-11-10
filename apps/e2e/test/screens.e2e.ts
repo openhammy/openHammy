@@ -2,12 +2,12 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { type Browser, type BrowserContext, type Page, chromium } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { devices, screenshots } from './devices'
+import { devices, hitSize, isDesktop, screenshots } from './devices'
 import { type RunningServer, startBuiltServer } from './server'
 import { waitForWrites, watchForProblems } from './watch'
 
 // Today in each look, light and dark: Hammy's iOS look on an iPhone and an iPad, Material 3 on an
-// Android phone, the sidebar on a computer. Each screenshot is written to E2E_SCREENSHOT_DIR (or a
+// Android phone, the flat desktop look on a computer. Each screenshot is written to E2E_SCREENSHOT_DIR (or a
 // folder in the system's temporary directory) for a person to look at; the test itself checks what a
 // screenshot can't be trusted to show: the platform picked, where the sections are, and that nothing
 // is wider than the screen.
@@ -94,7 +94,7 @@ describe('Today in each look', () => {
         // Each tab is big enough to hit.
         for (const link of await nav.getByRole('link').all()) {
           const tab = (await link.boundingBox())!
-          expect(Math.min(tab.width, tab.height)).toBeGreaterThanOrEqual(44)
+          expect(Math.min(tab.width, tab.height)).toBeGreaterThanOrEqual(hitSize(device, 32))
         }
 
         // The page follows the system's appearance.
@@ -102,6 +102,32 @@ describe('Today in each look', () => {
         const [red = 0, green = 0, blue = 0] = (background.match(/\d+/gu) ?? []).map(Number)
         if (colorScheme === 'dark') expect(red + green + blue).toBeLessThan(150)
         else expect(red + green + blue).toBeGreaterThan(600)
+
+        const planned = page.getByTestId('today-planned')
+        if (isDesktop(device)) {
+          // The desktop look: a narrow sidebar on its own surface, the page flat (a card has no background
+          // of its own), and the planned workout with its structure, beside This week.
+          expect(box.width).toBeLessThanOrEqual(208)
+          const surface = (selector: string) => page.locator(selector).first().evaluate((element) => getComputedStyle(element).backgroundColor)
+          expect(await surface('.planned-card')).toBe('rgba(0, 0, 0, 0)')
+          expect(await surface('.sidebar')).not.toBe(background)
+          expect(await surface('.page-head.today-hero')).toBe('rgba(0, 0, 0, 0)')
+          expect(await page.locator('.planned-card').evaluate((element) => getComputedStyle(element).borderRadius)).toBe('0px')
+          expect(await page.evaluate(() => getComputedStyle(document.querySelector('.app')!).fontSize)).toBe('14px')
+          expect(await planned.getByRole('listitem').count()).toBeGreaterThanOrEqual(4)
+          const week = (await page.getByTestId('today-this-week').boundingBox())!
+          const plannedBox = (await planned.boundingBox())!
+          expect(week.x).toBeGreaterThan(plannedBox.x + plannedBox.width)
+          // What to set up first is one line across both columns, over them.
+          const first = (await page.getByTestId('today-first-ride').boundingBox())!
+          expect(first.y + first.height).toBeLessThanOrEqual(plannedBox.y)
+          expect(first.width).toBeGreaterThan(plannedBox.width)
+          expect(first.height).toBeLessThan(60)
+        } else {
+          // Every other look keeps its cards and has no structure on Today.
+          expect(await planned.getByRole('listitem').count()).toBe(0)
+          expect(await page.locator('.planned-card').evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)')
+        }
 
         await page.screenshot({ path: join(screenshots, `today-${device.name}-${colorScheme}.png`) })
 
@@ -138,7 +164,7 @@ describe('Navigation and sheets in each look', () => {
         await page.waitForURL(/\/library\/workout\//u)
         const back = page.getByRole('main').getByRole('link', { name: 'Library', exact: true })
         const backBox = (await back.boundingBox())!
-        expect(Math.min(backBox.width, backBox.height)).toBeGreaterThanOrEqual(44)
+        expect(Math.min(backBox.width, backBox.height)).toBeGreaterThanOrEqual(hitSize(device))
         if (device.compact) expect(backBox.y).toBeLessThan(80)
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
         await page.screenshot({ path: join(screenshots, `workout-${device.name}-${colorScheme}.png`) })
@@ -165,8 +191,10 @@ describe('Navigation and sheets in each look', () => {
 
         // An alert: a question before something is lost.
         await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Profile', exact: true }).click()
-        // On a phone the household's account is a screen Profile pushes (its ⚙ opens it); otherwise it is on the page.
+        // On a phone the household's account is a screen Profile pushes (its ⚙ opens it); on a computer it is on
+        // Profile's Settings tab; otherwise it is on the page.
         if (device.compact) await page.getByRole('button', { name: 'Account' }).click()
+        if (isDesktop(device)) await page.getByRole('navigation', { name: 'Profile' }).getByRole('link', { name: 'Settings' }).click()
         await page.getByRole('button', { name: 'Sign out everywhere' }).click()
         const alert = page.getByRole('alertdialog', { name: 'Sign out everywhere?' })
         await alert.waitFor()

@@ -43,6 +43,8 @@ describe('backups, the export and the update notice, against the built server', 
     await waitForWrites(problems)
 
     await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Profile', exact: true }).click()
+    // On a computer the household's settings are on Profile's Settings tab.
+    await page.getByRole('navigation', { name: 'Profile' }).getByRole('link', { name: 'Settings' }).click()
     const backups = page.getByRole('region', { name: 'Backups' })
     const updates = page.getByRole('region', { name: 'Updates' })
     await backups.waitFor()

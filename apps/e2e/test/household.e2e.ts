@@ -54,6 +54,8 @@ describe('a household using the built server', () => {
 
     // Add a second rider on Profile.
     await goTo(page, 'Profile')
+    // On a computer the household's settings are on Profile's Settings tab.
+    await page.getByRole('navigation', { name: 'Profile' }).getByRole('link', { name: 'Settings' }).click()
     await page.getByRole('button', { name: 'Add rider' }).click()
     await page.getByRole('dialog', { name: 'Add a rider' }).getByLabel('Name').fill('Sam')
     await page.getByRole('dialog', { name: 'Add a rider' }).getByRole('button', { name: 'Add rider' }).click()
@@ -89,6 +91,7 @@ describe('a household using the built server', () => {
     await page.getByRole('tab', { name: 'My workouts' }).click()
     await page.getByText('Sunday Easy Spin').first().waitFor()
     await goTo(page, 'Profile')
+    await page.getByRole('navigation', { name: 'Profile' }).getByRole('link', { name: 'Settings' }).click()
     await page.getByRole('list', { name: 'Riders' }).getByText('Sam').waitFor()
 
     // A second device: a fresh browser with no cookie signs in with the password and sees the same.

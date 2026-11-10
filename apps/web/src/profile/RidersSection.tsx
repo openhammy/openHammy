@@ -174,7 +174,7 @@ export function RidersSection() {
       {room && (
         <button
           type="button"
-          className="btn btn-soft btn-small self-start"
+          className="btn btn-soft btn-small self-start add-link"
           onClick={() => {
             store.clearError()
             setDialog({ kind: 'add' })

@@ -109,3 +109,30 @@
     font-size: max(16px, 1em);
   }
 }
+
+/* ---------- the desktop look (styles/desktop.css): a computer's browser at regular width ---------- */
+@media (min-width: 921px) {
+  :global(html[data-platform='web']) .label {
+    font-size: 13px;
+    font-weight: 550;
+  }
+
+  :global(html[data-platform='web']) .input {
+    height: var(--control-large, 36px);
+    padding: 0 10px;
+    border: 1px solid var(--separator);
+    border-radius: var(--radius-field);
+    background: var(--page);
+    font-size: 14px;
+  }
+
+  :global(html[data-platform='web'] .auth-card) .input {
+    height: 40px;
+    font-size: 15px;
+  }
+
+  :global(html[data-platform='web']) .hint,
+  :global(html[data-platform='web']) .problem {
+    font-size: 12.5px;
+  }
+}

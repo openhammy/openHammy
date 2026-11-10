@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { profilePageFor, profilePages, profilePath } from './routes'
+import { profilePageFor, profilePages, profilePath, profileTabFor, settingsSectionFor, settingsSectionPath, settingsSections } from './routes'
 
 describe('Profile’s pushed screens', () => {
   it('names a pushed screen by its path, with or without a trailing slash', () => {
@@ -16,5 +16,43 @@ describe('Profile’s pushed screens', () => {
     expect(profilePageFor('/profile/nothing')).toBeNull()
     expect(profilePageFor('/profile/units/more')).toBeNull()
     expect(profilePageFor('/library')).toBeNull()
+  })
+})
+
+describe('Profile’s tabs on a computer', () => {
+  it('shows Training for Profile itself and for a phone’s Goals screen', () => {
+    for (const path of ['/profile', '/profile/', '/profile/goals', '/profile/nothing']) expect(profileTabFor(path)).toBe('training')
+  })
+
+  it('shows Settings for its own paths and for the screens a phone pushes for its sections', () => {
+    for (const path of ['/profile/settings', '/profile/settings/', '/profile/settings/backups', '/profile/settings/nothing', '/profile/riders', '/profile/account', '/profile/units']) {
+      expect(profileTabFor(path)).toBe('settings')
+    }
+  })
+
+  it('names a section of Settings by its own path, with or without a trailing slash', () => {
+    for (const section of settingsSections) {
+      expect(settingsSectionPath(section.id)).toBe(`/profile/settings/${section.id}`)
+      expect(settingsSectionFor(settingsSectionPath(section.id))).toBe(section.id)
+      expect(settingsSectionFor(`${settingsSectionPath(section.id)}/`)).toBe(section.id)
+    }
+  })
+
+  it('names a section by the path of the phone’s screen for it', () => {
+    expect(settingsSectionFor('/profile/riders')).toBe('riders')
+    expect(settingsSectionFor('/profile/account')).toBe('household')
+    expect(settingsSectionFor('/profile/strava')).toBe('strava')
+  })
+
+  it('names no section for Settings itself, Training’s paths and unknown ones', () => {
+    for (const path of ['/profile/settings', '/profile', '/profile/goals', '/profile/settings/nothing', '/profile/settings/riders/more', '/library']) {
+      expect(settingsSectionFor(path)).toBeNull()
+    }
+  })
+
+  it('lists every section once, each phone screen but Goals among them', () => {
+    expect(new Set(settingsSections.map((section) => section.id)).size).toBe(settingsSections.length)
+    const pages = settingsSections.flatMap((section) => (section.page === null ? [] : [section.page]))
+    expect([...pages].sort()).toEqual(profilePages.filter((page) => page !== 'goals').sort())
   })
 })

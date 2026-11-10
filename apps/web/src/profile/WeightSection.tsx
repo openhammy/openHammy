@@ -35,10 +35,11 @@ export function WeightSection() {
         <TileIcon glyph="weight" color={rowTint.weight} />
         <h2 id="weight-title">Weight</h2>
       </div>
-      <p className="value-line">
+      <p className="value-line current-value">
         <span>Current weight</span>
         <b data-testid="current-weight">{now === null ? 'Not entered' : weightText(unit, now.kilograms)}</b>
       </p>
+      <div className="entry-row">
       <form className="inline-form" onSubmit={(event) => void save(event)} noValidate>
         <div className="field">
           <label htmlFor="weight-entry">Enter weight</label>
@@ -60,6 +61,7 @@ export function WeightSection() {
       </form>
       <Status source="weight" />
       <Footnote>Used for watts per kilo. Saved with today’s date and synced to your account.</Footnote>
+      </div>
       {history.length > 0 && (
         <div className="subsection">
           <h3>History</h3>

@@ -32,6 +32,7 @@ export function HeartRateSection({ riderName }: { riderName: string }) {
         <TileIcon glyph="heart" color={rowTint.heartRate} />
         <h2 id="heart-title">Heart rate</h2>
       </div>
+      <div className="entry-row">
       <div className="switch-row">
         <label htmlFor="save-heart-rate">Save heart rate</label>
         <Switch
@@ -62,6 +63,7 @@ export function HeartRateSection({ riderName }: { riderName: string }) {
             ? 'openHammy asks the first time a heart rate strap connects, and you can answer here. Without a yes it shows your heart rate live but doesn’t save it.'
             : 'openHammy shows your heart rate live but doesn’t save it. Turning this on saves it with your next rides.'}
       </Footnote>
+      </div>
 
       {confirming === 'off' && (
         <Alert

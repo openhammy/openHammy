@@ -5,6 +5,7 @@ import { Button } from '../ui/controls/Button'
 import { TextField } from '../ui/controls/TextField'
 import { Icon } from '../ui/Icon'
 import { AppIcon } from '../ui/AppIcon'
+import { AuthArt } from './AuthArt'
 
 /**
  * The household's one login. On a server's first run nothing else is reachable until a password is
@@ -80,6 +81,7 @@ export function AuthPage() {
           <Icon name="check" size={18} /> No ads, no tracking
         </span>
       </div>
+      <AuthArt />
     </main>
   )
 }

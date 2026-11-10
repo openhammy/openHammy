@@ -97,7 +97,7 @@ export function FtpSection() {
         <TileIcon glyph="bolt" color={rowTint.power} />
         <h2 id="ftp-title">FTP and zones</h2>
       </div>
-      <p className="value-line">
+      <p className="value-line current-value">
         <span>Current FTP</span>
         <b data-testid="current-ftp">{watts === null ? 'Not entered' : `${watts} W`}</b>
       </p>
@@ -113,6 +113,7 @@ export function FtpSection() {
           <Footnote>Ridden {day(timestampOf(item.startedAt))}.</Footnote>
         </div>
       ))}
+      <div className="entry-row">
       <form className="inline-form" onSubmit={(event) => void save(event)} noValidate>
         <div className="field">
           <label htmlFor="ftp-entry">Enter measured FTP</label>
@@ -136,7 +137,9 @@ export function FtpSection() {
       <Footnote>
         Enter your measured FTP to scale workout targets. Saved with its entry date and synced to your account.
       </Footnote>
+      </div>
 
+      <div className="ftp-columns">
       <div className="subsection">
         <div className="value-line">
           <h3>FTP history</h3>
@@ -189,6 +192,7 @@ export function FtpSection() {
           Zones are fixed shares of your FTP ({cogganUpperPercents.join(', ')}% are where Z1 to Z6 end). They follow your FTP
           whenever it changes and can’t be edited.
         </Footnote>
+      </div>
       </div>
     </section>
   )

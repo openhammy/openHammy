@@ -3,18 +3,22 @@ import { type Rider, buildWeek, dateLine, greetingText, nextEntry, quickPicks, r
 import { usePlanView } from '../plan/usePlan'
 import { FirstRideChecklist, ForYourGoal, NextLine, PlannedCard, RecentRides, RestDayCard, RideSomething, ThisWeekCard } from './TodayCards'
 import { nextLine } from '@openhammy/domain'
+import { useDesktop } from '../ui/useMediaQuery'
 
 /**
- * Today for the rider riding now: a greeting in the coloured header, what to do before the first ride,
+ * Today for the rider riding now: a greeting (in the coloured header on a phone and an iPad), what to do before the first ride,
  * then the workout the plan puts on today (or a rest day and what to ride instead), this week's load and
  * the last rides. Riding comes in a later phase, so no card has a Ride button.
  */
 export function TodayPage({ rider, now }: { rider: Rider; now?: Date }) {
   const view = usePlanView(rider, now)
   const when = view.now
+  const desktop = useDesktop()
 
   let main: React.ReactNode
   let side: React.ReactNode
+  // On a computer what to set up first is one line across the page, over both columns.
+  let notice: React.ReactNode
   if (!view.ready) {
     main =
       view.state.status === 'failed' || view.catalogFailed ? (
@@ -48,9 +52,10 @@ export function TodayPage({ rider, now }: { rider: Rider; now?: Date }) {
     const rest = restDay(week, view.state.plan, view.state.deletedRides)
     const next = nextEntry(view.state.plan, view.today, view.state.deletedRides)
     const firstRide = view.state.rides.length === 0 && view.library.ftpWatts === null
+    notice = desktop && firstRide ? <FirstRideChecklist /> : null
     main = (
       <>
-        {firstRide && <FirstRideChecklist />}
+        {!desktop && firstRide && <FirstRideChecklist />}
         {card.kind === 'planned' && <PlannedCard item={card.item} view={view} />}
         {card.kind === 'nothingPlanned' && (
           <>
@@ -76,6 +81,7 @@ export function TodayPage({ rider, now }: { rider: Rider; now?: Date }) {
         <p className="sub">{dateLine(when)}</p>
         <h1>{greetingText(when, rider.name)}</h1>
       </header>
+      {notice}
       <div className="today-grid">
         <div className="today-main">{main}</div>
         <div className="today-side">{side}</div>

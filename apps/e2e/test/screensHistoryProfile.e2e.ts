@@ -3,11 +3,11 @@ import { join } from 'node:path'
 import { type Browser, type Locator, type Page, chromium } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { type DevServer, startDevServer } from './devServer'
-import { type Device, devices, screenshots } from './devices'
+import { type Device, devices, hitSize, isDesktop, screenshots } from './devices'
 
 // History, a ride, Profile (and the screens it pushes), sign-in, who's riding, the rider switcher and the
 // splash in each look, light and dark: Hammy's iOS look on an iPhone and an iPad, Material 3 on an Android
-// phone, the sidebar on a computer. They run on the development-only screens page (apps/web/screens.html:
+// phone, the flat desktop look on a computer. They run on the development-only screens page (apps/web/screens.html:
 // the whole app on in-memory data), so that every look has rides to show without riding them. Screenshots go to
 // E2E_SCREENSHOT_DIR next to the others; the test checks what a screenshot can't be trusted to show.
 
@@ -79,7 +79,7 @@ describe('History, a ride, Profile and the account screens in each look', () => 
         await noWiderThanTheScreen(page, device)
         const back = page.getByRole('main').getByRole('link', { name: 'History', exact: true })
         const backBox = await box(back)
-        expect(Math.min(backBox.width, backBox.height)).toBeGreaterThanOrEqual(44)
+        expect(Math.min(backBox.width, backBox.height)).toBeGreaterThanOrEqual(hitSize(device))
         if (device.compact) expect(backBox.y).toBeLessThan(80)
         const del = page.getByRole('button', { name: 'Delete ride' })
         expect((await box(del)).height).toBeGreaterThanOrEqual(44)
@@ -107,6 +107,58 @@ describe('History, a ride, Profile and the account screens in each look', () => 
           // Nothing of the household's account is on the page itself: its sections are pushed.
           expect(await page.getByRole('heading', { level: 2, name: 'Household' }).count()).toBe(0)
           await page.getByRole('button', { name: 'Sign out', exact: true }).waitFor()
+        } else if (isDesktop(device)) {
+          // The desktop look: Training and Settings as tabs in the page's bar. Training has the figures as one
+          // strip between hairlines, FTP and weight as rows, and the goals in a pane at the window's right edge.
+          const tabs = page.getByRole('navigation', { name: 'Profile' })
+          expect(await tabs.getByRole('link', { name: 'Training' }).getAttribute('aria-current')).toBe('page')
+          const bar = await box(page.locator('.page-head'))
+          expect(bar.height).toBe(56)
+          expect(bar.y).toBe(0)
+          const figures = page.getByRole('list', { name: 'Your figures' }).getByRole('listitem')
+          const [ftpFigure, weightFigure] = [await box(figures.nth(0)), await box(figures.nth(1))]
+          expect(weightFigure.y).toBe(ftpFigure.y)
+          expect(await figures.nth(0).evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
+          expect(await figures.nth(1).evaluate((element) => getComputedStyle(element).borderLeftWidth)).toBe('1px')
+          const pane = await box(page.getByRole('complementary', { name: 'Goals' }))
+          expect(pane.x + pane.width).toBe(width)
+          expect(pane.y).toBe(0)
+          expect(pane.height).toBe(device.options.viewport!.height)
+          const ftp = await box(page.getByRole('region', { name: 'FTP and zones' }))
+          expect(ftp.x + ftp.width).toBeLessThanOrEqual(pane.x)
+          // FTP's entry is a row: its label at the start, the field and Save at the end, on one line.
+          const label = await box(page.getByText('Enter measured FTP', { exact: true }))
+          const save = await box(page.getByRole('button', { name: 'Save FTP' }))
+          expect(save.x).toBeGreaterThan(label.x + label.width)
+          expect(Math.abs(save.y + save.height / 2 - (label.y + label.height))).toBeLessThan(24)
+          expect(await page.getByRole('region', { name: 'Riders' }).count()).toBe(0)
+          await shot('profile')
+          await shot('profile-full', true)
+
+          // Settings: the list of its sections, then the sections in two columns of rows.
+          await tabs.getByRole('link', { name: 'Settings' }).click()
+          await page.waitForURL(/\/profile\/settings$/u)
+          const sections = page.getByRole('navigation', { name: 'Settings sections' })
+          expect(await sections.getByRole('link').count()).toBe(7)
+          const riders = await box(page.getByRole('region', { name: 'Riders' }))
+          const backups = await box(page.getByRole('region', { name: 'Backups' }))
+          expect(riders.x).toBeGreaterThan((await box(sections)).x + 100)
+          expect(backups.x).toBeGreaterThan(riders.x + riders.width)
+          expect(Math.abs(backups.y - riders.y)).toBeLessThan(2)
+          await page.getByRole('region', { name: 'Household' }).waitFor()
+          // A row: the label at the start, its control at the end.
+          const heart = page.getByRole('region', { name: 'Heart rate' })
+          const toggle = await box(heart.getByRole('switch'))
+          const heartBox = await box(heart)
+          expect(toggle.x + toggle.width).toBeGreaterThan(heartBox.x + heartBox.width - 4)
+          expect((await box(heart.getByText('Save heart rate', { exact: true }))).x).toBeLessThan(heartBox.x + 4)
+          await noWiderThanTheScreen(page, device)
+          await sections.getByRole('link', { name: 'Updates' }).click()
+          await page.waitForURL(/\/profile\/settings\/updates$/u)
+          expect(await sections.getByRole('link', { name: 'Updates' }).getAttribute('aria-current')).toBe('true')
+          await shot('profile-settings')
+          await page.getByRole('navigation', { name: 'Profile' }).getByRole('link', { name: 'Training' }).click()
+          await page.getByTestId('figure-ftp').waitFor()
         } else {
           // Two columns, every section on the page.
           const ftp = await box(page.getByRole('region', { name: 'FTP and zones' }))
@@ -114,8 +166,10 @@ describe('History, a ride, Profile and the account screens in each look', () => 
           expect(riders.x).toBeGreaterThan(ftp.x + ftp.width - 2)
           await page.getByRole('region', { name: 'Household' }).waitFor()
         }
-        await shot('profile')
-        await shot('profile-full', true)
+        if (!isDesktop(device)) {
+          await shot('profile')
+          await shot('profile-full', true)
+        }
 
         if (device.compact) {
           // A row pushes its screen, with Back to Profile in the top bar.
@@ -157,7 +211,7 @@ describe('History, a ride, Profile and the account screens in each look', () => 
         expect(await page.evaluate(() => document.querySelector('dialog')?.matches(':modal'))).toBe(true)
         expect(await sheet.getByRole('button', { name: 'Anna' }).getAttribute('aria-current')).toBe('true')
         const first = await box(sheet.getByRole('button', { name: 'Ben' }))
-        expect(first.height).toBeGreaterThanOrEqual(44)
+        expect(first.height).toBeGreaterThanOrEqual(hitSize(device, 40))
         if (device.compact) {
           // From the bottom of the screen, as iOS's and Material's sheets are.
           const panel = await box(sheet.locator('div').last())
@@ -172,8 +226,22 @@ describe('History, a ride, Profile and the account screens in each look', () => 
         await open(page, '', 'signedOut')
         await page.getByRole('heading', { level: 1, name: 'Sign in' }).waitFor()
         await noWiderThanTheScreen(page, device)
-        expect((await box(page.getByRole('button', { name: 'Sign in' }))).height).toBeGreaterThanOrEqual(44)
-        expect((await box(page.getByLabel('Password'))).height).toBeGreaterThanOrEqual(44)
+        expect((await box(page.getByRole('button', { name: 'Sign in' }))).height).toBeGreaterThanOrEqual(hitSize(device, 40))
+        expect((await box(page.getByLabel('Password'))).height).toBeGreaterThanOrEqual(hitSize(device, 40))
+        const form = page.getByRole('form', { name: 'Sign in' })
+        if (isDesktop(device)) {
+          // No card: the form is a column on the page, with a workout's profile along the foot as a picture.
+          expect(await form.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
+          const column = await box(form)
+          expect(Math.abs(column.x + column.width / 2 - width / 2)).toBeLessThan(2)
+          expect(column.width).toBe(380)
+          const art = await box(page.locator('.auth-art'))
+          expect(art.y + art.height).toBe(device.options.viewport!.height)
+          expect(art.y).toBeGreaterThan(column.y + column.height)
+        } else {
+          expect(await form.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)')
+          expect(await page.locator('.auth-art').count()).toBe(0)
+        }
         await shot('sign-in')
 
         await open(page, '', 'createHousehold')
@@ -185,6 +253,7 @@ describe('History, a ride, Profile and the account screens in each look', () => 
         await page.getByRole('heading', { level: 1, name: "Who's riding?" }).waitFor()
         await noWiderThanTheScreen(page, device)
         expect((await box(page.getByRole('button', { name: /Anna/u }))).height).toBeGreaterThanOrEqual(56)
+        if (isDesktop(device)) expect(await page.getByRole('list').first().evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
         await shot('who-is-riding')
 
         await open(page, '', 'createRider')
@@ -198,7 +267,7 @@ describe('History, a ride, Profile and the account screens in each look', () => 
 
         await open(page, '', 'ridersFailed')
         await page.getByRole('heading', { level: 1, name: "Couldn't load your riders" }).waitFor()
-        expect((await box(page.getByRole('button', { name: 'Try again' }))).height).toBeGreaterThanOrEqual(36)
+        expect((await box(page.getByRole('button', { name: 'Try again' }))).height).toBeGreaterThanOrEqual(isDesktop(device) ? 30 : 36)
         await shot('splash-failed')
 
         await context.close()

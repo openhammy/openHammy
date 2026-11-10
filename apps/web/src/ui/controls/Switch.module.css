@@ -87,18 +87,18 @@
 
 /* ---------- the desktop look (styles/desktop.css): a computer's browser at regular width ---------- */
 @media (min-width: 921px) {
-  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .switch {
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface)) .switch {
     width: 34px;
     height: 20px;
     border-radius: 10px;
   }
 
-  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .handle {
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface)) .handle {
     width: 16px;
     height: 16px;
   }
 
-  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .switch[aria-checked='true'] .handle {
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface)) .switch[aria-checked='true'] .handle {
     transform: translateX(14px);
   }
 }

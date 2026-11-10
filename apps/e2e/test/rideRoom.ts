@@ -83,6 +83,37 @@ export async function seedRidingHousehold(browser: Browser, server: RunningServe
   return session
 }
 
+/** Plans the short workout again under `name`, `daysAhead` days from today, the way the app's own client writes it. */
+export async function planAhead(page: Page, name: string, daysAhead: number): Promise<void> {
+  await page.evaluate(
+    async ({ name, document, daysAhead }) => {
+      const send = async (path: string, body: unknown): Promise<void> => {
+        const response = await fetch(path, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+        if (!response.ok) throw new Error(`${path}: ${response.status}`)
+      }
+      const profiles = (await (await fetch('/api/profiles')).json()) as { profiles: { id: string }[] }
+      const profile = profiles.profiles[0]!.id
+      const id = crypto.randomUUID()
+      const date = new Date()
+      date.setDate(date.getDate() + daysAhead)
+      const detail = 'A very short ride for testing.'
+      await send(`/api/profiles/${profile}/workouts/${id}`, { base_revision: 0, name, focus: 'Endurance', detail, document })
+      await send(`/api/profiles/${profile}/plan-entries/${crypto.randomUUID()}`, {
+        base_revision: 0,
+        day: date.toLocaleDateString('en-CA'),
+        workout_source: 'mine',
+        workout_id: id,
+        name,
+        focus: 'Endurance',
+        detail,
+        document,
+        ride_id: null,
+      })
+    },
+    { name, document: shortWorkout, daysAhead },
+  )
+}
+
 /** A context with the fake Bluetooth in the page and the household signed in. */
 export async function newRidingContext(browser: Browser, server: RunningServer, session: Session, options: BrowserContextOptions = {}): Promise<BrowserContext> {
   const context = await browser.newContext({ ...options, baseURL: server.origin, storageState: session })

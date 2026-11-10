@@ -102,7 +102,7 @@ function RideScopeInner({ host, rider, children }: { host: RideHost; rider: Ride
   return (
     <RideLauncherProvider launch={launch}>
       {children}
-      <RideLayer host={host} state={state} ftp={ftp} figures={figures} ftpLoading={profileState.status === 'loading'} riderName={account.riders.length > 1 ? rider.name : null} />
+      <RideLayer host={host} state={state} ftp={ftp} figures={figures} ftpLoading={profileState.status === 'loading'} riderName={account.riders.length > 1 ? rider.name : null} riderId={rider.id} />
     </RideLauncherProvider>
   )
 }

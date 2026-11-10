@@ -1,3 +1,4 @@
+import './history.css'
 import { type KeyboardEvent, type PointerEvent, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { type Bin, binSeconds } from '@openhammy/domain/rideChart'
 import type { SpanResult } from '@openhammy/domain/rideRows'
@@ -17,7 +18,7 @@ function niceTop(value: number): number {
 }
 
 /** A time axis step that gives at most six labels: 1, 2, 5, 10, 15, 30 minutes, 1 hour… */
-function timeStep(totalSeconds: number): number {
+export function timeStep(totalSeconds: number): number {
   const steps = [60, 120, 300, 600, 900, 1800, 3600, 7200]
   return steps.find((step) => totalSeconds / step <= 6) ?? 7200
 }
@@ -73,10 +74,10 @@ function linePath(run: Run): string {
 
 /**
  * Power against target and heart rate in 20 s bins, with a reading of the bin under the pointer or the arrow keys.
- * `compact` draws it for a pane: shorter, and silent until a bin is read.
+ * `compact` draws it for a pane: shorter, and silent until a bin is read. `height` draws it that tall instead.
  */
-export function RideChart({ bins, spans, compact = false }: { bins: readonly Bin[]; spans: readonly SpanResult[]; compact?: boolean }) {
-  const height = compact ? compactHeight : fullHeight
+export function RideChart({ bins, spans, compact = false, height: ownHeight }: { bins: readonly Bin[]; spans: readonly SpanResult[]; compact?: boolean; height?: number }) {
+  const height = ownHeight ?? (compact ? compactHeight : fullHeight)
   const margin = compact ? compactMargin : fullMargin
   const [ref, width] = useWidth()
   const readoutId = useId()

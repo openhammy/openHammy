@@ -208,7 +208,7 @@
 
 /* ---------- the desktop look (styles/desktop.css): a computer's browser at regular width ---------- */
 @media (min-width: 921px) {
-  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .panel {
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface)) .panel {
     gap: 0;
     overflow: hidden;
     border: 1px solid var(--separator);
@@ -217,30 +217,30 @@
     box-shadow: var(--shadow-pop);
   }
 
-  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .group {
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface)) .group {
     border-radius: 0;
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     box-shadow: none;
   }
 
-  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .group + .group {
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface)) .group + .group {
     border-top: 1px solid var(--separator);
   }
 
-  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .header {
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface)) .header {
     padding: 14px 16px 10px;
     border-bottom: 1px solid var(--separator);
     text-align: left;
   }
 
-  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .title {
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface)) .title {
     font-size: 14px;
     font-weight: 650;
     color: var(--label);
   }
 
-  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .action {
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface)) .action {
     min-height: 40px;
     border-top: 1px solid var(--separator-soft);
     font-size: 14px;
@@ -248,15 +248,15 @@
     color: var(--label);
   }
 
-  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .action:hover:not(:disabled) {
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface)) .action:hover:not(:disabled) {
     background: var(--row-hover);
   }
 
-  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .destructive {
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface)) .destructive {
     color: var(--danger-ink);
   }
 
-  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .cancel {
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface)) .cancel {
     font-weight: 550;
     color: var(--label-2);
   }

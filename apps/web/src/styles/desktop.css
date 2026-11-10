@@ -5,19 +5,21 @@
  * Material looks; a computer's window narrower than 921 px keeps the compact layout.
  *
  * The colours, radii and sizes are the desktop set in tokens.css, which is given to the shell, the account
- * screens and the splash. The ride's own screens are drawn outside the shell and keep their look for now,
- * so rules for the buttons they share are scoped to those three containers too.
+ * screens, the splash and the ride's two full screens (`.ride-surface`: the ride and Completion, whose own
+ * rules are in ride/ride.module.css and ride/completion.module.css). Preflight, the offer of an interrupted
+ * ride and the ride's strip are drawn outside the shell and keep their look, so rules for the buttons they
+ * share are scoped to those four containers too.
  */
 
 @media (min-width: 921px) {
   /* ---------- type ---------- */
-  html[data-platform='web'] :is(.app, .auth-page, .splash) {
+  html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface) {
     font-size: 14px;
     line-height: 1.4;
     font-variant-numeric: tabular-nums;
   }
 
-  html[data-platform='web'] :is(.app, .auth-page, .splash) :focus-visible {
+  html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface) :focus-visible {
     outline-width: 2px;
   }
 
@@ -51,7 +53,7 @@
   }
 
   /* ---------- buttons: 30 px, the main one filled, the others outlined ---------- */
-  html[data-platform='web'] :is(.app, .auth-page, .splash) .btn {
+  html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface) .btn {
     height: var(--control-large);
     padding: 0 16px;
     border-radius: var(--radius-field);
@@ -61,27 +63,27 @@
     box-shadow: none;
   }
 
-  html[data-platform='web'] :is(.app, .auth-page, .splash) .btn-small {
+  html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface) .btn-small {
     height: var(--control);
     padding: 0 12px;
     font-size: 13px;
   }
 
-  html[data-platform='web'] :is(.app, .auth-page, .splash) :is(.btn-soft, .btn-ghost, .btn-danger-soft) {
+  html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface) :is(.btn-soft, .btn-ghost, .btn-danger-soft) {
     border: 1px solid var(--separator);
     background: transparent;
     color: var(--label);
   }
 
-  html[data-platform='web'] :is(.app, .auth-page, .splash) :is(.btn-soft, .btn-ghost, .btn-danger-soft):hover:not(:disabled) {
+  html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface) :is(.btn-soft, .btn-ghost, .btn-danger-soft):hover:not(:disabled) {
     background: var(--row-hover);
   }
 
-  html[data-platform='web'] :is(.app, .auth-page, .splash) .btn-danger-soft {
+  html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface) .btn-danger-soft {
     color: var(--danger-ink);
   }
 
-  html[data-platform='web'] :is(.app, .auth-page, .splash) .link-button {
+  html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface) .link-button {
     padding: 2px 0;
     font-size: 13px;
     font-weight: 550;

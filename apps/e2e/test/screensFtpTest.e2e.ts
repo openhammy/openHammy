@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { type Browser, chromium } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { devices, screenshots } from './devices'
+import { devices, hitSize, screenshots } from './devices'
 import { openRampTest, rideAMinuteAndEnd, seedHouseholdWithoutFtp, startRamp } from './ftpRoom'
 import { type RunningServer, startBuiltServer } from './server'
 import { newRidingContext, shows } from './rideRoom'
@@ -66,7 +66,7 @@ describe('the FTP test in each look', () => {
         await fits()
         for (const id of ['ftp-test-accept', 'ftp-test-dismiss', 'completion-done']) {
           const box = (await completion.getByTestId(id).boundingBox())!
-          expect(Math.min(box.width, box.height), `${name} ${id}`).toBeGreaterThanOrEqual(44)
+          expect(Math.min(box.width, box.height), `${name} ${id}`).toBeGreaterThanOrEqual(hitSize(device))
         }
         await shot('ftp-completion')
 

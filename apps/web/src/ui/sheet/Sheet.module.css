@@ -241,7 +241,7 @@
 
 /* ---------- the desktop look (styles/desktop.css): a computer's browser at regular width ---------- */
 @media (min-width: 921px) {
-  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .panel {
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface)) .panel {
     border: 1px solid var(--separator);
     border-radius: 12px;
     background: var(--sheet-bg);
@@ -250,31 +250,31 @@
     font-size: 14px;
   }
 
-  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .handle {
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface)) .handle {
     padding: 16px 20px 0;
   }
 
-  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .title {
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface)) .title {
     font-size: 18px;
     font-weight: 650;
   }
 
-  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .subtitle {
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface)) .subtitle {
     font-size: 13px;
   }
 
-  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .close {
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface)) .close {
     width: 28px;
     height: 28px;
     border-radius: var(--radius-field);
     background: none;
   }
 
-  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .close:hover {
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface)) .close:hover {
     background: var(--row-hover);
   }
 
-  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .body {
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface)) .body {
     padding: 14px 20px 20px;
   }
 }

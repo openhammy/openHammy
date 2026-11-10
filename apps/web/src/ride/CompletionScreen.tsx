@@ -1,8 +1,10 @@
-import { useMemo, useRef, useState } from 'react'
-import { type LibraryWorkout, profileOf } from '@openhammy/domain'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { type LibraryWorkout, dayDate, nextEntry, profileOf } from '@openhammy/domain'
 import { zoneCount, zoneNames, zonePercentText } from '@openhammy/domain/powerZones'
 import { zoneShares } from '@openhammy/domain/rideChart'
+import type { SpanResult as ChartSpan } from '@openhammy/domain/rideRows'
 import { clock, percentText, roundedWhole } from '@openhammy/domain/rideWording'
+import { weekdayDayMonth } from '@openhammy/domain/shortDates'
 import { FitFailure, encodeFitActivity, fitBlocker, fitFailureText, fitFileName } from '@openhammy/ride/fit'
 import { evaluateFtpTest } from '@openhammy/ride/ftpTest'
 import { rideRecord } from '@openhammy/ride/journal'
@@ -19,9 +21,16 @@ import {
   stepDuration,
   unavailableText,
 } from '@openhammy/ride/summary'
+import { RideChart } from '../history/RideChart'
+import { followInApp } from '../history/links'
 import { downloadBytes } from '../library/download'
+import { usePlanStore } from '../plan/PlanProvider'
+import { plannedWorkoutPath } from '../plan/planRoutes'
+import { useToday } from '../plan/usePlan'
+import { navigate } from '../router'
 import { Button } from '../ui/controls/Button'
 import { useModalDialog, useSheetHistory } from '../ui/sheet/overlay'
+import { useDesktop } from '../ui/useMediaQuery'
 import { FtpTestCard, useAwaitsDecision } from './FtpTestCard'
 import { RideIcon } from './glyphs'
 import type { CompletedRide, RideHost } from './rideHost'
@@ -53,8 +62,13 @@ function tile(figure: Figure | number | undefined, format: (value: number) => st
  * recorded (and left out, with the reason, where they can't be), power against target, time in each zone
  * and each interval's result. The FIT file of the ride downloads from here. Nothing is filled in: a stretch
  * without power is a gap. The ride is kept on this device, in the ride journal, and uploaded to the server (`ride/rideUploader.ts`).
+ *
+ * On a computer the same ride is laid out for the width: a bar with the ending, the workout and the two
+ * buttons, one divided strip of figures, the chart with its axes, the intervals as a table, and a rail with
+ * the time in each zone and, for `riderId`, what is next on their plan.
  */
-export function CompletionScreen({ host, completion }: { host: RideHost; completion: CompletedRide }) {
+export function CompletionScreen({ host, completion, riderId }: { host: RideHost; completion: CompletedRide; riderId?: string | undefined }) {
+  const desktop = useDesktop()
   const dialog = useRef<HTMLDialogElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const [fitError, setFitError] = useState<string | null>(null)
@@ -108,8 +122,139 @@ export function CompletionScreen({ host, completion }: { host: RideHost; complet
     { label: 'Avg cadence', unit: 'rpm', ...tile(metrics.averageCadence, (value) => String(roundedWhole(value)), 'Not recorded'), id: 'cadence' },
   ]
 
+  if (desktop) {
+    const strip = tiles.filter((each) => !asides.includes(each.id))
+    const zonesNote = zones.unavailable === 'noFTP' ? 'This ride has no FTP, so its power can’t be placed in zones.' : 'No power was recorded, so there is no time in zone.'
+    return (
+      <dialog ref={dialog} className={`${styles.root} ride-surface`} aria-modal="true" aria-labelledby="completion-title" data-desktop="" data-testid="completion-screen">
+        <div ref={panel} className={styles.deskPanel} tabIndex={-1}>
+          <header className={styles.deskTop}>
+            <h2 id="completion-title" className={styles.deskEnding} data-ending={ending}>
+              {ending === 'completed' && <RideIcon name="check-circle" size={18} />}
+              {title}
+            </h2>
+            <p className={styles.deskName}>{completion.workout.name}</p>
+            <p className={styles.deskWhen}>
+              {startedLine(record.startedAt)}
+              {record.ftpWatts !== null && <> · FTP {roundedWhole(record.ftpWatts)} W</>}
+            </p>
+            <span className={styles.deskSpacer} />
+            {fitError !== null && (
+              <p className={styles.error} role="alert">
+                {fitError}
+              </p>
+            )}
+            {awaiting && (
+              <p className={styles.note} data-testid="completion-awaits">
+                Use or dismiss the FTP suggestion to finish.
+              </p>
+            )}
+            <Button variant="tinted" size="small" onClick={download} disabled={blocker !== undefined} data-testid="completion-fit">
+              <RideIcon name="download" size={16} /> Download FIT file
+            </Button>
+            <Button size="small" onClick={close} disabled={awaiting} data-testid="completion-done">
+              Done
+            </Button>
+          </header>
+
+          <div className={styles.deskBody}>
+            <div className={styles.deskMain}>
+              <p className={styles.deskNotes}>
+                {shape.planShare !== undefined && <span>{percentText(shape.planShare)} of the workout ridden</span>}
+                {shape.endedAt !== undefined && <span>Ended at {clock(shape.endedAt)}</span>}
+                {shape.intensity?.changed === true && <span>Ridden at {percentText(shape.intensity.atEnd)} intensity at the end</span>}
+                <span className={styles.saved} data-testid="completion-saved">
+                  <RideIcon name="check-circle" size={15} /> Saved on this device
+                </span>
+              </p>
+
+              {ftpTest !== undefined && <FtpTestCard test={ftpTest.test} outcome={ftpTest.outcome} rideId={completion.ride.id} />}
+
+              <section className={styles.deskFigures} aria-label="Figures">
+                {strip.map((each) => (
+                  <div key={each.id} data-testid={`completion-${each.id}`}>
+                    <span>{each.label}</span>
+                    {each.value === null ? (
+                      <>
+                        <b className={styles.none}>—</b>
+                        <small>{each.note}</small>
+                      </>
+                    ) : (
+                      <b>
+                        {each.value}
+                        {each.unit !== undefined && <small> {each.unit}</small>}
+                      </b>
+                    )}
+                  </div>
+                ))}
+              </section>
+
+              <section aria-labelledby="chart-title">
+                <div className={styles.deskHead}>
+                  <h3 id="chart-title">Power vs target</h3>
+                  <p>
+                    {tiles
+                      .filter((each) => asides.includes(each.id))
+                      .map((each) => (
+                        <span key={each.id} data-testid={`completion-${each.id}`}>
+                          {each.label} {each.value === null ? <>— ({each.note})</> : `${each.value} ${each.unit ?? ''}`}
+                        </span>
+                      ))}
+                  </p>
+                </div>
+                {shape.bins.length === 0 ? (
+                  <p className={styles.deskEmpty}>No samples were recorded.</p>
+                ) : (
+                  <div data-testid="completion-chart">
+                    <RideChart bins={shape.bins} spans={chartSpans(results)} />
+                  </div>
+                )}
+                <SpanLegend results={results} />
+              </section>
+
+              <section aria-labelledby="intervals-title">
+                <div className={styles.deskHead}>
+                  <h3 id="intervals-title">Intervals</h3>
+                </div>
+                <IntervalTable steps={results.steps} />
+              </section>
+            </div>
+
+            <aside className={styles.rail} aria-label="Zones and what is next">
+              <section aria-labelledby="zones-title" data-testid="completion-zones">
+                <h3 id="zones-title" className={styles.railLabel}>
+                  Time in zone
+                </h3>
+                {shares === null ? (
+                  <p className={styles.railNote}>{zonesNote}</p>
+                ) : (
+                  <ul className={styles.railZones}>
+                    {Array.from({ length: zoneCount }, (_, index) => (
+                      <li key={index} data-testid={`completion-zone-${index + 1}`} title={`${zonePercentText(index + 1)} of FTP`}>
+                        <i style={{ background: `var(--z${index + 1})` }} aria-hidden="true" />
+                        <span>
+                          Z{index + 1} {zoneNames[index]}
+                        </span>
+                        <span className={styles.zoneBar} aria-hidden="true">
+                          <span style={{ width: `${shares[index]! * 100}%`, background: `var(--z${index + 1})` }} />
+                        </span>
+                        <b>{percentText(shares[index]!)}</b>
+                        <small>{clock(zones.seconds[index]!)}</small>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+              {riderId !== undefined && <NextPlanned riderId={riderId} onOpen={close} held={awaiting} />}
+            </aside>
+          </div>
+        </div>
+      </dialog>
+    )
+  }
+
   return (
-    <dialog ref={dialog} className={styles.root} aria-modal="true" aria-labelledby="completion-title" data-testid="completion-screen">
+    <dialog ref={dialog} className={`${styles.root} ride-surface`} aria-modal="true" aria-labelledby="completion-title" data-testid="completion-screen">
       <div ref={panel} className={styles.panel} tabIndex={-1}>
         <div className={styles.scroll}>
           <header className={styles.head}>
@@ -212,6 +357,68 @@ export function CompletionScreen({ host, completion }: { host: RideHost; complet
   )
 }
 
+/** The figures a computer's Completion names beside the chart's title rather than in the strip. */
+const asides = ['cadence', 'hr', 'kcal']
+
+/** The ride's ERG-released and dropout stretches, as the chart marks them. */
+function chartSpans(results: RideIntervalResults): ChartSpan[] {
+  return results.spans.map((span) => ({
+    kind: span.kind === 'ergReleased' ? 'erg_released' : 'sensor_dropout',
+    startSeconds: span.startSeconds,
+    endSeconds: span.endSeconds,
+    isOpen: span.isOpen,
+  }))
+}
+
+/**
+ * What is next on the rider's plan, after this ride: the first workout still to ride in the coming week,
+ * which opens its page (and closes Completion, unless an FTP suggestion still waits for an answer).
+ */
+function NextPlanned({ riderId, onOpen, held }: { riderId: string; onOpen: () => void; held: boolean }) {
+  const store = usePlanStore(riderId)
+  const state = useSyncExternalStore(store.subscribe, store.getState)
+  const { today } = useToday()
+  useEffect(() => {
+    void store.load()
+  }, [store])
+  const entry = state.status === 'ready' ? nextEntry(state.plan, today, state.deletedRides) : undefined
+  const line =
+    entry === undefined ? null : (
+      <>
+        <b>{weekdayDayMonth(dayDate(entry.day))}</b>
+        <span>{entry.workout.name}</span>
+      </>
+    )
+  return (
+    <section aria-labelledby="next-title" data-testid="completion-next">
+      <h3 id="next-title" className={styles.railLabel}>
+        Next
+      </h3>
+      {entry === undefined ? (
+        <p className={styles.railNote}>
+          {state.status === 'failed' ? 'The plan couldn’t be loaded.' : state.status === 'ready' ? 'Nothing else is planned for the next 7 days.' : 'Loading the plan…'}
+        </p>
+      ) : held ? (
+        <p className={styles.nextRow}>{line}</p>
+      ) : (
+        <a
+          className={styles.nextRow}
+          href={plannedWorkoutPath(entry.id)}
+          onClick={(event) => {
+            followInApp(event, plannedWorkoutPath(entry.id), navigate)
+            if (event.defaultPrevented) onOpen()
+          }}
+        >
+          {line}
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M9 5.5l6.5 6.5L9 18.5" />
+          </svg>
+        </a>
+      )}
+    </section>
+  )
+}
+
 /** How much of the workout was ridden: one bar per moment of it, as tall as its target, filled where it was ridden. */
 function Ring({ completion }: { completion: RideCompletion }) {
   const bars = completion.ringIntensities
@@ -306,15 +513,64 @@ function SpanLegend({ results }: { results: RideIntervalResults }) {
   )
 }
 
+/** "243 W", or "150–200 W" for a ramp; null without a target. */
+function targetOf(step: StepResult): string | null {
+  if (step.targetStartWatts === undefined || step.targetEndWatts === undefined) return null
+  return Math.abs(step.targetEndWatts - step.targetStartWatts) >= 1
+    ? `${roundedWhole(step.targetStartWatts)}–${roundedWhole(step.targetEndWatts)} W`
+    : `${roundedWhole(step.targetStartWatts)} W`
+}
+
+/** The intervals on a computer: a row each, the figures in columns to compare, and what happened to it as a note. */
+function IntervalTable({ steps }: { steps: readonly StepResult[] }) {
+  if (steps.length === 0) return <p className={styles.deskEmpty}>No intervals were recorded.</p>
+  const dash = <span className={styles.none}>—</span>
+  return (
+    <table className={styles.deskTable}>
+      <thead>
+        <tr>
+          <th scope="col">Interval</th>
+          <th scope="col">Time</th>
+          <th scope="col">Target</th>
+          <th scope="col">Avg power</th>
+          <th scope="col">NP</th>
+          <th scope="col">In band</th>
+          <th scope="col">Note</th>
+        </tr>
+      </thead>
+      <tbody>
+        {steps.map((step) => {
+          const notes = [
+            step.status === 'skipped' ? 'Skipped' : step.status === 'partial' ? 'Partial' : null,
+            step.extendedSeconds > 0 ? `Extended +${clock(step.extendedSeconds)}` : null,
+            step.releasedSeconds !== undefined ? `Released ${clock(step.releasedSeconds)}` : null,
+          ].filter((note) => note !== null)
+          return (
+            <tr key={`${step.index}-${step.startSeconds}`} data-testid={`completion-interval-${step.index}`}>
+              <th scope="row">
+                Interval {step.index + 1}
+                <span>
+                  {clock(step.startSeconds)}–{clock(step.endSeconds)}
+                </span>
+              </th>
+              <td>{clock(stepDuration(step))}</td>
+              <td>{targetOf(step) ?? dash}</td>
+              <td>{step.averagePower === undefined ? dash : `${roundedWhole(step.averagePower)} W`}</td>
+              <td>{step.normalizedPower === undefined ? dash : `${roundedWhole(step.normalizedPower)} W`}</td>
+              <td>{step.timeInBand === undefined ? dash : percentText(step.timeInBand)}</td>
+              <td>{notes.length === 0 ? dash : notes.join(' · ')}</td>
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
+  )
+}
+
 function Intervals({ steps }: { steps: readonly StepResult[] }) {
   if (steps.length === 0) return <p className={styles.note}>No intervals were recorded.</p>
   const dash = <span className={styles.none}>—</span>
-  const target = (step: StepResult): string | null => {
-    if (step.targetStartWatts === undefined || step.targetEndWatts === undefined) return null
-    return Math.abs(step.targetEndWatts - step.targetStartWatts) >= 1
-      ? `${roundedWhole(step.targetStartWatts)}–${roundedWhole(step.targetEndWatts)} W`
-      : `${roundedWhole(step.targetStartWatts)} W`
-  }
+  const target = targetOf
   return (
     <ol className={styles.intervals}>
       {steps.map((step) => (

@@ -1,9 +1,12 @@
-import { type CSSProperties, type KeyboardEvent, type PointerEvent, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, type KeyboardEvent, type PointerEvent, type RefObject, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { clock } from '@openhammy/domain/rideWording'
 import { rideRecord, type StoredRide } from '@openhammy/ride/journal'
-import { RideSummaryMetrics, type Figure } from '@openhammy/ride/summary'
+import { type CompletionBin, type Figure, RideCompletion, RideSummaryMetrics, figureValue } from '@openhammy/ride/summary'
+import { RideChart, timeStep } from '../history/RideChart'
 import { zoneFill } from '../library/ProfileChart'
 import { ActionSheet, type SheetAction } from '../ui/sheet/ActionSheet'
 import { useModalDialog, useSheetHistory } from '../ui/sheet/overlay'
+import { useDesktop } from '../ui/useMediaQuery'
 import { RideIcon } from './glyphs'
 import { HoldButton } from './HoldButton'
 import { RideBoard, RideEndSummary, targetQualifierLabel } from './rideBoard'
@@ -11,7 +14,7 @@ import { type RideBoardFit, powerScale, timelineScale } from './rideBoardFit'
 import { applyControl, type RideControlCommand } from './rideControls'
 import { type RideModel, rideModelOf } from './rideModel'
 import type { ActiveRide, RideHost } from './rideHost'
-import type { RideEngineView } from './rideEngineView'
+import type { RideEngineView, RideSensorsView } from './rideEngineView'
 import type { RideStatus, Tone } from './rideStatus'
 import { vibrateForHold } from './vibrate'
 import styles from './ride.module.css'
@@ -39,6 +42,7 @@ const minimiseDistance = 90
  * the tab bar (the ride goes on). Everything it shows is read from the engine; every control sits in the
  * bottom reach zone at 44 pt or more. Ending asks first, with what has been ridden. It is a modal
  * `<dialog>`, so the page under it is inert, and Escape or Android's back put it away rather than end it.
+ * On a computer the same ride is drawn for the width (`DesktopRide`): the same figures and controls, laid out flat.
  */
 export function RideScreen({ host, ride }: { host: RideHost; ride: ActiveRide }) {
   const { engine, request } = ride
@@ -47,6 +51,7 @@ export function RideScreen({ host, ride }: { host: RideHost; ride: ActiveRide })
   const panel = useRef<HTMLDivElement>(null)
   const titleId = useId()
   const [confirmingEnd, setConfirmingEnd] = useState(false)
+  const desktop = useDesktop()
   const id = useModalDialog(dialog, panel, 'panel', () => host.minimise())
   useSheetHistory(id, () => host.minimise())
 
@@ -87,7 +92,10 @@ export function RideScreen({ host, ride }: { host: RideHost; ride: ActiveRide })
   }
 
   return (
-    <dialog ref={dialog} className={styles.root} aria-modal="true" aria-labelledby={titleId} onKeyDown={onKey} data-testid="ride-screen">
+    <dialog ref={dialog} className={`${styles.root} ride-surface`} aria-modal="true" aria-labelledby={titleId} onKeyDown={onKey} data-desktop={desktop ? '' : undefined} data-testid="ride-screen">
+      {desktop ? (
+        <DesktopRide panel={panel} titleId={titleId} name={request.workout.name} engine={engine} sensors={sensors} model={model} run={run} extend={extend} skip={skip} end={end} onMinimise={() => host.minimise()} />
+      ) : (
       <div ref={panel} className={styles.panel} tabIndex={-1}>
         <Grabber onMinimise={() => host.minimise()} />
         <header className={styles.top}>
@@ -149,9 +157,256 @@ export function RideScreen({ host, ride }: { host: RideHost; ride: ActiveRide })
 
         <Controls model={model} run={run} extend={extend} skip={skip} />
       </div>
+      )}
 
       {confirmingEnd && <EndSheet host={host} engine={engine} model={model} onCancel={() => setConfirmingEnd(false)} />}
     </dialog>
+  )
+}
+
+/**
+ * The ride on a computer: a bar with the state and the workout, the power, cadence and heart rate large on a
+ * plain surface, the workout's profile with the playhead, the power recorded so far against its target, and
+ * one rail on the right with what is left in the step, the state in a sentence and every control. Everything
+ * shown and every control is the same as on a phone; only the layout differs.
+ */
+function DesktopRide({
+  panel,
+  titleId,
+  name,
+  engine,
+  sensors,
+  model,
+  run,
+  extend,
+  skip,
+  end,
+  onMinimise,
+}: {
+  panel: RefObject<HTMLDivElement | null>
+  titleId: string
+  name: string
+  engine: RideEngineView
+  sensors: RideSensorsView
+  model: RideModel
+  run: (command: RideControlCommand) => void
+  extend: () => void
+  skip: () => void
+  end: () => void
+  onMinimise: () => void
+}) {
+  const { status, controls, topClock } = model
+  const elapsed = model.state?.elapsedSeconds ?? 0
+  const soFar = useRideSoFar(engine, elapsed)
+  const stress = soFar === null ? undefined : figureValue(soFar.stress)
+  const strapConnected = sensors.isConnected('heartRate')
+  return (
+    <div ref={panel} className={styles.deskPanel} tabIndex={-1}>
+      <header className={styles.deskTop}>
+        <button type="button" className={styles.minimise} aria-label="Minimise the ride" onClick={onMinimise} data-testid="ride-minimise">
+          <RideIcon name="down" size={22} strokeWidth={2.2} />
+        </button>
+        <StatusChip status={status} />
+        <h2 id={titleId} className={styles.deskTitle}>
+          {name}
+        </h2>
+        <p className={styles.deskSub}>
+          <span data-testid="ride-interval">{model.intervalTitle}</span>
+          {model.targetZone !== null && (
+            <>
+              {' · '}
+              <span aria-label={model.targetZone.accessibilityLabel}>{model.targetZone.text}</span>
+            </>
+          )}
+        </p>
+        <span className={styles.deskSpacer} />
+        {(engine.source === 'trainer' || strapConnected) && (
+          <p className={styles.deskLinks} data-testid="ride-connections">
+            {engine.source === 'trainer' && <span data-off={sensors.trainerConnected ? undefined : ''}>{sensors.trainerConnected ? 'Trainer connected' : 'Trainer not connected'}</span>}
+            {strapConnected && <span>Strap connected</span>}
+          </p>
+        )}
+      </header>
+
+      <div className={styles.deskBody}>
+        <div className={styles.deskMain}>
+          <section className={styles.big} aria-label="Now">
+            <div className={styles.bigCell} data-dimmed={status.dimsPower ? '' : undefined}>
+              <p className={styles.deskLabel}>Power</p>
+              <p className={styles.bigValue}>
+                <span aria-label={model.powerLabel} data-testid="ride-power">
+                  {model.powerText}
+                </span>
+                <span className={styles.bigUnit}>W</span>
+              </p>
+              <p className={styles.bigNote} data-testid="ride-target">
+                {targetQualifierLabel(status.target)} {model.targetText === null ? '—' : `${model.targetText} W`}
+              </p>
+              <div className={styles.bandRow}>
+                <PowerBand band={status.band} />
+                <p className={styles.verdict} data-testid="ride-verdict">
+                  {status.verdict}
+                </p>
+              </div>
+            </div>
+            <BigSensor label="Cadence" unit="rpm" tile={model.cadence} />
+            <BigSensor label="Heart rate" unit="bpm" tile={model.heartRate} heart />
+          </section>
+
+          {model.messages.length > 0 && (
+            <ul className={styles.messages} aria-label="Messages">
+              {model.messages.map((message) => (
+                <li key={message.text} style={toneStyle(message.tone)} data-testid={message.identifier ?? undefined}>
+                  {message.text}
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <section aria-labelledby={`${titleId}-profile`}>
+            <h3 id={`${titleId}-profile`} className={styles.deskLabel}>
+              Workout profile
+            </h3>
+            <Timeline model={model} axis ftpWatts={engine.ftp?.watts ?? null} />
+          </section>
+
+          <section aria-labelledby={`${titleId}-so-far`} data-testid="ride-so-far">
+            <h3 id={`${titleId}-so-far`} className={styles.deskLabel}>
+              Power so far · target and actual
+            </h3>
+            {soFar === null || soFar.bins.length === 0 ? (
+              <p className={styles.deskEmpty}>{model.waitingForPedalling ? 'The chart starts with the first pedal stroke.' : 'Nothing is recorded yet.'}</p>
+            ) : (
+              <RideChart bins={soFar.bins} spans={[]} compact height={200} />
+            )}
+          </section>
+
+          <dl className={styles.deskStrip} aria-label="Ride so far">
+            {topClock?.word === 'left' && (
+              <div>
+                <dt>Elapsed</dt>
+                <dd data-testid="ride-elapsed">{clock(elapsed)}</dd>
+              </div>
+            )}
+            <div data-testid="ride-clock">
+              <dt>{topClock?.word === 'elapsed' ? 'Elapsed' : 'Remaining'}</dt>
+              <dd>{topClock?.time ?? '0:00'}</dd>
+            </div>
+            <div data-testid="ride-tss">
+              <dt>TSS so far</dt>
+              <dd>{stress === undefined ? <span className={styles.stripNone}>—</span> : Math.round(stress)}</dd>
+            </div>
+            <StripSensor label="W/kg" tile={model.wattsPerKilogram} />
+            <StripSensor label="Calories" unit="kcal" tile={model.calories} />
+          </dl>
+        </div>
+
+        <aside className={styles.rail} aria-label="Step and controls">
+          <div className={styles.railTimer}>
+            <p className={styles.railLabel}>Left in step</p>
+            <p className={styles.railTime} data-testid="ride-left-in-step">
+              {model.state === null ? '0:00' : model.leftInStep}
+            </p>
+            <span className={styles.stepProgress} role="progressbar" aria-label="Step progress" aria-valuetext={model.stepProgressValue} aria-valuemin={0} aria-valuemax={1} aria-valuenow={model.stepFraction}>
+              <span style={{ width: `${model.stepFraction * 100}%` }} />
+            </span>
+          </div>
+          <StateCard status={status} />
+
+          <div className={styles.railControls}>
+            <div className={styles.ctl} role="group" aria-label="Intensity">
+              <span>Intensity</span>
+              <span className={styles.stepper}>
+                <button type="button" className={styles.control} aria-label="Decrease intensity" disabled={!controls.decrease} onClick={() => run('decreaseIntensity')} data-testid="ride-intensity-down">
+                  <RideIcon name="minus" size={18} strokeWidth={2.2} />
+                </button>
+                <b data-testid="ride-intensity">{model.intensityText}</b>
+                <button type="button" className={styles.control} aria-label="Increase intensity" disabled={!controls.increase} onClick={() => run('increaseIntensity')} data-testid="ride-intensity-up">
+                  <RideIcon name="plus" size={18} strokeWidth={2.2} />
+                </button>
+              </span>
+            </div>
+            <div className={styles.ctl}>
+              <span>Extend step</span>
+              <button type="button" className={styles.control} disabled={!controls.extend} onClick={extend} aria-label="Add one minute to this step" data-testid="ride-extend">
+                <span className={styles.controlLabel}>+1:00</span>
+              </button>
+            </div>
+            <button type="button" className={styles.control} disabled={!controls.pause.enabled} onClick={() => run('pauseOrResume')} data-testid="ride-pause">
+              <span className={styles.controlLabel}>
+                <RideIcon name={controls.pause.paused ? 'play' : 'pause'} size={18} />
+                <span>{controls.pause.paused ? 'Resume' : 'Pause'}</span>
+              </span>
+            </button>
+            <HoldButton title="Skip" subtitle="hold" hint="Hold to skip" icon={<RideIcon name="skip" size={18} />} disabled={!controls.skip} onHold={skip} />
+            <button type="button" className={`${styles.control} ${styles.railEnd}`} onClick={end} data-testid="ride-end">
+              End
+            </button>
+          </div>
+        </aside>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * What the ride has recorded so far, for the chart and the stress so far: read from the recorder as the
+ * screen opens and then every ten seconds of the ride clock (the chart's bins are twenty), and every two in
+ * the first twenty so the chart is there soon after the first stroke. Null while nothing is being
+ * recorded. Reading it changes nothing.
+ */
+function useRideSoFar(engine: RideEngineView, elapsedSeconds: number): { bins: readonly CompletionBin[]; stress: Figure } | null {
+  const tick = elapsedSeconds < 20 ? Math.floor(elapsedSeconds / 2) : 10 + Math.floor(elapsedSeconds / 10)
+  return useMemo(() => {
+    const recorder = engine.recorder
+    if (recorder?.isRecording !== true) return null
+    try {
+      const stored = recorder.soFar() as StoredRide | undefined
+      if (stored === undefined) return null
+      const record = rideRecord(stored)
+      return { bins: new RideCompletion(record, undefined).bins, stress: new RideSummaryMetrics(record).trainingStressScore }
+    } catch {
+      return null
+    }
+    // `tick` is what brings it up to date.
+  }, [engine, tick])
+}
+
+/** Cadence or heart rate, large: the reading, or why there is none. */
+function BigSensor({ label, unit, tile, heart = false }: { label: string; unit: string; tile: RideModel['cadence']; heart?: boolean }) {
+  return (
+    <div className={styles.bigCell} data-size="s" data-heart={heart ? '' : undefined}>
+      <p className={styles.deskLabel}>{label}</p>
+      {tile.value === null ? (
+        <p className={styles.bigNone}>{tile.note}</p>
+      ) : (
+        <>
+          <p className={styles.bigValue}>
+            <span>{tile.value}</span>
+            <span className={styles.bigUnit}>{unit}</span>
+          </p>
+          <p className={styles.bigNote}>{tile.note}</p>
+        </>
+      )}
+    </div>
+  )
+}
+
+function StripSensor({ label, unit, tile }: { label: string; unit?: string; tile: RideModel['cadence'] }) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>
+        {tile.value === null ? (
+          <span className={styles.stripNone}>{tile.note}</span>
+        ) : (
+          <>
+            {tile.value}
+            {unit !== undefined && <small> {unit}</small>}
+          </>
+        )}
+      </dd>
+    </div>
   )
 }
 
@@ -303,8 +558,11 @@ function SensorTile({ label, value, unit, note }: { label: string; value: string
   )
 }
 
-/** The whole workout to scale, a block per step in the colour of its zone, with a playhead. A tap on a step still to come names it. */
-function Timeline({ model }: { model: RideModel }) {
+/**
+ * The whole workout to scale, a block per step in the colour of its zone, with a playhead. A tap on a step still to come names it.
+ * With `axis` (a computer) it also has a time axis under it, the FTP as a dashed line and what is still ahead drawn lighter.
+ */
+function Timeline({ model, axis = false, ftpWatts = null }: { model: RideModel; axis?: boolean; ftpWatts?: number | null }) {
   const [peek, setPeek] = useState<string | null>(null)
   useEffect(() => {
     if (peek === null) return
@@ -339,14 +597,38 @@ function Timeline({ model }: { model: RideModel }) {
             return <path key={segment.start} d={`M${x} 100 L${x} ${from} L${x + width} ${to} L${x + width} 100 Z`} fill={zoneFill(segment.zone)} opacity={0.9} />
           })}
         </svg>
+        {axis && <span className={styles.ahead} style={{ left: `${model.playhead * 100}%` }} aria-hidden="true" />}
+        {axis && ftpWatts !== null && (
+          <span className={styles.ftpLine} style={{ top: `${100 - 100 / ceiling}%` }} aria-hidden="true">
+            <span>FTP {ftpWatts} W</span>
+          </span>
+        )}
         <span className={styles.playhead} style={{ left: `${model.playhead * 100}%` }} aria-hidden="true" />
       </div>
+      {axis && total > 0 && (
+        <p className={styles.axis} aria-hidden="true">
+          {axisTicks(total).map((tick) => (
+            <span key={tick} style={{ left: `${(tick / total) * 100}%` }}>
+              {clock(tick)}
+            </span>
+          ))}
+          <span data-end="">{clock(total)}</span>
+        </p>
+      )}
       <p className={styles.timelineCaption} data-testid="ride-timeline-caption">
         <span>{peek ?? model.board.workout.name}</span>
         <span>{model.totalText}</span>
       </p>
     </div>
   )
+}
+
+/** The times marked under the profile: round steps from the start, leaving room for the total at the end. */
+function axisTicks(total: number): number[] {
+  const step = timeStep(total)
+  const ticks: number[] = []
+  for (let tick = 0; tick < total * 0.93; tick += step) ticks.push(tick)
+  return ticks
 }
 
 /** The controls in the bottom reach zone: intensity − and +, Pause, +1:00 and a hold to Skip. */

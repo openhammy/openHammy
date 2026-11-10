@@ -18,6 +18,7 @@ export function RideLayer({
   figures,
   ftpLoading,
   riderName,
+  riderId,
 }: {
   host: RideHost
   state: RideHostState
@@ -26,6 +27,8 @@ export function RideLayer({
   ftpLoading: boolean
   /** Named when two riders share the device. */
   riderName: string | null
+  /** Whose plan Completion reads for what is next; left out where there is no plan to read (a test of the ride alone). */
+  riderId?: string
 }) {
   return (
     <>
@@ -33,7 +36,7 @@ export function RideLayer({
       {state.preflight !== null && <PreflightSheet host={host} state={state} request={state.preflight} ftp={ftp} figures={figures} ftpLoading={ftpLoading} riderName={riderName} />}
       {state.ride !== null && !state.ride.minimised && <RideScreen host={host} ride={state.ride} />}
       {state.ride !== null && state.ride.minimised && <RideStrip host={host} ride={state.ride} />}
-      {state.completion !== null && <CompletionScreen host={host} completion={state.completion} />}
+      {state.completion !== null && <CompletionScreen host={host} completion={state.completion} riderId={riderId} />}
     </>
   )
 }

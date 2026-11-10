@@ -285,3 +285,365 @@
     flex: 1;
   }
 }
+
+/* ---------- a computer: the same ride, flat, across the width ----------
+ * Drawn only in the desktop look (`CompletionScreen` picks the markup with `useDesktop`), with the desktop
+ * set of tokens (styles/tokens.css gives it to `.ride-surface`): a bar, one divided strip of figures, the
+ * chart, the intervals as a table, and a rail for the zones and what is next. */
+.root[data-desktop] {
+  background: var(--page);
+}
+
+.deskPanel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  outline: none;
+}
+
+.deskTop {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: var(--page-bar, 56px);
+  padding: 0 28px;
+  border-bottom: 1px solid var(--separator);
+}
+
+.deskEnding {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 4px 0 0;
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.deskEnding[data-ending='completed'] {
+  color: var(--success-ink);
+}
+
+.deskName {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.deskWhen {
+  flex: none;
+  margin: 0;
+  color: var(--label-3);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.deskSpacer {
+  flex: 1;
+}
+
+.deskTop .note,
+.deskTop .error {
+  margin: 0;
+  font-size: 13px;
+}
+
+.deskBody {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+}
+
+.deskMain {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px 36px 32px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.deskMain > * {
+  flex: none;
+}
+
+.deskNotes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 0;
+  margin: 0;
+  color: var(--label-3);
+  font-size: 13px;
+}
+
+.deskNotes > span + span::before {
+  content: '·';
+  margin: 0 8px;
+  color: var(--label-3);
+  font-weight: 400;
+}
+
+.deskNotes .saved {
+  display: inline-flex;
+  margin: 0;
+  font-size: 13px;
+}
+
+.deskNotes .saved svg {
+  margin-right: 5px;
+}
+
+/* One row of figures between hairlines, not a tile each. */
+.deskFigures {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  border-top: 1px solid var(--separator);
+  border-bottom: 1px solid var(--separator);
+}
+
+.deskFigures > div {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 12px 12px 14px 20px;
+  border-left: 1px solid var(--separator);
+}
+
+.deskFigures > div:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.deskFigures span {
+  color: var(--label-3);
+  font-size: 12px;
+}
+
+.deskFigures b {
+  font-size: 22px;
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+.deskFigures small {
+  color: var(--label-3);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.deskHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+
+.deskHead h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.deskHead p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin: 0;
+  color: var(--label-3);
+  font-size: 12.5px;
+}
+
+.deskHead p > span + span::before {
+  content: '·';
+  margin: 0 7px;
+}
+
+.deskEmpty {
+  margin: 0;
+  padding: 16px 0;
+  border-top: 1px solid var(--separator);
+  border-bottom: 1px solid var(--separator);
+  color: var(--label-3);
+  font-size: 14px;
+}
+
+.root[data-desktop] .legend {
+  margin-top: 6px;
+  font-size: 12.5px;
+  color: var(--label-3);
+}
+
+.deskTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.deskTable th,
+.deskTable td {
+  padding: 0 12px;
+  height: 44px;
+  border-bottom: 1px solid var(--separator-soft);
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.deskTable thead th {
+  height: 30px;
+  border-top: 1px solid var(--separator);
+  border-bottom: 1px solid var(--separator);
+  color: var(--label-3);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.deskTable th:first-child,
+.deskTable td:last-child,
+.deskTable th:last-child {
+  text-align: left;
+}
+
+.deskTable th:first-child {
+  padding-left: 0;
+}
+
+.deskTable tbody th {
+  font-weight: 550;
+}
+
+.deskTable tbody th span {
+  margin-left: 8px;
+  color: var(--label-3);
+  font-weight: 400;
+}
+
+.deskTable td:last-child {
+  width: 30%;
+  color: var(--label-2);
+}
+
+/* The rail: the time in each zone, and what is next on the plan. */
+.rail {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-height: 0;
+  padding: 24px 26px;
+  border-left: 1px solid var(--separator);
+  background: var(--pane);
+  overflow-y: auto;
+}
+
+.railLabel {
+  margin: 0 0 8px;
+  color: var(--label-3);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.railNote {
+  margin: 0;
+  color: var(--label-3);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.railZones {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+}
+
+.railZones li {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) 40px 36px 34px;
+  column-gap: 7px;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  font-size: 13px;
+}
+
+.railZones i {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.railZones li > span:first-of-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.railZones .zoneBar {
+  height: 6px;
+  border-radius: 3px;
+}
+
+.railZones b {
+  font-weight: 550;
+  text-align: right;
+}
+
+.railZones small {
+  color: var(--label-3);
+  font-size: 12px;
+  text-align: right;
+}
+
+.nextRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 42px;
+  margin: 0;
+  border-top: 1px solid var(--separator);
+  border-bottom: 1px solid var(--separator);
+  color: inherit;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+a.nextRow:hover {
+  background: var(--row-hover);
+}
+
+.nextRow b {
+  flex: none;
+  font-weight: 600;
+}
+
+.nextRow span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--label-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nextRow svg {
+  flex: none;
+  color: var(--label-3);
+}

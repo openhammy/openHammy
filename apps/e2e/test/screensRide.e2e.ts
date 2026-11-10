@@ -4,7 +4,7 @@ import { type Browser, type Page, chromium } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { type Device, devices, screenshots } from './devices'
 import { type RunningServer, startBuiltServer } from './server'
-import { fillRoom, newRidingContext, openToday, pedal, seedRidingHousehold, shows } from './rideRoom'
+import { fillRoom, newRidingContext, openToday, pedal, planAhead, seedRidingHousehold, shows } from './rideRoom'
 import { watchForProblems } from './watch'
 
 // Preflight, the ride (portrait and, on a phone or a tablet, landscape), the strip it becomes behind the
@@ -13,6 +13,8 @@ import { watchForProblems } from './watch'
 // an Android phone, the sidebar on a computer. Screenshots go to E2E_SCREENSHOT_DIR beside the others; the
 // test checks what a screenshot can't be trusted to show: that nothing is wider than the screen, that
 // every control is 44 px or more and sits in the lower part of the screen, and that landscape fits.
+// A computer's ride is then ridden further (the last test): into the second interval, so the chart of the
+// power so far has a line, paused, and ended with another workout planned, so Completion names what is next.
 
 let server: RunningServer
 let browser: Browser
@@ -148,4 +150,83 @@ describe('Preflight, the ride and Completion in each look', () => {
       })
     }
   }
+})
+
+describe('The ride and Completion on a computer, with something recorded', () => {
+  it('charts the power so far beside a rail of controls, pauses, and names what is next on the plan', async () => {
+    const device = devices.find((each) => each.name === 'desktop')!
+    const { width, height } = device.options.viewport!
+    const context = await newRidingContext(browser, server, session, { ...device.options, colorScheme: 'light', reducedMotion: 'reduce' })
+    const problems = await watchForProblems(context, server.origin)
+    const page = await context.newPage()
+    await openToday(page)
+    await planAhead(page, 'Tomorrow Spin', 1)
+    await fillRoom(page)
+    /** The same moment in both appearances. */
+    const shoot = async (name: string): Promise<void> => {
+      for (const colorScheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' })
+        await page.screenshot({ path: join(screenshots, `${name}-desktop-${colorScheme}.png`) })
+      }
+      await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' })
+    }
+
+    await page.getByTestId('today-ride').click()
+    const preflight = page.getByRole('dialog', { name: 'Ready to ride?' })
+    await preflight.getByRole('button', { name: 'Pair trainer' }).click()
+    await shows(preflight.getByTestId('preflight-trainer'), 'ERG ready')
+    await preflight.getByRole('button', { name: 'Start Workout' }).click()
+
+    // Into the second interval, so the chart has a first bin behind it and the target has stepped.
+    const ride = page.getByTestId('ride-screen')
+    await ride.waitFor()
+    await pedal(page, 'pedal')
+    await shows(ride.getByTestId('ride-interval'), 'Interval 2 of 3', 40_000)
+    await shows(ride.getByTestId('ride-elapsed'), /0:4[2-9]/u, 40_000)
+    const chart = ride.getByTestId('ride-so-far').getByTestId('ride-chart')
+    await chart.waitFor()
+    expect(await chart.locator('path.line.power').count()).toBeGreaterThan(0)
+    await shows(ride.getByTestId('ride-connections'), 'Trainer connected')
+    // The page doesn't scroll sideways, the main column is to the left, and the rail holds every control at the right.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    const power = (await ride.getByTestId('ride-power').boundingBox())!
+    expect(power.height).toBeGreaterThanOrEqual(72)
+    for (const id of ['ride-intensity-down', 'ride-intensity-up', 'ride-extend', 'ride-pause', 'ride-skip', 'ride-end', 'ride-left-in-step']) {
+      const box = (await ride.getByTestId(id).boundingBox())!
+      expect(box.x, id).toBeGreaterThan(width - 360)
+      expect(box.y + box.height, id).toBeLessThanOrEqual(height)
+    }
+    // Everything fits a 900 px window without scrolling the main column.
+    const strip = (await ride.getByTestId('ride-clock').boundingBox())!
+    expect(strip.y + strip.height).toBeLessThanOrEqual(height)
+    await shoot('ride-chart')
+
+    await ride.getByTestId('ride-pause').click()
+    await shows(ride.getByTestId('ride-pause'), 'Resume')
+    await shows(ride.getByTestId('ride-chip'), 'Paused')
+    await shoot('ride-paused')
+    await ride.getByTestId('ride-pause').click()
+    await shows(ride.getByTestId('ride-pause'), 'Pause')
+
+    await ride.getByTestId('ride-end').click()
+    await page.getByRole('dialog', { name: 'End the ride?' }).getByRole('button', { name: 'End and save' }).click()
+    const completion = page.getByTestId('completion-screen')
+    await completion.waitFor()
+    await shows(completion, 'Ride ended')
+    expect(await completion.getByRole('table').getByRole('row').count()).toBeGreaterThanOrEqual(3)
+    expect(await completion.getByTestId('completion-chart').locator('path.line.power').count()).toBeGreaterThan(0)
+    const next = completion.getByTestId('completion-next').getByRole('link')
+    await shows(next, 'Tomorrow Spin')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    await shoot('completion-next')
+
+    // What is next opens its page, and Completion is out of the way.
+    await next.click()
+    await completion.waitFor({ state: 'detached' })
+    await page.waitForURL(/\/plan\/workout\//u)
+    await page.getByText('Tomorrow Spin').first().waitFor()
+
+    await context.close()
+    expect(problems.list).toEqual([])
+  })
 })

@@ -193,7 +193,7 @@
 
 /* ---------- the desktop look (styles/desktop.css): a computer's browser at regular width ---------- */
 @media (min-width: 921px) {
-  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .panel {
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface)) .panel {
     width: min(100%, 380px);
     padding: 20px;
     border: 1px solid var(--separator);
@@ -203,26 +203,26 @@
     text-align: left;
   }
 
-  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .title {
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface)) .title {
     font-size: 16px;
     font-weight: 650;
   }
 
-  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .message {
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface)) .message {
     font-size: 14px;
   }
 
-  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .actions {
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface)) .actions {
     justify-content: flex-end;
     margin-top: 16px;
   }
 
-  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .actions[data-stacked] {
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface)) .actions[data-stacked] {
     flex-direction: row;
     flex-wrap: wrap;
   }
 
-  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .button {
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface)) .button {
     flex: none;
     min-height: var(--control);
     padding: 0 12px;
@@ -231,12 +231,12 @@
     font-weight: 550;
   }
 
-  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .cancel {
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface)) .cancel {
     border: 1px solid var(--separator);
     background: none;
   }
 
-  :global(html[data-platform='web'] :is(.app, .auth-page, .splash)) .cancel:hover:not(:disabled) {
+  :global(html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface)) .cancel:hover:not(:disabled) {
     background: var(--row-hover);
   }
 }

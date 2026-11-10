@@ -380,9 +380,10 @@ html[data-platform='android'] {
 
 /* ---------- 4. the desktop set (a computer's browser at regular width) ----------
  * Flat and quiet: the page is the surface, so a card has no background of its own; hairlines separate;
- * radii stay at 8 px or under; controls are 30 px and bars 56 px. Given to the shell, the account screens
- * and the splash (styles/desktop.css has the rules). The ride's screens are drawn outside the shell and
- * keep the Apple set until they are redrawn for the desktop. Each pair that carries text is 4.5:1 or
+ * radii stay at 8 px or under; controls are 30 px and bars 56 px. Given to the shell, the account screens,
+ * the splash and the ride's two full screens, the ride and Completion (`.ride-surface`; styles/desktop.css
+ * has the rules). Preflight, the offer of an interrupted ride and the ride's strip are drawn outside the
+ * shell and keep the Apple set. Each pair that carries text is 4.5:1 or
  * better: label-2 and label-3 on page, side and pane, accent-ink on page and on accent-tint, on-accent
  * on accent in the light set (the dark set's filled button keeps the Apple set's white on blue). */
 :root {
@@ -397,7 +398,7 @@ html[data-platform='android'] {
     background: #ffffff;
   }
 
-  html[data-platform='web'] :is(.app, .auth-page, .splash) {
+  html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface) {
     --radius-field: 7px;
     --radius-group: 8px;
     --radius-sheet: 8px;
@@ -451,7 +452,7 @@ html[data-platform='android'] {
     background: #14161b;
   }
 
-  html[data-platform='web'] :is(.app, .auth-page, .splash) {
+  html[data-platform='web'] :is(.app, .auth-page, .splash, .ride-surface) {
     --brand: #2f7cf0;
     --accent: #2f7cf0;
     --accent-hover: #4a8ff5;

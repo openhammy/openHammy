@@ -15,7 +15,7 @@
   "scripts": {
     "dev": "npm run dev --workspace @openhammy/web",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present",
+    "test": "node --test \"scripts/*.test.mjs\" && npm run test --workspaces --if-present",
     "build": "npm run build --workspaces --if-present",
     "e2e": "npm run e2e --workspace @openhammy/e2e",
     "check:forbidden": "node scripts/check-forbidden.mjs",

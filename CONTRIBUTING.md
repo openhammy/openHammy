@@ -58,7 +58,7 @@ You need Node 22 or newer (CI uses Node 24).
 ```sh
 npm install
 npm run dev          # the web client at http://127.0.0.1:5173
-npm test             # the tests for every workspace
+npm test             # the tests for the repo scripts and every workspace
 npm run typecheck
 npm run check        # forbidden-text check, typecheck, tests and build, as CI runs them
 npm run e2e          # after npm run build: Chrome walks through the built app (CI runs this too)

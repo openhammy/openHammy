@@ -47,7 +47,9 @@ services:
       # Reachable from every device on your network. That is the point of this setup, and also its
       # cost: anyone on the network can reach the sign-in page. Narrow it, for example to
       # "192.168.1.20:443:8443", to answer on one network address only.
-      - "443:8443"
+      # If something else on this computer already uses port 443, set OPENHAMMY_TLS_PORT in .env (for
+      # example OPENHAMMY_TLS_PORT=8443) instead of editing this file: "git pull" would then refuse to update it.
+      - "${OPENHAMMY_TLS_PORT:-443}:8443"
     volumes:
       - ${OPENHAMMY_DATA:-./openhammy-data}:/data
       # The certificate and key, read-only. Keep the key private: it is not part of the data folder.

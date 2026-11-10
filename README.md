@@ -83,7 +83,6 @@ Coming, in the order of the [roadmap](#roadmap):
   afterwards Completion suggests an FTP, and you accept or dismiss it. Accepting adds a dated FTP
   entry; your answer is kept in your account, so the suggestion is not offered again on another
   device.
-- **After the ride** (Phase 3): FIT export.
 
 ## Quick start
 
@@ -96,21 +95,23 @@ work; [docs/hosts.md](docs/hosts.md) has the details. On a Mac, read
 git clone https://github.com/openhammy/openHammy.git
 cd openHammy/docker
 cp .env.example .env
-./start.sh
+./start.sh --build
 ```
 
-`./start.sh` runs `docker compose up -d`, which downloads the release image (about 65 MB) and starts it,
-waits until openHammy answers, and then prints the address to open it at. With no Tailscale key that is
+`./start.sh --build` builds the image from the files you cloned (a few minutes the first time, and it
+downloads Node's base image and the npm packages), starts it, waits until openHammy answers, and then
+prints the address to open it at. Once there is a release, plain `./start.sh` downloads the release image
+(about 65 MB) instead. With no Tailscale key the address is
 <http://127.0.0.1:8080> on that computer: open it and choose the household password. That is the whole
 local setup, with no account anywhere. Once Tailscale is set up (below), the same script prints the
 `https://` address and a QR code of it, so a phone can open it by scanning the screen.
 
-`docker compose up -d` does the same starting without the message at the end, and is the way to go if
-you prefer to run Compose yourself.
+Without the script, the same start is `docker compose -f compose.yaml -f compose.build.yaml up -d --build`
+(it prints no message at the end), if you prefer to run Compose yourself. If port 8080 is busy,
+put `OPENHAMMY_PORT=8081` in `.env` and run it again.
 
-> **Until the first release** there is no image to download. Use `./start.sh --build` instead, which
-> builds the image from the files you cloned (a few minutes the first time). Without the script:
-> `docker compose -f compose.yaml -f compose.build.yaml up -d --build`
+> This note disappears with the first release: there is no image to download until then, which is why
+> the commands above say `--build`.
 
 To open it on a phone, a Tailscale container in the same compose file gives the app an HTTPS address
 that your devices can reach from anywhere, and only your devices. That part takes a free Tailscale
@@ -192,8 +193,8 @@ release on GitHub and, if you turn it on, uploads to the Strava app you set up y
 | 4 | Strava, with an app you create yourself |
 | 5 | Export everything, nightly backup, update notice, the release pipeline |
 
-After version 1: connecting an AI assistant to your own openHammy through MCP. The dates are guesses;
-the order is the plan.
+Phase 2 is in progress; every other phase above is built. After version 1: connecting an AI assistant
+to your own openHammy through MCP. The order is the plan.
 
 ## Community
 

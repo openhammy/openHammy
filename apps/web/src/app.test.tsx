@@ -84,6 +84,13 @@ describe('signed out', () => {
     expect(screen.queryByText(/Apple/u)).toBeNull()
   })
 
+  it('tells a rider who forgot the password which command resets it, and where to run it', async () => {
+    await mount()
+    const hint = screen.getByText(/Forgot it\?/u)
+    expect(hint.textContent).toBe('Forgot it? On the computer that runs openHammy, run docker compose exec openhammy openhammy reset-password.')
+    expect(within(hint).getByText('docker compose exec openhammy openhammy reset-password').tagName).toBe('CODE')
+  })
+
   it('explains a wrong password without repeating it', async () => {
     await mount()
     type('Password', 'wrong password')

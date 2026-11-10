@@ -70,7 +70,7 @@ export function AuthPage() {
           {busy ? 'One moment…' : creating ? 'Create password' : 'Sign in'}
         </Button>
 
-        {!creating && <p className="auth-fine">Forgot it? The person who runs the server can reset it there.</p>}
+        {!creating && <p className="auth-fine">Forgot it? On the computer that runs openHammy, run <code>docker compose exec openhammy openhammy reset-password</code>.</p>}
       </form>
       <div className="auth-perks">
         <span>

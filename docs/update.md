@@ -101,7 +101,8 @@ cannot reach GitHub's container registry), use the script with `--build`, which 
 (That is `docker compose -f compose.yaml -f compose.build.yaml up -d --build` without the message at the
 end.) Building needs Docker's BuildKit, the `buildx` plugin; the script checks for it and says what to
 install if it is missing ([install.md](install.md#building-from-source-needs-buildx)). The first build
-takes a few minutes. Update the same way: `git pull`, then `./start.sh --build`.
+takes a few minutes. Update the same way: `git pull`, then `./start.sh --build`. A build from source
+reports version 0.0.0 (Profile › Updates, and `openhammy --version`).
 
 ## If Tailscale is already on this computer
 

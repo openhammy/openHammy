@@ -38,6 +38,8 @@ export interface Harness {
   /** The update check, talking to `github` below instead of to GitHub. */
   readonly updates: UpdateChecker
   readonly github: FakeGithub
+  /** What the update check wrote to the server log. */
+  readonly logged: string[]
   /** Sends a request as a same-origin page would (Sec-Fetch-Site: same-origin) unless `headers` say otherwise. */
   readonly call: (method: string, path: string, options?: CallOptions) => Promise<Reply>
   /** Creates the household and returns the signed-in cookie. */
@@ -91,7 +93,8 @@ export function harness(options: { config?: Partial<Config>; headerRules?: Param
   const stravaService = new StravaService({ db, clock: clock.read, url: config.stravaUrl, send: strava.fetch })
   const github = new FakeGithub()
   const backups = new BackupService({ db, dataDir: config.dataDir, clock: clock.read, log: () => undefined })
-  const updates = new UpdateChecker({ db, clock: clock.read, current: '1.2.0', send: github.fetch, log: () => undefined })
+  const logged: string[] = []
+  const updates = new UpdateChecker({ db, clock: clock.read, current: '1.2.0', send: github.fetch, log: (line) => logged.push(line) })
   const app = createApp({
     db,
     config,
@@ -143,6 +146,7 @@ export function harness(options: { config?: Partial<Config>; headerRules?: Param
     backups,
     updates,
     github,
+    logged,
     call,
     signedUp: async () => cookieOf(await call('POST', '/api/auth/household', { body: { password: PASSWORD } })),
     signIn: async (address) => cookieOf(await call('POST', '/api/auth/sign-in', { body: { password: PASSWORD }, ...(address === undefined ? {} : { peer: address }) })),

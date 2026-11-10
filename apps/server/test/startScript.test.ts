@@ -333,6 +333,41 @@ describe('docker/start.sh', () => {
     expect(result.out).not.toContain('openHammy is running')
   })
 
+  it('names --build for a start that fails for want of a release image, and OPENHAMMY_PORT for a busy port', () => {
+    world.set('up_fails')
+    const result = world.run()
+    expect(result.err).toContain('"denied"')
+    expect(result.err).toContain('./start.sh --build')
+    expect(result.err).toContain('OPENHAMMY_PORT=8081')
+    expect(result.err).toContain('OPENHAMMY_TLS_PORT')
+    expect(result.err).toContain('"Port 8080 is already in use" in docs/install.md')
+  })
+
+  it('does not send a failed --build to --build again', () => {
+    world.set('up_fails')
+    const result = world.run(['--build'])
+    expect(result.code).toBe(1)
+    expect(result.err).toContain('OPENHAMMY_PORT=8081')
+    expect(result.err).not.toContain('"denied"')
+    expect(result.err).not.toContain('  ./start.sh --build')
+  })
+
+  it('keeps the compose files from COMPOSE_FILE when it builds, and adds the build file once', () => {
+    const tls = world.run(['--build'], { COMPOSE_FILE: 'compose.tls.yaml' })
+    expect(tls.calls).toContain('COMPOSE_FILE=compose.tls.yaml:compose.build.yaml compose up -d --build')
+    expect(tls.calls).not.toContain('COMPOSE_FILE=compose.yaml:compose.build.yaml')
+    const again = new World().run(['--build'], { COMPOSE_FILE: 'compose.tls.yaml:compose.build.yaml' })
+    expect(again.calls).toContain('COMPOSE_FILE=compose.tls.yaml:compose.build.yaml compose up -d --build')
+  })
+
+  it('reads COMPOSE_FILE from .env when it builds, as Docker Compose does, and the environment wins over it', () => {
+    writeFileSync(join(world.folder, '.env'), '# comment\nTS_AUTHKEY=\nCOMPOSE_FILE="compose.tls.yaml"\n')
+    expect(world.run(['--build']).calls).toContain('COMPOSE_FILE=compose.tls.yaml:compose.build.yaml compose up -d --build')
+    const other = new World()
+    writeFileSync(join(other.folder, '.env'), 'COMPOSE_FILE=compose.tls.yaml\r\n')
+    expect(other.run(['--build'], { COMPOSE_FILE: 'compose.yaml' }).calls).toContain('COMPOSE_FILE=compose.yaml:compose.build.yaml compose up -d --build')
+  })
+
   it('has no Tailscale address to look up in the setup with a certificate of its own, but shows OPENHAMMY_ORIGIN', () => {
     world.set('no_tailscale_service')
     world.set('origin', 'https://openhammy.home.example/')
@@ -499,7 +534,7 @@ describe('docker/start.sh', () => {
     expect(result.code).toBe(0)
   })
 
-  // A Mac's disk ignores capitals in a path, so the same folder can be reached as /volumes/data/...
+  // A Mac's disk ignores capitals in a path, so the same folder can be reached as /volumes/mydisk/...
   // On a disk that tells them apart (Linux) there is no wrong spelling to reach it by.
   const caseInsensitive = ((): boolean => {
     const probe = mkdtempSync(join(tmpdir(), 'openhammy-case-'))

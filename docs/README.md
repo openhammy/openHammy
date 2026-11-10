@@ -1,7 +1,5 @@
 # Documentation
 
-More arrives with the phases it describes.
-
 | Page | What |
 |---|---|
 | [install.md](install.md) | Install openHammy with Docker, try it on this computer, open it on a phone with Tailscale, reset the password. Includes a section for the Mac. Start here. |

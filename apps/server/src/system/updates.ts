@@ -140,6 +140,12 @@ export class UpdateChecker {
         headers: { Accept: 'application/vnd.github+json', 'User-Agent': `openHammy/${this.current}`, 'X-GitHub-Api-Version': '2022-11-28' },
         signal: AbortSignal.timeout(TIMEOUT_MILLISECONDS),
       })
+      if (response.status === 404) {
+        // GitHub answers 404 while the project has published no release at all. That is not a failure: say nothing,
+        // remember the answer, and ask again tomorrow instead of every hour.
+        writeSetting(this.db, ATTEMPT_OK, '1', at)
+        return
+      }
       if (!response.ok) throw new Error(`GitHub answered ${response.status}`)
       const bytes = await response.arrayBuffer()
       if (bytes.byteLength > MAXIMUM_ANSWER_BYTES) throw new Error('the answer was too large')

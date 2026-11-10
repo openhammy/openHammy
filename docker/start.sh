@@ -3,7 +3,8 @@
 #
 #   ./start.sh            start (or update) the containers, wait until openHammy answers, then print its
 #                         address and a QR code of it, so a phone can scan it
-#   ./start.sh --build    the same, building the image from this repository (before the first release)
+#   ./start.sh --build    the same, building the image from this repository (before the first release). It keeps
+#                         a COMPOSE_FILE set in the environment or in .env (compose.tls.yaml, for example) and adds the build file
 #
 # It runs "docker compose up -d" and nothing else that changes anything. When this folder is a git clone, it
 # also asks the clone's own remote (git fetch, a few seconds at most, silent when offline) whether the clone
@@ -77,7 +78,7 @@ folder=$(CDPATH='' cd -- "$(dirname -- "$0")" 2>/dev/null && pwd) || {
 cd -- "$folder" || exit 1
 
 # The path as the disk spells it: each name is looked up in its parent folder, ignoring capitals. On a
-# Mac, /volumes/data and /Volumes/Data open the same folder, but Docker's Linux machine tells them apart.
+# Mac, /volumes/mydisk and /Volumes/MyDisk open the same folder, but Docker's Linux machine tells them apart.
 # A name that cannot be looked up is kept as it was.
 real_case_path() {
   rc_rest=${1#/}
@@ -127,8 +128,18 @@ compose() {
   if [ "$compose_v1" = 1 ]; then docker-compose "$@"; else docker compose "$@"; fi
 }
 
+# --build adds compose.build.yaml to the compose files in use. Those are COMPOSE_FILE from the environment, else
+# from .env (Docker Compose reads it there itself, this shell does not), else compose.yaml. So a setup that sets
+# COMPOSE_FILE=compose.tls.yaml keeps it with --build.
 if [ "$build" = 1 ]; then
-  COMPOSE_FILE=compose.yaml:compose.build.yaml
+  files=${COMPOSE_FILE:-}
+  if [ -z "$files" ] && [ -f .env ]; then
+    files=$(sed -n 's/^[[:space:]]*COMPOSE_FILE[[:space:]]*=[[:space:]]*//p' .env | tail -n 1 | tr -d '\r' | sed "s/[[:space:]]*\$//; s/^\"\(.*\)\"\$/\1/; s/^'\(.*\)'\$/\1/")
+  fi
+  case ":${files:-compose.yaml}:" in
+    *:compose.build.yaml:*) COMPOSE_FILE=${files:-compose.yaml} ;;
+    *) COMPOSE_FILE=${files:-compose.yaml}:compose.build.yaml ;;
+  esac
   export COMPOSE_FILE
 fi
 
@@ -245,8 +256,22 @@ start_containers() {
   if [ "$build" = 1 ]; then compose up -d --build; else compose up -d; fi
 }
 if ! start_containers; then
-  problem 'Docker Compose could not start openHammy. Its message is above.' \
-    'If it mentions a port, something else on this computer uses port 8080: see "If port 8080 is already in use" in docs/install.md.'
+  if [ "$build" = 1 ]; then
+    problem 'Docker Compose could not start openHammy. Its message is above.' \
+      'If it mentions a port, something else on this computer uses it. Put OPENHAMMY_PORT=8081 (or another free' \
+      'port) in .env, or OPENHAMMY_TLS_PORT=8443 for the setup with its own certificate, and run this again:' \
+      'see "Port 8080 is already in use" in docs/install.md.'
+  else
+    problem 'Docker Compose could not start openHammy. Its message is above.' \
+      'If it says "denied", "not found" or "manifest unknown", there is no release image to download: openHammy has' \
+      'not published one yet, or this computer cannot reach it. Build the image from the files you cloned instead:' \
+      '' \
+      '  ./start.sh --build' \
+      '' \
+      'If it mentions a port, something else on this computer uses it. Put OPENHAMMY_PORT=8081 (or another free' \
+      'port) in .env, or OPENHAMMY_TLS_PORT=8443 for the setup with its own certificate, and run this again:' \
+      'see "Port 8080 is already in use" in docs/install.md.'
+  fi
   exit 1
 fi
 

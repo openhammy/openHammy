@@ -70,6 +70,8 @@ mkdir certs
 mkcert -cert-file certs/openhammy.crt -key-file certs/openhammy.key openhammy.home.arpa
 ```
 
+Git ignores the `docker/certs` folder, so the key cannot be committed by accident. Keep it that way.
+
 `mkcert -install` makes two files in the folder that `mkcert -CAROOT` prints: `rootCA.pem` (the
 certificate you hand to your devices) and `rootCA-key.pem` (**never copy this one anywhere**: whoever has
 it can make a certificate for any website that your devices will trust).
@@ -96,6 +98,13 @@ OPENHAMMY_ORIGIN=https://openhammy.home.arpa
 docker compose -f compose.tls.yaml up -d
 ```
 
+Until the first release there is no image to download. Build it from the files you cloned instead, by
+adding `-f compose.build.yaml` and `--build`:
+
+```sh
+docker compose -f compose.tls.yaml -f compose.build.yaml up -d --build
+```
+
 If you started openHammy with `compose.yaml` before, stop that one first (`docker compose down`): both use
 the same data folder, and port 443 is taken once. `compose.tls.yaml` does not start a Tailscale
 container; your data stays where it was.
@@ -108,6 +117,10 @@ curl --cacert "$(mkcert -CAROOT)/rootCA.pem" https://openhammy.home.arpa/api/hea
 
 That prints `{"ok":true}`. If it complains about the certificate, the name in the address is not the
 one you gave mkcert.
+
+To see the address again, with a QR code of it, put `COMPOSE_FILE=compose.tls.yaml` in `.env` and run
+`./start.sh` (until the first release, `./start.sh --build`, which keeps that setting and adds the build
+file). The script reads the address from `OPENHAMMY_ORIGIN`.
 
 **4. Trust your CA on every device that opens openHammy.** Send `rootCA.pem` to each one (AirDrop,
 email to yourself, a USB cable) and install it. The exact menus change with the system version; these are
@@ -184,6 +197,6 @@ need nothing. Put the date in your calendar when you make the certificate.
 - **The page opens but "Install" or "Add to Home Screen" does nothing useful, or the offline app does not
   work.** The page is not really secure: a certificate error was clicked through. Fix the trust, then reload.
 - **The address does not open at all.** The name does not point at the computer (step 1), or something
-  else on the computer already uses port 443. Change the left-hand `443` of `ports:` in `compose.tls.yaml`
-  (for example to `8443:8443`) and open `https://openhammy.home.arpa:8443`. Set `OPENHAMMY_ORIGIN` to
-  the address with the port.
+  else on the computer already uses port 443. Add `OPENHAMMY_TLS_PORT=8443` to `.env` (not to
+  `compose.tls.yaml`: `git pull` refuses to update a file you changed), start again and open
+  `https://openhammy.home.arpa:8443`. Set `OPENHAMMY_ORIGIN` to the address with the port.

@@ -8,6 +8,8 @@ coverage/
 .DS_Store
 # A data folder from a local run of the server (Phase 1B).
 openhammy-data/
+# The HTTPS certificate and private key of docs/https.md: never commit them.
+docker/certs/
 # The default data folder of a local run of the server (OPENHAMMY_DATA_DIR).
 /data/
 /apps/server/data/

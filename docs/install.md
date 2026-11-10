@@ -24,7 +24,8 @@ On a Mac, read [On a Mac](#on-a-mac) first.
 
 > **Until the first release.** openHammy has no released image yet, so there is nothing for Docker to
 > download. Wherever this guide says `./start.sh`, type `./start.sh --build` instead: it builds the image
-> from the files you downloaded, which takes a few minutes the first time. (Without the script, the
+> from the files you downloaded, which takes a few minutes the first time: it also downloads Node's base
+> image and the npm packages, so allow a good connection. (Without the script, the
 > command is `docker compose -f compose.yaml -f compose.build.yaml up -d --build`.) Building needs Docker's
 > BuildKit (the `buildx` plugin): Docker Desktop and OrbStack have it; with Colima, or on Linux, see
 > [Building from source needs buildx](#building-from-source-needs-buildx). This note disappears with the
@@ -48,8 +49,11 @@ live in `docker/openhammy-data`, next to the clone. To keep it somewhere else, s
 ./start.sh
 ```
 
+(Until the first release: `./start.sh --build`.)
+
 The script runs `docker compose up -d`, waits until openHammy answers and prints where to open it. The
-first time, it downloads openHammy's image (about 65 MB) and Tailscale's, which takes a minute or two.
+first time, it downloads openHammy's image (about 65 MB) and Tailscale's, which takes a minute or two
+(with `--build`, it builds the image instead; see the note above).
 With no Tailscale key yet, it ends with `openHammy is running at http://127.0.0.1:8080`: open that in a
 browser on the same computer.
 
@@ -73,8 +77,11 @@ the network for the app, and its log (`docker compose logs tailscale`) says so. 
 be done without an account, and only this computer can reach openHammy, because the port is published on
 `127.0.0.1` and nowhere else. Apart from an optional once-a-day check for a new release on GitHub (Profile › Updates turns it off), nothing in openHammy contacts anyone.
 
-If port 8080 is already in use on this computer, change the left-hand `8080` of the `ports` line in
-`compose.yaml` (for example to `127.0.0.1:8081:8080`) and open that port instead.
+### Port 8080 is already in use
+
+If port 8080 is already in use on this computer, add `OPENHAMMY_PORT=8081` to `.env` and run `./start.sh`
+again; open `http://127.0.0.1:8081` instead. (Do not edit the `ports` line in `compose.yaml`: `git pull`
+refuses to update a file you changed. `.env` is yours and is never touched by an update.)
 
 ## 3. Open it on your phone (Tailscale)
 
@@ -356,7 +363,7 @@ Running the release image needs none of this; it is only for building.
   `docker compose up -d` so the helper container can set the owner, or on a share that refuses that, make
   the folder writable for user 1000.
 - **`./start.sh` says the folder is spelled differently from the disk.** On a Mac you opened the folder with other
-  capital letters than it has (for example `/volumes/data` for `/Volumes/Data`). The Mac does not mind,
+  capital letters than it has (for example `/volumes/mydisk` for `/Volumes/MyDisk`). The Mac does not mind,
   but Docker's Linux machine does, and would not find `serve.json`. Run the `cd` command the script prints,
   with the exact spelling, and start again.
 - **`./start.sh` says Tailscale is not signed in, or that the Tailscale container keeps restarting.** The key in

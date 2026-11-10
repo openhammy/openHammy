@@ -316,6 +316,12 @@ svg {
   text-align: center;
 }
 
+.auth-fine code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
 .auth-switch {
   text-align: center;
   font-size: 15px;

@@ -4,32 +4,23 @@ import {
   type CustomCollection,
   type LibraryMenuAction,
   type LibraryWorkout,
-  type PlanDay,
   type PlanEntry,
   type WorkoutCollection,
-  addDays,
   collectionKicker,
   collectionRowLine,
   collectionSummaryLine,
-  dayDate,
-  entriesOn,
   goalsText,
   hoursBand,
   libraryMenu,
-  movingWeeks,
-  plannedFromLibrary,
   ridesFigure,
   upcomingText,
-  weekRange,
-  weekStartOf,
 } from '@openhammy/domain'
-import { weekdaysShort } from '@openhammy/domain/shortDates'
 import { followInApp } from '../history/links'
-import { Chevron, spokenDay } from '../plan/PlanRows'
 import type { PlanView } from '../plan/usePlan'
 import { navigate } from '../router'
 import { Inspector } from '../shell/Inspector'
 import { type CollectionPlanning, stripSegments } from './CollectionViews'
+import { DayChooser } from './DayChooser'
 import { CollectionBars } from './CustomCollectionViews'
 import { ProfileChart } from './ProfileChart'
 import { type LibraryRoute, libraryPath } from './routes'
@@ -42,70 +33,6 @@ import { FigureStrip, WorkoutPreview } from './WorkoutPreview'
 
 /** A workout's main edit: a copy of a curated one, the rider's own as it is. FTP tests have neither. */
 const editActions: readonly LibraryMenuAction[] = ['editCopy', 'edit']
-
-/**
- * The day a workout goes on: this week's seven days, and the weeks after with the chevrons. A day says
- * what it holds already; the workout is added to the one that is chosen, beside whatever is there.
- */
-function DayChooser({ view, workout, onAdded, onCancel }: { view: PlanView; workout: LibraryWorkout; onAdded: (entry: PlanEntry) => void; onCancel: () => void }) {
-  const thisWeek = weekStartOf(view.today)
-  const [monday, setMonday] = useState<PlanDay>(thisWeek)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const choose = async (day: PlanDay): Promise<void> => {
-    setBusy(true)
-    setError(null)
-    const outcome = await view.store.add(plannedFromLibrary(workout), day)
-    setBusy(false)
-    if (outcome.kind === 'failed') return setError(outcome.message)
-    onAdded(outcome.value)
-  }
-  return (
-    <section className="day-chooser" aria-label={`Add ${workout.name} to a day`}>
-      <div className="day-chooser-head">
-        <h4 className="eyebrow">Add to a day</h4>
-        <div className="period-stepper" role="group" aria-label="Week">
-          <button type="button" className="bar-button square" aria-label="Previous week" disabled={monday <= thisWeek} onClick={() => setMonday(movingWeeks(monday, -1))}>
-            <Chevron direction="left" size={16} />
-          </button>
-          <span className="period-title t" data-testid="add-week-range">
-            {weekRange(monday)}
-          </span>
-          <button type="button" className="bar-button square" aria-label="Next week" onClick={() => setMonday(movingWeeks(monday, 1))}>
-            <Chevron size={16} />
-          </button>
-        </div>
-      </div>
-      {error !== null && (
-        <p className="field-error" role="alert">
-          {error}
-        </p>
-      )}
-      <ul className="day-picks">
-        {Array.from({ length: 7 }, (_, offset) => {
-          const day = addDays(monday, offset)
-          const date = dayDate(day)
-          const names = entriesOn(view.state.plan, day).map((entry) => entry.workout.name)
-          return (
-            <li key={day}>
-              {/* A day that has passed can't be planned. */}
-              <button type="button" className="day-pick" data-day={day} disabled={busy || day < view.today} aria-label={`Add to ${spokenDay(day)}`} onClick={() => void choose(day)}>
-                <span className="t day-pick-date">
-                  {weekdaysShort[date.getDay()]} {date.getDate()}
-                </span>
-                <span className="day-pick-holds">{names.length === 0 ? 'Rest' : names.join(', ')}</span>
-                {day === view.today && <span className="day-pick-today">Today</span>}
-              </button>
-            </li>
-          )
-        })}
-      </ul>
-      <button type="button" className="link-button" onClick={onCancel}>
-        Cancel
-      </button>
-    </section>
-  )
-}
 
 /** The workout whose row is picked: Add to Plan (to a day that is chosen here), its edit, and its page. */
 export function WorkoutInspector({

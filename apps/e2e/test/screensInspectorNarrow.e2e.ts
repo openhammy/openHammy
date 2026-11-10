@@ -8,6 +8,8 @@ import { screenshots } from './devices'
 // The inspector in a narrow computer window: from 921 px up the page makes room for the 332 px pane, so the
 // pane never lies over anything that can still be used. The Library's tables, History's and the Plan's week
 // board compress into the width that is left, without the page or the main column scrolling sideways. They
+// So do a workout's page beside its add-to-day inspector and the editor's page beside the selected step, and
+// the Add a workout dialog keeps its two panes inside the window. They
 // run on the development-only screens page (apps/web/screens.html: the whole app on in-memory data).
 
 let server: DevServer
@@ -89,6 +91,39 @@ describe('The inspector beside the page in a narrow computer window', () => {
       await page.keyboard.press('Escape')
       await collection.waitFor({ state: 'detached' })
 
+      // ---------- a workout's page: its bar, its chart and its steps beside the add-to-day inspector ----------
+      await open(page, '/library')
+      await page.getByRole('table', { name: 'Curated' }).getByRole('row', { name: /2×20 Threshold/u }).getByRole('link').click()
+      await page.getByRole('complementary', { name: 'Workout' }).getByRole('link', { name: 'Details' }).click()
+      await page.getByRole('heading', { level: 2, name: '2×20 Threshold' }).waitFor()
+      const addToPlan = page.getByRole('complementary', { name: 'Add to Plan' })
+      await addToPlan.getByRole('region', { name: 'Add 2×20 Threshold to a day' }).waitFor()
+      const structure = page.getByRole('table', { name: 'Structure' })
+      await besideThePane(page, width, addToPlan, page.locator('.structure-table :is(th, td), .chart-plot, .stat'))
+      expect(await structure.locator('tbody tr').count()).toBeGreaterThanOrEqual(4)
+      // The strip of figures keeps every figure whole.
+      expect(await page.locator('.stat-tiles .stat b').evaluateAll((figures) => figures.filter((figure) => figure.scrollWidth > figure.clientWidth + 1).length)).toBe(0)
+      await shot('workout-detail')
+
+      // ---------- the editor's page: a step picked, its row and the bar's buttons beside the inspector ----------
+      await page.getByTestId('pinned-actions').getByRole('button', { name: 'Edit a copy' }).click()
+      const editor = page.getByRole('region', { name: 'Edit a copy' })
+      const steps = editor.getByRole('list', { name: 'Steps' })
+      await steps.locator('.step-main').nth(3).click()
+      const step = page.getByRole('complementary', { name: 'Step' })
+      await step.getByRole('region', { name: 'Step details' }).waitFor()
+      await besideThePane(page, width, step, editor.locator('.step-row, .step-time, .stepper button, .chart-plot, .steps-add button'))
+      // A step's row still says its target, under its name.
+      const target = await box(steps.locator('.step-row.selected .step-text span'))
+      expect(target.width).toBeGreaterThan(40)
+      // Every control of the step fits the pane.
+      const paneBox = await box(step)
+      expect(await step.locator('input, button').evaluateAll((elements) => Math.max(...elements.map((element) => element.getBoundingClientRect().right)))).toBeLessThanOrEqual(paneBox.x + paneBox.width)
+      expect(await step.locator('.pane-body').evaluate((body) => body.scrollWidth - body.clientWidth)).toBeLessThanOrEqual(0)
+      await shot('editor-step')
+      await editor.getByRole('button', { name: 'Cancel' }).click()
+      await editor.waitFor({ state: 'detached' })
+
       // ---------- History: a ride picked ----------
       await open(page, '/history')
       const rides = page.getByRole('table', { name: 'Rides' })
@@ -104,7 +139,20 @@ describe('The inspector beside the page in a narrow computer window', () => {
       await open(page, '/plan')
       const days = page.getByRole('region', { name: 'Days of the week' })
       await days.locator('li.today').getByRole('button', { name: /^Add a workout on/u }).click()
-      await page.getByRole('dialog', { name: 'Add a workout' }).getByRole('button', { name: 'Add 2×20 Threshold' }).click()
+      const picker = page.getByRole('dialog', { name: 'Add a workout' })
+      await picker.getByRole('button', { name: /^2×20 Threshold/u }).click()
+      // The dialog keeps its list and its preview side by side, inside the window.
+      const panel = await box(picker.locator('.picker-panel'))
+      expect(panel.x).toBeGreaterThanOrEqual(0)
+      expect(panel.x + panel.width).toBeLessThanOrEqual(width)
+      const list = await box(picker.locator('.picker-list'))
+      const preview = await box(picker.getByRole('region', { name: 'Preview' }))
+      expect(list.width).toBeGreaterThanOrEqual(360)
+      expect(list.x + list.width).toBeLessThanOrEqual(preview.x + 1)
+      expect(await picker.locator('.picker-head').evaluate((head) => head.scrollWidth - head.clientWidth)).toBeLessThanOrEqual(0)
+      expect(await picker.locator('.choice-pick b').evaluateAll((names) => names.filter((name) => name.scrollWidth > name.clientWidth + 1).length)).toBe(0)
+      await shot('plan-add')
+      await picker.getByRole('button', { name: 'Add 2×20 Threshold' }).click()
       const block = days.locator('li.today .board-block')
       await block.getByRole('link', { name: /2×20 Threshold/u }).click()
       const planned = page.getByRole('complementary', { name: 'Planned workout' })

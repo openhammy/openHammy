@@ -4,7 +4,7 @@
 // `WorkoutPresentation.swift`. Nothing is guessed: a figure that needs an FTP the rider hasn't entered
 // is null.
 
-import { roundHalfAway } from './format'
+import { clock, roundHalfAway } from './format'
 import { zoneForRatio } from './powerZones'
 import { type FlattenedWorkout, type Step, type Workout, WorkoutError, flatten, stepName } from './workout'
 
@@ -192,19 +192,45 @@ export function roleTitle(row: OutlineRow): string {
 /** The row's title: the rider's name for the step, or one from its place. */
 export const rowTitle = (row: OutlineRow): string => row.name ?? roleTitle(row)
 
-/** "68% · 178 W", "Z1 → Z2 · 45 → 70% · 131 → 197 W", or what is known without an FTP; null for a repeat. */
-export function targetLine(row: OutlineRow): string | null {
+/** The target as a share of FTP: "68%", or "Z1 → Z2 · 45 → 70%" for a ramp; null for a repeat and where no share is known. */
+export function targetShareText(row: OutlineRow): string | null {
   const t = row.target
   if (t === null) return null
-  if (row.isRamp) {
-    const zones = t.startZone !== null && t.endZone !== null ? `Z${t.startZone} → Z${t.endZone}` : null
-    const percents = t.startPercent !== null && t.endPercent !== null ? `${t.startPercent} → ${t.endPercent}%` : null
-    const watts = t.startWatts !== null && t.endWatts !== null ? `${t.startWatts} → ${t.endWatts} W` : null
-    return [zones, percents, watts].filter((part) => part !== null).join(' · ')
-  }
-  return [t.startPercent === null ? null : `${t.startPercent}%`, t.startWatts === null ? null : `${t.startWatts} W`]
-    .filter((part) => part !== null)
-    .join(' · ')
+  if (!row.isRamp) return t.startPercent === null ? null : `${t.startPercent}%`
+  const zones = t.startZone !== null && t.endZone !== null ? `Z${t.startZone} → Z${t.endZone}` : null
+  const percents = t.startPercent !== null && t.endPercent !== null ? `${t.startPercent} → ${t.endPercent}%` : null
+  const parts = [zones, percents].filter((part) => part !== null)
+  return parts.length === 0 ? null : parts.join(' · ')
+}
+
+/** The target in watts: "178 W", or "131 → 197 W" for a ramp; null for a repeat and where the watts aren't known. */
+export function targetWattsText(row: OutlineRow): string | null {
+  const t = row.target
+  if (t === null) return null
+  if (!row.isRamp) return t.startWatts === null ? null : `${t.startWatts} W`
+  return t.startWatts !== null && t.endWatts !== null ? `${t.startWatts} → ${t.endWatts} W` : null
+}
+
+/** "68% · 178 W", "Z1 → Z2 · 45 → 70% · 131 → 197 W", or what is known without an FTP; null for a repeat. */
+export function targetLine(row: OutlineRow): string | null {
+  if (row.target === null) return null
+  return [targetShareText(row), targetWattsText(row)].filter((part) => part !== null).join(' · ')
+}
+
+/**
+ * What one pass of a repeat holds, for the repeat's own row: "20:00 Z4 + 5:00 Z1". A step is its length
+ * and, where it is known, the zone it ends in; a repeat inside it is "×3". Null for a row that isn't a repeat.
+ */
+export function repeatSummary(rows: readonly OutlineRow[], row: OutlineRow): string | null {
+  if (row.role.kind !== 'repeat') return null
+  const inside = rows.filter((other) => other.path.length === row.path.length + 1 && row.path.every((index, at) => other.path[at] === index))
+  return inside
+    .map((step) => {
+      if (step.role.kind === 'repeat') return `×${step.role.times}`
+      const zone = step.target?.endZone ?? null
+      return zone === null ? clock(step.seconds) : `${clock(step.seconds)} Z${zone}`
+    })
+    .join(' + ')
 }
 
 // MARK: Phases

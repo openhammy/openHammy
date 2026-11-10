@@ -367,6 +367,16 @@ export const deletedMessage = (entry: PlanEntry): string => `${entry.workout.nam
 /** "2×20 Threshold added to Wednesday 14 October": the Undo bar after a workout is put on a day from the Library. */
 export const addedMessage = (entry: PlanEntry): string => `${entry.workout.name} added to ${dayHeading(entry.day, false)}`
 
+/** Where the Add a workout dialog's choice goes, and what that day holds: "Adds to Tue 10 Nov." and "Tue is empty." or "Tue already has 2×20 Threshold.". */
+export function addTargetLine(day: PlanDay, holds: readonly string[]): { readonly day: string; readonly holds: string } {
+  const date = dayDate(day)
+  const weekday = weekdayNames[date.getDay()]!.slice(0, 3)
+  return {
+    day: `${weekday} ${date.getDate()} ${monthNames[date.getMonth()]!.slice(0, 3)}`,
+    holds: holds.length === 0 ? `${weekday} is empty.` : `${weekday} already has ${holds.join(', ')}.`,
+  }
+}
+
 /** "3 workouts still to ride". */
 export function stillToRideLine(count: number): string {
   if (count === 0) return 'No workouts still to ride'

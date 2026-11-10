@@ -46,7 +46,10 @@ async function seedHousehold(): Promise<void> {
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Plan', exact: true }).click()
   const today = page.locator('li', { has: page.locator('.plan-date.today') })
   await today.getByRole('button', { name: /^Add a workout on/u }).click()
-  await page.getByRole('dialog', { name: 'Add a workout' }).getByRole('button', { name: 'Add 2×20 Threshold' }).click()
+  // The seeding window is a computer's: the dialog's row is picked, then added from its foot.
+  const picker = page.getByRole('dialog', { name: 'Add a workout' })
+  await picker.getByRole('button', { name: /^2×20 Threshold/u }).click()
+  await picker.getByRole('button', { name: 'Add 2×20 Threshold' }).click()
   await page.getByRole('region', { name: 'Days of the week' }).getByText('2×20 Threshold').waitFor()
   await waitForWrites(problems)
   session = await context.storageState()
@@ -173,12 +176,12 @@ describe('Navigation and sheets in each look', () => {
         await back.click()
         await page.waitForURL((url) => url.pathname === '/library')
 
-        // A sheet: from the bottom with a grabber on a phone, a card in the middle otherwise.
+        // A sheet: from the bottom with a grabber on a phone, a card in the middle otherwise (on a computer, the dialog of two panes).
         await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Plan', exact: true }).click()
         await page.getByRole('button', { name: /^Add a workout on/u }).first().click()
         const sheet = page.getByRole('dialog', { name: 'Add a workout' })
         await sheet.waitFor()
-        const panel = (await sheet.locator('[data-detent]').boundingBox())!
+        const panel = (await sheet.locator(isDesktop(device) ? '.picker-panel' : '[data-detent]').boundingBox())!
         if (device.compact) {
           expect(Math.abs(panel.y + panel.height - height)).toBeLessThan(2)
         } else {

@@ -6,6 +6,7 @@ import { SwitchRiderDialog } from '../riders/SwitchRiderDialog'
 import { Icon, type IconName } from '../ui/Icon'
 import { AppIcon } from '../ui/AppIcon'
 import { type PageId, goBack, navigate, pages, usePage, useSearch } from '../router'
+import { askToLeave } from '../nav/leaveGuard'
 import { NavContext } from '../nav/NavContext'
 import { TabStacks } from '../nav/stack'
 import { ownsSwipeBack, useEdgeSwipe } from '../nav/useEdgeSwipe'
@@ -78,7 +79,8 @@ export function Shell() {
     // The tab on show: back to its first screen, or to the top of it.
     const root = stacks.popToRoot(tab)
     if (root !== path) navigate(root)
-    else if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: 'smooth' })
+    // Already there: what is open over the screen (the editor's page) closes, and the screen goes to its top.
+    else askToLeave(() => window.scrollY > 0 && window.scrollTo({ top: 0, behavior: 'smooth' }))
   }
 
   const rider = activeRider(state)
@@ -114,12 +116,12 @@ export function Shell() {
               <b data-testid="active-rider">{rider.name}</b>
             </div>
             {state.riders.length > 1 && (
-              <button type="button" className="icon-button" aria-label="Switch rider" onClick={() => store.requestSwitch()}>
+              <button type="button" className="icon-button" aria-label="Switch rider" onClick={() => askToLeave(() => store.requestSwitch())}>
                 <Icon name="switch" size={20} />
               </button>
             )}
           </div>
-          <button type="button" className="link-button" onClick={() => void store.signOut()}>
+          <button type="button" className="link-button" onClick={() => askToLeave(() => void store.signOut())}>
             Sign out
           </button>
         </div>

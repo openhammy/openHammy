@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
+import { askToLeave, isHeld } from './nav/leaveGuard'
 import { directionBetween, pathOnly, tabOf } from './nav/stack'
 
 // A small router for the shell's five pages. The app is a static single-page app: Cloudflare Pages
@@ -203,6 +204,8 @@ export interface NavigateOptions {
 
 export function navigate(path: string, options: NavigateOptions = {}): void {
   if (currentPath() === path) return
+  // A screen with unsaved work is asked first (nav/leaveGuard.ts), and the move goes on when it lets go.
+  if (isHeld()) return askToLeave(() => navigate(path, options))
   const from = shownPath ?? currentPath()
   const here = entryState()
   // An entry an open sheet added is replaced, not built on: the sheet is closing as the screen changes.

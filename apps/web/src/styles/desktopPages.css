@@ -1,0 +1,847 @@
+/*
+ * The desktop look's pages and dialog that take the place of a phone's sheets (see desktop.css for the
+ * look itself): a workout's page under a bar with the add-to-day inspector, the workout editor as a page
+ * with the selected step in the inspector, and Add a workout as a dialog of two panes. A computer's
+ * browser at regular width only; phones and iPad keep their sheets.
+ */
+
+@media (min-width: 921px) {
+  /* ---------- the bar of a pushed page: the way back, what the page shows, what can be done ---------- */
+  html[data-platform='web'] .pushed-bar {
+    gap: 10px;
+  }
+
+  html[data-platform='web'] .pushed-bar [data-nav-back],
+  html[data-platform='web'] .bar-crumb {
+    flex: none;
+    align-self: center;
+    min-height: var(--control);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--label-3);
+  }
+
+  html[data-platform='web'] .pushed-bar [data-nav-back]:hover {
+    color: var(--label);
+  }
+
+  html[data-platform='web'] .pushed-bar [data-nav-back]::after,
+  html[data-platform='web'] .bar-crumb::after {
+    content: '›';
+    /* Drawn, not read out: the link's name stays the screen it goes back to. */
+    content: '›' / '';
+    margin-left: 4px;
+    color: var(--label-3);
+  }
+
+  html[data-platform='web'] .bar-crumb {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  html[data-platform='web'] .bar-title {
+    min-width: 0;
+    overflow: hidden;
+    font-size: 17px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  html[data-platform='web'] .bar-actions {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+  }
+
+  /* Every button in the bar is the bar's size, whatever page put it there (a planned workout's Move and Delete). */
+  html[data-platform='web'] .app .bar-actions .btn {
+    height: var(--control);
+    padding: 0 12px;
+    font-size: 13px;
+  }
+
+  /* The page's ⋯ follows its buttons at the end of the bar. */
+  html[data-platform='web'] .pushed-bar > .bar-actions ~ * {
+    flex: none;
+    margin-left: 0;
+  }
+
+  html[data-platform='web'] .app .btn.square {
+    width: var(--control);
+    padding: 0;
+  }
+
+  html[data-platform='web'] .app .btn.square:disabled {
+    opacity: 0.4;
+  }
+
+  html[data-platform='web'] .bar-actions .danger {
+    color: var(--danger-ink);
+  }
+
+  /* ---------- a workout's page: its steps as a table ---------- */
+  html[data-platform='web'] .structure-table tbody tr,
+  html[data-platform='web'] .structure-table tbody tr:hover {
+    background: none;
+    cursor: default;
+  }
+
+  html[data-platform='web'] .structure-table tbody th[scope='row'] {
+    padding-left: calc(10px + var(--depth, 0) * 22px);
+    font-weight: 580;
+    white-space: nowrap;
+  }
+
+  html[data-platform='web'] .structure-table tbody tr:not([data-depth='0']) th[scope='row'] {
+    font-weight: 450;
+  }
+
+  html[data-platform='web'] .structure-table tbody tr.repeat th[scope='row'] {
+    font-weight: 650;
+  }
+
+  html[data-platform='web'] .structure-table .bar {
+    display: inline-block;
+    width: 3px;
+    height: 16px;
+    min-height: 0;
+    margin-right: 10px;
+    border-radius: 2px;
+    vertical-align: -3px;
+  }
+
+  /* ---------- its inspector: the days of a week, and the planned time in each zone ---------- */
+  html[data-platform='web'] .pane-body > .day-chooser:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  html[data-platform='web'] .day-pick-add {
+    flex: none;
+    align-self: center;
+    padding: 0 9px;
+    border: 1px solid var(--separator);
+    border-radius: var(--radius-field);
+    background: var(--page);
+    font-size: 12px;
+    font-weight: 550;
+    line-height: 22px;
+    color: var(--label);
+  }
+
+  html[data-platform='web'] .zone-times {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  html[data-platform='web'] .zone-times ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  html[data-platform='web'] .zone-times li {
+    display: grid;
+    grid-template-columns: 136px minmax(0, 1fr) 52px;
+    align-items: center;
+    gap: 10px;
+    min-height: 30px;
+    font-size: 13px;
+  }
+
+  html[data-platform='web'] .zone-times-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  html[data-platform='web'] .zone-times-name i {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    margin-right: 7px;
+    border-radius: 2px;
+  }
+
+  html[data-platform='web'] .zone-times-bar {
+    height: 8px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: var(--separator);
+  }
+
+  html[data-platform='web'] .zone-times-bar i {
+    display: block;
+    height: 100%;
+    border-radius: 4px;
+  }
+
+  html[data-platform='web'] .zone-times-value {
+    text-align: right;
+    color: var(--label-3);
+  }
+
+  /* ---------- the workout editor as a page ---------- */
+  html[data-platform='web'] .editor-page {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-width: 0;
+    outline: none;
+  }
+
+  html[data-platform='web'] .editor-page .editor-name {
+    gap: 2px;
+    padding: 0 0 8px;
+    border-bottom: 1px solid var(--separator);
+    box-shadow: none;
+  }
+
+  html[data-platform='web'] .editor-page .editor-name:focus-within {
+    border-bottom-color: var(--accent);
+    box-shadow: none;
+  }
+
+  html[data-platform='web'] .editor-page .editor-name[data-problem] {
+    border-bottom-color: var(--danger-ink);
+    box-shadow: none;
+  }
+
+  html[data-platform='web'] .editor-page .field-label {
+    padding: 0;
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--label-3);
+  }
+
+  html[data-platform='web'] .editor-page .editor-name input {
+    width: 100%;
+    height: auto;
+    padding: 4px 0;
+    border: 0;
+    background: none;
+    font-size: 26px;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+
+  html[data-platform='web'] .editor-page .editor-name input:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
+
+  html[data-platform='web'] .editor-page .chart-card {
+    gap: 6px;
+  }
+
+  html[data-platform='web'] .editor-page .editor-summary {
+    gap: 4px 22px;
+    padding-top: 2px;
+    border-top: 0;
+    font-size: 14px;
+  }
+
+  html[data-platform='web'] .editor-page .steps-head {
+    padding-right: 0;
+  }
+
+  html[data-platform='web'] .steps-add {
+    display: flex;
+    gap: 6px;
+  }
+
+  html[data-platform='web'] .app .steps-add .btn {
+    height: 26px;
+    padding: 0 10px;
+  }
+
+  /* The steps: a row a step, its handle first, then its name, its target and its length in columns. */
+  html[data-platform='web'] .editor-page .step-list {
+    border-top: 1px solid var(--separator);
+  }
+
+  html[data-platform='web'] .editor-page .step-list > li::before {
+    display: none;
+  }
+
+  html[data-platform='web'] .editor-page .step-row {
+    align-items: center;
+    min-height: 44px;
+    padding: 0 82px 0 0;
+    border-bottom: 1px solid var(--separator-soft);
+    background: none;
+  }
+
+  html[data-platform='web'] .editor-page .step-row.repeat-row {
+    padding-right: 10px;
+  }
+
+  html[data-platform='web'] .editor-page .step-row:hover {
+    background: var(--row-hover);
+  }
+
+  html[data-platform='web'] .editor-page .step-row.selected,
+  html[data-platform='web'] .editor-page .step-row.selected:hover {
+    background: var(--accent-tint);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+
+  html[data-platform='web'] .editor-page .step-row.dragging {
+    background: var(--page);
+    box-shadow: var(--shadow-control);
+  }
+
+  html[data-platform='web'] .editor-page .drag-handle {
+    order: -1;
+    align-self: stretch;
+    width: 30px;
+  }
+
+  html[data-platform='web'] .editor-page .drag-handle svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  html[data-platform='web'] .editor-page .step-main {
+    display: grid;
+    grid-template-columns: 3px minmax(120px, 1fr) minmax(0, 1.5fr) 72px;
+    gap: 0 10px;
+    min-height: 44px;
+    padding: 0 0 0 calc(4px + var(--depth, 0) * 22px);
+    cursor: pointer;
+  }
+
+  html[data-platform='web'] .editor-page .step-main .bar {
+    align-self: center;
+    width: 3px;
+    height: 16px;
+    min-height: 0;
+    border-radius: 2px;
+  }
+
+  html[data-platform='web'] .editor-page .step-text {
+    display: contents;
+  }
+
+  html[data-platform='web'] .editor-page .step-text b {
+    overflow: hidden;
+    font-weight: 580;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  html[data-platform='web'] .editor-page .step-row:not([style*='--depth: 0']) .step-text b {
+    font-weight: 450;
+  }
+
+  html[data-platform='web'] .editor-page .repeat-row .step-text b {
+    font-weight: 650;
+  }
+
+  html[data-platform='web'] .editor-page .step-text span {
+    overflow: hidden;
+    color: var(--label-2);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  html[data-platform='web'] .editor-page .end-row {
+    min-height: 26px;
+    padding: 2px 10px 2px calc(47px + var(--depth, 0) * 22px);
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  html[data-platform='web'] .editor-page .end-row:hover {
+    background: none;
+  }
+
+  html[data-platform='web'] .editor-page .stepper.small {
+    flex: none;
+    gap: 6px;
+    margin-left: 10px;
+  }
+
+  html[data-platform='web'] .editor-page .stepper.small .icon-button {
+    width: 28px;
+    min-width: 0;
+    height: 24px;
+    padding: 0;
+    border: 1px solid var(--separator);
+    border-radius: 6px;
+    background: var(--page);
+    font-size: 14px;
+    font-weight: 500;
+  }
+
+  html[data-platform='web'] .editor-page .drop-line {
+    height: 2px;
+    margin: -1px 0;
+  }
+
+  /* ---------- the selected step in the inspector: a label on the left, its control on the right ---------- */
+  html[data-platform='web'] .inspector-pane .inspector {
+    flex-flow: column nowrap;
+    align-items: stretch;
+    gap: 0;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+  }
+
+  html[data-platform='web'] .inspector-pane .inspector > * {
+    flex: none;
+  }
+
+  html[data-platform='web'] .inspector-pane .pane-note + .inspector {
+    margin-top: -12px;
+  }
+
+  html[data-platform='web'] .inspector-pane :is(.commit-field, .kind-field, .repeat-field) {
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 12px;
+    width: auto;
+    min-height: 46px;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--separator-soft);
+  }
+
+  html[data-platform='web'] .inspector-pane :is(.commit-field label, .kind-field > span, .repeat-field > span) {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--label);
+  }
+
+  html[data-platform='web'] .inspector-pane .commit-input {
+    flex: none;
+    width: 112px;
+  }
+
+  html[data-platform='web'] .inspector-pane .commit-field.wide .commit-input {
+    width: 180px;
+  }
+
+  html[data-platform='web'] .inspector-pane .commit-input input {
+    height: var(--control);
+    padding: 0 30px 0 10px;
+    border: 1px solid var(--separator);
+    border-radius: var(--radius-field);
+    background: var(--page);
+    font-size: 14px;
+  }
+
+  html[data-platform='web'] .inspector-pane .commit-input .suffix {
+    font-size: 12px;
+    color: var(--label-3);
+  }
+
+  html[data-platform='web'] .inspector-pane .commit-field .field-error {
+    flex-basis: 100%;
+    margin: 0;
+  }
+
+  html[data-platform='web'] .inspector-pane :is(.duration-field, .target-fields) {
+    flex-flow: column nowrap;
+    align-items: stretch;
+    gap: 0;
+  }
+
+  html[data-platform='web'] .inspector-pane :is(.nudges, .target-nudges) {
+    justify-content: flex-end;
+    gap: 6px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--separator-soft);
+  }
+
+  html[data-platform='web'] .inspector-pane :is(.nudges, .target-nudges, .stepper) .icon-button {
+    width: auto;
+    min-width: var(--control);
+    height: 26px;
+    padding: 0 9px;
+    border: 1px solid var(--separator);
+    border-radius: var(--radius-field);
+    background: var(--page);
+    font-size: 12.5px;
+    font-weight: 550;
+  }
+
+  html[data-platform='web'] .inspector-pane :is(.nudges, .target-nudges, .stepper) .icon-button:hover:not(:disabled) {
+    background: var(--row-hover);
+  }
+
+  html[data-platform='web'] .inspector-pane .zone-line {
+    padding: 12px 0;
+    border-bottom: 1px solid var(--separator-soft);
+    font-size: 13px;
+    color: var(--label-2);
+  }
+
+  html[data-platform='web'] .inspector-pane .inspector-actions {
+    gap: 8px;
+    padding-top: 16px;
+  }
+
+  html[data-platform='web'] .inspector-pane .inspector-actions .btn svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  html[data-platform='web'] .inspector-pane .inspector-actions .danger {
+    color: var(--danger-ink);
+  }
+
+  html[data-platform='web'] .inspector-pane .repeat-field .stepper {
+    margin-left: auto;
+  }
+
+  /* ---------- Add a workout: a dialog of two panes, the list and the picked workout ---------- */
+  html[data-platform='web'] .picker {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 24px;
+    border: 0;
+    background: transparent;
+    font-size: 14px;
+    color: var(--label);
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+  }
+
+  html[data-platform='web'] .picker:not([open]) {
+    display: none;
+  }
+
+  html[data-platform='web'] .picker::backdrop {
+    background: transparent;
+  }
+
+  html[data-platform='web'] .picker-scrim {
+    position: absolute;
+    inset: 0;
+    background: var(--scrim);
+  }
+
+  html[data-platform='web'] .picker-panel {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 360px;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    width: min(1000px, 100%);
+    height: min(680px, 100%);
+    overflow: hidden;
+    border: 1px solid var(--separator);
+    border-radius: 12px;
+    background: var(--page);
+    box-shadow: var(--shadow-pop);
+    outline: none;
+  }
+
+  html[data-platform='web'] .picker-head {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 68px;
+    padding: 0 14px 0 20px;
+    border-bottom: 1px solid var(--separator);
+  }
+
+  html[data-platform='web'] .picker-titles {
+    margin-right: auto;
+    min-width: 0;
+  }
+
+  html[data-platform='web'] .picker-titles h2 {
+    font-size: 18px;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
+  }
+
+  html[data-platform='web'] .picker-titles p {
+    font-size: 13px;
+    color: var(--label-3);
+  }
+
+  html[data-platform='web'] .app .picker-head [role='tablist'] {
+    align-self: stretch;
+    margin-left: 0;
+  }
+
+  html[data-platform='web'] .picker-list {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  html[data-platform='web'] .picker-tools {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--separator);
+  }
+
+  html[data-platform='web'] .picker-tools .search {
+    position: relative;
+    flex: 1 1 200px;
+    min-width: 0;
+  }
+
+  html[data-platform='web'] .picker-tools .search svg {
+    position: absolute;
+    top: 50%;
+    left: 10px;
+    transform: translateY(-50%);
+    color: var(--label-3);
+    pointer-events: none;
+  }
+
+  html[data-platform='web'] .picker-tools .search input {
+    width: 100%;
+    padding: 0 10px 0 32px;
+    border-radius: var(--radius-field);
+    color: var(--label);
+  }
+
+  html[data-platform='web'] .picker-collection {
+    flex: 1 1 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  html[data-platform='web'] .picker-collection select {
+    flex: 1;
+    min-width: 0;
+    height: var(--control);
+    padding: 0 8px;
+    border: 1px solid var(--separator);
+    border-radius: var(--radius-field);
+    background: var(--page);
+    font: inherit;
+    font-size: 14px;
+    color: var(--label);
+  }
+
+  html[data-platform='web'] .picker-collection .period-stepper {
+    flex: none;
+    margin: 0;
+  }
+
+  html[data-platform='web'] .picker-collection .period-title {
+    min-width: 72px;
+    font-size: 13px;
+  }
+
+  html[data-platform='web'] .picker-collection .bar-button:disabled {
+    opacity: 0.4;
+  }
+
+  html[data-platform='web'] .picker-note,
+  html[data-platform='web'] .picker-list > .field-error,
+  html[data-platform='web'] .picker-empty {
+    flex: none;
+    margin: 0;
+    padding: 8px 20px;
+    border-bottom: 1px solid var(--separator-soft);
+    font-size: 12.5px;
+    color: var(--label-3);
+  }
+
+  html[data-platform='web'] .picker-list > .field-error {
+    color: var(--danger-ink);
+  }
+
+  html[data-platform='web'] .picker .choice-list {
+    flex: 1;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+    border-radius: 0;
+    background: none;
+  }
+
+  html[data-platform='web'] .picker .choice-row {
+    display: block;
+    min-height: 0;
+    padding: 0;
+    border-bottom: 1px solid var(--separator-soft);
+  }
+
+  html[data-platform='web'] .picker .choice-row::before {
+    display: none;
+  }
+
+  html[data-platform='web'] .choice-pick {
+    display: grid;
+    grid-template-columns: 90px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    height: 52px;
+    padding: 0 20px;
+    border: 0;
+    background: none;
+    font: inherit;
+    text-align: left;
+    color: inherit;
+    cursor: pointer;
+  }
+
+  html[data-platform='web'] .choice-pick:hover {
+    background: var(--row-hover);
+  }
+
+  html[data-platform='web'] .choice-pick:focus-visible {
+    outline-offset: -3px;
+  }
+
+  html[data-platform='web'] .choice-row[data-selected] .choice-pick {
+    background: var(--accent-tint);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+
+  html[data-platform='web'] .picker .choice-chart {
+    width: 90px;
+  }
+
+  html[data-platform='web'] .picker .choice-chart .chart-plot {
+    border-radius: 3px;
+    background: none;
+  }
+
+  html[data-platform='web'] .picker .choice-text {
+    gap: 0;
+  }
+
+  html[data-platform='web'] .picker .choice-text b {
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 580;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  html[data-platform='web'] .picker .choice-text span {
+    overflow: hidden;
+    font-size: 12.5px;
+    color: var(--label-3);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  html[data-platform='web'] .choice-mark {
+    font-size: 13px;
+    font-weight: 550;
+    color: var(--accent-ink);
+  }
+
+  html[data-platform='web'] .picker .choice-empty {
+    padding: 16px 20px;
+    font-size: 13px;
+  }
+
+  html[data-platform='web'] .picker-preview {
+    min-width: 0;
+    padding: 18px 20px;
+    overflow-y: auto;
+    border-left: 1px solid var(--separator);
+    background: var(--pane);
+  }
+
+  html[data-platform='web'] .picker-foot {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 20px;
+    border-top: 1px solid var(--separator);
+  }
+
+  html[data-platform='web'] .picker-target {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    color: var(--label-2);
+  }
+
+  html[data-platform='web'] .picker-target b {
+    font-weight: 600;
+    color: var(--label);
+  }
+}
+
+/* A narrower window: the dialog's preview gives way before its list does. */
+@media (min-width: 921px) and (max-width: 1040px) {
+  html[data-platform='web'] .picker-panel {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
+
+  html[data-platform='web'] .picker-preview .figure-strip dd {
+    font-size: 15px;
+  }
+}
+
+/* A narrower window with the inspector beside the page: the figures and the steps keep everything they say. */
+@media (min-width: 921px) and (max-width: 1180px) {
+  html[data-platform='web'] .app[data-inspector] .stat-tiles .stat {
+    padding: 10px 6px 12px 12px;
+  }
+
+  html[data-platform='web'] .app[data-inspector] .stat-tiles .stat:first-child {
+    padding-left: 0;
+  }
+
+  html[data-platform='web'] .app[data-inspector] .stat-tiles .stat b {
+    font-size: 17px;
+  }
+
+  /* A step's target goes under its name, where there is no room for it beside. */
+  html[data-platform='web'] .app[data-inspector] .editor-page .step-main {
+    grid-template-columns: 3px minmax(0, 1fr) 64px;
+    min-height: 50px;
+  }
+
+  html[data-platform='web'] .app[data-inspector] .editor-page .step-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  html[data-platform='web'] .app[data-inspector] .editor-page .step-text span {
+    font-size: 12.5px;
+  }
+
+  html[data-platform='web'] .app[data-inspector] .editor-page .step-time {
+    grid-column: 3;
+  }
+
+  html[data-platform='web'] .app[data-inspector] .editor-page .step-row {
+    padding-right: 10px;
+  }
+}

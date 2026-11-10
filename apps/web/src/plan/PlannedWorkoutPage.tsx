@@ -38,9 +38,9 @@ export function PlannedWorkoutPage({
   const caption = entryCaption(entry, view.today, view.state.deletedRides) ?? `${dayHeading(entry.day, false)} · Done`
   return (
     <>
-      {back}
       <WorkoutDetail
         workout={workout}
+        back={back}
         caption={caption}
         ftpWatts={view.library.ftpWatts}
         mine={false}

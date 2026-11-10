@@ -9,7 +9,9 @@ import { waitForWrites, watchForProblems } from './watch'
 // The Library, a workout, the workout editor and the Plan in each look, light and dark: Hammy's iOS look
 // on an iPhone and an iPad, Material 3 on an Android phone, and on a computer the flat desktop look (the
 // Library as tables, the week as a board, the month as a grid, and the inspector at the right edge for
-// the row, the workout or the day that is picked). Screenshots go to
+// the row, the workout or the day that is picked; a workout's page under a bar with its add-to-day
+// inspector, the editor as a page with the step's details in the inspector, and Add a workout as a dialog
+// of two panes). Screenshots go to
 // E2E_SCREENSHOT_DIR next to Today's; the test checks what a screenshot can't be trusted to show: where
 // the toolbar and the pinned actions sit, that the editor fills a phone's screen with Cancel and Save in
 // its top bar, that a step can be dragged into place with a finger, and that nothing is wider than the screen.
@@ -55,7 +57,10 @@ async function seedHousehold(): Promise<void> {
   await sections.getByRole('link', { name: 'Plan', exact: true }).click()
   const today = page.locator('li', { has: page.locator('.plan-date.today') })
   await today.getByRole('button', { name: /^Add a workout on/u }).click()
-  await page.getByRole('dialog', { name: 'Add a workout' }).getByRole('button', { name: 'Add 2×20 Threshold' }).click()
+  // The seeding window is a computer's: the dialog's row is picked, then added from its foot.
+  const picker = page.getByRole('dialog', { name: 'Add a workout' })
+  await picker.getByRole('button', { name: /^2×20 Threshold/u }).click()
+  await picker.getByRole('button', { name: 'Add 2×20 Threshold' }).click()
   await page.getByRole('region', { name: 'Days of the week' }).getByText('2×20 Threshold').waitFor()
   await waitForWrites(problems)
   session = await context.storageState()
@@ -303,6 +308,40 @@ describe('The Library, a workout, the editor and the Plan in each look', () => {
           expect(barTop - (pinnedBox.y + pinnedBox.height)).toBeLessThan(40)
         }
         expect((await box(editCopy)).height).toBeGreaterThanOrEqual(hitSize(device))
+        if (isDesktop(device)) {
+          // A page under a bar: the way back, the workout's name and its actions in the bar's 56 px.
+          const bar = await box(page.locator('.page-head'))
+          expect(bar.y).toBe(0)
+          expect(bar.height).toBe(56)
+          const back = page.locator('.page-head [data-nav-back]')
+          expect(await back.textContent()).toBe('Library')
+          for (const part of [back, pinned, page.getByRole('button', { name: 'More for 2×20 Threshold' })]) {
+            const partBox = await box(part)
+            expect(partBox.y).toBeGreaterThanOrEqual(bar.y)
+            expect(partBox.y + partBox.height).toBeLessThanOrEqual(bar.y + bar.height)
+          }
+          // The steps are a table, with the watts at the rider's FTP in their own column.
+          const structure = page.getByRole('table', { name: 'Structure' })
+          expect(await structure.getByRole('columnheader').allTextContents()).toEqual(['Block', 'Target', 'Power at FTP 250 W', 'Time'])
+          expect(await structure.getByRole('row', { name: /^Repeat ×2/u }).getByRole('cell').allTextContents()).toEqual(['20:00 Z4 + 5:00 Z1', '', '50:00'])
+          expect(await structure.getByRole('row', { name: /^Interval · Z4/u }).getByRole('cell').allTextContents()).toEqual(['97%', '243 W', '20:00'])
+          expect(await page.locator('.structure-list').count()).toBe(0)
+          // The inspector puts it on a day of the week and says how its time splits between the zones.
+          const addToPlan = page.getByRole('complementary', { name: 'Add to Plan' })
+          const chooser = addToPlan.getByRole('region', { name: 'Add 2×20 Threshold to a day' })
+          expect(await chooser.getByRole('button', { name: /^Add to / }).count()).toBe(7)
+          expect(await chooser.locator('.day-pick', { hasText: 'Today' }).textContent()).toContain('2×20 Threshold')
+          expect(await addToPlan.getByRole('region', { name: 'Time in zone' }).getByRole('listitem').allTextContents()).toEqual(['Z1 Active recovery19:00', 'Z2 Endurance11:00', 'Z4 Threshold40:00'])
+          await inspectorSitsBesideThePage(page, device, addToPlan, structure)
+          // Add to Plan in the bar puts the inspector away and brings it back.
+          const toggle = pinned.getByRole('button', { name: 'Add to Plan' })
+          expect(await toggle.getAttribute('aria-expanded')).toBe('true')
+          await toggle.click()
+          await addToPlan.waitFor({ state: 'detached' })
+          expect(await toggle.getAttribute('aria-expanded')).toBe('false')
+          await toggle.click()
+          await addToPlan.waitFor()
+        }
         await shot('workout-detail')
         await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
         await page.waitForTimeout(150)
@@ -313,59 +352,111 @@ describe('The Library, a workout, the editor and the Plan in each look', () => {
         }
         await shot('workout-detail-scrolled')
 
-        // ---------- the editor: a full-screen sheet on a phone with Cancel and Save in its top bar ----------
+        // ---------- the editor: a full-screen sheet on a phone with Cancel and Save in its top bar; a page on a computer ----------
         await editCopy.click()
-        const editor = page.getByRole('dialog', { name: 'Edit a copy' })
+        const editor = page.getByRole(isDesktop(device) ? 'region' : 'dialog', { name: 'Edit a copy' })
         await editor.waitFor()
-        const panel = await box(editor.locator('.editor-panel'))
-        if (device.compact) {
-          expect(panel.x).toBe(0)
-          expect(panel.y).toBe(0)
-          expect(panel.width).toBe(width)
-          expect(panel.height).toBe(height)
-        } else {
-          expect(Math.abs(panel.x + panel.width / 2 - width / 2)).toBeLessThan(2)
-        }
-        for (const name of ['Cancel', 'Save workout']) {
-          const button = await box(editor.getByRole('button', { name }))
-          expect(button.y - panel.y).toBeLessThan(70)
-          expect(button.height).toBeGreaterThanOrEqual(Math.min(40, hitSize(device)))
-        }
-        expect(await page.evaluate(() => document.querySelector('dialog.editor')?.matches(':modal'))).toBe(true)
-        await shot('editor')
-
-        // A step's details: a sheet with detents on a phone, beside the steps at regular widths.
-        await editor.getByRole('list', { name: 'Steps' }).locator('.step-main').first().click()
         const details = page.getByRole('region', { name: 'Step details' })
-        await details.waitFor()
-        if (device.compact) {
-          const sheet = page.getByRole('dialog').filter({ has: details })
-          const sheetPanel = await box(sheet.locator('[data-detent]'))
-          expect(await sheet.locator('[data-detent]').getAttribute('data-detent')).toBe('medium')
-          expect(Math.abs(sheetPanel.y + sheetPanel.height - height)).toBeLessThan(2)
-          expect(sheetPanel.height).toBeLessThanOrEqual(height / 2 + 1)
+        if (isDesktop(device)) {
+          // A page in the workout's place, the sidebar still beside it: Undo, Redo, Cancel and Save in its bar.
+          expect(await page.locator('dialog.editor').count()).toBe(0)
+          expect(await page.getByRole('heading', { level: 2, name: '2×20 Threshold' }).count()).toBe(0)
+          await tabBar.getByRole('link', { name: 'Library', exact: true }).waitFor()
+          const bar = await box(editor.locator('.page-head'))
+          expect(bar.height).toBe(56)
+          for (const name of ['Undo', 'Redo', 'Cancel', 'Save workout']) {
+            const button = await box(editor.getByRole('button', { name, exact: true }))
+            expect(button.y).toBeGreaterThanOrEqual(bar.y)
+            expect(button.y + button.height).toBeLessThanOrEqual(bar.y + bar.height)
+            expect(Math.min(button.width, button.height)).toBeGreaterThanOrEqual(hitSize(device))
+          }
+          expect(await page.getByTestId('inspector').count()).toBe(0)
+          await noWiderThanTheScreen(page, device)
+          await shot('editor')
+
+          // A step, picked: its details are in the inspector, and its row and its block in the chart are marked.
+          const steps = editor.getByRole('list', { name: 'Steps' })
+          await steps.locator('.step-main').nth(3).click()
+          const step = page.getByRole('complementary', { name: 'Step' })
+          await step.getByRole('heading', { level: 2, name: 'Step · Interval · Z4' }).waitFor()
+          await details.waitFor()
+          expect(await details.evaluate((element) => element.closest('.inspector-pane') !== null)).toBe(true)
+          expect(await steps.locator('.step-row.selected').count()).toBe(1)
+          await inspectorSitsBesideThePage(page, device, step, steps)
+          for (const name of ['Duplicate', 'Delete']) expect((await box(step.getByRole('button', { name }))).height).toBeGreaterThanOrEqual(hitSize(device))
           await shot('editor-step')
+
+          // A change there is drawn at once and can be undone from the bar; Escape puts the inspector away first.
+          await step.getByRole('button', { name: 'Longer by 15 seconds' }).click()
+          await expect.poll(() => steps.locator('.step-row.selected .step-time').textContent()).toBe('20:15')
+          await editor.getByRole('button', { name: 'Undo' }).click()
+          await expect.poll(() => steps.locator('.step-row.selected .step-time').textContent()).toBe('20:00')
+          await editor.getByRole('button', { name: 'Redo' }).click()
           await page.keyboard.press('Escape')
-          await details.waitFor({ state: 'detached' })
+          await step.waitFor({ state: 'detached' })
+          await editor.waitFor()
+
+          // Going elsewhere with unsaved changes asks first, from the sidebar as from Cancel.
+          await tabBar.getByRole('link', { name: 'Plan', exact: true }).click()
+          const leaving = page.getByRole('alertdialog', { name: 'Discard your changes?' })
+          await leaving.getByRole('button', { name: 'Keep editing' }).click()
+          await editor.waitFor()
+          expect(new URL(page.url()).pathname).toMatch(/^\/library\/workout\//u)
+          await editor.getByRole('button', { name: 'Cancel' }).click()
+          await leaving.getByRole('button', { name: 'Discard' }).click()
+          await editor.waitFor({ state: 'detached' })
+          // The workout's page is back where the editor was.
+          await page.getByRole('heading', { level: 2, name: '2×20 Threshold' }).waitFor()
         } else {
-          await shot('editor-step')
-        }
+          const panel = await box(editor.locator('.editor-panel'))
+          if (device.compact) {
+            expect(panel.x).toBe(0)
+            expect(panel.y).toBe(0)
+            expect(panel.width).toBe(width)
+            expect(panel.height).toBe(height)
+          } else {
+            expect(Math.abs(panel.x + panel.width / 2 - width / 2)).toBeLessThan(2)
+          }
+          for (const name of ['Cancel', 'Save workout']) {
+            const button = await box(editor.getByRole('button', { name }))
+            expect(button.y - panel.y).toBeLessThan(70)
+            expect(button.height).toBeGreaterThanOrEqual(Math.min(40, hitSize(device)))
+          }
+          expect(await page.evaluate(() => document.querySelector('dialog.editor')?.matches(':modal'))).toBe(true)
+          await shot('editor')
 
-        // Reordering with a finger, by the handle: the first step goes below the second.
-        if (device.options.hasTouch === true) {
-          const before = await stepTitles(page)
-          await dragStepWithFinger(page, 0, 1)
-          await expect.poll(() => stepTitles(page)).toEqual([before[1], before[0], ...before.slice(2)])
-          // Moved, not selected: on a phone no sheet came up.
-          if (device.compact) expect(await details.count()).toBe(0)
-        }
+          // A step's details: a sheet with detents on a phone, beside the steps at regular widths.
+          await editor.getByRole('list', { name: 'Steps' }).locator('.step-main').first().click()
+          await details.waitFor()
+          if (device.compact) {
+            const sheet = page.getByRole('dialog').filter({ has: details })
+            const sheetPanel = await box(sheet.locator('[data-detent]'))
+            expect(await sheet.locator('[data-detent]').getAttribute('data-detent')).toBe('medium')
+            expect(Math.abs(sheetPanel.y + sheetPanel.height - height)).toBeLessThan(2)
+            expect(sheetPanel.height).toBeLessThanOrEqual(height / 2 + 1)
+            await shot('editor-step')
+            await page.keyboard.press('Escape')
+            await details.waitFor({ state: 'detached' })
+          } else {
+            await shot('editor-step')
+          }
 
-        await editor.getByRole('button', { name: 'Cancel' }).click()
-        const discard = page.getByRole('alertdialog', { name: 'Discard your changes?' })
-        if (device.options.hasTouch === true) {
-          await discard.getByRole('button', { name: 'Discard' }).click()
+          // Reordering with a finger, by the handle: the first step goes below the second.
+          if (device.options.hasTouch === true) {
+            const before = await stepTitles(page)
+            await dragStepWithFinger(page, 0, 1)
+            await expect.poll(() => stepTitles(page)).toEqual([before[1], before[0], ...before.slice(2)])
+            // Moved, not selected: on a phone no sheet came up.
+            if (device.compact) expect(await details.count()).toBe(0)
+          }
+
+          await editor.getByRole('button', { name: 'Cancel' }).click()
+          const discard = page.getByRole('alertdialog', { name: 'Discard your changes?' })
+          if (device.options.hasTouch === true) {
+            await discard.getByRole('button', { name: 'Discard' }).click()
+          }
+          await editor.waitFor({ state: 'detached' })
         }
-        await editor.waitFor({ state: 'detached' })
 
         // ---------- the Plan: Week and Month, the week stepper, the days as a grouped list ----------
         await tabBar.getByRole('link', { name: 'Plan', exact: true }).click()
@@ -484,6 +575,53 @@ describe('The Library, a workout, the editor and the Plan in each look', () => {
           else await days.getByRole('button', { name: /^Add a workout on/u }).first().click()
           const picker = page.getByRole('dialog', { name: 'Add a workout' })
           await picker.waitFor()
+          if (isDesktop(device)) {
+            // Two panes: the list with the first row picked, that workout beside it, and where it goes at the foot.
+            const panel = await box(picker.locator('.picker-panel'))
+            expect(panel.width).toBe(1000)
+            expect(panel.height).toBe(680)
+            expect(Math.abs(panel.x + panel.width / 2 - width / 2)).toBeLessThan(2)
+            const rows = picker.getByRole('list', { name: 'Curated' }).locator('.choice-pick')
+            expect(await rows.count()).toBeGreaterThanOrEqual(10)
+            expect(await rows.first().getAttribute('aria-pressed')).toBe('true')
+            expect((await box(rows.first())).height).toBe(52)
+            const preview = picker.getByRole('region', { name: 'Preview' })
+            const firstName = await rows.first().locator('.choice-text b').textContent()
+            expect(await preview.getByRole('heading', { level: 3 }).textContent()).toBe(firstName)
+            // Another row, picked: the preview and the button at the foot follow it.
+            await picker.getByRole('button', { name: /^2×20 Threshold/u }).click()
+            await preview.getByRole('heading', { level: 3, name: '2×20 Threshold' }).waitFor()
+            expect(await preview.getByLabel('Planned load').locator('div').allTextContents()).toEqual(['Duration1:10:00', 'IF0.86', 'TSS87', 'Peak243 W'])
+            expect(await preview.getByRole('region', { name: 'Structure' }).getByRole('listitem').count()).toBeGreaterThanOrEqual(4)
+            const addButton = picker.getByRole('button', { name: 'Add 2×20 Threshold', exact: true })
+            expect((await box(addButton)).height).toBeGreaterThanOrEqual(hitSize(device))
+            expect(await picker.locator('.picker-target').textContent()).toMatch(/^Adds to \w{3} \d+ \w{3}\. \w{3} (is empty|already has .+)\.$/u)
+            const list = await box(picker.locator('.picker-list'))
+            const previewBox = await box(preview)
+            expect(list.x + list.width).toBeLessThanOrEqual(previewBox.x + 1)
+            expect(previewBox.x + previewBox.width).toBeLessThanOrEqual(panel.x + panel.width)
+            if (entry === 'toolbar') await shot('plan-add-curated')
+            // The search narrows the list, and the pick moves to what is left.
+            await picker.getByRole('searchbox', { name: 'Search workouts' }).fill('tempo')
+            await expect.poll(() => rows.count()).toBe(1)
+            await picker.getByRole('button', { name: 'Add 3×15 Tempo', exact: true }).waitFor()
+            await picker.getByRole('searchbox', { name: 'Search workouts' }).fill('nothing like this')
+            await picker.getByTestId('pick-empty').waitFor()
+            expect(await picker.getByRole('button', { name: 'Add', exact: true }).isDisabled()).toBe(true)
+            if (entry === 'toolbar') await shot('plan-add-empty')
+            // A collection's week.
+            await picker.getByRole('tab', { name: 'Collections' }).click()
+            await picker.getByRole('list', { name: 'Collections' }).locator('.choice-pick').first().waitFor()
+            await picker.getByTestId('pick-week').getByText('Week 1').waitFor()
+            await picker.getByRole('button', { name: 'Next week' }).click()
+            await picker.getByTestId('pick-week').getByText('Week 2').waitFor()
+            if (entry === 'toolbar') await shot('plan-add-collections')
+            await picker.getByRole('tab', { name: 'My workouts' }).click()
+            await picker.getByTestId('pick-empty').getByText('No workouts of your own yet.').waitFor()
+            await picker.getByRole('button', { name: 'Cancel' }).click()
+            await picker.waitFor({ state: 'detached' })
+            continue
+          }
           for (const [tab, name] of [['Curated', 'curated'], ['Collections', 'collections']] as const) {
             // The tabs scroll with the sheet's body, so after a long list they can sit under its header: click without scrolling.
             await picker.getByRole('tab', { name: tab }).evaluate((button: HTMLButtonElement) => button.click())

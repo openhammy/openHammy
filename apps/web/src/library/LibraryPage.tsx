@@ -8,6 +8,7 @@ import {
   type LibraryQuery,
   type LibraryWorkout,
   type PlanAddition,
+  type PlanEntry,
   type PlannedWorkout,
   type ResolvedCollectionItem,
   type Rider,
@@ -86,7 +87,7 @@ interface AddToCollectionRequest {
 
 /**
  * The Library: the curated workouts, the goal-based collections and the rider's own, their own workouts, a
- * workout's page, and the editor in a panel. Riding isn't available on the web, so no page has a Ride
+ * workout's page, and the editor (a sheet over the page; on a computer a page of its own). Riding isn't available on the web, so no page has a Ride
  * button. A collection's page adds it, or one of its weeks, to the Plan, and says whether it is on the Plan.
  * The rider's own collections are made, filled, edited and deleted here, and planned like the premade ones.
  *
@@ -259,6 +260,9 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
     navigate(planPath(addition.firstDay ?? undefined))
   }
 
+  /** A workout was put on a day from an inspector: say so, with Undo. */
+  const addedToADay = (entry: PlanEntry): void => showNotice(addedMessage(entry), async () => void (await plan.store.remove(entry.id)))
+
   // MARK: The rider's own collections
 
   /** Runs a change to the collections; the problem to show, or null once it is in (a note about a conflict goes to the toast). */
@@ -430,9 +434,10 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
     } else {
       body = (
         <>
-          <BackLink to={{ kind: 'list', tab: found.mine ? 'mine' : 'curated' }}>{found.mine ? 'My workouts' : 'Library'}</BackLink>
           <WorkoutDetail
             workout={found.workout}
+            back={<BackLink to={{ kind: 'list', tab: found.mine ? 'mine' : 'curated' }}>{found.mine ? 'My workouts' : 'Library'}</BackLink>}
+            planning={plan.state.status === 'ready' ? { view: plan, onAdded: addedToADay } : undefined}
             ftpWatts={ftpWatts}
             mine={found.mine}
             canAddToCollection
@@ -492,8 +497,8 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
     if (custom !== undefined && row !== undefined) {
       body = (
         <>
-          <BackLink to={{ kind: 'collection', id: custom.id }}>{custom.name}</BackLink>
           <WorkoutDetail
+            back={<BackLink to={{ kind: 'collection', id: custom.id }}>{custom.name}</BackLink>}
             workout={libraryWorkoutOf(custom, row)}
             caption={row.isEdited ? `From ${custom.name} · Edited` : `From ${custom.name}`}
             ftpWatts={ftpWatts}
@@ -508,8 +513,8 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
     } else if (collection !== undefined && found !== null) {
       body = (
         <>
-          <BackLink to={{ kind: 'collection', id: collection.id }}>{collection.name}</BackLink>
           <WorkoutDetail
+            back={<BackLink to={{ kind: 'collection', id: collection.id }}>{collection.name}</BackLink>}
             workout={found.workout}
             caption={found.week === null ? undefined : `From ${collection.name} · Week ${found.week}`}
             ftpWatts={ftpWatts}
@@ -546,7 +551,7 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
           ftpWatts={ftpWatts}
           plan={plan}
           onAction={(action) => startEditing(action, found.workout)}
-          onAdded={(entry) => showNotice(addedMessage(entry), async () => void (await plan.store.remove(entry.id)))}
+          onAdded={addedToADay}
           onClose={workoutSelection.clear}
         />
       )
@@ -564,9 +569,14 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
   const editingCollection = itemEditing === null ? undefined : collections.find(itemEditing.collectionId)
   const addRows = addingToCollection === null ? [] : addToCollectionRows(addingToCollection.source, own, { edited: addingToCollection.edited !== undefined })
 
+  // On a computer the editor is a page: it takes the place of the list or the workout it was opened from.
+  const editorPage = desktop && (editing !== null || (itemEditing !== null && editingCollection !== undefined))
+
   return (
     <>
-      {route.kind === 'list' ? (
+      {editorPage ? (
+        <h1 className="sr-only">Library</h1>
+      ) : route.kind === 'list' ? (
         <header className="page-head library-head">
           <h1>Library</h1>
           {/* On a computer the sections are tabs in the page's bar, whatever the list under them is doing. */}
@@ -611,8 +621,8 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
           {collectionsState.error}
         </p>
       )}
-      {body}
-      {inspector}
+      {!editorPage && body}
+      {!editorPage && inspector}
 
       {editing !== null && (
         <WorkoutEditor

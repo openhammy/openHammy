@@ -6,7 +6,7 @@
 import { clock, intensityText, roundHalfAway } from './format'
 import { type OutlineRow, buildOutline, rowDepth } from './outline'
 import { type PlannedMetrics, plannedMetricsOf } from './plannedMetrics'
-import { zoneForRatio } from './powerZones'
+import { cogganUpperPercents, zoneCount, zoneForRatio } from './powerZones'
 import {
   type FlatStep,
   type FlattenedWorkout,
@@ -187,6 +187,41 @@ export function relativeSegments(flat: FlattenedWorkout): ProfileSegment[] {
       zone: zoneForRatio((from + to) / 2),
     }
   })
+}
+
+/**
+ * The planned seconds in each power zone, Z1 first: what the workout asks for, not what was ridden. A
+ * ramp's time is split between the zones it passes through, by how much of its rise lies in each. A
+ * test's free effort is left out: its resistance is the rider's, so it has no zone. Null where the zones aren't known (fixed watts without an FTP), for the open-ended test, which has no planned
+ * length, and for a document that can't be ridden.
+ */
+export function plannedZoneSeconds(workout: LibraryWorkout, ftpWatts: number | null): number[] | null {
+  if (workout.openEnded) return null
+  try {
+    const scale = chartScale(workout, ftpWatts)
+    if (!scale.knowsFTP) return null
+    const seconds: number[] = Array.from({ length: zoneCount }, () => 0)
+    const free = freeEffortSteps(workout)
+    for (const [index, step] of profileOf(workout).steps.entries()) {
+      if (free.has(index)) continue
+      const [from, to] = targetEnds(step)
+      const low = Math.min(from, to) / scale.divisor
+      const high = Math.max(from, to) / scale.divisor
+      if (high - low < 1e-9) {
+        seconds[zoneForRatio(low) - 1]! += step.seconds
+        continue
+      }
+      for (let zone = 1; zone <= zoneCount; zone += 1) {
+        const floor = zone === 1 ? 0 : cogganUpperPercents[zone - 2]! / 100
+        const top = zone === zoneCount ? Infinity : cogganUpperPercents[zone - 1]! / 100
+        const share = Math.max(0, Math.min(high, top) - Math.max(low, floor)) / (high - low)
+        seconds[zone - 1]! += step.seconds * share
+      }
+    }
+    return seconds
+  } catch {
+    return null
+  }
 }
 
 // MARK: Detail

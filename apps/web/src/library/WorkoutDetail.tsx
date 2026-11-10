@@ -1,6 +1,7 @@
 import {
   type LibraryMenuAction,
   type LibraryWorkout,
+  type PlanEntry,
   chartScale,
   clock,
   detailCaption,
@@ -11,20 +12,34 @@ import {
   outlineOf,
   phaseTitle,
   phaseZonesText,
+  plannedZoneSeconds,
   previewSteps,
   profileOf,
   workoutPhases,
 } from '@openhammy/domain'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Toolbar, ToolbarMenu } from '../nav/Toolbar'
+import type { PlanView } from '../plan/usePlan'
 import { useRideLauncher } from '../ride/RideProvider'
+import { Inspector } from '../shell/Inspector'
+import { Icon } from '../ui/Icon'
 import type { MenuItem } from '../ui/sheet/Menu'
+import { useDesktop } from '../ui/useMediaQuery'
+import { DayChooser } from './DayChooser'
 import { ProfileChart, ZoneLegend } from './ProfileChart'
 import { StructureList } from './StructureList'
+import { StructureTable } from './StructureTable'
+import { ZoneTimes } from './ZoneTimes'
 import { actionItems, actionLabels, safeSegments } from './WorkoutCard'
 
 /** A workout's main action, pinned at the bottom of its page: Edit a copy of a curated one, Edit for the rider's own. */
 const pinnedActions: readonly LibraryMenuAction[] = ['editCopy', 'edit']
+
+/** What putting the workout on the Plan from its page needs: the rider's plan, and what to do once it is on a day. */
+export interface DetailPlanning {
+  readonly view: PlanView
+  readonly onAdded: (entry: PlanEntry) => void
+}
 
 /**
  * A workout, as Hammy shows one pushed on the Library: its caption, name and description, the profile
@@ -32,9 +47,15 @@ const pinnedActions: readonly LibraryMenuAction[] = ['editCopy', 'edit']
  * list, and how the time splits. Its main action, Ride, is pinned at the bottom of the screen on a phone
  * (under the head at regular widths) with Edit (a copy) beside it, and the rest are in the ⋯ menu. Ride
  * opens Preflight for the workout; where riding isn't offered (no ride host) there is no Ride button.
+ *
+ * On a computer it is a page under a bar: the way back, the workout's name and its actions in the bar,
+ * the steps as a table, and (with `planning`) the inspector beside it, which puts the workout on a day
+ * of the week and says how its time splits between the zones. Add to Plan in the bar shows and hides it.
  */
 export function WorkoutDetail({
   workout,
+  back,
+  planning,
   caption,
   ftpWatts,
   mine,
@@ -47,6 +68,10 @@ export function WorkoutDetail({
   onExport,
 }: {
   workout: LibraryWorkout
+  /** The way back to the screen under this one: over the page, and in its bar on a computer. */
+  back?: ReactNode
+  /** Offers Add to Plan with the days of the week (a computer's inspector). Not for a workout that is on the Plan or belongs to a collection. */
+  planning?: DetailPlanning | undefined
   /** The line over the name; the workout's own ("Endurance · Curated") when not given. */
   caption?: string | undefined
   ftpWatts: number | null
@@ -85,46 +110,88 @@ export function WorkoutDetail({
     menu.splice(firstDestructive < 0 ? menu.length : firstDestructive, 0, { label: 'Export as FIT', onSelect: onExport })
   }
   const shownSteps = previewSteps(workout).length
+  const desktop = useDesktop()
+  // The inspector is there until it is closed; Add to Plan in the bar brings it back.
+  const [paneOpen, setPaneOpen] = useState(true)
+  const canPlan = desktop && planning !== undefined
+  const zones = canPlan ? plannedZoneSeconds(workout, ftpWatts) : null
+
+  const titles = (
+    <div className="detail-titles">
+      <p className="detail-caption">{caption ?? detailCaption(workout)}</p>
+      <h2 className="detail-title" data-large-title="">
+        {workout.name}
+      </h2>
+      {workout.detail !== '' && <p className="detail-about">{workout.detail}</p>}
+      {workout.test !== null && !readOnly && <p className="muted small">FTP tests can&apos;t be edited: a copy would no longer be a test.</p>}
+    </div>
+  )
+  const moreMenu = menu.length > 0 && (
+    <Toolbar>
+      <ToolbarMenu label={`More for ${workout.name}`} items={menu} />
+    </Toolbar>
+  )
+  const ride = rideable && (
+    <button type="button" className={desktop ? 'btn btn-primary btn-small' : 'btn btn-primary'} onClick={() => launch(workout, planEntryId)} data-testid="ride-button">
+      Ride
+    </button>
+  )
 
   return (
     <>
-      <header className="detail-head">
-        <div className="detail-titles">
-          <p className="detail-caption">{caption ?? detailCaption(workout)}</p>
-          <h2 className="detail-title" data-large-title="">
-            {workout.name}
-          </h2>
-          {workout.detail !== '' && <p className="detail-about">{workout.detail}</p>}
-          {workout.test !== null && !readOnly && <p className="muted small">FTP tests can&apos;t be edited: a copy would no longer be a test.</p>}
-        </div>
-        {menu.length > 0 && (
-          <Toolbar>
-            <ToolbarMenu label={`More for ${workout.name}`} items={menu} />
-          </Toolbar>
-        )}
-      </header>
+      {desktop ? (
+        <>
+          {/* The page's bar: the way back, the workout's name, and what can be done with it. */}
+          <header className="page-head pushed-bar">
+            {back}
+            <span className="bar-title" aria-hidden="true">
+              {workout.name}
+            </span>
+            <div className="bar-actions" data-testid="pinned-actions">
+              {ride}
+              {extraActions}
+              {pinned.map((action) => (
+                <button key={action} type="button" className={rideable || canPlan ? 'btn btn-soft btn-small' : 'btn btn-primary btn-small'} onClick={() => onAction(action)}>
+                  {actionLabels[action]}
+                </button>
+              ))}
+              {canPlan && (
+                <button type="button" className={rideable ? 'btn btn-soft btn-small' : 'btn btn-primary btn-small'} aria-expanded={paneOpen} onClick={() => setPaneOpen(!paneOpen)}>
+                  <Icon name="plus" size={16} /> Add to Plan
+                </button>
+              )}
+            </div>
+            {moreMenu}
+          </header>
+          <header className="detail-head">{titles}</header>
+        </>
+      ) : (
+        <>
+          {back}
+          <header className="detail-head">
+            {titles}
+            {moreMenu}
+          </header>
 
-      {(pinned.length > 0 || extraActions !== undefined || rideable) && (
-        <div className="pinned-actions" data-testid="pinned-actions">
-          {rideable && (
-            <button type="button" className="btn btn-primary" onClick={() => launch(workout, planEntryId)} data-testid="ride-button">
-              Ride
-            </button>
+          {(pinned.length > 0 || extraActions !== undefined || rideable) && (
+            <div className="pinned-actions" data-testid="pinned-actions">
+              {ride}
+              {extraActions}
+              {pinned.map((action) => (
+                <button key={action} type="button" className={rideable ? 'btn btn-soft' : 'btn btn-primary'} onClick={() => onAction(action)}>
+                  {actionLabels[action]}
+                </button>
+              ))}
+            </div>
           )}
-          {extraActions}
-          {pinned.map((action) => (
-            <button key={action} type="button" className={rideable ? 'btn btn-soft' : 'btn btn-primary'} onClick={() => onAction(action)}>
-              {actionLabels[action]}
-            </button>
-          ))}
-        </div>
+        </>
       )}
 
       <section className="card chart-card" aria-label="Profile">
         <ProfileChart
           segments={segments}
           label={`Workout profile. Duration ${durationLabel(workout)}`}
-          height={180}
+          height={desktop ? 260 : 180}
           ftpWatts={ftpWatts}
           showFtpLine={scale.knowsFTP}
           showAxis={!workout.openEnded}
@@ -161,6 +228,8 @@ export function WorkoutDetail({
         </h3>
         {rows === null ? (
           <p className="muted grouped-footer">This workout&apos;s steps can&apos;t be shown.</p>
+        ) : desktop ? (
+          <StructureTable workout={workout} rows={rows} ftpWatts={ftpWatts} labelledBy="structure-title" />
         ) : (
           <StructureList workout={workout} rows={rows} />
         )}
@@ -183,6 +252,14 @@ export function WorkoutDetail({
             ))}
           </ul>
         </section>
+      )}
+
+      {canPlan && paneOpen && (
+        <Inspector label="Add to Plan" title="Add to Plan" onClose={() => setPaneOpen(false)}>
+          <DayChooser view={planning.view} workout={workout} heading="Add to a day" onAdded={planning.onAdded} />
+          {zones !== null && <ZoneTimes seconds={zones} />}
+          {ftpWatts !== null && <p className="muted small">Watts follow your FTP, so they update when it changes.</p>}
+        </Inspector>
       )}
     </>
   )

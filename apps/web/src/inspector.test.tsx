@@ -288,8 +288,8 @@ describe('the Library’s inspector', () => {
     const chooser = within(workout).getByRole('region', { name: 'Add 2×20 Threshold to a day' })
     expect(within(chooser).getByTestId('add-week-range').textContent).toBe('12 – 18 Oct')
     const days = within(chooser).getAllByRole('button', { name: /^Add to / })
-    expect(days.map((day) => day.textContent)).toEqual(['Mon 12Rest', 'Tue 13Rest', 'Wed 14RestToday', 'Thu 15Rest', 'Fri 16Recovery Spin 40', 'Sat 17Rest', 'Sun 18Rest'])
-    // A day that has passed can't be planned, and neither can a week that has.
+    expect(days.map((day) => day.textContent)).toEqual(['Mon 12Rest', 'Tue 13Rest', 'Wed 14RestTodayAdd', 'Thu 15RestAdd', 'Fri 16Recovery Spin 40Add', 'Sat 17RestAdd', 'Sun 18RestAdd'])
+    // A day that has passed can't be planned (it has no Add), and neither can a week that has.
     expect(days.map((day) => (day as HTMLButtonElement).disabled)).toEqual([true, true, false, false, false, false, false])
     expect((within(chooser).getByRole('button', { name: 'Previous week' }) as HTMLButtonElement).disabled).toBe(true)
     await click(within(chooser).getByRole('button', { name: 'Next week' }))
@@ -309,7 +309,8 @@ describe('the Library’s inspector', () => {
     showLibrary('/library?workout=th')
     await table()
     await click(within(pane('Workout')).getByRole('button', { name: 'Edit a copy' }))
-    expect(await screen.findByRole('dialog', { name: 'Edit a copy' })).toBeTruthy()
+    // On a computer the editor is a page (desktopPages.test.tsx), in the Library's place.
+    expect(await screen.findByRole('region', { name: 'Edit a copy' })).toBeTruthy()
     unmount()
     showLibrary('/library?workout=th')
     await table()

@@ -41,6 +41,8 @@ export interface WireCollection {
   readonly name: string
   readonly goal: string | null
   readonly document: unknown
+  /** 'ai' when an AI app created it through the AI connection; absent on a server that does not say. */
+  readonly made_by?: 'ai' | null
   readonly created_at: string
   readonly deleted_at: string | null
 }

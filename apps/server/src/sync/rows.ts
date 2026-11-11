@@ -93,6 +93,8 @@ export interface CollectionDb {
   name: string
   goal: string | null
   document: string
+  /** 'ai' for a collection an AI app created through /mcp. */
+  made_by: string | null
   created_at: string
   updated_at: string
   deleted_at: string | null
@@ -188,6 +190,7 @@ export const wireCollection = (row: CollectionDb) => ({
   name: row.name,
   goal: row.goal,
   document: JSON.parse(row.document) as unknown,
+  made_by: row.made_by === 'ai' ? 'ai' : null,
   created_at: row.created_at,
   deleted_at: row.deleted_at,
 })

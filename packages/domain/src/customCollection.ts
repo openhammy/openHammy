@@ -227,6 +227,8 @@ export interface CustomCollection {
   /** What the collection is for. Optional, and only one. */
   readonly goal: string | null
   readonly items: readonly CollectionItem[]
+  /** 'ai' for a collection an AI app created through the AI connection; the screens label it. Absent for every other, and kept through the rider's edits. */
+  readonly madeBy?: 'ai'
 }
 
 function validName(name: string): string {
@@ -623,7 +625,7 @@ export function collectionDocument(collection: CustomCollection): Record<string,
 }
 
 /** The collection a row of the account holds, or null when this version can't keep it: a newer layout, or a name, items or goal it can't read. */
-export function collectionFromRow(row: { id: string; name: string; goal: string | null; document: unknown }): CustomCollection | null {
+export function collectionFromRow(row: { id: string; name: string; goal: string | null; document: unknown; madeBy?: string | null }): CustomCollection | null {
   if (typeof row.document !== 'object' || row.document === null) return null
   const document = row.document as Record<string, unknown>
   const version = document['schemaVersion'] ?? 1
@@ -641,7 +643,8 @@ export function collectionFromRow(row: { id: string; name: string; goal: string 
     items.push({ id: record['id'], source, snapshot, isEdited: record['isEdited'] === true })
   }
   try {
-    return makeCollection({ id: row.id, name: row.name, about, goal: row.goal, items })
+    const collection = makeCollection({ id: row.id, name: row.name, about, goal: row.goal, items })
+    return row.madeBy === 'ai' ? { ...collection, madeBy: 'ai' } : collection
   } catch {
     return null
   }

@@ -234,6 +234,7 @@ function CustomRow({
         <a className="row-link" href={libraryPath(route)} data-select-id={collection.id} aria-current={picked ? 'true' : undefined} onClick={(event) => linkClick(event, open)}>
           {collection.name}
         </a>
+        {collection.madeBy === 'ai' && <AiBadge />}
         <span className="row-tag quiet">Yours</span>
         {note !== undefined && <span className="row-note">{note}</span>}
       </th>

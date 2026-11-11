@@ -1,6 +1,7 @@
 import catalogFile from '@openhammy/catalog/catalog.json'
 import {
   type Catalog,
+  type CustomCollection,
   type FtpEntry,
   type HeartRateConsent,
   type LibraryWorkout,
@@ -8,6 +9,7 @@ import {
   type ProfileDetails,
   type Timestamp,
   addDays,
+  collectionFromRow,
   currentFtp,
   detailsFromRow,
   durationOf,
@@ -15,8 +17,10 @@ import {
   goalInfo,
   keepsHeartRate,
   listingOf,
+  makeSources,
   makeWorkout,
   metricsOf,
+  resolvedItems,
   nameKey,
   normalizeTimestamp,
   parseCatalog,
@@ -31,7 +35,7 @@ import {
 } from '@openhammy/domain'
 import { weeklyLoad } from '@openhammy/domain/weeklyLoad'
 import type { Db } from '../db'
-import { type DetailsDb, type PlanEntryDb, type ProfileDb, type RideDb, type WorkoutDb, wireDetails } from '../sync/rows'
+import { type CollectionDb, type DetailsDb, type PlanEntryDb, type ProfileDb, type RideDb, type WorkoutDb, wireDetails } from '../sync/rows'
 import { isRecord } from '../validate'
 
 /** What a tool call works with: the database and the time. */
@@ -252,6 +256,19 @@ export function ownWorkouts(context: ToolContext, profileId: string): LibraryWor
   return rows.flatMap((row) => {
     const workout = ownWorkout(row)
     return workout === null ? [] : [workout]
+  })
+}
+
+/** The rider's live custom collections, oldest first, as the app reads them (one it cannot read is left out). */
+function ownCollections(context: ToolContext, profileId: string): CustomCollection[] {
+  const rows = context.db.prepare('SELECT * FROM collections WHERE profile_id = ? AND deleted_at IS NULL ORDER BY created_at, id').all(profileId) as CollectionDb[]
+  return rows.flatMap((row) => {
+    try {
+      const collection = collectionFromRow({ id: row.id, name: row.name, goal: row.goal, document: JSON.parse(row.document), madeBy: row.made_by })
+      return collection === null ? [] : [collection]
+    } catch {
+      return []
+    }
   })
 }
 
@@ -527,6 +544,57 @@ export const TOOLS: readonly Tool[] = [
             tolerance: workout.document.structure.tolerance,
             steps: cleanedSteps(structure['steps']),
           },
+        },
+        riderId: profile.id,
+      }
+    },
+  }),
+
+  tool({
+    name: 'list_collections',
+    title: 'List collections',
+    description:
+      'The rider’s own custom collections, each a named list of workouts in order (with the workouts, whether an AI made it, and its length), and the premade collections of the library: id, name, goals and size.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        rider,
+        source: { type: 'string', enum: ['all', 'library', 'mine'], description: 'Which collections. Default all.' },
+        limit: { type: 'integer', minimum: 1, maximum: 100, description: 'How many of the rider’s own at most. Default 50.' },
+      },
+      additionalProperties: false,
+    },
+    run: (context, args) => {
+      const profile = riderOf(context, args)
+      const source = text(args, 'source', 10) ?? 'all'
+      if (source !== 'all' && source !== 'library' && source !== 'mine') throw new ToolError('source must be all, library or mine.')
+      const limit = count(args, 'limit', 50, 1, 100)
+      const own = source === 'library' ? [] : ownCollections(context, profile.id)
+      const sources = makeSources({ mine: ownWorkouts(context, profile.id), curated: catalog().library, catalog: catalog().collections })
+      return {
+        data: {
+          rider: { id: profile.id, name: clean(profile.name, 80) },
+          collections: own.slice(0, limit).map((collection) => {
+            const items = resolvedItems(collection, sources)
+            return {
+              id: collection.id,
+              source: 'mine' as const,
+              name: clean(collection.name, 200),
+              description: clean(collection.about),
+              goal: collection.goal,
+              workout_count: items.length,
+              workouts: items.map((item) => ({ workout_id: item.workout.id, source: item.workout.source, name: clean(item.workout.name, 200) })),
+              made_by: collection.madeBy === 'ai' ? 'ai' : null,
+            }
+          }),
+          more_collections_exist: own.length > limit,
+          premade_collections: (source === 'mine' ? [] : catalog().collections).map((collection) => ({
+            id: collection.id,
+            source: 'library' as const,
+            name: clean(collection.name, 200),
+            goals: collection.goals,
+            weeks: collection.weeks.length,
+          })),
         },
         riderId: profile.id,
       }

@@ -38,6 +38,8 @@ export interface CloudCollection {
   readonly goal: string | null
   /** The collection's description and items, exactly as stored; read with `collectionFromRow`. */
   readonly document: unknown
+  /** 'ai' for a collection an AI app created through the AI connection. */
+  readonly madeBy?: 'ai' | null
   readonly createdAt: string
   readonly deletedAt: string | null
 }

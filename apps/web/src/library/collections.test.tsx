@@ -95,6 +95,20 @@ describe('the Collections tab', () => {
     expect(screen.queryByText(/Put workouts together for a goal/u)).toBeNull()
   })
 
+  it('labels a collection an AI app made, on its card and its own page, and no other', async () => {
+    seedCollection('Made by hand', 1, { id: 'a' })
+    library.seedCollection(profileId, { id: 'b', name: 'Made by an AI', madeBy: 'ai' })
+    mount()
+    const group = await screen.findByRole('group', { name: 'Your collections' })
+    const [ai, hand] = [within(group).getByRole('link', { name: /Made by an AI/u }), within(group).getByRole('link', { name: /Made by hand/u })]
+    expect(within(ai).getByText('AI')).toBeTruthy()
+    expect(ai.textContent).toContain('made by an AI')
+    expect(within(hand).queryByText('AI')).toBeNull()
+    await click(ai)
+    await screen.findByRole('heading', { name: 'Made by an AI' })
+    expect(document.querySelector('.detail-caption .ai-badge')).not.toBeNull()
+  })
+
   it('searches the rider’s collections by name, goal and focus', async () => {
     seedCollection('Build FTP', 1, { id: 'a', goal: 'raise_ftp' })
     seedCollection('Winter', 1, { id: 'b' })

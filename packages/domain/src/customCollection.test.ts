@@ -44,6 +44,7 @@ import {
   findCollection,
   findEntry,
   fingerprintOf,
+  forkedCopy,
   isClash,
   isDeleted,
   liveEntries,
@@ -64,6 +65,7 @@ import {
   replaceWorkout,
   requiredDays,
   resolvedItems,
+  sameCollection,
   sameOrigin,
   setCollectionAbout,
   setCollectionGoal,
@@ -419,6 +421,19 @@ describe('Custom collections', () => {
       const collection = must(collectionFromRow(row))
       expect(collection.goal).toBeNull()
       expect(collection.about).toBe('')
+    })
+
+    it('a collection an AI app made reads back marked, and nothing else does', () => {
+      const row = { id: '6F1B6C0B-0D3C-4B6F-9C0B-2B5C9A1E7D11', name: 'From an AI', goal: null, document: { items: [] } }
+      expect(must(collectionFromRow({ ...row, madeBy: 'ai' })).madeBy).toBe('ai')
+      expect(must(collectionFromRow({ ...row, madeBy: null })).madeBy).toBeUndefined()
+      expect(must(collectionFromRow({ ...row, madeBy: 'someone' })).madeBy).toBeUndefined()
+      expect('madeBy' in must(collectionFromRow(row))).toBe(false)
+      // The mark is where the collection began, not part of what it holds: a rename keeps it, a conflict copy is the rider's own.
+      const marked = must(collectionFromRow({ ...row, madeBy: 'ai' }))
+      expect(renameCollection(marked, 'Mine now').madeBy).toBe('ai')
+      expect(sameCollection(marked, must(collectionFromRow(row)))).toBe(true)
+      expect(forkedCopy(marked, (name) => `${name} (copy)`).madeBy).toBeUndefined()
     })
 
     it('a damaged collection is refused on read', () => {

@@ -85,7 +85,7 @@ household exists, and not at all when turned off. The browser only reads the res
 ## The AI connection
 
 `POST /mcp` (`apps/server/src/mcp/`) is a [Model Context Protocol](https://modelcontextprotocol.io)
-server for AI apps, set up in [ai.md](ai.md). It reads, and it can add workouts and plan entries; it cannot change or delete anything. It is outside the household's cookie and outside the
+server for AI apps, set up in [ai.md](ai.md). It reads, and it can add workouts, plan entries and custom collections; it cannot change or delete anything. It is outside the household's cookie and outside the
 cross-site check: its only credential is an access token, `Authorization: Bearer ohm_…`, made with
 `/api/access-tokens`. The cookie opens nothing there, and a token opens nothing else.
 
@@ -100,20 +100,24 @@ cross-site check: its only credential is an access token, `Authorization: Bearer
   minute for an address, then `429`. 60 calls a minute for a token, then `429`. `/.well-known/*` is `404`:
   there is no OAuth.
 - Tools: `list_riders`, `get_rider_profile`, `list_rides`, `get_ride`, `get_training_load`, `get_plan`,
-  `list_workouts`, `get_workout` (`readOnlyHint`), and the three that add, `create_workout`,
-  `schedule_workout` and `plan_week` (`readOnlyHint: false`, `destructiveHint: false`). `schedule_workout` and
-  `plan_week` are `idempotentHint: true`: they skip a day and workout already planned. `create_workout` is
-  `idempotentHint: false`: without an `id` it makes a new workout each time.
+  `list_workouts`, `get_workout`, `list_collections` (`readOnlyHint`), and the four that add, `create_workout`,
+  `schedule_workout`, `plan_week` and `create_collection` (`readOnlyHint: false`, `destructiveHint: false`).
+  `schedule_workout` and `plan_week` are `idempotentHint: true`: they skip a day and workout already planned.
+  `create_workout` and `create_collection` are `idempotentHint: false`: without an `id` they make a new one each time.
   There is no tool that updates, moves or deletes (`registry.ts` is the whole list). A tool answers with its JSON in `structuredContent` and
   as one block of text. A refusal (a rider that does not exist, a bad date) is a result with `isError`. Names and notes are returned as the values of fields,
   without control or hidden characters and at most 2,000 characters.
-- The tools that add write through the same code as `PUT …/workouts/:id` and `PUT …/plan-entries/:id`
-  (`pushWorkout`, `pushPlanEntry`), as a new row at revision 1, with `made_by = 'ai'` (`workouts` and
-  `plan_entries`, migration `0005`). `made_by` is in the changes feed and the export as `made_by` (`'ai'` or
+- The tools that add write through the same code as `PUT …/workouts/:id`, `PUT …/plan-entries/:id` and
+  `PUT …/collections/:id` (`pushWorkout`, `pushPlanEntry`, `pushCollection`), as a new row at revision 1, with
+  `made_by = 'ai'` (`workouts` and `plan_entries`, migration `0005`; `collections`, migration `0006`). `made_by` is in the changes feed and the export as `made_by` (`'ai'` or
   `null`), is never written by a client, and stays when the rider edits the row. A retry with the same `id`
   returns the row it made; the same `id` on a row an AI did not make, or with other content, is a tool error.
-  Limits: 500 workouts for a rider, 10 plan entries on a day, 14 in `plan_week`, steps of 100 at the top, 8
-  hours, targets up to 3 × FTP. A ride is never written.
+  `create_collection` builds the collection with the same domain rules as the app's editor (a name of 1 to 60
+  characters, a description of up to 500, a goal key or none, 1 to 100 workouts that are library workouts or the
+  rider's own, each item's id derived from the collection's id and its place so a retry builds the same
+  collection), then pushes it as above; a retry is the same when the name, description, goal and workouts match.
+  Limits: 500 workouts and 100 collections for a rider, 10 plan entries on a day, 14 in `plan_week`, steps of 100
+  at the top, 8 hours, targets up to 3 × FTP. A ride is never written.
 - Heart rate is in a ride only when `keepsHeartRate` allows it for the rider (consent given and not erased
   through that ride), as for the export. Weight and age are never returned.
 - Every `tools/call` adds a row to `ai_audit` (token, time, tool, rider, `ok` or `error`, and for a call that

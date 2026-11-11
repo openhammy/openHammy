@@ -176,6 +176,23 @@ describe('the Library on a computer', () => {
     expect(window.location.pathname).toBe('/library/collection/ftp-builder-8')
   })
 
+  it('labels a collection an AI app made, in the table and in the inspector, and no other', async () => {
+    library.seedCollection(profileId, { id: 'by-hand', name: 'Made by hand' })
+    library.seedCollection(profileId, { id: 'by-ai', name: 'Made by an AI', madeBy: 'ai' })
+    showLibrary('/library/collections')
+    const table = await screen.findByRole('table', { name: 'Collections' })
+    const ai = (await waitFor(() => table.querySelector('tr[data-collection="by-ai"]'))) as HTMLElement
+    const hand = table.querySelector('tr[data-collection="by-hand"]') as HTMLElement
+    expect(within(ai).getByText('AI')).toBeTruthy()
+    expect(within(ai).getByText(/made by an AI/u)).toBeTruthy()
+    expect(within(hand).queryByText('AI')).toBeNull()
+    await click(ai.querySelectorAll('td')[1]!)
+    expect(document.querySelector('.preview-caption .ai-badge')).not.toBeNull()
+    await click(hand.querySelectorAll('td')[1]!)
+    await waitFor(() => expect(document.querySelector('.preview-title')?.textContent).toBe('Made by hand'))
+    expect(document.querySelector('.preview-caption .ai-badge')).toBeNull()
+  })
+
   it('names no goals over the collections of a rider who has chosen none', async () => {
     showLibrary('/library/collections')
     const table = await screen.findByRole('table', { name: 'Collections' })

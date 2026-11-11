@@ -3,15 +3,15 @@
 openHammy has a connection point for AI apps. An AI app that runs on your own computer, such as Claude
 Code, Codex, Cursor, VS Code, Kimi Code or LM Studio, can read your rides, your training plan and your
 workouts, and answer questions like "how did Tuesday's ride go compared with the plan?" or "suggest a
-workout for tomorrow". It can also add a workout to your own workouts and a workout to your plan, when you ask
-it to.
+workout for tomorrow". It can also add a workout to your own workouts, a workout to your plan and a collection of
+workouts to your own collections, when you ask it to.
 
 - **It uses the subscription you already have.** The AI app makes the AI calls, with your own account, under
   that vendor's terms. openHammy does not call an AI, has no AI key, and sends nothing out.
-- **It reads, and it can add workouts and plan entries. Nothing else.** An AI can make a new workout and put a
-  workout on a day of the plan. It cannot change, move or delete anything: not a workout, a plan entry, a ride,
-  your FTP, your weight, your settings or a collection. Whatever it adds is marked **AI** wherever it shows, and
-  you delete it as you delete anything of your own.
+- **It reads, and it can add workouts, plan entries and collections. Nothing else.** An AI can make a new
+  workout, put a workout on a day of the plan and make a new collection of your own. It cannot change, move or
+  delete anything: not a workout, a plan entry, a collection, a ride, your FTP, your weight or your settings.
+  Whatever it adds is marked **AI** wherever it shows, and you delete it as you delete anything of your own.
 - **You decide who can connect.** Each AI app gets its own access token, made in the app, which you can
   revoke at any time. A token reads every rider in the household, as the household password does.
 
@@ -45,7 +45,7 @@ install guide's first step gives you.
 `https://openhammy.<your-tailnet>.ts.net/mcp`, with Tailscale switched on on that computer
 ([docs/install.md](install.md#3-open-it-on-your-phone-tailscale)). Tailscale is only needed for this case.
 
-Check the token and the address with `curl`, which should print the eleven tools:
+Check the token and the address with `curl`, which should print the thirteen tools:
 
 ```sh
 curl -s http://127.0.0.1:8080/mcp \
@@ -196,18 +196,20 @@ For the Tailscale address use `https://openhammy.<your-tailnet>.ts.net/mcp`.
 | `get_plan` | Plan entries between two days, and whether each was ridden, missed or is to come. |
 | `list_workouts` | The curated library and the rider's own workouts. |
 | `get_workout` | One workout with its steps. |
+| `list_collections` | The rider's own collections (their workouts in order, and whether an AI made them) and the premade ones of the library. |
 
-Three more tools add things. They only add: there is no tool that updates, moves or deletes.
+Four more tools add things. They only add: there is no tool that updates, moves or deletes.
 
 | Tool | Adds |
 |---|---|
 | `create_workout` | A new workout under the rider's own workouts: a name, a focus, a few words about it and the steps (steady, ramp and repeat, with targets as a share of FTP). openHammy checks the steps the way its own editor does and refuses ones it could not ride, saying what to fix. |
 | `schedule_workout` | A plan entry for a rider on a day (from a week back to a year ahead), for a curated workout or one of the rider's own, one just made included. |
 | `plan_week` | Up to 14 plan entries in one call, all or none. |
+| `create_collection` | A new custom collection under the rider's own collections: a name, an optional description and goal, and up to 100 workouts in order, each a library workout or one of the rider's own, one just made with `create_workout` included. openHammy checks it the way its own collection editor does. A collection is a list, not weeks: when you put it on your plan in the app, it is split into weeks to fit the days you train. |
 
-Each of them is marked **AI** in the app, on the workout's card and page and on the plan entry. `create_workout`
-and `schedule_workout` take an `id` of the AI's choosing: sending the same one again returns what was made
-instead of making it twice. Asking for the same workout on the same day again also returns the entry already
+Each of them is marked **AI** in the app: on the workout's card and page, on the plan entry, and on the
+collection's card, row and page. `create_workout`, `schedule_workout` and `create_collection` take an `id` of the
+AI's choosing: sending the same one again returns what was made instead of making it twice. Asking for the same workout on the same day again also returns the entry already
 there. Nothing an AI adds touches a ride, and what a rider rides is the copy of the workout at the start, so
 adding to the plan or the workouts while a ride is on changes nothing of it. The AI app should ask you before it
 adds to your plan, and most do; do not set it to approve every tool call.

@@ -169,7 +169,7 @@ function NewTokenSheet({ onClose, onMade }: { onClose: () => void; onMade: () =>
       <Sheet title="Your access token" onClose={onClose} closeButton={false} initialFocus="panel">
         <div className="dialog-form ai-token">
           <p className="muted">
-            Copy it now: it is shown once and openHammy cannot show it again. If you lose it, revoke it and make another. Anyone who has it can read every rider in the household and add workouts and plan entries for them, but cannot change or delete anything.
+            Copy it now: it is shown once and openHammy cannot show it again. If you lose it, revoke it and make another. Anyone who has it can read every rider in the household and add workouts, plan entries and collections for them, but cannot change or delete anything.
           </p>
           <div className="ai-secret">
             <input ref={secret} readOnly aria-label="Access token" value={made} onFocus={(event) => event.currentTarget.select()} />
@@ -286,8 +286,8 @@ function ActivitySheet({ token, names, onClose }: { token: AccessToken; names: R
 
 /**
  * The AI connection: personal access tokens for AI apps (Claude Code, Codex, Cursor and others) that run on
- * your own computer and read your rides, plan and workouts through openHammy's /mcp, and add workouts and plan
- * entries. An app can change or delete nothing; openHammy never calls an AI itself. A token is made here, shown once, and can be revoked at any time.
+ * your own computer and read your rides, plan and workouts through openHammy's /mcp, and add workouts, plan
+ * entries and collections. An app can change or delete nothing; openHammy never calls an AI itself. A token is made here, shown once, and can be revoked at any time.
  */
 export function AiSection() {
   const { profile } = useServices()
@@ -348,7 +348,7 @@ export function AiSection() {
     >
       <Row
         title="Connect your own AI"
-        subtitle="An AI app on your computer, such as Claude Code, Codex or Cursor, can read your rides, plan and workouts, and add workouts and plan entries for any rider in the household. It cannot change or delete anything. It uses your own subscription, and openHammy never calls an AI itself."
+        subtitle="An AI app on your computer, such as Claude Code, Codex or Cursor, can read your rides, plan and workouts, and add workouts, plan entries and collections for any rider in the household. It cannot change or delete anything. It uses your own subscription, and openHammy never calls an AI itself."
         leading={<TileIcon glyph="bolt" color={rowTint.pro} />}
         trailing={
           <button type="button" className="btn btn-soft btn-small" onClick={() => setDialog({ kind: 'new' })}>

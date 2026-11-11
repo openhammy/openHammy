@@ -288,16 +288,18 @@ describe('/mcp: the protocol', () => {
       'get_plan',
       'list_workouts',
       'get_workout',
+      'list_collections',
       'create_workout',
       'schedule_workout',
       'plan_week',
+      'create_collection',
     ])
     expect(tools).toHaveLength(ALL_TOOLS.length)
     for (const tool of tools) {
       expect(tool.inputSchema.type).toBe('object')
-      // The tools that create are not read-only, but none of them changes or deletes anything. Only create_workout, which makes a new workout when no id is sent, is not idempotent.
+      // The tools that create are not read-only, but none of them changes or deletes anything. Only create_workout and create_collection, which make a new one when no id is sent, are not idempotent.
       const creates = /^(create|schedule|plan)_/u.test(tool.name)
-      const idempotent = tool.name !== 'create_workout'
+      const idempotent = tool.name !== 'create_workout' && tool.name !== 'create_collection'
       expect(tool.annotations).toEqual({ readOnlyHint: !creates, destructiveHint: false, idempotentHint: idempotent, openWorldHint: false })
     }
   })
@@ -354,7 +356,7 @@ describe('/mcp: the protocol', () => {
 
     expect((await ai.send('ping')).body.result).toEqual({})
     const listed = await ai.send('tools/list', {}, { 'mcp-protocol-version': '2025-11-25' })
-    expect(listed.body.result.tools).toHaveLength(11)
+    expect(listed.body.result.tools).toHaveLength(13)
     const result = await ai.tool('list_riders')
     expect(result.isError).toBe(false)
     expect((await ai.send('resources/list')).status).toBe(200)
@@ -377,8 +379,8 @@ describe('/mcp: the protocol', () => {
 
   it('has no tool that updates, moves or deletes anything', () => {
     for (const tool of TOOLS) expect(tool.name).toMatch(/^(list|get)_/u)
-    // The whole of what can write: three tools that add.
-    expect(ALL_TOOLS.filter((tool) => tool.creates === true).map((tool) => tool.name)).toEqual(['create_workout', 'schedule_workout', 'plan_week'])
+    // The whole of what can write: four tools that add.
+    expect(ALL_TOOLS.filter((tool) => tool.creates === true).map((tool) => tool.name)).toEqual(['create_workout', 'schedule_workout', 'plan_week', 'create_collection'])
     for (const tool of ALL_TOOLS) expect(tool.name).not.toMatch(/update|edit|change|move|delete|remove|rename|set_|reschedule|cancel|unschedule/u)
   })
 })
@@ -1024,5 +1026,273 @@ describe('/mcp: the tools that create', () => {
     expect(rows('rides').n).toBe(3)
     expect(rows('ftp_entries').n).toBe(2)
     expect(JSON.parse(JSON.stringify(workoutRow(s, s.anna, 'own-1')))).toMatchObject({ name: 'Anna’s intervals', revision: 1, made_by: null })
+  })
+})
+
+describe('/mcp: custom collections', () => {
+  async function connected(s: Setup) {
+    const { secret, id } = await makeToken(s.h)
+    return { ai: client(s.h, secret), id }
+  }
+
+  const collectionRow = (s: Setup, profile: string, id: string) => s.h.db.prepare('SELECT * FROM collections WHERE profile_id = ? AND id = ?').get(profile, id) as Record<string, any> | undefined
+  const STEADY = [{ type: 'steady', seconds: 1800, target: 0.7 }]
+
+  async function library(ai: ReturnType<typeof client>, limit = 2) {
+    return (await ai.tool('list_workouts', { rider: 'Anna', source: 'library', limit })).structuredContent.workouts as { id: string; name: string }[]
+  }
+
+  it('creates a collection of library workouts and one just made, in order, marked as made by an AI, through the changes feed', async () => {
+    const s = await setup()
+    const { ai } = await connected(s)
+    const [first, second] = await library(ai)
+    await ai.tool('create_workout', { rider: 'Anna', id: 'fresh', name: 'Fresh', steps: STEADY })
+    const made = await ai.tool('create_collection', {
+      rider: 'Anna',
+      id: 'ai-base',
+      name: 'Base block',
+      description: 'Four easy weeks.',
+      goal: 'raise_ftp',
+      workouts: [{ workout_id: first!.id }, { workout_id: 'fresh' }, { workout_id: second!.id, source: 'library' }, { workout_id: 'own-1', source: 'mine' }],
+    })
+    expect(made.isError, made.content[0]!.text).toBe(false)
+    expect(made.structuredContent).toMatchObject({
+      created: true,
+      rider: { id: s.anna },
+      collection: { id: 'ai-base', name: 'Base block', description: 'Four easy weeks.', goal: 'raise_ftp', workout_count: 4, made_by: 'ai' },
+    })
+    expect(made.structuredContent.collection.workouts).toEqual([
+      { workout_id: first!.id, source: 'library', name: first!.name },
+      { workout_id: 'fresh', source: 'mine', name: 'Fresh' },
+      { workout_id: second!.id, source: 'library', name: second!.name },
+      { workout_id: 'own-1', source: 'mine', name: 'Anna’s intervals' },
+    ])
+    expect(made.structuredContent.collection.duration_seconds).toBeGreaterThan(1800 + 1200)
+
+    const row = collectionRow(s, s.anna, 'ai-base')!
+    expect(row).toMatchObject({ revision: 1, made_by: 'ai', name: 'Base block', goal: 'raise_ftp', deleted_at: null })
+    const document = JSON.parse(row.document)
+    expect(document).toMatchObject({ schemaVersion: 1, about: 'Four easy weeks.' })
+    expect(document.items.map((item: any) => item.source)).toEqual([
+      { kind: 'curated', id: first!.id },
+      { kind: 'mine', id: 'fresh' },
+      { kind: 'curated', id: second!.id },
+      { kind: 'mine', id: 'own-1' },
+    ])
+    expect(document.items.every((item: any) => item.isEdited === undefined)).toBe(true)
+    // The rider sees it with the others, and it is marked; the sync push stores the same row the app would.
+    const feed = await s.h.as('GET', `/api/profiles/${s.anna}/changes?after=0&limit=500`)
+    expect(feed.body.changes.find((c: any) => c.kind === 'collection' && c.id === 'ai-base')).toMatchObject({ revision: 1, made_by: 'ai', name: 'Base block', goal: 'raise_ftp' })
+    // The AI can read it back, and the premade collections beside it.
+    const listed = (await ai.tool('list_collections', { rider: 'Anna' })).structuredContent
+    expect(listed.collections).toEqual([
+      {
+        id: 'ai-base',
+        source: 'mine',
+        name: 'Base block',
+        description: 'Four easy weeks.',
+        goal: 'raise_ftp',
+        workout_count: 4,
+        workouts: made.structuredContent.collection.workouts,
+        made_by: 'ai',
+      },
+    ])
+    expect(listed.more_collections_exist).toBe(false)
+    expect(listed.premade_collections.length).toBeGreaterThan(0)
+    expect(listed.premade_collections[0]).toMatchObject({ source: 'library', weeks: expect.any(Number) })
+    // Rider-only and premade-only listings.
+    expect((await ai.tool('list_collections', { rider: 'Anna', source: 'library' })).structuredContent.collections).toEqual([])
+    expect((await ai.tool('list_collections', { rider: 'Anna', source: 'mine' })).structuredContent.premade_collections).toEqual([])
+    expect((await ai.tool('list_collections', { rider: 'Ben' })).structuredContent.collections).toEqual([])
+  })
+
+  it('makes a collection without an id, for the only rider of a household, with no description or goal', async () => {
+    const h = await signedInHarness()
+    await h.rider('Solo')
+    const { secret } = await makeToken(h)
+    const ai = client(h, secret)
+    const [workout] = (await ai.tool('list_workouts', { source: 'library', limit: 1 })).structuredContent.workouts
+    const made = await ai.tool('create_collection', { name: '  Short  ', workouts: [{ workout_id: workout.id }] })
+    expect(made.isError).toBe(false)
+    expect(made.structuredContent.collection).toMatchObject({ name: 'Short', description: '', goal: null, workout_count: 1, made_by: 'ai' })
+    expect(made.structuredContent.collection.id).toMatch(/^[0-9a-f-]{36}$/u)
+  })
+
+  it('does not make a second collection when a retry sends the same id, and refuses the same id with other content', async () => {
+    const s = await setup()
+    const { ai } = await connected(s)
+    const [first, second] = await library(ai)
+    const args = { rider: 'Anna', id: 'once', name: 'Once', description: 'Same.', workouts: [{ workout_id: first!.id }, { workout_id: 'own-1' }] }
+    expect((await ai.tool('create_collection', args)).structuredContent.created).toBe(true)
+    const again = await ai.tool('create_collection', args)
+    expect(again.isError).toBe(false)
+    expect(again.structuredContent).toMatchObject({ created: false, collection: { id: 'once', name: 'Once', workout_count: 2, made_by: 'ai' } })
+    expect(s.h.db.prepare('SELECT COUNT(*) AS n FROM collections').get()).toEqual({ n: 1 })
+    expect(collectionRow(s, s.anna, 'once')!.revision).toBe(1)
+
+    // The same id for something else is refused, and nothing is changed.
+    for (const other of [
+      { ...args, name: 'Renamed' },
+      { ...args, description: 'Different.' },
+      { ...args, goal: 'race' },
+      { ...args, workouts: [{ workout_id: 'own-1' }, { workout_id: first!.id }] },
+      { ...args, workouts: [{ workout_id: first!.id }, { workout_id: second!.id }] },
+      { ...args, workouts: [{ workout_id: first!.id }] },
+    ]) {
+      const refused = await ai.tool('create_collection', other)
+      expect(refused.isError).toBe(true)
+      expect(refused.content[0]!.text).toContain('different content')
+    }
+    expect(collectionRow(s, s.anna, 'once')).toMatchObject({ revision: 1, name: 'Once' })
+
+    // An id that a person's collection, or one the rider deleted, already holds is not the AI's to touch.
+    s.h.db.prepare("UPDATE collections SET made_by = NULL WHERE id = 'once'").run()
+    expect((await ai.tool('create_collection', args)).content[0]!.text).toContain('used by another collection')
+    s.h.db.prepare("UPDATE collections SET made_by = 'ai', deleted_at = 'x' WHERE id = 'once'").run()
+    expect((await ai.tool('create_collection', args)).content[0]!.text).toContain('deleted by the rider')
+  })
+
+  it('returns the collection already made on a retry even after the rider deleted a workout it holds', async () => {
+    const s = await setup()
+    const { ai } = await connected(s)
+    const [first] = await library(ai, 1)
+    await ai.tool('create_workout', { rider: 'Anna', id: 'gone-soon', name: 'Gone soon', steps: STEADY })
+    const args = { rider: 'Anna', id: 'kept', name: 'Kept', workouts: [{ workout_id: first!.id }, { workout_id: 'gone-soon', source: 'mine' }] }
+    expect((await ai.tool('create_collection', args)).structuredContent.created).toBe(true)
+    expect((await s.h.as('PUT', `/api/profiles/${s.anna}/workouts/gone-soon`, { base_revision: 1, deleted: true })).status).toBe(200)
+
+    const again = await ai.tool('create_collection', args)
+    expect(again.isError, again.content[0]!.text).toBe(false)
+    expect(again.structuredContent).toMatchObject({ created: false, collection: { id: 'kept', name: 'Kept', workout_count: 2, made_by: 'ai' } })
+    expect(collectionRow(s, s.anna, 'kept')!.revision).toBe(1)
+    const other = await ai.tool('create_collection', { ...args, workouts: [{ workout_id: first!.id }, { workout_id: 'gone-soon', source: 'library' }] })
+    expect(other.content[0]!.text).toContain('different content')
+    // A new collection still needs every workout to be there.
+    expect((await ai.tool('create_collection', { ...args, id: 'new' })).content[0]!.text).toContain('workouts[1]: no such workout')
+  })
+
+  it('refuses what the app’s editor would, with a message that says what to fix', async () => {
+    const s = await setup()
+    const { ai } = await connected(s)
+    const [first] = await library(ai, 1)
+    const base = { rider: 'Anna', name: 'Fine', workouts: [{ workout_id: first!.id }] }
+    const refusal = async (args: Record<string, unknown>) => {
+      const result = await ai.tool('create_collection', args)
+      expect(result.isError, JSON.stringify(args)).toBe(true)
+      return result.content[0]!.text
+    }
+    expect(await refusal({ ...base, name: '' })).toContain('name is required')
+    expect(await refusal({ ...base, name: '   ' })).toContain('name is required')
+    expect(await refusal({ ...base, name: 'x'.repeat(61) })).toContain('at most 60')
+    expect(await refusal({ ...base, description: 'x'.repeat(501) })).toContain('at most 500')
+    expect(await refusal({ ...base, goal: 'be_fast' })).toContain('goal must be one of raise_ftp')
+    expect(await refusal({ ...base, workouts: [] })).toContain('at least one workout')
+    expect(await refusal({ ...base, workouts: undefined })).toContain('at least one workout')
+    expect(await refusal({ ...base, workouts: 'all of them' })).toContain('at least one workout')
+    expect(await refusal({ ...base, workouts: Array.from({ length: 101 }, () => ({ workout_id: first!.id })) })).toContain('at most 100')
+    expect(await refusal({ ...base, workouts: ['nope'] })).toContain('workouts[0] must be an object')
+    expect(await refusal({ ...base, workouts: [{ workout_id: first!.id }, { workout_id: 'no-such' }] })).toContain('workouts[1]: no such workout')
+    expect(await refusal({ ...base, workouts: [{ workout_id: first!.id, source: 'mine' }] })).toContain('workouts[0]: no such workout')
+    expect(await refusal({ ...base, workouts: [{ workout_id: 'own-1', source: 'library' }] })).toContain('workouts[0]: no such workout')
+    expect(await refusal({ ...base, workouts: [{ workout_id: first!.id, source: 'cloud' }] })).toContain('source must be library or mine')
+    expect(await refusal({ ...base, id: 'bad id!' })).toContain('id must be')
+    expect(await refusal({ ...base, rider: 'Nobody' })).toContain('No such rider')
+    expect(await refusal({ name: 'Needs a rider', workouts: base.workouts })).toContain('rider is required')
+    // Nothing was made by any of them.
+    expect(s.h.db.prepare('SELECT COUNT(*) AS n FROM collections').get()).toEqual({ n: 0 })
+    // 100 workouts fit, and the same workout may fill several places.
+    const full = await ai.tool('create_collection', { ...base, workouts: Array.from({ length: 100 }, () => ({ workout_id: first!.id })) })
+    expect(full.isError, full.content[0]!.text).toBe(false)
+    expect(full.structuredContent.collection.workout_count).toBe(100)
+  })
+
+  it('strips hidden characters from what the AI typed', async () => {
+    const s = await setup()
+    const { ai } = await connected(s)
+    const made = await ai.tool('create_collection', { rider: 'Anna', name: 'Ba\u202Ese\u0000', description: 'Hid\u200Bden', workouts: [{ workout_id: 'own-1' }] })
+    expect(made.structuredContent.collection).toMatchObject({ name: 'Base', description: 'Hidden' })
+  })
+
+  it('keeps the AI mark when the rider edits the collection, and the rider can delete it as usual', async () => {
+    const s = await setup()
+    const { ai } = await connected(s)
+    await ai.tool('create_collection', { rider: 'Anna', id: 'mine-now', name: 'From AI', workouts: [{ workout_id: 'own-1' }] })
+    const edited = await s.h.as('PUT', `/api/profiles/${s.anna}/collections/mine-now`, {
+      base_revision: 1,
+      name: 'Renamed',
+      goal: null,
+      document: JSON.parse(collectionRow(s, s.anna, 'mine-now')!.document),
+    })
+    expect(edited.status).toBe(200)
+    expect(collectionRow(s, s.anna, 'mine-now')).toMatchObject({ revision: 2, name: 'Renamed', made_by: 'ai' })
+    const feed = await s.h.as('GET', `/api/profiles/${s.anna}/changes?after=0&limit=500`)
+    expect(feed.body.changes.find((c: any) => c.kind === 'collection' && c.id === 'mine-now')).toMatchObject({ revision: 2, name: 'Renamed', made_by: 'ai' })
+    expect((await s.h.as('PUT', `/api/profiles/${s.anna}/collections/mine-now`, { base_revision: 2, deleted: true })).status).toBe(200)
+    expect(collectionRow(s, s.anna, 'mine-now')!.deleted_at).not.toBeNull()
+    expect((await ai.tool('list_collections', { rider: 'Anna' })).structuredContent.collections).toEqual([])
+    // A collection a person makes carries no mark.
+    const person = await s.h.as('PUT', `/api/profiles/${s.anna}/collections/by-hand`, { base_revision: 0, name: 'By hand', goal: null, document: { schemaVersion: 1, about: '', items: [] } })
+    expect(person.status).toBe(200)
+    expect(collectionRow(s, s.anna, 'by-hand')!.made_by).toBeNull()
+    const listed = (await ai.tool('list_collections', { rider: 'Anna' })).structuredContent.collections
+    expect(listed.map((c: any) => [c.name, c.made_by, c.workout_count])).toEqual([['By hand', null, 0]])
+  })
+
+  it('stops at 100 collections for a rider', async () => {
+    const s = await setup()
+    const { ai } = await connected(s)
+    const insert = s.h.db.prepare(
+      "INSERT INTO collections (profile_id, id, revision, name, goal, document, made_by, created_at, updated_at, deleted_at, seq) VALUES (?, ?, 1, 'c', NULL, '{}', NULL, 'x', 'x', NULL, 0)",
+    )
+    for (let index = 0; index < 100; index += 1) insert.run(s.ben, `fill-${index}`)
+    const args = { name: 'One more', workouts: [{ workout_id: 'own-1' }] }
+    expect((await ai.tool('create_collection', { ...args, rider: 'Ben' })).isError).toBe(true)
+    expect((await ai.tool('create_collection', { ...args, rider: 'Anna' })).isError).toBe(false)
+  })
+
+  it('records every create in the log with what was made', async () => {
+    const s = await setup()
+    const { ai, id } = await connected(s)
+    const args = { rider: 'Anna', id: 'logged', name: 'Logged', workouts: [{ workout_id: 'own-1' }, { workout_id: 'own-1' }] }
+    await ai.tool('create_collection', args)
+    s.h.clock.advance(1000)
+    await ai.tool('create_collection', { ...args, workouts: [{ workout_id: 'own-1' }] })
+    s.h.clock.advance(1000)
+    await ai.tool('create_collection', args)
+    s.h.clock.advance(1000)
+    await ai.tool('create_collection', { rider: 'Anna', name: '', workouts: [] })
+    s.h.clock.advance(1000)
+    await ai.tool('list_collections', { rider: 'Anna' })
+    s.h.clock.advance(1000)
+    await ai.tool('create_collection', { rider: 'Anna', id: 'single', name: 'Single', workouts: [{ workout_id: 'own-1' }] })
+    const calls = (await s.h.as('GET', `/api/access-tokens/${id}/calls`)).body.calls
+    expect(calls.map((call: any) => [call.tool, call.rider_id, call.outcome, call.detail])).toEqual([
+      ['create_collection', s.anna, 'ok', 'Collection “Single” with 1 workout'],
+      ['list_collections', s.anna, 'ok', null],
+      ['create_collection', null, 'error', null],
+      ['create_collection', s.anna, 'ok', 'Collection “Logged” was already made'],
+      ['create_collection', null, 'error', null],
+      ['create_collection', s.anna, 'ok', 'Collection “Logged” with 2 workouts'],
+    ])
+  })
+
+  it('does not touch an existing collection, workout, plan entry, ride, FTP or setting', async () => {
+    const s = await setup()
+    const { ai } = await connected(s)
+    const person = await s.h.as('PUT', `/api/profiles/${s.anna}/collections/theirs`, { base_revision: 0, name: 'Theirs', goal: null, document: { schemaVersion: 1, about: '', items: [] } })
+    expect(person.status).toBe(200)
+    const snapshot = () =>
+      JSON.stringify(['workouts', 'plan_entries', 'rides', 'ftp_entries', 'profile_details', 'profiles', 'collections', 'household'].map((table) => s.h.db.prepare(`SELECT * FROM ${table} ORDER BY 1, 2`).all()))
+    const before = snapshot()
+    await ai.tool('list_collections', { rider: 'Anna' })
+    expect(snapshot()).toBe(before)
+    // An id a person's collection holds is refused whole, and it is the only collection that changes by an add.
+    expect((await ai.tool('create_collection', { rider: 'Anna', id: 'theirs', name: 'Theirs', workouts: [{ workout_id: 'own-1' }] })).isError).toBe(true)
+    expect(snapshot()).toBe(before)
+    await ai.tool('create_collection', { rider: 'Anna', id: 'added', name: 'Added', workouts: [{ workout_id: 'own-1' }] })
+    expect(collectionRow(s, s.anna, 'theirs')).toMatchObject({ revision: 1, name: 'Theirs', made_by: null })
+    expect(s.h.db.prepare('SELECT COUNT(*) AS n FROM collections').get()).toEqual({ n: 2 })
+    expect(s.h.db.prepare('SELECT COUNT(*) AS n FROM workouts').get()).toEqual({ n: 1 })
+    expect(s.h.db.prepare('SELECT COUNT(*) AS n FROM plan_entries').get()).toEqual({ n: 2 })
   })
 })

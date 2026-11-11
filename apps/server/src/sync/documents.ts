@@ -251,7 +251,8 @@ function readCollectionContent(id: string, body: Json): CollectionContent {
   return { name, goal, document: documentText(document) }
 }
 
-export function pushCollection(db: Db, now: Date, profileId: string, idValue: string | undefined, body: Json): PushOutcome<ReturnType<typeof wireCollection>> {
+/** `push_collection`. `madeBy` is only ever given by the AI connection, for a collection it creates: stored with a new row, never changed afterwards. */
+export function pushCollection(db: Db, now: Date, profileId: string, idValue: string | undefined, body: Json, madeBy: 'ai' | null = null): PushOutcome<ReturnType<typeof wireCollection>> {
   const id = idParam(idValue)
   const base = baseRevision(body)
   const deleted = boolean(body, 'deleted', false)
@@ -263,9 +264,9 @@ export function pushCollection(db: Db, now: Date, profileId: string, idValue: st
       if (current === undefined) {
         if (content === null) return { status: 'ok', revision: 0 }
         db.prepare(
-          `INSERT INTO collections (profile_id, id, revision, name, goal, document, created_at, updated_at, deleted_at, seq)
-           VALUES (?, ?, 1, ?, ?, ?, ?, ?, NULL, ?)`,
-        ).run(profileId, id, content.name, content.goal, content.document, at, at, nextSeq(db))
+          `INSERT INTO collections (profile_id, id, revision, name, goal, document, made_by, created_at, updated_at, deleted_at, seq)
+           VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, NULL, ?)`,
+        ).run(profileId, id, content.name, content.goal, content.document, madeBy, at, at, nextSeq(db))
         return { status: 'ok', revision: 1 }
       }
       if (current.deleted_at !== null) return content === null ? { status: 'ok', revision: current.revision } : { status: 'conflict', current: wireCollection(current) }

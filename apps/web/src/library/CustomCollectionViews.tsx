@@ -44,6 +44,7 @@ import { TextField } from '../ui/controls/TextField'
 import { goalTint } from '../ui/colors'
 import { Icon } from '../ui/Icon'
 import { TileIcon } from '../ui/TileIcon'
+import { AiBadge } from '../ui/AiBadge'
 import { Alert } from '../ui/sheet/Alert'
 import { Menu } from '../ui/sheet/Menu'
 import { Sheet } from '../ui/sheet/Sheet'
@@ -91,7 +92,10 @@ export function CustomCollectionCard({
     <article className="workout-card collection-card">
       <a className="card-link" href={libraryPath(route)} onClick={(event) => inApp(event, () => go(route))}>
         <span className="card-top">
-          <span className="card-title">{collection.name}</span>
+          <span className="card-title">
+            {collection.name}
+            {collection.madeBy === 'ai' && <AiBadge />}
+          </span>
         </span>
         {note !== undefined && <span className="added-pill">{note}</span>}
         {collection.goal !== null && <span className="card-meta">{goalTitle[collection.goal] ?? collection.goal}</span>}
@@ -169,7 +173,10 @@ export function CustomCollectionDetail({
     <>
       <header className="detail-head">
         <div className="detail-titles">
-          <p className="detail-caption">{collectionKicker(collection)}</p>
+          <p className="detail-caption">
+            {collectionKicker(collection)}
+            {collection.madeBy === 'ai' && <AiBadge />}
+          </p>
           <h2 className="detail-title" data-large-title="">
             {collection.name}
           </h2>

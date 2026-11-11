@@ -67,6 +67,23 @@ beforeEach(() => {
   counter = 0
 })
 
+describe('a collection an AI app made', () => {
+  it('stays marked through a rename and a reload, and a collection made by hand has no mark', async () => {
+    backend.seedCollection(profile, { id: 'from-ai', name: 'From an AI', madeBy: 'ai' })
+    backend.seedCollection(profile, { id: 'by-hand', name: 'By hand', madeBy: null })
+    const store = await loaded()
+    expect(store.getState().collections.map((collection) => [collection.id, collection.madeBy])).toEqual([
+      ['from-ai', 'ai'],
+      ['by-hand', undefined],
+    ])
+    expect((await rename(store, 'from-ai', 'Renamed')).kind).toBe('ok')
+    expect(store.find('from-ai')).toMatchObject({ name: 'Renamed', madeBy: 'ai' })
+    // The account still says who began it, so another device sees the mark too.
+    expect(backend.collectionRow(profile, 'from-ai')).toMatchObject({ revision: 2, madeBy: 'ai' })
+    expect((await loaded()).find('from-ai')?.madeBy).toBe('ai')
+  })
+})
+
 describe('reaching other devices', () => {
   it('a collection reaches another device and then stays quiet', async () => {
     const a = await loaded()

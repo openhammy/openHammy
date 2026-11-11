@@ -512,7 +512,7 @@ describe('the AI connection', () => {
   it('says what it is, with no tokens at first, and links to how to connect', async () => {
     await mount()
     expect(await within(ai()).findByText('No tokens yet')).toBeTruthy()
-    expect(within(ai()).getByText(/add workouts and plan entries for any rider in the household\. It cannot change or delete anything\./u)).toBeTruthy()
+    expect(within(ai()).getByText(/add workouts, plan entries and collections for any rider in the household\. It cannot change or delete anything\./u)).toBeTruthy()
     expect(within(ai()).getByText(/openHammy never calls an AI itself\./u)).toBeTruthy()
     const link = within(ai()).getByRole('link', { name: 'How to connect an AI' })
     expect(link.getAttribute('href')).toBe(HOW_TO_CONNECT_AI_URL)
@@ -556,9 +556,9 @@ describe('the AI connection', () => {
     return dialog()
   }
 
-  it('says what a token can do: read, and add workouts and plan entries, nothing else', async () => {
+  it('says what a token can do: read, and add workouts, plan entries and collections, nothing else', async () => {
     const sheet = await makeToken()
-    expect(within(sheet).getByText(/add workouts and plan entries for them, but cannot change or delete anything/u)).toBeTruthy()
+    expect(within(sheet).getByText(/add workouts, plan entries and collections for them, but cannot change or delete anything/u)).toBeTruthy()
   })
 
   it('offers "Set up in…" for seven apps, and shows the chosen one with the address and token written in', async () => {

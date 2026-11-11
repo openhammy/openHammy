@@ -19,6 +19,7 @@ import { followInApp } from '../history/links'
 import type { PlanView } from '../plan/usePlan'
 import { navigate } from '../router'
 import { Inspector } from '../shell/Inspector'
+import { AiBadge } from '../ui/AiBadge'
 import { type CollectionPlanning, stripSegments } from './CollectionViews'
 import { DayChooser } from './DayChooser'
 import { CollectionBars } from './CustomCollectionViews'
@@ -167,7 +168,10 @@ export function CustomCollectionInspector({
       <div className="preview">
         <div className="preview-titles">
           <h3 className="preview-title">{collection.name}</h3>
-          <p className="preview-caption">{collectionKicker(collection)}</p>
+          <p className="preview-caption">
+            {collectionKicker(collection)}
+            {collection.madeBy === 'ai' && <AiBadge />}
+          </p>
         </div>
         {!empty && (
           <div className="preview-chart bars">

@@ -14,7 +14,7 @@ describe('the database', () => {
     expect(tables(db)).toEqual(
       ['access_tokens', 'ai_audit', 'collections', 'counters', 'ftp_entries', 'ftp_test_decisions', 'household', 'plan_entries', 'profile_details', 'profiles', 'ride_sample_uploads', 'ride_samples', 'rides', 'schema_migrations', 'sessions', 'settings', 'strava_connection', 'strava_oauth_states', 'strava_uploads', 'workouts'].sort(),
     )
-    expect(schemaVersion(db)).toBe('0005_ai_created')
+    expect(schemaVersion(db)).toBe('0006_ai_collections')
   })
 
   it('creates the data folder and the file on first run, in WAL mode with foreign keys on', () => {
@@ -58,7 +58,7 @@ describe('the database', () => {
     expect(() => openDatabase(dir, { migrations: [...MIGRATIONS, broken] })).toThrow()
     const db = openDatabase(dir)
     expect(tables(db)).not.toContain('half')
-    expect(schemaVersion(db)).toBe('0005_ai_created')
+    expect(schemaVersion(db)).toBe('0006_ai_collections')
     db.close()
   })
 

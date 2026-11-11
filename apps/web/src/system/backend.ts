@@ -79,7 +79,7 @@ export interface SystemBackend {
 
   /** The personal access tokens that exist, oldest first. */
   accessTokens(): Promise<AccessToken[]>
-  /** Makes a token for an AI app; it reads every rider and can add workouts and plan entries for them. The secret is returned here and never again. */
+  /** Makes a token for an AI app; it reads every rider and can add workouts, plan entries and collections for them. The secret is returned here and never again. */
   createAccessToken(name: string): Promise<{ token: AccessToken; secret: string }>
   /** Takes a token away, with the log of what it did. */
   revokeAccessToken(id: string): Promise<void>

@@ -1,22 +1,37 @@
 import { randomUUID } from 'node:crypto'
 import {
+  type CollectionItem,
+  type CollectionItemSource,
+  type CustomCollection,
   type LibraryWorkout,
   type Step,
+  CustomCollectionError,
+  GOALS,
   WorkoutError,
   addDays,
+  addItem,
+  collectionDocument,
+  collectionFromRow,
+  collectionSourceOf,
   flatten,
   isEditable,
   listingOf,
+  makeCollection,
+  makeSources,
   makeWorkout,
+  maximumAboutLength,
+  maximumItems,
+  maximumNameLength,
   named,
   parsePlanDay,
   parseWorkout,
   planDayOf,
+  resolvedItems,
   workoutToJSON,
 } from '@openhammy/domain'
 import { ApiError } from '../errors'
-import { pushPlanEntry, pushWorkout } from '../sync/documents'
-import type { PlanEntryDb, ProfileDb, WorkoutDb } from '../sync/rows'
+import { pushCollection, pushPlanEntry, pushWorkout } from '../sync/documents'
+import type { CollectionDb, PlanEntryDb, ProfileDb, WorkoutDb } from '../sync/rows'
 import { ID_PATTERN, isRecord } from '../validate'
 import {
   type Tool,
@@ -36,10 +51,10 @@ import {
   tool,
 } from './tools'
 
-// The tools that create. They only ever add: an AI app can make a workout and put a workout on the plan, and nothing
-// else. There is no tool that updates, moves or deletes anything, and a row made here is marked as made by an AI
-// ('ai' in `made_by`) so the app shows it. Both write through the same push the app uses (`pushWorkout`,
-// `pushPlanEntry`), as a new row at revision 1, so sync, the changes feed and the rider's own edits and deletes
+// The tools that create. They only ever add: an AI app can make a workout, put a workout on the plan and make a
+// custom collection, and nothing else. There is no tool that updates, moves or deletes anything, and a row made here
+// is marked as made by an AI ('ai' in `made_by`) so the app shows it. They write through the same push the app uses
+// (`pushWorkout`, `pushPlanEntry`, `pushCollection`), as a new row at revision 1, so sync, the changes feed and the rider's own edits and deletes
 // work on it as on any other row. None of it touches a ride: a ride is recorded in the browser that rides it.
 
 const MAXIMUM_NAME = 200
@@ -52,6 +67,7 @@ const MAXIMUM_WORKOUT_SECONDS = 8 * 60 * 60
 /** Targets are fractions of FTP (0.75 is 75%); anything above three times FTP is a mistake of units, not a workout. */
 const MAXIMUM_TARGET = 3
 const MAXIMUM_OWN_WORKOUTS = 500
+const MAXIMUM_OWN_COLLECTIONS = 100
 const MAXIMUM_ENTRIES_PER_DAY = 10
 const MAXIMUM_WEEK_ENTRIES = 14
 const DAYS_BACK = 7
@@ -398,5 +414,177 @@ const planWeek = tool({
   },
 })
 
+// MARK: A custom collection
+
+const GOAL_KEYS = GOALS.map((goal) => goal.key)
+
+interface Choice {
+  readonly id: string
+  readonly source: 'library' | 'mine' | undefined
+}
+
+/** The workouts an AI listed for a collection, in order: each is a workout id, with where to look if it matters. */
+function choicesFrom(value: unknown): Choice[] {
+  if (!Array.isArray(value) || value.length === 0) throw new ToolError('workouts is required: a list of at least one workout.')
+  if (value.length > maximumItems) throw new ToolError(`workouts can hold at most ${maximumItems} workouts.`)
+  return value.map((entry: unknown, index): Choice => {
+    if (!isRecord(entry)) throw new ToolError(`workouts[${index}] must be an object with workout_id.`)
+    const id = entry['workout_id']
+    if (typeof id !== 'string' || id === '' || id.length > 200) throw new ToolError(`workouts[${index}]: workout_id is required.`)
+    const source = entry['source']
+    if (source !== undefined && source !== 'library' && source !== 'mine') throw new ToolError(`workouts[${index}]: source must be library or mine.`)
+    return { id, source }
+  })
+}
+
+interface Asked {
+  readonly name: string
+  readonly about: string
+  readonly goal: string | null
+  readonly choices: readonly Choice[]
+}
+
+/** What the AI asked for, by the rules of the app's own editor: a name of up to 60 characters, a description of up to 500, up to 100 workouts. */
+function askedOf(args: Record<string, unknown>): Asked {
+  const name = words(args, 'name', maximumNameLength)
+  const about = words(args, 'description', maximumAboutLength, '')
+  const goal = words(args, 'goal', 40, '')
+  if (goal !== '' && !GOAL_KEYS.includes(goal)) throw new ToolError(`goal must be one of ${GOAL_KEYS.join(', ')}, or left out.`)
+  return { name, about, goal: goal === '' ? null : goal, choices: choicesFrom(args['workouts']) }
+}
+
+/** The collection the AI asked for, with each workout found among the rider's own and the library's. */
+function collectionOf(id: string, asked: Asked, mine: readonly LibraryWorkout[]): CustomCollection {
+  const curated = catalog().library
+  const sources = makeSources({ mine, curated, catalog: catalog().collections })
+  try {
+    let collection = makeCollection({ id, name: asked.name, about: asked.about, goal: asked.goal })
+    asked.choices.forEach((choice, index) => {
+      const found: LibraryWorkout | undefined =
+        (choice.source === 'library' ? undefined : mine.find((workout) => workout.id === choice.id)) ?? (choice.source === 'mine' ? undefined : curated.find((workout) => workout.id === choice.id))
+      if (found === undefined) throw new ToolError(`workouts[${index}]: no such workout for this rider: use list_workouts for the ids, or create_workout first.`)
+      // Item ids follow from the collection's id and the place in the list, so a retry builds the very same collection.
+      collection = addItem(collection, collectionSourceOf(found), sources, { id: `${id}-${index + 1}` }).collection
+    })
+    return collection
+  } catch (error) {
+    if (error instanceof CustomCollectionError) throw new ToolError(error.message)
+    throw error
+  }
+}
+
+/** Whether an item was made from this choice, read from the item's own reference so a workout deleted since does not matter. */
+function madeFrom(source: CollectionItemSource, choice: Choice): boolean {
+  switch (source.kind) {
+    case 'mine':
+      return choice.source !== 'library' && choice.id === source.id
+    case 'curated':
+      return choice.source !== 'mine' && choice.id === source.id
+    case 'test':
+      return choice.source !== 'mine' && catalog().library.find((workout) => workout.id === choice.id)?.test === source.test
+    case 'catalog':
+      return false
+  }
+}
+
+/** Whether a collection is the one asked for: the same name, description, goal and workouts in the same order. Its saved copies of the workouts are the app's to keep. */
+function sameChoice(held: CustomCollection, asked: Asked): boolean {
+  return (
+    held.name === asked.name &&
+    held.about === asked.about &&
+    held.goal === asked.goal &&
+    held.items.length === asked.choices.length &&
+    held.items.every((item: CollectionItem, index) => madeFrom(item.source, asked.choices[index]!))
+  )
+}
+
+function collectionAnswer(collection: CustomCollection, sources: ReturnType<typeof makeSources>) {
+  const items = resolvedItems(collection, sources)
+  return {
+    id: collection.id,
+    name: clean(collection.name, 200),
+    description: clean(collection.about),
+    goal: collection.goal,
+    workout_count: items.length,
+    duration_seconds: items.reduce((sum, item) => sum + durationOfSteps(item.workout.workout), 0),
+    workouts: items.map((item) => ({ workout_id: item.workout.id, source: item.workout.source, name: clean(item.workout.name, 200) })),
+    made_by: collection.madeBy === 'ai' ? 'ai' : null,
+  }
+}
+
+const createCollection = tool({
+  name: 'create_collection',
+  title: 'Create a collection',
+  description:
+    'Adds a new custom collection to a rider’s own collections, marked in the app as made by an AI: a named list of workouts in order, with an optional description and goal, that the rider can put on their plan from the app, ' +
+    'where it is split into weeks to fit the days they train. The workouts are library workouts or the rider’s own, including ones just made with create_workout. ' +
+    'It only adds: it never changes or deletes a collection or a workout. Send an "id" of your own choosing and a retry with the same id returns the collection already made instead of making a second one.',
+  creates: true,
+  idempotent: false,
+  inputSchema: {
+    type: 'object',
+    properties: {
+      rider,
+      id: { type: 'string', maxLength: 64, pattern: '^[A-Za-z0-9_-]{1,64}$', description: 'Your own id for this collection (letters, digits, "-" and "_"), so that a retry does not make it twice. Left out, one is made.' },
+      name: { type: 'string', minLength: 1, maxLength: maximumNameLength, description: 'The collection’s name.' },
+      description: { type: 'string', maxLength: maximumAboutLength, description: 'A sentence or two about the collection. Optional.' },
+      goal: { type: 'string', enum: GOAL_KEYS, description: 'What the collection is for, if it is for one of the rider’s goals. Optional.' },
+      workouts: {
+        type: 'array',
+        minItems: 1,
+        maxItems: maximumItems,
+        description: 'The workouts, in the order they are ridden. The same workout may appear more than once.',
+        items: {
+          type: 'object',
+          properties: {
+            workout_id: { type: 'string', maxLength: 200, description: 'The workout’s id, from list_workouts or create_workout.' },
+            source: { type: 'string', enum: ['library', 'mine'], description: 'Where the workout is; by default the rider’s own workouts first, then the library.' },
+          },
+          required: ['workout_id'],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ['name', 'workouts'],
+    additionalProperties: false,
+  },
+  run: (context, args) => {
+    const profile = riderOf(context, args)
+    const id = idArgument(args)
+    const asked = askedOf(args)
+    const mine = ownWorkouts(context, profile.id)
+    const sources = makeSources({ mine, curated: catalog().library, catalog: catalog().collections })
+    const existing = context.db.prepare('SELECT * FROM collections WHERE profile_id = ? AND id = ?').get(profile.id, id) as CollectionDb | undefined
+    if (existing !== undefined) {
+      // A retry: the same id with the same content is the same collection. Anything else on that id is not the AI's to touch.
+      if (existing.made_by !== 'ai') throw new ToolError('That id is already used by another collection. Choose another id.')
+      if (existing.deleted_at !== null) throw new ToolError('A collection with that id was made and then deleted by the rider. Choose another id to make it again.')
+      const held = collectionFromRow({ id: existing.id, name: existing.name, goal: existing.goal, document: JSON.parse(existing.document), madeBy: existing.made_by })
+      if (held === null || !sameChoice(held, asked)) throw new ToolError('A collection with that id already exists with different content. Collections cannot be changed: choose another id.')
+      return {
+        data: { rider: { id: profile.id, name: clean(profile.name, 80) }, created: false, collection: collectionAnswer(held, sources) },
+        riderId: profile.id,
+        detail: `Collection ${quoted(existing.name)} was already made`,
+      }
+    }
+    const live = (context.db.prepare('SELECT COUNT(*) AS n FROM collections WHERE profile_id = ? AND deleted_at IS NULL').get(profile.id) as { n: number }).n
+    if (live >= MAXIMUM_OWN_COLLECTIONS) throw new ToolError(`This rider already has ${MAXIMUM_OWN_COLLECTIONS} collections: the rider has to delete some before another can be made.`)
+    const collection = collectionOf(id, asked, mine)
+    try {
+      pushCollection(context.db, context.now, profile.id, id, { base_revision: 0, name: collection.name, goal: collection.goal, document: collectionDocument(collection) }, 'ai')
+    } catch (error) {
+      refused(error)
+    }
+    const row = context.db.prepare('SELECT * FROM collections WHERE profile_id = ? AND id = ?').get(profile.id, id) as CollectionDb
+    const made = collectionFromRow({ id: row.id, name: row.name, goal: row.goal, document: JSON.parse(row.document), madeBy: row.made_by })
+    if (made === null) throw new ToolError('openHammy could not keep that collection.')
+    return {
+      data: { rider: { id: profile.id, name: clean(profile.name, 80) }, created: true, collection: collectionAnswer(made, sources) },
+      riderId: profile.id,
+      detail: `Collection ${quoted(made.name)} with ${made.items.length} ${made.items.length === 1 ? 'workout' : 'workouts'}`,
+    }
+  },
+})
+
 /** The tools that create, and nothing else that writes. */
-export const WRITE_TOOLS: readonly Tool[] = [createWorkout, scheduleWorkout, planWeek]
+export const WRITE_TOOLS: readonly Tool[] = [createWorkout, scheduleWorkout, planWeek, createCollection]

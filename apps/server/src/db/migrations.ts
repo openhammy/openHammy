@@ -310,4 +310,12 @@ export const MIGRATIONS: readonly Migration[] = [
       ALTER TABLE ai_audit ADD COLUMN detail TEXT;
     `,
   },
+  {
+    id: '0006_ai_collections',
+    sql: `
+      -- 'ai' on a custom collection an AI app created through /mcp; null on everything a person made.
+      -- Like workouts and plan entries: only the AI connection writes it, and the rider's edits keep it.
+      ALTER TABLE collections ADD COLUMN made_by TEXT;
+    `,
+  },
 ]

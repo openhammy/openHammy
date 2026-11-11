@@ -44,10 +44,16 @@
   user-select: none;
 }
 
-.item:hover:not(:disabled),
 .item:focus-visible {
   background: var(--fill);
   outline: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .item:hover:not(:disabled) {
+    background: var(--fill);
+    outline: none;
+  }
 }
 
 .destructive {

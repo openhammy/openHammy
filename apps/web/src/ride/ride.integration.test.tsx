@@ -110,14 +110,14 @@ describe('riding from the app', () => {
     const preflight = await screen.findByRole('dialog', { name: 'Ready to ride?' })
     expect(within(preflight).getByText(/3×12 Sweet Spot/u)).toBeTruthy()
     await waitFor(() => expect(within(preflight).getByTestId('preflight-ftp').textContent).toContain('FTP 262 W'))
-    expect((within(preflight).getByRole('button', { name: 'Start Workout' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((within(preflight).getByRole('button', { name: 'Start workout' }) as HTMLButtonElement).disabled).toBe(true)
 
     await act(async () => {
       fireEvent.click(within(preflight).getByRole('button', { name: 'Pair trainer' }))
     })
     expect(sensors.paired).toStrictEqual(['trainer'])
     await act(async () => {
-      fireEvent.click(within(preflight).getByRole('button', { name: 'Start Workout' }))
+      fireEvent.click(within(preflight).getByRole('button', { name: 'Start workout' }))
     })
     expect(engines[0]!.ftp).toStrictEqual({ watts: 262 })
     expect(wakeLock.calls).toStrictEqual(['acquire'])

@@ -227,7 +227,7 @@
   right: 0;
   padding: 1px 6px;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   color: var(--label-2);
@@ -634,6 +634,44 @@
 .ph-empty-week p span {
   font-size: 15px;
   color: var(--label-2);
+}
+
+/* An empty screen: one centred message with the next step as a button (History before the first ride). */
+.ph-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-m);
+  padding: var(--space-xl) var(--space-l);
+  text-align: center;
+}
+
+.ph-empty-state p {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  max-width: 28ch;
+}
+
+.ph-empty-state b {
+  font-size: 20px;
+}
+
+.ph-empty-state p span {
+  font-size: 15px;
+  color: var(--label-2);
+}
+
+.ph-empty-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--accent-tint);
+  color: var(--accent-ink);
 }
 
 .ph-empty-actions {

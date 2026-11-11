@@ -7,7 +7,7 @@ import type { RideHost, RideHostState } from './rideHost'
 import type { RiderFigures } from './rideModel'
 
 // The screens are drawn only once a ride is offered, started or finished; they are fetched right after the app
-// starts (preloadScreensWhenIdle), well before Start Workout is pressed. The host, the engine and the sensors
+// starts (preloadScreensWhenIdle), well before Start workout is pressed. The host, the engine and the sensors
 // stay in the first download: they run the ride.
 const CompletionScreen = lazyScreen(() => import('./CompletionScreen').then((module) => module.CompletionScreen))
 const PreflightSheet = lazyScreen(() => import('./PreflightSheet').then((module) => module.PreflightSheet))

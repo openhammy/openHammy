@@ -812,8 +812,10 @@ html[data-platform='android'] .intensity {
   border-radius: var(--radius-field);
 }
 
-.deskTop .minimise:hover {
-  background: var(--row-hover);
+@media (hover: hover) and (pointer: fine) {
+  .deskTop .minimise:hover {
+    background: var(--row-hover);
+  }
 }
 
 .deskTop .chip {
@@ -1213,9 +1215,11 @@ html[data-platform='android'] .intensity {
   cursor: pointer;
 }
 
-.rail .control:hover:not(:disabled) {
-  background: var(--row-hover);
-  filter: none;
+@media (hover: hover) and (pointer: fine) {
+  .rail .control:hover:not(:disabled) {
+    background: var(--row-hover);
+    filter: none;
+  }
 }
 
 .rail .control:disabled {

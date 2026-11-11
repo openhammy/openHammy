@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type Rider } from '@openhammy/domain'
+import { type FtpEntry, type Rider, timestampOf } from '@openhammy/domain'
 import { plannedFromFixture } from '@openhammy/domain/planFixtures'
 import { catalog } from '@openhammy/domain/swiftFixtures'
 import { FakeHistory } from './history/fakeHistory'
+import { RideChart } from './history/RideChart'
+import { FtpChart } from './profile/FtpSection'
 import { HistoryPage } from './history/HistoryPage'
 import { TrainingLoadPage } from './history/TrainingLoadPage'
 import { addRide, profileId } from './history/testRides'
@@ -354,16 +356,16 @@ describe('the Plan on a phone', () => {
     expect(rows[0]!.querySelector('[aria-label="Move: 3×12 Sweet Spot"]')).not.toBeNull()
   })
 
-  it('opens Month from the toolbar on the existing month grid, and Week brings the strip back', async () => {
+  it('opens Month from the Week | Month switch on the existing month grid, and Week brings the strip back', async () => {
     seedEntry(plan, profileId, 1, '2026-10-14', th)
     showPlan()
     await screen.findByTestId('plan-day-card')
-    await click(screen.getByRole('button', { name: 'Month' }))
+    await click(screen.getByRole('radio', { name: 'Month' }))
     expect((await screen.findByTestId('month-title')).textContent).toBe('October 2026')
     expect(document.querySelector('.calendar')).not.toBeNull()
     expect(screen.queryByTestId('plan-day-card')).toBeNull()
     // The choice isn't kept: a new visit opens on the week.
-    await click(screen.getByRole('button', { name: 'Week' }))
+    await click(screen.getByRole('radio', { name: 'Week' }))
     expect(await screen.findByTestId('plan-day-card')).toBeTruthy()
     expect(window.localStorage.getItem('openhammy.planView')).toBeNull()
   })
@@ -537,9 +539,38 @@ describe('History on a phone', () => {
   it('keeps the empty state before the first ride, and the notice of rides waiting to upload', async () => {
     history.waiting = 2
     showHistory()
-    expect(await screen.findByTestId('history-empty')).toBeTruthy()
+    const empty = await screen.findByTestId('history-empty')
     expect(screen.getByTestId('history-waiting').textContent).toContain('2 rides are saved on this device')
     expect(screen.queryByTestId('history-training-load')).toBeNull()
+    // One centred message with a way to a ride, not a card with a second panel inside it.
+    expect(empty.closest('.card')).toBeNull()
+    expect(empty.querySelector('.card, .empty-state')).toBeNull()
+    expect(within(empty).getByText('No rides yet')).toBeTruthy()
+    expect(within(empty).getByRole('link', { name: 'Ride something' }).getAttribute('href')).toBe('/library')
+  })
+
+  it('says touch, not hover, where a ride’s chart is read, and keeps the mouse’s wording elsewhere', () => {
+    const bins = [{ time: 0, power: 150, target: 150, heartRate: null }]
+    const { unmount } = render(<RideChart bins={bins} spans={[]} />)
+    expect(screen.getByTestId('chart-readout').textContent).toBe('Touch and hold the chart to read a 20-second bin.')
+    unmount()
+    restore()
+    render(<RideChart bins={bins} spans={[]} />)
+    expect(screen.getByTestId('chart-readout').textContent).toMatch(/^Hover the chart/u)
+  })
+
+  it('draws the FTP history at the width it has on a phone, so its labels are not shrunk with it', () => {
+    const entries: FtpEntry[] = [
+      { id: 'a', date: timestampOf(new Date(2026, 5, 1)), watts: 240 },
+      { id: 'b', date: timestampOf(new Date(2026, 9, 1)), watts: 250 },
+    ]
+    const { container, unmount } = render(<FtpChart entries={entries} />)
+    // A phone's drawing is as wide as the box it is in (640 where jsdom cannot measure), not the 600 a wider screen scales down.
+    expect(container.querySelector('svg')!.getAttribute('viewBox')).toBe('0 0 640 140')
+    unmount()
+    restore()
+    const wide = render(<FtpChart entries={entries} />)
+    expect(wide.container.querySelector('svg')!.getAttribute('viewBox')).toBe('0 0 600 140')
   })
 
   it('draws the page as the regular layout still where it is not a phone', async () => {

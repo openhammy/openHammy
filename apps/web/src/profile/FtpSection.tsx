@@ -16,9 +16,11 @@ import {
   zoneRowWatts,
   zonesHeader,
 } from '@openhammy/domain'
+import { useWidth } from '../history/RideChart'
 import { FtpTestCard } from '../ride/FtpTestCard'
 import { rowTint } from '../ui/colors'
 import { TileIcon } from '../ui/TileIcon'
+import { usePhone } from '../ui/useMediaQuery'
 import { Footnote, Status } from './parts'
 import { useProfileState, useProfileStore } from './profile-context'
 import { usePendingSuggestions } from './usePendingSuggestions'
@@ -28,7 +30,10 @@ const day = (timestamp: string): string =>
 
 /** How far FTP has moved: every manual entry on a stepped line, oldest first. */
 export function FtpChart({ entries }: { entries: readonly FtpEntry[] }) {
-  const width = 600
+  // On a phone the chart is drawn at the width it has, so its labels keep their size (a 600-wide drawing shrunk to fit makes them 6 px).
+  const phone = usePhone()
+  const [ref, measured] = useWidth()
+  const width = phone ? measured : 600
   const height = 140
   const pad = { left: 44, right: 14, top: 14, bottom: 26 }
   const first = entries[0]
@@ -47,31 +52,33 @@ export function FtpChart({ entries }: { entries: readonly FtpEntry[] }) {
     .map((point, index) => (index === 0 ? `M${point.x},${point.y}` : `H${point.x}V${point.y}`))
     .join('')
   return (
-    <svg
-      className="ftp-chart"
-      viewBox={`0 0 ${width} ${height}`}
-      role="img"
-      aria-label={`FTP history: ${entries.map((entry) => `${entry.watts} W on ${day(entry.date)}`).join(', ')}`}
-    >
-      {[low + 10, high - 10].map((value, index) => (
-        <g key={index}>
-          <line x1={pad.left} x2={width - pad.right} y1={y(value)} y2={y(value)} className="ftp-grid" />
-          <text x={pad.left - 8} y={y(value) + 4} textAnchor="end" className="ftp-axis">
-            {value}
-          </text>
-        </g>
-      ))}
-      <path d={path} className="ftp-line" />
-      {points.map((point) => (
-        <circle key={point.entry.id} cx={point.x} cy={point.y} r="4" className="ftp-dot" />
-      ))}
-      <text x={pad.left} y={height - 6} className="ftp-axis">
-        {day(first.date)}
-      </text>
-      <text x={width - pad.right} y={height - 6} textAnchor="end" className="ftp-axis">
-        {day(last.date)}
-      </text>
-    </svg>
+    <div ref={ref} className="ftp-chart-box">
+      <svg
+        className="ftp-chart"
+        viewBox={`0 0 ${width} ${height}`}
+        role="img"
+        aria-label={`FTP history: ${entries.map((entry) => `${entry.watts} W on ${day(entry.date)}`).join(', ')}`}
+      >
+        {[low + 10, high - 10].map((value, index) => (
+          <g key={index}>
+            <line x1={pad.left} x2={width - pad.right} y1={y(value)} y2={y(value)} className="ftp-grid" />
+            <text x={pad.left - 8} y={y(value) + 4} textAnchor="end" className="ftp-axis">
+              {value}
+            </text>
+          </g>
+        ))}
+        <path d={path} className="ftp-line" />
+        {points.map((point) => (
+          <circle key={point.entry.id} cx={point.x} cy={point.y} r="4" className="ftp-dot" />
+        ))}
+        <text x={pad.left} y={height - 6} className="ftp-axis">
+          {day(first.date)}
+        </text>
+        <text x={width - pad.right} y={height - 6} textAnchor="end" className="ftp-axis">
+          {day(last.date)}
+        </text>
+      </svg>
+    </div>
   )
 }
 

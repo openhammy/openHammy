@@ -67,9 +67,14 @@
   border-top: 0;
 }
 
-.action:hover:not(:disabled),
 .action:active:not(:disabled) {
   background: var(--fill);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .action:hover:not(:disabled) {
+    background: var(--fill);
+  }
 }
 
 .destructive {

@@ -492,8 +492,8 @@ describe('The Library, a workout, the editor and the Plan in each look', () => {
         }
         const phone = isPhone(device)
         const days = page.getByRole('region', { name: 'Days of the week' })
-        /** Week or Month: a segmented control, and on a phone the toolbar's button that says the other one. */
-        const showMode = (mode: 'Week' | 'Month') => (phone ? page.getByRole('button', { name: mode, exact: true }) : page.getByRole('radio', { name: mode })).click()
+        /** Week or Month: the segmented control at the top of the Plan, on a phone as well. */
+        const showMode = (mode: 'Week' | 'Month') => page.getByRole('radio', { name: mode }).click()
         if (phone) {
           // A strip of seven days and the chosen day (today) as one card with its profile, and Ride, Move and Swap.
           const strip = page.getByRole('list', { name: 'Days of the week' })

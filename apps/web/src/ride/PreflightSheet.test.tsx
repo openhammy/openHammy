@@ -60,7 +60,7 @@ describe('Preflight', () => {
     expect(within(rows).getByTestId('preflight-ftp').textContent).toContain('Set today · targets scale from this')
     expect(within(rows).getByTestId('preflight-heart-rate').textContent).toContain('Not connected. Optional.')
     expect(within(rows).getByTestId('preflight-cadence').textContent).toContain('Bail-out will use power thresholds instead.')
-    expect((within(sheet()).getByRole('button', { name: 'Start Workout' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((within(sheet()).getByRole('button', { name: 'Start workout' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('pairs a trainer from the button (the chooser needs a tap) and starts once nothing blocks', async () => {
@@ -72,7 +72,7 @@ describe('Preflight', () => {
     expect(within(sheet()).getByTestId('preflight-trainer').textContent).toContain('Scripted trainer connected · ERG ready')
     // The cadence note is worth knowing, never blocking.
     expect(verdict()).toBe('Ready, with 1 noteNothing is blocking. You can start.')
-    const start = within(sheet()).getByRole('button', { name: 'Start Workout' }) as HTMLButtonElement
+    const start = within(sheet()).getByRole('button', { name: 'Start workout' }) as HTMLButtonElement
     expect(start.disabled).toBe(false)
     fireEvent.click(start)
     expect(engines).toHaveLength(1)
@@ -120,7 +120,7 @@ describe('Preflight', () => {
       sensors.connect('trainer', 'Scripted trainer')
     })
     expect(verdict()).toBe('Can’t start yet1 issue needs fixing first.')
-    expect((within(sheet()).getByRole('button', { name: 'Start Workout' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((within(sheet()).getByRole('button', { name: 'Start workout' }) as HTMLButtonElement).disabled).toBe(true)
     fireEvent.click(within(sheet()).getByRole('button', { name: 'Enter FTP' }))
     expect(host.getState().preflight).toBeNull()
     expect(window.location.pathname).toBe('/profile')
@@ -131,7 +131,7 @@ describe('Preflight', () => {
     await act(async () => {
       sensors.connect('trainer', 'Scripted trainer')
     })
-    expect((within(sheet()).getByRole('button', { name: 'Start Workout' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((within(sheet()).getByRole('button', { name: 'Start workout' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('says why a browser without Web Bluetooth cannot ride, and offers no pairing', () => {
@@ -140,7 +140,7 @@ describe('Preflight', () => {
     expect(message.textContent).toContain('Riding isn’t available in this browser')
     expect(message.textContent).toContain('Safari does not support Web Bluetooth')
     expect((within(sheet()).getByRole('button', { name: 'Pair trainer' }) as HTMLButtonElement).disabled).toBe(true)
-    expect((within(sheet()).getByRole('button', { name: 'Start Workout' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((within(sheet()).getByRole('button', { name: 'Start workout' }) as HTMLButtonElement).disabled).toBe(true)
     expect(sensors.paired).toStrictEqual([])
   })
 

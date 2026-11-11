@@ -6,16 +6,20 @@
   color: var(--on-danger);
 }
 
-.btn-danger:hover:not(:disabled) {
-  background: var(--danger-hover);
+@media (hover: hover) and (pointer: fine) {
+  .btn-danger:hover:not(:disabled) {
+    background: var(--danger-hover);
+  }
 }
 
 .btn.danger {
   color: var(--danger-ink);
 }
 
-.btn-soft.danger:hover:not(:disabled) {
-  background: var(--danger-tint);
+@media (hover: hover) and (pointer: fine) {
+  .btn-soft.danger:hover:not(:disabled) {
+    background: var(--danger-tint);
+  }
 }
 
 .t {
@@ -125,8 +129,10 @@ html[data-platform='android'] .search input {
   color: var(--label);
 }
 
-.chip:hover {
-  background: var(--accent-tint);
+@media (hover: hover) and (pointer: fine) {
+  .chip:hover {
+    background: var(--accent-tint);
+  }
 }
 
 .chip.on {
@@ -226,10 +232,16 @@ html[data-platform='android'] .search input {
   justify-content: center;
 }
 
-.card-more:hover,
 .card-more[aria-expanded='true'] {
   background: var(--fill);
   color: var(--accent-ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card-more:hover {
+    background: var(--fill);
+    color: var(--accent-ink);
+  }
 }
 
 @media (pointer: coarse) {
@@ -339,8 +351,10 @@ html[data-platform='android'] .inset-list > li + li::before {
   cursor: pointer;
 }
 
-.chart-plot.interactive .block:hover {
-  filter: brightness(0.92);
+@media (hover: hover) and (pointer: fine) {
+  .chart-plot.interactive .block:hover {
+    filter: brightness(0.92);
+  }
 }
 
 .chart-plot .block.selected {
@@ -899,12 +913,16 @@ html[data-platform='android'] .stat dd {
   font-weight: 600;
 }
 
-.bar-button:hover:not(:disabled) {
-  background: var(--row-hover);
+@media (hover: hover) and (pointer: fine) {
+  .bar-button:hover:not(:disabled) {
+    background: var(--row-hover);
+  }
 }
 
-.bar-button.prominent:hover:not(:disabled) {
-  background: var(--accent-hover);
+@media (hover: hover) and (pointer: fine) {
+  .bar-button.prominent:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
 }
 
 .editor-body {
@@ -1013,8 +1031,10 @@ html[data-platform='android'] .stat dd {
   opacity: 1;
 }
 
-.round-button:hover:not(:disabled) {
-  background: var(--fill);
+@media (hover: hover) and (pointer: fine) {
+  .round-button:hover:not(:disabled) {
+    background: var(--fill);
+  }
 }
 
 @media (pointer: coarse) {
@@ -1064,9 +1084,14 @@ html[data-platform='android'] .stat dd {
   }
 }
 
-.step-row.selected,
-.step-row.selected:hover {
+.step-row.selected {
   background: var(--accent-tint);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .step-row.selected:hover {
+    background: var(--accent-tint);
+  }
 }
 
 .repeat-row .step-text b {
@@ -1146,8 +1171,10 @@ html[data-platform='android'] .stat dd {
   color: var(--label);
 }
 
-.btn-gray:hover:not(:disabled) {
-  background: var(--fill-strong);
+@media (hover: hover) and (pointer: fine) {
+  .btn-gray:hover:not(:disabled) {
+    background: var(--fill-strong);
+  }
 }
 
 /* ---------- the selected step's details: beside the steps, or the content of a sheet on a phone ---------- */
@@ -1261,8 +1288,10 @@ html[data-platform='android'] .stat dd {
   justify-content: center;
 }
 
-.icon-button:hover:not(:disabled) {
-  background: var(--accent-tint);
+@media (hover: hover) and (pointer: fine) {
+  .icon-button:hover:not(:disabled) {
+    background: var(--accent-tint);
+  }
 }
 
 .zone-line {
@@ -1517,10 +1546,16 @@ html[data-platform='android'] .collection-bars i {
   justify-content: center;
 }
 
-.slot-more:hover,
 .slot-more[aria-expanded='true'] {
   background: var(--fill);
   color: var(--accent-ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .slot-more:hover {
+    background: var(--fill);
+    color: var(--accent-ink);
+  }
 }
 
 @media (pointer: coarse) {

@@ -294,7 +294,7 @@ describe('riding a short workout', () => {
     await preflight.waitFor()
     await shows(preflight.getByTestId('preflight-unsupported'), 'Riding isn’t available in this browser')
     await shows(preflight.getByTestId('preflight-unsupported'), 'Web Bluetooth')
-    expect(await preflight.getByRole('button', { name: 'Start Workout' }).isDisabled()).toBe(true)
+    expect(await preflight.getByRole('button', { name: 'Start workout' }).isDisabled()).toBe(true)
     for (const name of ['Pair trainer', 'Pair heart rate strap']) expect(await preflight.getByRole('button', { name }).isDisabled()).toBe(true)
     await context.close()
     expect(problems.list).toEqual([])

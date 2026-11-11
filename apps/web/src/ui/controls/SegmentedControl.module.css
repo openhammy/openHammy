@@ -125,8 +125,10 @@
   display: block;
 }
 
-:global(html[data-platform='android']) .segment:hover:not([data-chosen]):not(:disabled) {
-  background: var(--fill);
+@media (hover: hover) and (pointer: fine) {
+  :global(html[data-platform='android']) .segment:hover:not([data-chosen]):not(:disabled) {
+    background: var(--fill);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

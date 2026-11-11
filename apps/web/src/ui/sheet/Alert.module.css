@@ -88,16 +88,22 @@
   color: var(--on-danger);
 }
 
-.cancel:hover:not(:disabled) {
-  background: var(--fill-strong);
+@media (hover: hover) and (pointer: fine) {
+  .cancel:hover:not(:disabled) {
+    background: var(--fill-strong);
+  }
 }
 
-.confirm:hover:not(:disabled) {
-  background: var(--accent-hover);
+@media (hover: hover) and (pointer: fine) {
+  .confirm:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
 }
 
-.destructive:hover:not(:disabled) {
-  background: var(--danger-hover);
+@media (hover: hover) and (pointer: fine) {
+  .destructive:hover:not(:disabled) {
+    background: var(--danger-hover);
+  }
 }
 
 .button:disabled {
@@ -169,12 +175,16 @@
   color: var(--danger-ink);
 }
 
-:global(html[data-platform='android']) .button:hover:not(:disabled) {
-  background: var(--accent-tint);
+@media (hover: hover) and (pointer: fine) {
+  :global(html[data-platform='android']) .button:hover:not(:disabled) {
+    background: var(--accent-tint);
+  }
 }
 
-:global(html[data-platform='android']) .destructive:hover:not(:disabled) {
-  background: var(--danger-tint);
+@media (hover: hover) and (pointer: fine) {
+  :global(html[data-platform='android']) .destructive:hover:not(:disabled) {
+    background: var(--danger-tint);
+  }
 }
 
 @keyframes m3-dialog-in {

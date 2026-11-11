@@ -25,7 +25,7 @@ import { useRideLauncher } from '../ride/RideProvider'
 import { type ArrowKey, stepInList, useSelection, useSelectionKeys, withSelection } from '../nav/selection'
 import { goBack, navigate, previousEntry, replaceAddress, usePathname, useSearch } from '../router'
 import { SegmentedControl } from '../ui/controls/SegmentedControl'
-import { Toolbar, ToolbarButton, ToolbarTextButton } from '../nav/Toolbar'
+import { Toolbar, ToolbarButton } from '../nav/Toolbar'
 import { useDesktop, usePhone } from '../ui/useMediaQuery'
 import { PeriodStepper } from './PlanDesktop'
 import { AddWorkoutDialog, MoveDialog } from './PlanPicker'
@@ -243,13 +243,15 @@ export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
           </Toolbar>
         </header>
       ) : phone ? (
-        <header className="page-head plan-head">
-          <h1>Plan</h1>
-          <Toolbar>
-            <ToolbarTextButton label={shownMode === 'week' ? 'Month' : 'Week'} onClick={() => switchMode(shownMode === 'week' ? 'month' : 'week')} />
-            <ToolbarButton icon="plus" label="Add workout" onClick={() => actions.add(addDay)} />
-          </Toolbar>
-        </header>
+        <>
+          <header className="page-head plan-head">
+            <h1>Plan</h1>
+            <Toolbar>
+              <ToolbarButton icon="plus" label="Add workout" onClick={() => actions.add(addDay)} />
+            </Toolbar>
+          </header>
+          <div className="plan-view-switch">{viewSwitch}</div>
+        </>
       ) : (
         <>
           <header className="page-head plan-head">

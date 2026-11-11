@@ -85,7 +85,7 @@ describe('Preflight, the ride and Completion in each look', () => {
         await shows(preflight.getByTestId('preflight-heart-rate'), 'bpm')
         await shows(preflight.getByTestId('preflight-verdict'), /^Ready/u)
         await page.screenshot({ path: join(screenshots, `preflight-ready-${name}.png`) })
-        const start = preflight.getByRole('button', { name: 'Start Workout' })
+        const start = preflight.getByRole('button', { name: 'Start workout' })
         expect((await start.boundingBox())!.height).toBeGreaterThanOrEqual(44)
         await start.click()
 
@@ -175,7 +175,7 @@ describe('The ride and Completion on a computer, with something recorded', () =>
     const preflight = page.getByRole('dialog', { name: 'Ready to ride?' })
     await preflight.getByRole('button', { name: 'Pair trainer' }).click()
     await shows(preflight.getByTestId('preflight-trainer'), 'ERG ready')
-    await preflight.getByRole('button', { name: 'Start Workout' }).click()
+    await preflight.getByRole('button', { name: 'Start workout' }).click()
 
     // Into the second interval, so the chart has a first bin behind it and the target has stepped.
     const ride = page.getByTestId('ride-screen')

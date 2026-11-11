@@ -179,13 +179,13 @@ export async function pairAndStart(page: Page): Promise<void> {
   const preflight = page.getByRole('dialog', { name: 'Ready to ride?' })
   await preflight.waitFor()
   await shows(preflight.getByTestId('preflight-verdict'), 'Can’t start yet')
-  expect(await preflight.getByRole('button', { name: 'Start Workout' }).isDisabled()).toBe(true)
+  expect(await preflight.getByRole('button', { name: 'Start workout' }).isDisabled()).toBe(true)
   await preflight.getByRole('button', { name: 'Pair trainer' }).click()
   await shows(preflight.getByTestId('preflight-trainer'), 'connected · ERG ready')
   await preflight.getByRole('button', { name: 'Pair heart rate strap' }).click()
   await shows(preflight.getByTestId('preflight-heart-rate'), 'Scripted strap')
   await shows(preflight.getByTestId('preflight-verdict'), 'Ready')
-  await preflight.getByRole('button', { name: 'Start Workout' }).click()
+  await preflight.getByRole('button', { name: 'Start workout' }).click()
   await page.getByTestId('ride-screen').waitFor()
 }
 

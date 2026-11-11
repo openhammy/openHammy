@@ -156,7 +156,7 @@ export interface PreflightChecks {
   /** The checks in the order they are shown. */
   readonly checks: readonly Check[]
   readonly verdict: Verdict
-  /** Start Workout is enabled only when nothing blocks. */
+  /** Start workout is enabled only when nothing blocks. */
   readonly canStart: boolean
   /** The FTP the ride needs is there (or the workout needs none). A simulated ride needs only this, since it has no trainer. */
   readonly hasFtpForRide: boolean

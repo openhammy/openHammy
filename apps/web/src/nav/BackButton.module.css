@@ -13,8 +13,10 @@
   -webkit-touch-callout: none;
 }
 
-.back:hover .label {
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .back:hover .label {
+    text-decoration: underline;
+  }
 }
 
 .arrow {
@@ -61,8 +63,10 @@
     white-space: nowrap;
   }
 
-  .back:hover .label {
-    text-decoration: none;
+  @media (hover: hover) and (pointer: fine) {
+    .back:hover .label {
+      text-decoration: none;
+    }
   }
 
   /* Material 3: the top app bar's navigation icon, a 48 dp target with no container. */
@@ -78,9 +82,14 @@
     color: var(--label);
   }
 
-  :global(html[data-platform='android']) .back:active,
-  :global(html[data-platform='android']) .back:hover {
+  :global(html[data-platform='android']) .back:active {
     background: var(--fill);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :global(html[data-platform='android']) .back:hover {
+      background: var(--fill);
+    }
   }
 
   :global(html[data-platform='android']) .chevron {

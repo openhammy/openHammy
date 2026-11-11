@@ -11,6 +11,7 @@ import { usePage, ridePath } from '../router'
 import { usePulse } from '../sync/pulse'
 import { SegmentedControl } from '../ui/controls/SegmentedControl'
 import { Icon } from '../ui/Icon'
+import { PhoneEmpty } from '../ui/PhoneParts'
 import { useDesktop, usePhone } from '../ui/useMediaQuery'
 import { WeeklyTssCard } from './WeeklyTssCard'
 import { describeHistoryError } from './errors'
@@ -82,7 +83,16 @@ export function HistoryPage({ rider, now }: { rider: Rider; now?: Date }) {
           <Unreadable count={state.value.unreadable} />
         </>
       )}
-      {state.status === 'loaded' && !(phone && state.value.rides.length > 0) && (
+      {state.status === 'loaded' && phone && state.value.rides.length === 0 && (
+        <>
+          <Waiting count={state.value.waiting} />
+          <PhoneEmpty icon="history" title="No rides yet" href="/library" action="Ride something" testId="history-empty">
+            Rides you record show here with their training load. Load is never estimated.
+          </PhoneEmpty>
+          <Unreadable count={state.value.unreadable} />
+        </>
+      )}
+      {state.status === 'loaded' && !phone && (
         <Rides rides={state.value.rides} unreadable={state.value.unreadable} waiting={state.value.waiting} now={mountedAt} weekCount={desktop ? weekCount : defaultWeekCount} table={desktop} selection={desktop ? selection : undefined} />
       )}
       {picked !== undefined && <RideInspector key={picked.id} rider={rider} ride={picked} onClose={selection.clear} />}

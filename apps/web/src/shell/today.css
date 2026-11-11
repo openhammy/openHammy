@@ -117,8 +117,10 @@
   margin-top: var(--space-s);
 }
 
-.planned-link:hover h2 {
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .planned-link:hover h2 {
+    text-decoration: underline;
+  }
 }
 
 .planned-status {
@@ -155,9 +157,11 @@
   font-size: 15px;
 }
 
-.next-link:hover,
+@media (hover: hover) and (pointer: fine) {
+  .next-link:hover,
 .next-line:hover {
-  text-decoration: underline;
+    text-decoration: underline;
+  }
 }
 
 /* ---------- what to ride instead ---------- */
@@ -189,8 +193,10 @@
   scroll-snap-align: start;
 }
 
-.tile.pick-tile:hover {
-  background: var(--accent-tint);
+@media (hover: hover) and (pointer: fine) {
+  .tile.pick-tile:hover {
+    background: var(--accent-tint);
+  }
 }
 
 .tile.pick-tile:focus-visible,

@@ -20,8 +20,10 @@
   justify-content: center;
 }
 
-.more:hover {
-  background: var(--fill-strong);
+@media (hover: hover) and (pointer: fine) {
+  .more:hover {
+    background: var(--fill-strong);
+  }
 }
 
 @media (max-width: 920px) {
@@ -49,9 +51,14 @@
       var(--shadow-control);
   }
 
-  .toolbar .button:hover:not(:disabled),
   .toolbar .button:active {
     background: var(--bar-selected);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .toolbar .button:hover:not(:disabled) {
+      background: var(--bar-selected);
+    }
   }
 
   .toolbar .button svg {
@@ -104,9 +111,14 @@
     color: var(--accent-ink);
   }
 
-  :global(html[data-platform='android']) .toolbar .button:hover,
   :global(html[data-platform='android']) .toolbar .button:active {
     background: var(--fill);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    :global(html[data-platform='android']) .toolbar .button:hover {
+      background: var(--fill);
+    }
   }
 }
 

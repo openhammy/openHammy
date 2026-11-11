@@ -22,14 +22,14 @@ export function asDesktop(): () => void {
 
 /**
  * Test support: makes jsdom a phone, which is what `usePhone` asks for (a narrow window in the compact layout):
- * `max-width` queries match and `min-width` ones don't, and `<html>` is marked as an iPhone's iOS look or
+ * `max-width` queries match and `min-width` ones don't, a finger points (`pointer: coarse`), and `<html>` is marked as an iPhone's iOS look or
  * an Android phone's. Returns what puts jsdom back.
  */
 export function asPhone(platform: 'ios' | 'android' = 'ios'): () => void {
   const matchMedia = window.matchMedia
   const before = document.documentElement.dataset['platform']
   window.matchMedia = ((query: string) => ({
-    matches: query.includes('max-width') && !query.includes('prefers-'),
+    matches: (query.includes('max-width') || query.includes('pointer: coarse')) && !query.includes('prefers-'),
     media: query,
     addEventListener: () => undefined,
     removeEventListener: () => undefined,

@@ -207,9 +207,14 @@ html[data-platform='android'] .ride-list li + li::before {
   text-decoration: none;
 }
 
-.ride-row:hover,
 .ride-row:active {
   background: var(--row-hover);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ride-row:hover {
+    background: var(--row-hover);
+  }
 }
 
 .ride-row:focus-visible {
@@ -296,8 +301,10 @@ html[data-platform='android'] .ride-list li + li::before {
   margin-bottom: calc(var(--space-m) * -1);
 }
 
-.back-link:hover {
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .back-link:hover {
+    text-decoration: underline;
+  }
 }
 
 .ride-head {
@@ -358,8 +365,10 @@ html[data-platform='android'] .ride-list li + li::before {
   color: var(--danger-ink);
 }
 
-.btn.danger:hover:not(:disabled) {
-  background: var(--danger-tint-strong);
+@media (hover: hover) and (pointer: fine) {
+  .btn.danger:hover:not(:disabled) {
+    background: var(--danger-tint-strong);
+  }
 }
 
 .btn.danger-fill {
@@ -367,8 +376,10 @@ html[data-platform='android'] .ride-list li + li::before {
   color: var(--on-danger);
 }
 
-.btn.danger-fill:hover:not(:disabled) {
-  background: var(--danger-hover);
+@media (hover: hover) and (pointer: fine) {
+  .btn.danger-fill:hover:not(:disabled) {
+    background: var(--danger-hover);
+  }
 }
 
 .btn:disabled {
@@ -761,7 +772,7 @@ ul.zones li:nth-child(7) { --zone: var(--z7); }
   }
 
   .tss-label {
-    font-size: 11px;
+    font-size: 12px;
   }
 
   /* Eight "14 Sep" labels run together on a phone: label every other week, counted back from this one. */

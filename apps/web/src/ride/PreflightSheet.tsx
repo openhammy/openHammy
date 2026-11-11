@@ -77,7 +77,7 @@ const rowGlyphs: Record<string, { glyph: RideIconName; tint: string }> = {
 /**
  * "Ready to ride?": a sheet over the screen the ride was started from, with what the ride depends on
  * (a trainer, an FTP, optionally a heart rate strap and a cadence sensor), each with the one thing to
- * do about it, and Start Workout once nothing blocks. Pairing opens the browser's chooser, which only a
+ * do about it, and Start workout once nothing blocks. Pairing opens the browser's chooser, which only a
  * tap can do; a paired device comes back without it where the browser allows.
  */
 export function PreflightSheet({
@@ -190,7 +190,7 @@ export function PreflightSheet({
           onClick={() => host.start(ftp, figures)}
           data-testid="preflight-start"
         >
-          Start Workout
+          Start workout
         </Button>
       </div>
     </Sheet>

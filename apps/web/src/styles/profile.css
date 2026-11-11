@@ -208,8 +208,10 @@
   color: var(--on-danger);
 }
 
-.btn-danger:hover:not(:disabled) {
-  filter: brightness(0.92);
+@media (hover: hover) and (pointer: fine) {
+  .btn-danger:hover:not(:disabled) {
+    filter: brightness(0.92);
+  }
 }
 
 .btn-danger-soft {
@@ -217,8 +219,10 @@
   color: var(--danger-ink);
 }
 
-.btn-danger-soft:hover:not(:disabled) {
-  background: var(--danger-tint-strong);
+@media (hover: hover) and (pointer: fine) {
+  .btn-danger-soft:hover:not(:disabled) {
+    background: var(--danger-tint-strong);
+  }
 }
 
 /* ---------- switch ---------- */
@@ -276,6 +280,10 @@
 }
 
 /* ---------- FTP ---------- */
+.ftp-chart-box {
+  min-width: 0;
+}
+
 .ftp-chart {
   width: 100%;
   height: auto;
@@ -594,10 +602,15 @@ a.strava-link,
 }
 
 /* The app chosen. The prefix and the hover selector outrank the platform skins' own soft button. */
-html .ai-apps .btn.btn-soft[aria-pressed='true'],
-html .ai-apps .btn.btn-soft[aria-pressed='true']:hover:not(:disabled) {
+html .ai-apps .btn.btn-soft[aria-pressed='true'] {
   background: var(--accent);
   color: var(--on-accent);
+}
+@media (hover: hover) and (pointer: fine) {
+  html .ai-apps .btn.btn-soft[aria-pressed='true']:hover:not(:disabled) {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
 }
 
 .ai-addresses {

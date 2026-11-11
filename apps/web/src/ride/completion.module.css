@@ -625,8 +625,10 @@
   text-decoration: none;
 }
 
-a.nextRow:hover {
-  background: var(--row-hover);
+@media (hover: hover) and (pointer: fine) {
+  a.nextRow:hover {
+    background: var(--row-hover);
+  }
 }
 
 .nextRow b {

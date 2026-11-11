@@ -163,8 +163,10 @@ svg {
   box-shadow: inset 0 1px 0 color-mix(in srgb, var(--on-accent) 30%, transparent);
 }
 
-.btn-primary:hover:not(:disabled) {
-  background: var(--accent-hover);
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
 }
 
 .btn-soft {
@@ -172,8 +174,10 @@ svg {
   color: var(--accent-ink);
 }
 
-.btn-soft:hover:not(:disabled) {
-  background: var(--accent-tint-strong);
+@media (hover: hover) and (pointer: fine) {
+  .btn-soft:hover:not(:disabled) {
+    background: var(--accent-tint-strong);
+  }
 }
 
 .btn-ghost {
@@ -181,8 +185,10 @@ svg {
   color: var(--label);
 }
 
-.btn-ghost:hover:not(:disabled) {
-  background: var(--accent-tint);
+@media (hover: hover) and (pointer: fine) {
+  .btn-ghost:hover:not(:disabled) {
+    background: var(--accent-tint);
+  }
 }
 
 .link-button {
@@ -194,8 +200,10 @@ svg {
   padding: 6px;
 }
 
-.link-button:hover {
-  text-decoration: underline;
+@media (hover: hover) and (pointer: fine) {
+  .link-button:hover {
+    text-decoration: underline;
+  }
 }
 
 /* ---------- full-screen status (starting, loading riders, errors) ---------- */
@@ -417,8 +425,10 @@ svg {
   text-align: left;
 }
 
-.rider-choice:hover {
-  background: var(--row-hover);
+@media (hover: hover) and (pointer: fine) {
+  .rider-choice:hover {
+    background: var(--row-hover);
+  }
 }
 
 /* The rider chosen last, preselected: a check at the trailing edge. */
@@ -510,8 +520,10 @@ svg {
   text-decoration: none;
 }
 
-.nav a:hover {
-  background: var(--accent-tint);
+@media (hover: hover) and (pointer: fine) {
+  .nav a:hover {
+    background: var(--accent-tint);
+  }
 }
 
 .nav a[aria-current='page'] {
@@ -664,8 +676,10 @@ svg {
   justify-content: center;
 }
 
-.icon-button:hover {
-  background: var(--accent-tint-strong);
+@media (hover: hover) and (pointer: fine) {
+  .icon-button:hover {
+    background: var(--accent-tint-strong);
+  }
 }
 
 .settings-rows {
@@ -842,8 +856,10 @@ svg {
     height: 26px;
   }
 
-  .nav a:hover {
-    background: transparent;
+  @media (hover: hover) and (pointer: fine) {
+    .nav a:hover {
+      background: transparent;
+    }
   }
 
   .nav a[aria-current='page'] {
@@ -976,14 +992,18 @@ svg {
     color: var(--on-secondary-container);
   }
 
-  html[data-platform='android'] .nav a:hover::before {
-    background: var(--fill);
-    transform: translateX(-50%) scaleX(1);
-    opacity: 1;
+  @media (hover: hover) and (pointer: fine) {
+    html[data-platform='android'] .nav a:hover::before {
+      background: var(--fill);
+      transform: translateX(-50%) scaleX(1);
+      opacity: 1;
+    }
   }
 
-  html[data-platform='android'] .nav a[aria-current='page']:hover::before {
-    background: var(--secondary-container);
+  @media (hover: hover) and (pointer: fine) {
+    html[data-platform='android'] .nav a[aria-current='page']:hover::before {
+      background: var(--secondary-container);
+    }
   }
 
   html[data-platform='android'] .top-bar {
@@ -1080,8 +1100,10 @@ html[data-platform='android'] .btn-soft {
   color: var(--on-secondary-container);
 }
 
-html[data-platform='android'] .btn-soft:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--secondary-container), var(--on-secondary-container) 8%);
+@media (hover: hover) and (pointer: fine) {
+  html[data-platform='android'] .btn-soft:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--secondary-container), var(--on-secondary-container) 8%);
+  }
 }
 
 /* The label on a workout or plan entry that an AI app created through the AI connection. */
@@ -1105,4 +1127,25 @@ html[data-platform='android'] .btn-soft:hover:not(:disabled) {
   padding: 0 4px;
   font-size: 9px;
   vertical-align: 1px;
+}
+
+/* ---------- touch targets ----------
+   A small control keeps its size and look. Where a finger points, the area that answers it grows to 44 px (Apple's
+   minimum; Material asks for 48 dp, and its own chips and small buttons are drawn smaller than that). */
+@media (pointer: coarse) {
+  :where(.link-button, html[data-platform='android'] .btn-small, .stepper.small .icon-button, .icon-button, .bar-button, .round-button, .ph-week-load, .ph-card-title) {
+    position: relative;
+  }
+
+  :is(.link-button, html[data-platform='android'] .btn-small, .stepper.small .icon-button, .icon-button, .bar-button, .round-button, .ph-week-load, .ph-card-title)::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 100%;
+    height: 100%;
+    min-width: var(--hit);
+    min-height: var(--hit);
+    transform: translate(-50%, -50%);
+  }
 }

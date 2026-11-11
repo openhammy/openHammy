@@ -3,6 +3,7 @@ import { type KeyboardEvent, type PointerEvent, useEffect, useId, useMemo, useRe
 import { type Bin, binSeconds } from '@openhammy/domain/rideChart'
 import type { SpanResult } from '@openhammy/domain/rideRows'
 import { clock, powerText, roundedWhole, spanName } from '@openhammy/domain/rideWording'
+import { coarsePointerQuery, useMediaQuery } from '../ui/useMediaQuery'
 
 const fullHeight = 250
 const fullMargin = { top: 26, right: 46, bottom: 28, left: 46 }
@@ -23,7 +24,8 @@ export function timeStep(totalSeconds: number): number {
   return steps.find((step) => totalSeconds / step <= 6) ?? 7200
 }
 
-function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
+/** The width of the element `ref` is put on, followed as it changes: a chart drawn at its own size has text of the size the CSS says. */
+export function useWidth(): [React.RefObject<HTMLDivElement | null>, number] {
   const ref = useRef<HTMLDivElement | null>(null)
   const [width, setWidth] = useState(640)
   useEffect(() => {
@@ -80,6 +82,8 @@ export function RideChart({ bins, spans, compact = false, height: ownHeight }: {
   const height = ownHeight ?? (compact ? compactHeight : fullHeight)
   const margin = compact ? compactMargin : fullMargin
   const [ref, width] = useWidth()
+  // A finger touches the chart; a mouse hovers it, and the keyboard has the arrow keys.
+  const touch = useMediaQuery(coarsePointerQuery)
   const readoutId = useId()
   const [active, setActive] = useState<number | null>(null)
   const plotWidth = width - margin.left - margin.right
@@ -134,7 +138,7 @@ export function RideChart({ bins, spans, compact = false, height: ownHeight }: {
       </div>
       <p className="chart-readout" id={readoutId} data-testid="chart-readout" aria-live="polite">
         {bin === null ? (
-          compact ? null : 'Hover the chart, or focus it and use the arrow keys, to read a 20-second bin.'
+          compact ? null : touch ? 'Touch and hold the chart to read a 20-second bin.' : 'Hover the chart, or focus it and use the arrow keys, to read a 20-second bin.'
         ) : (
           <>
             <b>

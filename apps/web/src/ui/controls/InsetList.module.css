@@ -86,10 +86,15 @@ button.main {
 }
 
 a.main:active,
-button.main:active,
-a.main:hover,
-button.main:hover {
+button.main:active {
   background: var(--row-hover);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  a.main:hover,
+button.main:hover {
+    background: var(--row-hover);
+  }
 }
 
 .leading {
@@ -173,8 +178,10 @@ button.main:hover {
   justify-content: center;
 }
 
-.more:hover {
-  color: var(--accent-ink);
+@media (hover: hover) and (pointer: fine) {
+  .more:hover {
+    color: var(--accent-ink);
+  }
 }
 
 /* A touch screen swipes; the button stays for VoiceOver and TalkBack but isn't drawn. */

@@ -17,8 +17,10 @@
   user-select: none;
 }
 
-.trigger:hover {
-  background: var(--fill-strong);
+@media (hover: hover) and (pointer: fine) {
+  .trigger:hover {
+    background: var(--fill-strong);
+  }
 }
 
 .active {
@@ -26,8 +28,10 @@
   color: var(--accent-ink);
 }
 
-.active:hover {
-  background: var(--accent-tint-strong);
+@media (hover: hover) and (pointer: fine) {
+  .active:hover {
+    background: var(--accent-tint-strong);
+  }
 }
 
 .text {

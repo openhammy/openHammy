@@ -50,7 +50,7 @@ export async function startRamp(page: Page, look?: (name: string) => Promise<voi
   await preflight.getByRole('button', { name: 'Pair trainer' }).click()
   await shows(preflight.getByTestId('preflight-trainer'), 'connected · ERG ready')
   await shows(preflight.getByTestId('preflight-verdict'), /^Ready/u)
-  await preflight.getByRole('button', { name: 'Start Workout' }).click()
+  await preflight.getByRole('button', { name: 'Start workout' }).click()
   await page.getByTestId('ride-screen').waitFor()
 }
 

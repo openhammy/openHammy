@@ -53,8 +53,10 @@
   color: inherit;
 }
 
-.stepper-chevron:hover:not(:disabled) {
-  background: var(--fill);
+@media (hover: hover) and (pointer: fine) {
+  .stepper-chevron:hover:not(:disabled) {
+    background: var(--fill);
+  }
 }
 
 .stepper-chevron:disabled {
@@ -92,8 +94,10 @@
   font-size: 13px;
 }
 
-.back-to-now:hover {
-  text-decoration: none;
+@media (hover: hover) and (pointer: fine) {
+  .back-to-now:hover {
+    text-decoration: none;
+  }
 }
 
 /* ---------- the week's load ---------- */
@@ -370,8 +374,10 @@
   background: var(--accent-tint);
 }
 
-.plan-rest:hover .rest-add {
-  background: var(--accent-tint-strong);
+@media (hover: hover) and (pointer: fine) {
+  .plan-rest:hover .rest-add {
+    background: var(--accent-tint-strong);
+  }
 }
 
 /* A workout row's ⋯ (the same Move and Delete a swipe shows). */
@@ -388,10 +394,16 @@
   justify-content: center;
 }
 
-.row-more:hover,
 .row-more[aria-expanded='true'] {
   background: var(--fill);
   color: var(--accent-ink);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .row-more:hover {
+    background: var(--fill);
+    color: var(--accent-ink);
+  }
 }
 
 /* A touch screen swipes; the ⋯ stays for VoiceOver and TalkBack but isn't drawn, as in ui/controls/InsetList. */
@@ -478,8 +490,10 @@ html[data-platform='android'] .plan-rows .plan-row + .plan-row::before {
   font-size: 17px;
 }
 
-.day:hover {
-  background: var(--fill);
+@media (hover: hover) and (pointer: fine) {
+  .day:hover {
+    background: var(--fill);
+  }
 }
 
 .day.outside {
@@ -626,8 +640,10 @@ html[data-platform='android'] .day.selected .day-number {
   background: var(--accent-tint);
 }
 
-.choice-add:hover:not(:disabled) svg {
-  background: var(--accent-tint-strong);
+@media (hover: hover) and (pointer: fine) {
+  .choice-add:hover:not(:disabled) svg {
+    background: var(--accent-tint-strong);
+  }
 }
 
 .choice-empty {
@@ -690,8 +706,10 @@ html[data-platform='android'] .day.selected .day-number {
   font-size: 17px;
 }
 
-.day-choice:hover:not(:disabled) {
-  background: var(--accent-tint);
+@media (hover: hover) and (pointer: fine) {
+  .day-choice:hover:not(:disabled) {
+    background: var(--accent-tint);
+  }
 }
 
 .day-choice:disabled {
@@ -830,8 +848,10 @@ html[data-platform='android'] .day.selected .day-number {
   color: var(--on-inverse-2);
 }
 
-.undo-bar .icon-button:hover {
-  background: var(--inverse-hover);
+@media (hover: hover) and (pointer: fine) {
+  .undo-bar .icon-button:hover {
+    background: var(--inverse-hover);
+  }
 }
 
 /* ---------- on a collection's page ---------- */

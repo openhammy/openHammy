@@ -50,8 +50,9 @@ The code is in `apps/server/src/` and the tests in `apps/server/test/`.
 | `DELETE /api/profiles/:profile/rides/:id` | Deletes the ride: its row becomes a tombstone and its samples go. |
 | `GET /api/access-tokens` | `{ tokens: [{ id, name, created_at, last_used_at }] }`, oldest first. A token reads every rider. |
 | `POST /api/access-tokens` `{ name }` | Makes a personal access token (`201 { token, secret }`). The `secret` (`ohm_…`) is in this answer only. `400 invalid_name` (1 to 60 characters), `409 too_many_tokens` (20). |
+| `GET /api/access-tokens/addresses` | `{ local, remote }`: the address an AI app on the computer that runs openHammy uses (`http://127.0.0.1:<OPENHAMMY_PORT>/mcp`, or `null` when the server serves HTTPS itself) and the addresses in `OPENHAMMY_ORIGIN` with `/mcp`. For the "Set up in…" screen. |
 | `DELETE /api/access-tokens/:id` | Revokes the token and deletes its log. `404 unknown_token`. |
-| `GET /api/access-tokens/:id/calls` | `{ calls: [{ at, tool, rider_id, outcome }] }`: the newest 50 tool calls an AI app made with it, newest first; `outcome` is `ok` or `error`. |
+| `GET /api/access-tokens/:id/calls` | `{ calls: [{ at, tool, rider_id, outcome, detail }] }`: the newest 50 tool calls an AI app made with it, newest first; `outcome` is `ok` or `error`; `detail` says what a call that added something made, else `null`. |
 
 A household holds at most 8 riders (`MAXIMUM_RIDERS` in `packages/domain/src/riders.ts`). A profile id
 the household doesn't have is `404 not_your_profile`.
@@ -83,8 +84,8 @@ household exists, and not at all when turned off. The browser only reads the res
 
 ## The AI connection
 
-`POST /mcp` (`apps/server/src/mcp/`) is a read-only [Model Context Protocol](https://modelcontextprotocol.io)
-server for AI apps, set up in [ai.md](ai.md). It is outside the household's cookie and outside the
+`POST /mcp` (`apps/server/src/mcp/`) is a [Model Context Protocol](https://modelcontextprotocol.io)
+server for AI apps, set up in [ai.md](ai.md). It reads, and it can add workouts and plan entries; it cannot change or delete anything. It is outside the household's cookie and outside the
 cross-site check: its only credential is an access token, `Authorization: Bearer ohm_…`, made with
 `/api/access-tokens`. The cookie opens nothing there, and a token opens nothing else.
 
@@ -99,12 +100,24 @@ cross-site check: its only credential is an access token, `Authorization: Bearer
   minute for an address, then `429`. 60 calls a minute for a token, then `429`. `/.well-known/*` is `404`:
   there is no OAuth.
 - Tools: `list_riders`, `get_rider_profile`, `list_rides`, `get_ride`, `get_training_load`, `get_plan`,
-  `list_workouts`, `get_workout`; all `readOnlyHint`. A tool answers with its JSON in `structuredContent` and
+  `list_workouts`, `get_workout` (`readOnlyHint`), and the three that add, `create_workout`,
+  `schedule_workout` and `plan_week` (`readOnlyHint: false`, `destructiveHint: false`). `schedule_workout` and
+  `plan_week` are `idempotentHint: true`: they skip a day and workout already planned. `create_workout` is
+  `idempotentHint: false`: without an `id` it makes a new workout each time.
+  There is no tool that updates, moves or deletes (`registry.ts` is the whole list). A tool answers with its JSON in `structuredContent` and
   as one block of text. A refusal (a rider that does not exist, a bad date) is a result with `isError`. Names and notes are returned as the values of fields,
   without control or hidden characters and at most 2,000 characters.
+- The tools that add write through the same code as `PUT …/workouts/:id` and `PUT …/plan-entries/:id`
+  (`pushWorkout`, `pushPlanEntry`), as a new row at revision 1, with `made_by = 'ai'` (`workouts` and
+  `plan_entries`, migration `0005`). `made_by` is in the changes feed and the export as `made_by` (`'ai'` or
+  `null`), is never written by a client, and stays when the rider edits the row. A retry with the same `id`
+  returns the row it made; the same `id` on a row an AI did not make, or with other content, is a tool error.
+  Limits: 500 workouts for a rider, 10 plan entries on a day, 14 in `plan_week`, steps of 100 at the top, 8
+  hours, targets up to 3 × FTP. A ride is never written.
 - Heart rate is in a ride only when `keepsHeartRate` allows it for the rider (consent given and not erased
   through that ride), as for the export. Weight and age are never returned.
-- Every `tools/call` adds a row to `ai_audit` (token, time, tool, rider, `ok` or `error`); rows go with the
+- Every `tools/call` adds a row to `ai_audit` (token, time, tool, rider, `ok` or `error`, and for a call that
+  added something a `detail` such as `Workout “Sweet spot”`); rows go with the
   token, and each new call deletes rows older than 180 days (so does opening a token's calls). A password change or `openhammy reset-password` deletes every token.
 
 ## Strava

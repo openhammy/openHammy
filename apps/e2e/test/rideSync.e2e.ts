@@ -144,8 +144,7 @@ describe('rides save, sync and show in History', () => {
     await openToday(page)
 
     // The server goes away mid-ride; the ride does not care.
-    await server.interrupt()
-    await rideAFewSeconds(page)
+    await rideAFewSeconds(page, 6, () => server.interrupt())
     const completion = page.getByTestId('completion-screen')
     await shows(completion, 'Ride ended')
     await completion.getByTestId('completion-saved').waitFor()
@@ -172,8 +171,7 @@ describe('rides save, sync and show in History', () => {
     const problems = await watchForProblems(context, server.origin)
     const page = await context.newPage()
     await openToday(page)
-    await server.interrupt()
-    await rideAFewSeconds(page)
+    await rideAFewSeconds(page, 6, () => server.interrupt())
     await page.getByTestId('completion-done').click()
     await expect.poll(() => ridesWaitingToUpload(page)).toBe(1)
     await server.resume()

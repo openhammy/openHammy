@@ -34,7 +34,7 @@ export function PlannedWorkoutPage({
     )
   }
   const status = statusOf(entry, view.today, view.state.deletedRides)
-  const workout = libraryWorkoutOf(entry.workout, view.catalog)
+  const workout = { ...libraryWorkoutOf(entry.workout, view.catalog), ...(entry.madeBy === 'ai' ? { madeBy: 'ai' as const } : {}) }
   const caption = entryCaption(entry, view.today, view.state.deletedRides) ?? `${dayHeading(entry.day, false)} · Done`
   return (
     <>

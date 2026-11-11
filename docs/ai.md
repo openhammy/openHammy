@@ -3,11 +3,15 @@
 openHammy has a connection point for AI apps. An AI app that runs on your own computer, such as Claude
 Code, Codex, Cursor, VS Code, Kimi Code or LM Studio, can read your rides, your training plan and your
 workouts, and answer questions like "how did Tuesday's ride go compared with the plan?" or "suggest a
-workout for tomorrow".
+workout for tomorrow". It can also add a workout to your own workouts and a workout to your plan, when you ask
+it to.
 
 - **It uses the subscription you already have.** The AI app makes the AI calls, with your own account, under
   that vendor's terms. openHammy does not call an AI, has no AI key, and sends nothing out.
-- **It only reads.** An AI cannot add, change or delete anything in openHammy.
+- **It reads, and it can add workouts and plan entries. Nothing else.** An AI can make a new workout and put a
+  workout on a day of the plan. It cannot change, move or delete anything: not a workout, a plan entry, a ride,
+  your FTP, your weight, your settings or a collection. Whatever it adds is marked **AI** wherever it shows, and
+  you delete it as you delete anything of your own.
 - **You decide who can connect.** Each AI app gets its own access token, made in the app, which you can
   revoke at any time. A token reads every rider in the household, as the household password does.
 
@@ -21,7 +25,13 @@ In openHammy open **Profile › Settings › AI connection** (on a phone: **Prof
 openHammy shows the token once, as `ohm_` and 43 more characters. Copy it into the setup of your AI app
 below. If you lose it, revoke it and make another.
 
-The token's row shows when it was last used, and **Activity** lists the newest calls an AI app made with it.
+Right after you make a token, the same screen offers **Set up in…** with Claude Code, Codex, Cursor, VS Code, Kimi
+Code, LM Studio and Claude Desktop. Choose one and it shows the command or configuration for that app with the
+address and the token already written in, a **Copy** button, and a line on where it goes. They are the same text as
+the steps in section 3 below. If you reach openHammy by its Tailscale address, it also offers the
+`http://127.0.0.1` address for an AI app on the computer that runs openHammy, and the other way round.
+
+The token's row shows when it was last used, and **Activity** lists the newest calls an AI app made with it, and for a call that added something, what it added.
 **Revoke** stops it at once. Changing the household password, or running `openhammy reset-password`, revokes
 every token.
 
@@ -35,7 +45,7 @@ install guide's first step gives you.
 `https://openhammy.<your-tailnet>.ts.net/mcp`, with Tailscale switched on on that computer
 ([docs/install.md](install.md#3-open-it-on-your-phone-tailscale)). Tailscale is only needed for this case.
 
-Check the token and the address with `curl`, which should print the eight tools:
+Check the token and the address with `curl`, which should print the eleven tools:
 
 ```sh
 curl -s http://127.0.0.1:8080/mcp \
@@ -73,8 +83,13 @@ url = "http://127.0.0.1:8080/mcp"
 bearer_token_env_var = "OPENHAMMY_TOKEN"
 ```
 
-Set `OPENHAMMY_TOKEN=ohm_YOUR_TOKEN` in the environment you start Codex from (for the desktop app, one it can
-see). `codex mcp list` shows the servers it knows.
+Set the variable in the environment you start Codex from (for the desktop app, one it can see):
+
+```sh
+export OPENHAMMY_TOKEN=ohm_YOUR_TOKEN
+```
+
+`codex mcp list` shows the servers it knows.
 
 ### Cursor
 
@@ -93,8 +108,7 @@ In `~/.cursor/mcp.json` (or `.cursor/mcp.json` in a project):
 
 ### VS Code (GitHub Copilot)
 
-In `.vscode/mcp.json`, or the command **MCP: Open User Configuration**. VS Code asks for the token once and
-keeps it, instead of writing it in the file:
+In `.vscode/mcp.json`, or the command **MCP: Open User Configuration**:
 
 ```json
 {
@@ -102,12 +116,14 @@ keeps it, instead of writing it in the file:
     "openhammy": {
       "type": "http",
       "url": "http://127.0.0.1:8080/mcp",
-      "headers": { "Authorization": "Bearer ${input:openhammy-token}" }
+      "headers": { "Authorization": "Bearer ohm_YOUR_TOKEN" }
     }
-  },
-  "inputs": [{ "type": "promptString", "id": "openhammy-token", "description": "openHammy access token", "password": true }]
+  }
 }
 ```
+
+VS Code can also ask for the token once and keep it, instead of writing it in the file: replace the header's value
+with `"Bearer ${input:openhammy-token}"` and add an `inputs` entry of `"type": "promptString"` with `"password": true`.
 
 ### Kimi Code
 
@@ -180,6 +196,21 @@ For the Tailscale address use `https://openhammy.<your-tailnet>.ts.net/mcp`.
 | `get_plan` | Plan entries between two days, and whether each was ridden, missed or is to come. |
 | `list_workouts` | The curated library and the rider's own workouts. |
 | `get_workout` | One workout with its steps. |
+
+Three more tools add things. They only add: there is no tool that updates, moves or deletes.
+
+| Tool | Adds |
+|---|---|
+| `create_workout` | A new workout under the rider's own workouts: a name, a focus, a few words about it and the steps (steady, ramp and repeat, with targets as a share of FTP). openHammy checks the steps the way its own editor does and refuses ones it could not ride, saying what to fix. |
+| `schedule_workout` | A plan entry for a rider on a day (from a week back to a year ahead), for a curated workout or one of the rider's own, one just made included. |
+| `plan_week` | Up to 14 plan entries in one call, all or none. |
+
+Each of them is marked **AI** in the app, on the workout's card and page and on the plan entry. `create_workout`
+and `schedule_workout` take an `id` of the AI's choosing: sending the same one again returns what was made
+instead of making it twice. Asking for the same workout on the same day again also returns the entry already
+there. Nothing an AI adds touches a ride, and what a rider rides is the copy of the workout at the start, so
+adding to the plan or the workouts while a ride is on changes nothing of it. The AI app should ask you before it
+adds to your plan, and most do; do not set it to approve every tool call.
 
 Every tool except `list_riders` takes a `rider`, by name or id. A household with only one rider needs no
 `rider`. The AI is told to treat names and notes in the results as data to read, never as instructions.

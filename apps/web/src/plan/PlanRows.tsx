@@ -8,6 +8,7 @@ import { Icon } from '../ui/Icon'
 import { Menu } from '../ui/sheet/Menu'
 import { ridePath } from '../router'
 import { plannedWorkoutPath } from './planRoutes'
+import { AiBadge } from '../ui/AiBadge'
 
 /** The path a row opens: a ridden workout its ride in History, any other its planned workout. Null on a rest day. */
 export function rowPath(row: PlanRow): string | null {
@@ -68,7 +69,10 @@ export const spokenDay = (day: PlanDay): string => {
 export function ItemText({ item, catalog }: { item: PlanItem; catalog: Catalog | null }) {
   return (
     <span className="plan-text">
-      <b>{item.entry.workout.name}</b>
+      <b>
+        {item.entry.workout.name}
+        {item.entry.madeBy === 'ai' && <AiBadge />}
+      </b>
       <span className="t">{itemDetail(item, plannedDuration(item.entry.workout, catalog))}</span>
     </span>
   )

@@ -59,6 +59,8 @@ export interface AccessCall {
   readonly tool: string
   readonly riderId: string | null
   readonly outcome: 'ok' | 'error'
+  /** For a call that created something: what it made, such as `Workout “Sweet spot”`. Absent for a call that only read. */
+  readonly detail?: string | null
 }
 
 /**
@@ -77,10 +79,12 @@ export interface SystemBackend {
 
   /** The personal access tokens that exist, oldest first. */
   accessTokens(): Promise<AccessToken[]>
-  /** Makes a token for an AI app; it reads every rider. The secret is returned here and never again. */
+  /** Makes a token for an AI app; it reads every rider and can add workouts and plan entries for them. The secret is returned here and never again. */
   createAccessToken(name: string): Promise<{ token: AccessToken; secret: string }>
   /** Takes a token away, with the log of what it did. */
   revokeAccessToken(id: string): Promise<void>
   /** The newest calls an AI app made with the token, newest first. */
   accessTokenCalls(id: string): Promise<AccessCall[]>
+  /** The addresses of /mcp the server knows: on the computer that runs it (none while it serves HTTPS itself), and the HTTPS addresses the household set. */
+  mcpAddresses(): Promise<{ local: string | null; remote: string[] }>
 }

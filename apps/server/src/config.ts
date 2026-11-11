@@ -8,6 +8,8 @@ export interface Config {
   readonly webDir: string
   readonly host: string
   readonly port: number
+  /** The port on the computer that runs openHammy where a program on that computer reaches it: OPENHAMMY_PORT (the published port, which compose passes in), else the port the server listens on. */
+  readonly localPort: number
   /** The addresses the server is reached at from outside, such as https://openhammy.example.ts.net: writes carrying exactly this Origin are accepted. Set it when HTTPS is ended by a proxy the server does not trust (Tailscale Serve), where it cannot tell its own address. */
   readonly allowedOrigins: readonly string[]
   /** Addresses of the reverse proxies whose X-Forwarded-For is believed. "loopback" stands for 127.0.0.1 and ::1. */
@@ -67,6 +69,12 @@ function port(value: string | undefined): number {
   return number
 }
 
+/** OPENHAMMY_PORT when it is a usable port, else the port the server listens on. */
+function localPort(env: Readonly<Record<string, string | undefined>>): number {
+  const published = Number(env['OPENHAMMY_PORT'])
+  return Number.isInteger(published) && published >= 1 && published <= 65535 ? published : port(env['PORT'])
+}
+
 /** TLS_CERT and TLS_KEY go together: both set (HTTPS) or both empty (plain HTTP, the default). */
 function tls(env: Readonly<Record<string, string | undefined>>): Config['tls'] {
   const cert = env['TLS_CERT'] ?? ''
@@ -85,6 +93,7 @@ export function configFromEnv(env: Readonly<Record<string, string | undefined>> 
     webDir: isAbsolute(webDir) ? webDir : resolve(process.cwd(), webDir),
     host: env['HOST'] ?? '127.0.0.1',
     port: port(env['PORT']),
+    localPort: localPort(env),
     allowedOrigins: list(env['OPENHAMMY_ORIGIN']).map(origin),
     trustedProxies: list(env['OPENHAMMY_TRUSTED_PROXIES'] ?? 'loopback'),
     scryptCost: 32768,

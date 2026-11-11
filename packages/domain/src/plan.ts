@@ -75,6 +75,8 @@ export interface PlanEntry {
   readonly deletedAt: string | null
   /** The custom collection and item it was added from; absent for every other entry. */
   readonly origin?: PlanOrigin | null
+  /** 'ai' for an entry an AI app created through the AI connection; the screens label it. Absent for every other. */
+  readonly madeBy?: 'ai'
 }
 
 export type Plan = readonly PlanEntry[]

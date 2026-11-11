@@ -47,7 +47,11 @@ function readWorkoutContent(body: Json): WorkoutContent {
   }
 }
 
-export function pushWorkout(db: Db, now: Date, profileId: string, idValue: string | undefined, body: Json): PushOutcome<ReturnType<typeof wireWorkout>> {
+/**
+ * `push_workout`. `madeBy` is only ever given by the AI connection, for a workout it creates: it is stored
+ * with a new row and never changed afterwards, so a rider's edit of the workout keeps it.
+ */
+export function pushWorkout(db: Db, now: Date, profileId: string, idValue: string | undefined, body: Json, madeBy: 'ai' | null = null): PushOutcome<ReturnType<typeof wireWorkout>> {
   const id = idParam(idValue)
   const base = baseRevision(body)
   const deleted = boolean(body, 'deleted', false)
@@ -59,9 +63,9 @@ export function pushWorkout(db: Db, now: Date, profileId: string, idValue: strin
       if (current === undefined) {
         if (content === null) return { status: 'ok', revision: 0 }
         db.prepare(
-          `INSERT INTO workouts (profile_id, id, revision, name, focus, detail, document, created_at, updated_at, deleted_at, seq)
-           VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, NULL, ?)`,
-        ).run(profileId, id, content.name, content.focus, content.detail, content.document, at, at, nextSeq(db))
+          `INSERT INTO workouts (profile_id, id, revision, name, focus, detail, document, made_by, created_at, updated_at, deleted_at, seq)
+           VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
+        ).run(profileId, id, content.name, content.focus, content.detail, content.document, madeBy, at, at, nextSeq(db))
         return { status: 'ok', revision: 1 }
       }
       if (current.deleted_at !== null) return content === null ? { status: 'ok', revision: current.revision } : { status: 'conflict', current: wireWorkout(current) }
@@ -137,8 +141,10 @@ function isUniqueViolation(error: unknown): boolean {
 /**
  * `push_plan_entry`: the whole entry is sent each time, a removal included (`deleted`, with the
  * content kept). A ride rides at most one live entry; a second one is refused as `ride_already_planned`.
+ * `madeBy` is only ever given by the AI connection, for an entry it creates; it is stored with a new row
+ * and never changed afterwards.
  */
-export function pushPlanEntry(db: Db, now: Date, profileId: string, idValue: string | undefined, body: Json): PushOutcome<ReturnType<typeof wirePlanEntry>> {
+export function pushPlanEntry(db: Db, now: Date, profileId: string, idValue: string | undefined, body: Json, madeBy: 'ai' | null = null): PushOutcome<ReturnType<typeof wirePlanEntry>> {
   const id = idParam(idValue)
   const base = baseRevision(body)
   const deleted = boolean(body, 'deleted', false)
@@ -155,8 +161,8 @@ export function pushPlanEntry(db: Db, now: Date, profileId: string, idValue: str
         if (current === undefined) {
           db.prepare(
             `INSERT INTO plan_entries (profile_id, id, revision, day, workout_source, workout_id, name, focus, detail, document, ride_id, schema_version,
-               collection_id, collection_item_id, created_at, updated_at, deleted_at, seq)
-             VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)`,
+               collection_id, collection_item_id, made_by, created_at, updated_at, deleted_at, seq)
+             VALUES (?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)`,
           ).run(
             profileId,
             id,
@@ -170,6 +176,7 @@ export function pushPlanEntry(db: Db, now: Date, profileId: string, idValue: str
             content.rideId,
             content.origin?.collectionId ?? null,
             content.origin?.itemId ?? null,
+            madeBy,
             at,
             at,
             deleted ? at : null,

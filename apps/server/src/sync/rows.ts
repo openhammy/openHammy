@@ -55,6 +55,8 @@ export interface WorkoutDb {
   focus: string
   detail: string
   document: string
+  /** 'ai' for a workout an AI app created through /mcp. */
+  made_by: string | null
   created_at: string
   updated_at: string
   deleted_at: string | null
@@ -76,6 +78,8 @@ export interface PlanEntryDb {
   schema_version: number
   collection_id: string | null
   collection_item_id: string | null
+  /** 'ai' for an entry an AI app created through /mcp. */
+  made_by: string | null
   created_at: string
   updated_at: string
   deleted_at: string | null
@@ -154,6 +158,7 @@ export const wireWorkout = (row: WorkoutDb) => ({
   focus: row.focus,
   detail: row.detail,
   document: JSON.parse(row.document) as unknown,
+  made_by: row.made_by === 'ai' ? 'ai' : null,
   created_at: row.created_at,
   deleted_at: row.deleted_at,
 })
@@ -172,6 +177,7 @@ export const wirePlanEntry = (row: PlanEntryDb) => ({
   schema_version: row.schema_version,
   collection_id: row.collection_id,
   collection_item_id: row.collection_item_id,
+  made_by: row.made_by === 'ai' ? 'ai' : null,
   created_at: row.created_at,
   deleted_at: row.deleted_at,
 })

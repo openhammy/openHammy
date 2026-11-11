@@ -75,6 +75,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     webDir: '/nonexistent',
     host: '127.0.0.1',
     port: 0,
+    localPort: 8080,
     allowedOrigins: [],
     trustedProxies: ['loopback'],
     // A tiny cost keeps the tests fast; the format carries its own cost.

@@ -91,6 +91,19 @@ describe('the Plan week', () => {
     expect(rowOn('2026-10-13').getAttribute('draggable')).toBe('true')
   })
 
+  it('labels an entry an AI app added, in the week and on its own page, and no other', async () => {
+    seedEntry(plan, profileId, 1, '2026-10-14', th)
+    seedEntry(plan, profileId, 2, '2026-10-16', rec, { madeBy: 'ai' })
+    showPlan()
+    await screen.findByTestId('week-range')
+    expect(within(rowOn('2026-10-16')).getByText('AI')).toBeTruthy()
+    expect(within(rowOn('2026-10-16')).getByText(/made by an AI/u)).toBeTruthy()
+    expect(within(rowOn('2026-10-14')).queryByText('AI')).toBeNull()
+    await click(within(rowOn('2026-10-16')).getByRole('link'))
+    await screen.findByRole('heading', { name: rec.name })
+    expect(document.querySelector('.detail-caption .ai-badge')).not.toBeNull()
+  })
+
   it('goes between weeks with the chevrons and back with This week', async () => {
     seedEntry(plan, profileId, 1, '2026-10-21', th)
     showPlan()

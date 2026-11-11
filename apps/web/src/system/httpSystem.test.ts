@@ -76,19 +76,28 @@ describe('HttpSystem', () => {
       'GET /api/access-tokens': { body: { tokens: [wireToken] } },
       'POST /api/access-tokens': { status: 201, body: { token: wireToken, secret: 'ohm_secret' } },
       'DELETE /api/access-tokens/t1': { body: { ok: true } },
-      'GET /api/access-tokens/t1/calls': { body: { calls: [{ at: '2026-11-09T09:05:00.000000Z', tool: 'get_ride', rider_id: 'r1', outcome: 'ok' }] } },
+      'GET /api/access-tokens/t1/calls': { body: { calls: [{ at: '2026-11-09T09:05:00.000000Z', tool: 'get_ride', rider_id: 'r1', outcome: 'ok' }, { at: '2026-11-09T09:06:00.000000Z', tool: 'create_workout', rider_id: 'r1', outcome: 'ok', detail: 'Workout “Tempo”' }] } },
     })
     const token = { id: 't1', name: 'Claude Code', createdAt: '2026-11-09T09:00:00.000000Z', lastUsedAt: null }
     expect(await system.accessTokens()).toEqual([token])
     expect(await system.createAccessToken('Claude Code')).toEqual({ token, secret: 'ohm_secret' })
     await system.revokeAccessToken('t1')
-    expect(await system.accessTokenCalls('t1')).toEqual([{ at: '2026-11-09T09:05:00.000000Z', tool: 'get_ride', riderId: 'r1', outcome: 'ok' }])
+    expect(await system.accessTokenCalls('t1')).toEqual([
+      { at: '2026-11-09T09:05:00.000000Z', tool: 'get_ride', riderId: 'r1', outcome: 'ok', detail: null },
+      { at: '2026-11-09T09:06:00.000000Z', tool: 'create_workout', riderId: 'r1', outcome: 'ok', detail: 'Workout “Tempo”' },
+    ])
     expect(calls.map((call) => [call.method, call.path, call.body])).toEqual([
       ['GET', '/api/access-tokens', undefined],
       ['POST', '/api/access-tokens', { name: 'Claude Code' }],
       ['DELETE', '/api/access-tokens/t1', undefined],
       ['GET', '/api/access-tokens/t1/calls', undefined],
     ])
+  })
+
+  it('reads the addresses of /mcp the server knows', async () => {
+    const { system, calls } = server({ 'GET /api/access-tokens/addresses': { body: { local: 'http://127.0.0.1:8080/mcp', remote: ['https://openhammy.example.ts.net/mcp'] } } })
+    expect(await system.mcpAddresses()).toEqual({ local: 'http://127.0.0.1:8080/mcp', remote: ['https://openhammy.example.ts.net/mcp'] })
+    expect(calls.map((call) => [call.method, call.path])).toEqual([['GET', '/api/access-tokens/addresses']])
   })
 
   it('turns a refused token into its code', async () => {

@@ -31,6 +31,7 @@ import { StructureList } from './StructureList'
 import { StructureTable } from './StructureTable'
 import { ZoneTimes } from './ZoneTimes'
 import { actionItems, actionLabels, safeSegments } from './WorkoutCard'
+import { AiBadge } from '../ui/AiBadge'
 
 /** A workout's main action, pinned at the bottom of its page: Edit a copy of a curated one, Edit for the rider's own. */
 const pinnedActions: readonly LibraryMenuAction[] = ['editCopy', 'edit']
@@ -118,7 +119,10 @@ export function WorkoutDetail({
 
   const titles = (
     <div className="detail-titles">
-      <p className="detail-caption">{caption ?? detailCaption(workout)}</p>
+      <p className="detail-caption">
+        {caption ?? detailCaption(workout)}
+        {workout.madeBy === 'ai' && <AiBadge />}
+      </p>
       <h2 className="detail-title" data-large-title="">
         {workout.name}
       </h2>

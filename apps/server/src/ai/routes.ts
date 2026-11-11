@@ -13,6 +13,14 @@ export function registerAccessTokenRoutes(api: Hono<AppEnv>, services: Services)
 
   api.get('/access-tokens', (c) => c.json({ tokens: listTokens(db).map(wireToken) }))
 
+  // Where an AI app reaches /mcp: on the computer that runs openHammy (none while the server speaks HTTPS itself, where 127.0.0.1 would not match its certificate) and at the addresses the household set in OPENHAMMY_ORIGIN.
+  api.get('/access-tokens/addresses', (c) =>
+    c.json({
+      local: services.config.tls === null ? `http://127.0.0.1:${services.config.localPort}/mcp` : null,
+      remote: services.config.allowedOrigins.map((origin) => `${origin}/mcp`),
+    }),
+  )
+
   // The secret is in this answer and nowhere else; the database keeps only its hash.
   api.post('/access-tokens', async (c) => {
     const { token, secret } = createToken(db, clock(), await readObject(c))
@@ -29,6 +37,6 @@ export function registerAccessTokenRoutes(api: Hono<AppEnv>, services: Services)
     const id = idParam(c.req.param('id'))
     if (!tokenExists(db, id)) throw notFound('unknown_token')
     pruneAudit(db, clock())
-    return c.json({ calls: recentCalls(db, id).map((call) => ({ at: call.at, tool: call.tool, rider_id: call.riderId, outcome: call.outcome })) })
+    return c.json({ calls: recentCalls(db, id).map((call) => ({ at: call.at, tool: call.tool, rider_id: call.riderId, outcome: call.outcome, detail: call.detail })) })
   })
 }

@@ -56,6 +56,8 @@ export interface LibraryWorkout {
   /** The FTP-based Ramp Test lasts until the rider ends it, so no screen shows its length. */
   readonly openEnded: boolean
   readonly curated: boolean
+  /** 'ai' for a workout an AI app created through the AI connection; the screens label it. Absent for every other. */
+  readonly madeBy?: 'ai'
 }
 
 const profiles = new WeakMap<Workout, FlattenedWorkout>()

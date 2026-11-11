@@ -48,6 +48,8 @@ export interface ToolResult {
   readonly data: unknown
   /** The rider the call was about, for the log. */
   readonly riderId: string | null
+  /** For a tool that created something: what it made, in a few words, for the log. */
+  readonly detail?: string
 }
 
 export interface Tool {
@@ -55,6 +57,10 @@ export interface Tool {
   readonly title: string
   readonly description: string
   readonly inputSchema: Record<string, unknown>
+  /** True for a tool that adds something to openHammy. Such a tool only ever creates: nothing is changed or deleted. */
+  readonly creates?: boolean
+  /** False for a tool where asking again can add a second thing. Every other tool is idempotent. */
+  readonly idempotent?: boolean
   readonly run: (context: ToolContext, args: Record<string, unknown>) => ToolResult
 }
 
@@ -79,27 +85,27 @@ const cleanOrNull = (value: string | null, maximum?: number): string | null => (
 
 // MARK: Reading arguments
 
-function text(args: Record<string, unknown>, key: string, maximum = 200): string | undefined {
+export function text(args: Record<string, unknown>, key: string, maximum = 200): string | undefined {
   const value = args[key]
   if (value === undefined || value === null) return undefined
   if (typeof value !== 'string' || value.length > maximum) throw new ToolError(`${key} must be text.`)
   return value
 }
 
-function required(args: Record<string, unknown>, key: string): string {
+export function required(args: Record<string, unknown>, key: string): string {
   const value = text(args, key)
   if (value === undefined || value === '') throw new ToolError(`${key} is required.`)
   return value
 }
 
-function dayArgument(args: Record<string, unknown>, key: string): string | undefined {
+export function dayArgument(args: Record<string, unknown>, key: string): string | undefined {
   const value = text(args, key, 10)
   if (value === undefined) return undefined
   if (parsePlanDay(value) === null) throw new ToolError(`${key} must be a day written YYYY-MM-DD.`)
   return value
 }
 
-function count(args: Record<string, unknown>, key: string, fallback: number, minimum: number, maximum: number): number {
+export function count(args: Record<string, unknown>, key: string, fallback: number, minimum: number, maximum: number): number {
   const value = args[key]
   if (value === undefined || value === null) return fallback
   if (typeof value !== 'number' || !Number.isInteger(value) || value < minimum || value > maximum) throw new ToolError(`${key} must be a whole number from ${minimum} to ${maximum}.`)
@@ -113,7 +119,7 @@ function riders(context: ToolContext): ProfileDb[] {
 }
 
 /** The rider a call is about: named by id or by name. Left out, it is the only rider in the household. */
-function riderOf(context: ToolContext, args: Record<string, unknown>): ProfileDb {
+export function riderOf(context: ToolContext, args: Record<string, unknown>): ProfileDb {
   const all = riders(context)
   const named = text(args, 'rider', 80)?.trim()
   if (named === undefined || named === '') {
@@ -138,7 +144,7 @@ function ftpOf(context: ToolContext, profileId: string): FtpEntry[] {
   return rows.map((row) => ({ id: row.id, date: row.entry_date, watts: row.watts }))
 }
 
-const currentFtpWatts = (context: ToolContext, profileId: string): number | null => currentFtp(ftpOf(context, profileId), context.now)?.watts ?? null
+export const currentFtpWatts = (context: ToolContext, profileId: string): number | null => currentFtp(ftpOf(context, profileId), context.now)?.watts ?? null
 
 // MARK: Rides
 
@@ -228,7 +234,7 @@ function stepsOf(row: RideDb): unknown[] {
 // MARK: Workouts
 
 let catalogCache: Catalog | null = null
-function catalog(): Catalog {
+export function catalog(): Catalog {
   catalogCache ??= parseCatalog(catalogFile as unknown)
   return catalogCache
 }
@@ -241,7 +247,7 @@ function ownWorkout(row: WorkoutDb): LibraryWorkout | null {
   }
 }
 
-function ownWorkouts(context: ToolContext, profileId: string): LibraryWorkout[] {
+export function ownWorkouts(context: ToolContext, profileId: string): LibraryWorkout[] {
   const rows = context.db.prepare('SELECT * FROM workouts WHERE profile_id = ? AND deleted_at IS NULL ORDER BY created_at, id').all(profileId) as WorkoutDb[]
   return rows.flatMap((row) => {
     const workout = ownWorkout(row)
@@ -249,7 +255,7 @@ function ownWorkouts(context: ToolContext, profileId: string): LibraryWorkout[] 
   })
 }
 
-const seconds = (workout: LibraryWorkout): number | null => {
+export const seconds = (workout: LibraryWorkout): number | null => {
   if (workout.openEnded) return null
   try {
     return Math.round(durationOf(workout))
@@ -260,11 +266,12 @@ const seconds = (workout: LibraryWorkout): number | null => {
 
 // MARK: The tools
 
-const rider = { type: 'string', description: 'The rider: their id or their name, as list_riders gives them. May be left out when the household has only one rider.' }
-const optionalDay = (description: string) => ({ type: 'string', description, pattern: '^\\d{4}-\\d{2}-\\d{2}$' })
+export const rider = { type: 'string', description: 'The rider: their id or their name, as list_riders gives them. May be left out when the household has only one rider.' }
+export const optionalDay = (description: string) => ({ type: 'string', description, pattern: '^\\d{4}-\\d{2}-\\d{2}$' })
 
-const tool = (value: Tool): Tool => value
+export const tool = (value: Tool): Tool => value
 
+/** The tools that only read. `registry.ts` adds the ones that create, and is what `/mcp` serves. */
 export const TOOLS: readonly Tool[] = [
   tool({
     name: 'list_riders',
@@ -567,5 +574,3 @@ function planEntryOf(entry: PlanEntryDb): PlanEntry {
     deletedAt: null,
   }
 }
-
-export const toolNamed = (name: string): Tool | undefined => TOOLS.find((candidate) => candidate.name === name)

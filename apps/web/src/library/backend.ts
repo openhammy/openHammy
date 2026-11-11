@@ -10,6 +10,8 @@ export interface CloudWorkout {
   readonly detail: string
   /** The portable workout document, exactly as stored; read with `parseWorkout`. */
   readonly document: unknown
+  /** 'ai' for a workout an AI app created through the AI connection. */
+  readonly madeBy?: 'ai' | null
   readonly createdAt: string
   readonly deletedAt: string | null
 }

@@ -23,6 +23,7 @@ import { safeSegments } from '../library/WorkoutCard'
 import { navigate } from '../router'
 import { Chevron, DateColumn, type EntryActions, RestButton, RowMenu, StateBadge, rowPath, spokenDay } from './PlanRows'
 import type { PlanView } from './usePlan'
+import { AiBadge } from '../ui/AiBadge'
 
 // The Plan on a computer (styles/desktop.css): the week as a board of seven columns, a day each, and the
 // month as a grid whose days name their workouts. Both are drawn from the models the rows are drawn from.
@@ -129,7 +130,10 @@ function BoardBlock({
         aria-current={selected ? 'true' : undefined}
         onClick={(event) => path !== null && followInApp(event, path, open)}
       >
-        <b>{item.entry.workout.name}</b>
+        <b>
+          {item.entry.workout.name}
+          {item.entry.madeBy === 'ai' && <AiBadge />}
+        </b>
         <EntryProfile item={item} view={view} height={30} />
         <span className="board-figures t">
           <span>{plannedDuration(item.entry.workout, view.catalog)}</span>
@@ -327,6 +331,7 @@ export function MonthGrid({
                         <span className="chip-name">
                           <ChipMark status={item.status} />
                           {item.entry.workout.name}
+                          {item.entry.madeBy === 'ai' && <AiBadge />}
                         </span>
                         <EntryProfile item={item} view={view} height={8} />
                       </span>

@@ -1,6 +1,7 @@
 // The schema, as numbered steps. A step that has run is never edited: change the schema with a new
 // step at the end. 0002 adds `rides` and `ride_samples`; 0003 adds the Strava tables; 0004 adds the
-// personal access tokens of the AI connection and the log of what they did.
+// personal access tokens of the AI connection and the log of what they did; 0005 marks the
+// workouts and plan entries an AI app created, and lets the log say what a call created.
 //
 // Every table that sync reads has a `seq` column. One counter (`counters.seq`) hands out the next
 // number to every write in the house, so a pull can say "everything after seq N" for one profile.
@@ -295,6 +296,18 @@ export const MIGRATIONS: readonly Migration[] = [
       ) STRICT;
       CREATE INDEX ai_audit_token ON ai_audit (token_id, id);
       CREATE INDEX ai_audit_at ON ai_audit (at);
+    `,
+  },
+  {
+    id: '0005_ai_created',
+    sql: `
+      -- 'ai' on a workout or plan entry an AI app created through /mcp; null on everything a person made.
+      -- Only the AI connection writes it, and an edit by the rider keeps it: it says where the row began.
+      ALTER TABLE workouts ADD COLUMN made_by TEXT;
+      ALTER TABLE plan_entries ADD COLUMN made_by TEXT;
+
+      -- What a call that created something made, in a few words, for the activity list.
+      ALTER TABLE ai_audit ADD COLUMN detail TEXT;
     `,
   },
 ]

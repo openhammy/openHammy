@@ -68,6 +68,15 @@ describe('reading the plan', () => {
     expect(state.deletedRides.size).toBe(0)
   })
 
+  it('keeps an entry an AI app added marked, also after it is moved', async () => {
+    seed(1, '2026-10-30', th, { madeBy: 'ai' })
+    seed(2, '2026-10-31', end, { madeBy: null })
+    const store = await loaded()
+    expect(store.getState().plan.map((entry) => entry.madeBy)).toEqual(['ai', undefined])
+    await store.move(id(1), '2026-11-02')
+    expect(liveEntries(store.getState().plan).find((entry) => entry.id === id(1))).toMatchObject({ day: '2026-11-02', madeBy: 'ai' })
+  })
+
   it('does not count a ride the rider deleted, and skips what a newer version wrote', async () => {
     seed(1, '2026-10-28', th, { rideId: 'ride-gone' })
     seed(2, '2026-10-29', end, { schemaVersion: 2 })

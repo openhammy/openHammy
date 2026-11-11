@@ -39,10 +39,11 @@ export async function watchForProblems(context: BrowserContext, origin: string, 
     page.on('requestfinished', (request) => problems.writesInFlight.delete(request))
     page.on('requestfailed', (request) => {
       problems.writesInFlight.delete(request)
-      // The app fetches its other screens in the background once it is idle; a reload or a move to another page
-      // cancels a fetch still on its way, and the browser reports that as an abort. It is not a failure.
+      // The app reads in the background (its other screens once it is idle, the changes feed all along); a reload,
+      // a move to another page or a closed tab cancels a read still on its way, and the browser reports that as an
+      // abort. It is not a failure. An aborted write is still one: the change may not have been saved.
       const aborted = request.failure()?.errorText === 'net::ERR_ABORTED'
-      if (aborted && request.method() === 'GET' && new URL(request.url()).pathname.startsWith('/assets/')) return
+      if (aborted && request.method() === 'GET') return
       problems.list.push(`request failed: ${request.method()} ${request.url()} (${request.failure()?.errorText ?? 'unknown'})`)
     })
     page.on('response', (response) => {

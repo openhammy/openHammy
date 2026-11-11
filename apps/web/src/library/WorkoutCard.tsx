@@ -7,6 +7,7 @@ import {
   durationLabel,
   libraryMenu,
 } from '@openhammy/domain'
+import { AiBadge } from '../ui/AiBadge'
 import { type MenuItem, Menu } from '../ui/sheet/Menu'
 import { ProfileChart } from './ProfileChart'
 
@@ -70,7 +71,10 @@ export function WorkoutCard({
         }}
       >
         <span className="card-top">
-          <span className="card-title">{workout.name}</span>
+          <span className="card-title">
+            {workout.name}
+            {workout.madeBy === 'ai' && <AiBadge />}
+          </span>
           <span className="sr-only">, </span>
           <span className="card-length t">{length}</span>
         </span>

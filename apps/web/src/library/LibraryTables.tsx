@@ -28,6 +28,7 @@ import { CollectionBars } from './CustomCollectionViews'
 import { ProfileChart } from './ProfileChart'
 import { type LibraryRoute, libraryPath } from './routes'
 import { actionItems, safeSegments } from './WorkoutCard'
+import { AiBadge } from '../ui/AiBadge'
 
 // The Library on a computer (styles/desktop.css): the workouts and the collections as tables, a row
 // each, with the profile in a column of its own. A row's name is its link. A click anywhere on the row
@@ -131,6 +132,7 @@ export function WorkoutTable({
               <th scope="row">
                 <a className="row-link" href={libraryPath(route)} data-select-id={workout.id} aria-current={picked ? 'true' : undefined} onClick={(event) => linkClick(event, open)}>
                   {workout.name}
+                  {workout.madeBy === 'ai' && <AiBadge />}
                 </a>
               </th>
               <td className="dim">{workout.focus}</td>

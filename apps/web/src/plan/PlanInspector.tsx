@@ -8,6 +8,7 @@ import { Inspector } from '../shell/Inspector'
 import { Icon } from '../ui/Icon'
 import { type EntryActions, StateBadge, rowPath } from './PlanRows'
 import type { PlanView } from './usePlan'
+import { AiBadge } from '../ui/AiBadge'
 
 // The Plan's inspector on a computer: the planned workout picked on the week's board, or the day picked
 // in the month's grid, with what can be done with it. Details opens its page (its ride once it is
@@ -113,7 +114,10 @@ export function DayInspector({
                     <span className="t">
                       {weekdaysShort[date.getDay()]} {date.getDate()}
                     </span>
-                    <b>{item.entry.workout.name}</b>
+                    <b>
+                      {item.entry.workout.name}
+                      {item.entry.madeBy === 'ai' && <AiBadge />}
+                    </b>
                     {item.plannedStress !== null && <span className="t figure">{roundHalfAway(item.plannedStress)} TSS</span>}
                   </a>
                 </li>

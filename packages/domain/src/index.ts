@@ -2,6 +2,7 @@
 // app must apply the same way: the workout model, its metrics and its editing. Nothing in this
 // folder touches the DOM, the network or storage, so it runs in plain Node tests.
 export * from './account'
+export * from './aiSetup'
 export * from './catalog'
 export * from './collectionPlanning'
 export * from './credentials'

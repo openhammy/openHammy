@@ -1083,3 +1083,26 @@ html[data-platform='android'] .btn-soft {
 html[data-platform='android'] .btn-soft:hover:not(:disabled) {
   background: color-mix(in srgb, var(--secondary-container), var(--on-secondary-container) 8%);
 }
+
+/* The label on a workout or plan entry that an AI app created through the AI connection. */
+.ai-badge {
+  display: inline-block;
+  flex: none;
+  margin-inline-start: 6px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1.4;
+  vertical-align: 2px;
+}
+
+.chip-name .ai-badge {
+  margin-inline-start: 4px;
+  padding: 0 4px;
+  font-size: 9px;
+  vertical-align: 1px;
+}

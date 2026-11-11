@@ -188,12 +188,13 @@ export async function pairAndStart(page: Page): Promise<void> {
 
 /**
  * Rides a few seconds of the workout and ends it there: the ride is saved as it stands (an early
- * ending) and Completion shows it. Leaves Completion open.
+ * ending) and Completion shows it. Leaves Completion open. `whileRiding` runs once the ride screen is on.
  */
-export async function rideAFewSeconds(page: Page, seconds = 6): Promise<void> {
+export async function rideAFewSeconds(page: Page, seconds = 6, whileRiding?: () => Promise<void>): Promise<void> {
   await fillRoom(page)
   await pairAndStart(page)
   const ride = page.getByTestId('ride-screen')
+  await whileRiding?.()
   await pedal(page, 'pedal')
   await shows(ride.getByTestId('ride-state'), 'ERG on', 15_000)
   await page.waitForTimeout(seconds * 1000)

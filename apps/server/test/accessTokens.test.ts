@@ -55,10 +55,23 @@ describe('personal access tokens', () => {
     expect((await h.as('GET', `/api/access-tokens/${first.body.token.id}/calls`)).status).toBe(404)
   })
 
+  it('says where an AI app reaches /mcp: on this computer, and at the addresses set in OPENHAMMY_ORIGIN', async () => {
+    const plain = await signedInHarness({ config: { localPort: 8081 } })
+    expect((await plain.as('GET', '/api/access-tokens/addresses')).body).toEqual({ local: 'http://127.0.0.1:8081/mcp', remote: [] })
+    const tailscale = await signedInHarness({ config: { allowedOrigins: ['https://openhammy.example.ts.net'] } })
+    expect((await tailscale.as('GET', '/api/access-tokens/addresses')).body).toEqual({ local: 'http://127.0.0.1:8080/mcp', remote: ['https://openhammy.example.ts.net/mcp'] })
+  })
+
+  it('offers no address on this computer while the server speaks HTTPS itself', async () => {
+    const h = await signedInHarness({ config: { tls: { certFile: '/c', keyFile: '/k' }, allowedOrigins: ['https://openhammy.home'] } })
+    expect((await h.as('GET', '/api/access-tokens/addresses')).body).toEqual({ local: null, remote: ['https://openhammy.home/mcp'] })
+  })
+
   it('needs the household sign-in and a same-site request', async () => {
     const { h, make } = await setup()
     const made = await make({ name: 'first' })
     expect((await h.call('GET', '/api/access-tokens')).status).toBe(401)
+    expect((await h.call('GET', '/api/access-tokens/addresses')).status).toBe(401)
     expect((await h.call('POST', '/api/access-tokens', { body: { name: 'x' } })).status).toBe(401)
     expect((await h.call('POST', '/api/access-tokens', { cookie: h.cookie, body: { name: 'x' }, bare: true })).status).toBe(403)
     expect((await h.call('DELETE', `/api/access-tokens/${made.body.token.id}`, { cookie: h.cookie, bare: true })).status).toBe(403)

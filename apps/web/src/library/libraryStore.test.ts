@@ -37,6 +37,20 @@ describe('loading', () => {
     expect(state.saved[0]!.workout.curated).toBe(false)
   })
 
+  it('keeps what an AI app made marked, through an edit, and leaves a copy of it unmarked', async () => {
+    backend.seed(profile, { id: 'made', name: 'From an AI', document: document(), madeBy: 'ai' })
+    backend.seed(profile, { id: 'mine', name: 'Mine', document: document(), madeBy: null })
+    await store.load()
+    const [made, mine] = store.getState().saved.map((item) => item.workout)
+    expect(made!.madeBy).toBe('ai')
+    expect(mine!.madeBy).toBeUndefined()
+    const edited = await store.save({ mode: 'edit', id: nextId(), source: made!, name: 'Edited', steps: [steady(600, 0.6)] })
+    expect(edited.kind === 'saved' && edited.workout.madeBy).toBe('ai')
+    expect(store.getState().saved.find((item) => item.workout.id === 'made')!.workout.madeBy).toBe('ai')
+    const copy = await store.save({ mode: 'copy', id: nextId(), source: made!, name: 'Copy', steps: [steady(600, 0.6)] })
+    expect(copy.kind === 'saved' && copy.workout.madeBy).toBeUndefined()
+  })
+
   it('leaves out deleted workouts and counts the ones this version cannot show', async () => {
     backend.seed(profile, { id: 'live', name: 'Live', document: document() })
     backend.seed(profile, { id: 'gone', name: 'Gone', document: document(), deletedAt: '2026-10-02T00:00:00Z' })

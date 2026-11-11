@@ -12,6 +12,7 @@ const cloudWorkout = (row: WireWorkout): CloudWorkout => ({
   focus: row.focus,
   detail: row.detail,
   document: row.document,
+  madeBy: row.made_by === 'ai' ? 'ai' : null,
   createdAt: row.created_at,
   deletedAt: row.deleted_at,
 })

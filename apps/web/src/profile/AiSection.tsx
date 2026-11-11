@@ -1,4 +1,4 @@
-import { HOW_TO_CONNECT_AI_URL } from '@openhammy/domain'
+import { AI_APPS, type AiApp, HOW_TO_CONNECT_AI_URL, type McpAddress, aiSetupSnippets, mcpAddresses } from '@openhammy/domain'
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { useAccountState, useServices } from '../app-context'
 import type { AccessCall, AccessToken } from '../system/backend'
@@ -11,8 +11,104 @@ import { Sheet } from '../ui/sheet/Sheet'
 import { TileIcon } from '../ui/TileIcon'
 import { formatMoment } from './BackupsSection'
 
-/** Where an AI app on another computer reaches openHammy: this page's own address and /mcp. */
-const mcpAddress = (): string => `${window.location.origin}/mcp`
+/** The addresses to offer before the server has said which others it knows: this page's own address and /mcp. */
+const pageAddresses = (): McpAddress[] => mcpAddresses({ pageOrigin: window.location.origin, local: null, remote: [] })
+
+/** Selects the text of a node, for a browser that will not let the page use the clipboard. */
+function selectText(node: HTMLElement | null): void {
+  if (node === null) return
+  const range = document.createRange()
+  range.selectNodeContents(node)
+  const selection = window.getSelection()
+  selection?.removeAllRanges()
+  selection?.addRange(range)
+}
+
+/** One command or file of an AI app's setup, with the address and token written in, and a button that copies it. */
+function SnippetBox({ label, name, text }: { label: string | undefined; name: string; text: string }) {
+  const [copy, setCopy] = useState<'idle' | 'copied' | 'select'>('idle')
+  const code = useRef<HTMLElement>(null)
+
+  async function copyText(): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopy('copied')
+    } catch {
+      selectText(code.current)
+      setCopy('select')
+    }
+  }
+
+  return (
+    <div className="ai-snippet">
+      <div className="ai-snippet-head">
+        <span className="ai-snippet-label">{label ?? ''}</span>
+        <button type="button" className="btn btn-soft btn-small" aria-label={`Copy ${label ?? `${name} setup`}`} onClick={() => void copyText()}>
+          {copy === 'copied' ? 'Copied' : 'Copy'}
+        </button>
+      </div>
+      <pre tabIndex={0} aria-label={label ?? `${name} setup`}>
+        <code ref={code}>{text}</code>
+      </pre>
+      {copy === 'select' && (
+        <small className="muted" role="status">
+          Selected. Copy it with your keyboard.
+        </small>
+      )}
+    </div>
+  )
+}
+
+/**
+ * "Set up in…": the apps that can connect. Choosing one shows what to paste into it, with the address and the
+ * token already written in, and where it goes. The text is the same as docs/ai.md's.
+ */
+function SetupInApps({ token, addresses }: { token: string; addresses: readonly McpAddress[] }) {
+  const [app, setApp] = useState<AiApp | null>(null)
+  const [chosenUrl, setChosenUrl] = useState<string | null>(null)
+  const address = addresses.find((candidate) => candidate.url === chosenUrl) ?? addresses[0]!
+  const setup = app === null ? null : aiSetupSnippets(app, { address: address.url, token })
+  const name = AI_APPS.find((candidate) => candidate.id === app)?.name ?? ''
+
+  return (
+    <section className="ai-setup" aria-labelledby="ai-setup-title">
+      <h3 id="ai-setup-title">Set up in…</h3>
+      <div className="ai-apps" role="group" aria-labelledby="ai-setup-title">
+        {AI_APPS.map((candidate) => (
+          <button key={candidate.id} type="button" className="btn btn-soft btn-small" aria-pressed={app === candidate.id} onClick={() => setApp(candidate.id)}>
+            {candidate.name}
+          </button>
+        ))}
+      </div>
+      {addresses.length > 1 ? (
+        <fieldset className="ai-addresses">
+          <legend>Address</legend>
+          {addresses.map((candidate) => (
+            <label key={candidate.url}>
+              <input type="radio" name="ai-address" checked={candidate.url === address.url} onChange={() => setChosenUrl(candidate.url)} />
+              <span>
+                {candidate.label}
+                <code>{candidate.url}</code>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      ) : (
+        <p className="muted">
+          Address: <code>{address.url}</code>
+        </p>
+      )}
+      {setup !== null && (
+        <div className="ai-steps">
+          <p>{setup.hint}</p>
+          {setup.snippets.map((snippet) => (
+            <SnippetBox key={`${app}-${address.url}-${snippet.text}`} label={snippet.label} name={name} text={snippet.text} />
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
 
 /**
  * What a new token is made with: a name. Once made, its secret is shown here, once: the server keeps only a
@@ -25,8 +121,23 @@ function NewTokenSheet({ onClose, onMade }: { onClose: () => void; onMade: () =>
   const [error, setError] = useState<string | null>(null)
   const [made, setMade] = useState<string | null>(null)
   const [copy, setCopy] = useState<'idle' | 'copied' | 'select'>('idle')
+  const [addresses, setAddresses] = useState<McpAddress[]>(pageAddresses)
   const secret = useRef<HTMLInputElement>(null)
   const ready = name.trim() !== ''
+
+  // The server knows its published port and the HTTPS address the household set; without them the page's own address is offered.
+  useEffect(() => {
+    let alive = true
+    profile.system.mcpAddresses().then(
+      (known) => {
+        if (alive) setAddresses(mcpAddresses({ pageOrigin: window.location.origin, local: known.local, remote: known.remote }))
+      },
+      () => undefined,
+    )
+    return () => {
+      alive = false
+    }
+  }, [profile.system])
 
   async function create(event: FormEvent): Promise<void> {
     event.preventDefault()
@@ -58,7 +169,7 @@ function NewTokenSheet({ onClose, onMade }: { onClose: () => void; onMade: () =>
       <Sheet title="Your access token" onClose={onClose} closeButton={false} initialFocus="panel">
         <div className="dialog-form ai-token">
           <p className="muted">
-            Copy it now: it is shown once and openHammy cannot show it again. If you lose it, revoke it and make another. Anyone who has it can read every rider in the household.
+            Copy it now: it is shown once and openHammy cannot show it again. If you lose it, revoke it and make another. Anyone who has it can read every rider in the household and add workouts and plan entries for them, but cannot change or delete anything.
           </p>
           <div className="ai-secret">
             <input ref={secret} readOnly aria-label="Access token" value={made} onFocus={(event) => event.currentTarget.select()} />
@@ -71,10 +182,11 @@ function NewTokenSheet({ onClose, onMade }: { onClose: () => void; onMade: () =>
               Selected. Copy it with your keyboard.
             </small>
           )}
+          <SetupInApps token={made} addresses={addresses} />
           <p className="muted">
-            Give your AI app this address too: <code>{mcpAddress()}</code>. For the steps for each app,{' '}
+            Other apps take the same address and token.{' '}
             <a href={HOW_TO_CONNECT_AI_URL} target="_blank" rel="noopener noreferrer">
-              read how to connect an AI
+              Read how to connect an AI
             </a>
             .
           </p>
@@ -156,6 +268,7 @@ function ActivitySheet({ token, names, onClose }: { token: AccessToken; names: R
             {calls.map((call, index) => (
               <li key={`${call.at}-${index}`}>
                 <b>{call.tool}</b>
+                {call.detail != null && call.detail !== '' && <span className="ai-made">Made: {call.detail}</span>}
                 <span>
                   {call.riderId === null ? '' : `${names.get(call.riderId) ?? 'A rider'} · `}
                   {formatMoment(call.at)}
@@ -173,8 +286,8 @@ function ActivitySheet({ token, names, onClose }: { token: AccessToken; names: R
 
 /**
  * The AI connection: personal access tokens for AI apps (Claude Code, Codex, Cursor and others) that run on
- * your own computer and read your rides, plan and workouts through openHammy's /mcp. An app can only read;
- * openHammy never calls an AI itself. A token is made here, shown once, and can be revoked at any time.
+ * your own computer and read your rides, plan and workouts through openHammy's /mcp, and add workouts and plan
+ * entries. An app can change or delete nothing; openHammy never calls an AI itself. A token is made here, shown once, and can be revoked at any time.
  */
 export function AiSection() {
   const { profile } = useServices()
@@ -235,7 +348,7 @@ export function AiSection() {
     >
       <Row
         title="Connect your own AI"
-        subtitle="An AI app on your computer, such as Claude Code, Codex or Cursor, can read your rides, plan and workouts, and uses your own subscription. It can only read. openHammy never calls an AI itself."
+        subtitle="An AI app on your computer, such as Claude Code, Codex or Cursor, can read your rides, plan and workouts, and add workouts and plan entries for any rider in the household. It cannot change or delete anything. It uses your own subscription, and openHammy never calls an AI itself."
         leading={<TileIcon glyph="bolt" color={rowTint.pro} />}
         trailing={
           <button type="button" className="btn btn-soft btn-small" onClick={() => setDialog({ kind: 'new' })}>

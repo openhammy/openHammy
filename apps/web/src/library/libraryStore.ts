@@ -74,7 +74,7 @@ function savedFrom(row: CloudWorkout): SavedWorkout | null {
     if (row.name.trim() === '' || document.structure.targetMode !== 'relative' || !isEditable(document.structure.steps)) return null
     return {
       revision: row.revision,
-      workout: { id: row.id, name: row.name, focus: row.focus, detail: row.detail, document, test: null, openEnded: false, curated: false },
+      workout: { id: row.id, name: row.name, focus: row.focus, detail: row.detail, document, test: null, openEnded: false, curated: false, ...(row.madeBy === 'ai' ? { madeBy: 'ai' as const } : {}) },
     }
   } catch {
     return null

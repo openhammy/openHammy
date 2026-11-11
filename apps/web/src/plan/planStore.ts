@@ -156,7 +156,7 @@ export class PlanStore {
     try {
       const workout = plannedWorkout({ source: row.workoutSource, id: row.workoutId, name: row.name, focus: row.focus, detail: row.detail, workout: parseWorkout(row.document) })
       const origin = row.collectionId == null ? null : { collectionId: row.collectionId, itemId: row.collectionItemId ?? null }
-      return { id: row.id, day: row.day, workout, rideId: row.rideId, deletedAt: row.deletedAt, ...(origin === null ? {} : { origin }) }
+      return { id: row.id, day: row.day, workout, rideId: row.rideId, deletedAt: row.deletedAt, ...(origin === null ? {} : { origin }), ...(row.madeBy === 'ai' ? { madeBy: 'ai' as const } : {}) }
     } catch {
       return null
     }

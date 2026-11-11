@@ -91,23 +91,36 @@ export interface AuditEntry {
   readonly tool: string
   readonly riderId: string | null
   readonly outcome: 'ok' | 'error'
+  /** What a call that created something made, in a few words; null for a call that only read. */
+  readonly detail: string | null
 }
 
-/** Logs one tool call, and forgets calls older than the log is kept. */
-export function recordCall(db: Db, now: Date, tokenId: string, tool: string, riderId: string | null, outcome: 'ok' | 'error'): void {
+/** The longest "what was created" the log keeps. */
+export const MAXIMUM_DETAIL = 300
+
+/** Logs one tool call (with what it created, if it created anything), and forgets calls older than the log is kept. */
+export function recordCall(db: Db, now: Date, tokenId: string, tool: string, riderId: string | null, outcome: 'ok' | 'error', detail: string | null = null): void {
   pruneAudit(db, now)
-  db.prepare('INSERT INTO ai_audit (token_id, at, tool, rider_id, outcome) VALUES (?, ?, ?, ?, ?)').run(tokenId, timestamp(now), tool.slice(0, 64), riderId, outcome)
+  db.prepare('INSERT INTO ai_audit (token_id, at, tool, rider_id, outcome, detail) VALUES (?, ?, ?, ?, ?, ?)').run(
+    tokenId,
+    timestamp(now),
+    tool.slice(0, 64),
+    riderId,
+    outcome,
+    detail === null ? null : Array.from(detail).slice(0, MAXIMUM_DETAIL).join(''),
+  )
 }
 
 /** The newest calls a token made, newest first. */
 export function recentCalls(db: Db, tokenId: string): AuditEntry[] {
-  const rows = db.prepare('SELECT at, tool, rider_id, outcome FROM ai_audit WHERE token_id = ? ORDER BY id DESC LIMIT ?').all(tokenId, AUDIT_SHOWN) as {
+  const rows = db.prepare('SELECT at, tool, rider_id, outcome, detail FROM ai_audit WHERE token_id = ? ORDER BY id DESC LIMIT ?').all(tokenId, AUDIT_SHOWN) as {
     at: string
     tool: string
     rider_id: string | null
     outcome: 'ok' | 'error'
+    detail: string | null
   }[]
-  return rows.map((row) => ({ at: row.at, tool: row.tool, riderId: row.rider_id, outcome: row.outcome }))
+  return rows.map((row) => ({ at: row.at, tool: row.tool, riderId: row.rider_id, outcome: row.outcome, detail: row.detail }))
 }
 
 export function tokenExists(db: Db, id: string): boolean {

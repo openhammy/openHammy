@@ -177,6 +177,22 @@ describe('my workouts', () => {
     expect(within(screen.getByRole('menu', { name: 'Actions for First' })).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Add to collection', 'Edit', 'Duplicate', 'Delete'])
   })
 
+  it('labels a workout an AI app made, and no other', async () => {
+    backend.seed(rider.id, { id: 'a', name: 'Made by hand', document: doc() })
+    backend.seed(rider.id, { id: 'b', name: 'Made by an AI', document: doc(), madeBy: 'ai' })
+    mount('/library/mine')
+    await screen.findByRole('link', { name: /Made by an AI/u })
+    const [ai, hand] = [screen.getByRole('link', { name: /Made by an AI/u }), screen.getByRole('link', { name: /Made by hand/u })]
+    expect(within(ai).getByText('AI')).toBeTruthy()
+    expect(ai.textContent).toContain('made by an AI')
+    expect(within(hand).queryByText('AI')).toBeNull()
+    // On its own page too.
+    await click(ai)
+    const title = await screen.findByRole('heading', { name: /Made by an AI/u })
+    expect(title).toBeTruthy()
+    expect(document.querySelector('.detail-caption .ai-badge')).not.toBeNull()
+  })
+
   it('deletes after confirmation, and not when cancelled', async () => {
     backend.seed(rider.id, { id: 'a', name: 'First', document: doc() })
     mount('/library/mine')

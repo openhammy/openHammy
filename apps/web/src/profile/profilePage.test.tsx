@@ -512,7 +512,8 @@ describe('the AI connection', () => {
   it('says what it is, with no tokens at first, and links to how to connect', async () => {
     await mount()
     expect(await within(ai()).findByText('No tokens yet')).toBeTruthy()
-    expect(within(ai()).getByText(/It can only read\. openHammy never calls an AI itself\./u)).toBeTruthy()
+    expect(within(ai()).getByText(/add workouts and plan entries for any rider in the household\. It cannot change or delete anything\./u)).toBeTruthy()
+    expect(within(ai()).getByText(/openHammy never calls an AI itself\./u)).toBeTruthy()
     const link = within(ai()).getByRole('link', { name: 'How to connect an AI' })
     expect(link.getAttribute('href')).toBe(HOW_TO_CONNECT_AI_URL)
     expect(link.getAttribute('rel')).toContain('noopener')
@@ -545,6 +546,93 @@ describe('the AI connection', () => {
     expect(document.body.textContent).not.toContain(server.system.nextSecret)
   })
 
+  async function makeToken(): Promise<HTMLElement> {
+    await mount()
+    await within(ai()).findByText('No tokens yet')
+    await press('Make a token', ai())
+    type('Name', 'Claude Code on my MacBook')
+    await press('Make token', dialog())
+    await within(dialog()).findByLabelText('Access token')
+    return dialog()
+  }
+
+  it('says what a token can do: read, and add workouts and plan entries, nothing else', async () => {
+    const sheet = await makeToken()
+    expect(within(sheet).getByText(/add workouts and plan entries for them, but cannot change or delete anything/u)).toBeTruthy()
+  })
+
+  it('offers "Set up in…" for seven apps, and shows the chosen one with the address and token written in', async () => {
+    const copied: string[] = []
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: (text: string) => Promise.resolve(void copied.push(text)) }, configurable: true })
+    const sheet = await makeToken()
+    const group = within(sheet).getByRole('group', { name: 'Set up in…' })
+    expect(within(group).getAllByRole('button').map((button) => button.textContent)).toEqual(['Claude Code', 'Codex', 'Cursor', 'VS Code', 'Kimi Code', 'LM Studio', 'Claude Desktop'])
+    expect(within(sheet).queryByRole('button', { name: /^Copy .*setup/u })).toBeNull()
+
+    await press('Cursor', sheet)
+    const address = `${window.location.origin}/mcp`
+    const text = within(sheet).getByLabelText('Cursor setup').textContent ?? ''
+    expect(text).toContain(`"url": "${address}"`)
+    expect(text).toContain(`"Authorization": "Bearer ${server.system.nextSecret}"`)
+    expect(within(sheet).getByText(/Add to ~\/\.cursor\/mcp\.json/u)).toBeTruthy()
+    expect(within(group).getByRole('button', { name: 'Cursor' }).getAttribute('aria-pressed')).toBe('true')
+
+    await press('Copy Cursor setup', sheet)
+    expect(copied).toEqual([text])
+    expect(within(sheet).getByRole('button', { name: 'Copy Cursor setup' }).textContent).toBe('Copied')
+    // The token's own Copy button still copies the token.
+    await press('Copy', sheet)
+    expect(copied[1]).toBe(server.system.nextSecret)
+  })
+
+  it('shows both parts of an app that needs two, each with its own copy button', async () => {
+    const sheet = await makeToken()
+    await press('Codex', sheet)
+    expect(within(sheet).getByLabelText('~/.codex/config.toml').textContent).toContain('bearer_token_env_var = "OPENHAMMY_TOKEN"')
+    expect(within(sheet).getByLabelText('Where you start Codex').textContent).toBe(`export OPENHAMMY_TOKEN=${server.system.nextSecret}`)
+    expect(within(sheet).getAllByRole('button', { name: /^Copy / }).length).toBeGreaterThanOrEqual(2)
+    await press('Claude Code', sheet)
+    expect(within(sheet).getByLabelText('Claude Code setup').textContent).toContain(`claude mcp add --transport http openhammy ${window.location.origin}/mcp`)
+    expect(within(sheet).queryByLabelText('~/.codex/config.toml')).toBeNull()
+  })
+
+  it('offers the Tailscale address the server knows too, and writes the one chosen', async () => {
+    server.system.addresses = { local: 'http://127.0.0.1:8080/mcp', remote: ['https://openhammy.example.ts.net/mcp'] }
+    const sheet = await makeToken()
+    const choice = within(sheet).getByRole('group', { name: 'Address' })
+    const radios = within(choice).getAllByRole('radio') as HTMLInputElement[]
+    expect(radios.map((radio) => radio.parentElement?.textContent)).toEqual([
+      `AI app on the computer that runs openHammy${window.location.origin}/mcp`,
+      'AI app on another computerhttps://openhammy.example.ts.net/mcp',
+    ])
+    expect(radios[0]!.checked).toBe(true)
+    await press('Claude Code', sheet)
+    expect(within(sheet).getByLabelText('Claude Code setup').textContent).toContain(`${window.location.origin}/mcp`)
+    await act(async () => {
+      fireEvent.click(radios[1]!)
+    })
+    const text = within(sheet).getByLabelText('Claude Code setup').textContent ?? ''
+    expect(text).toContain('https://openhammy.example.ts.net/mcp')
+    expect(text).not.toContain(`${window.location.origin}/mcp`)
+  })
+
+  it('falls back to this page’s address when the server cannot say which others it knows', async () => {
+    server.system.failNext.set('mcpAddresses', new SystemBackendError('network'))
+    const sheet = await makeToken()
+    expect(within(sheet).queryByRole('group', { name: 'Address' })).toBeNull()
+    expect(within(sheet).getByText(`${window.location.origin}/mcp`)).toBeTruthy()
+    await press('LM Studio', sheet)
+    expect(within(sheet).getByLabelText('LM Studio setup').textContent).toContain(`"url": "${window.location.origin}/mcp"`)
+  })
+
+  it('selects the text when the browser will not let the page copy', async () => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('denied')) }, configurable: true })
+    const sheet = await makeToken()
+    await press('Kimi Code', sheet)
+    await press('Copy Kimi Code setup', sheet)
+    expect(within(sheet).getAllByRole('status').some((status) => /Selected/u.test(status.textContent ?? ''))).toBe(true)
+  })
+
   it('says why a token could not be made, and keeps the form', async () => {
     await mount()
     await within(ai()).findByText('No tokens yet')
@@ -559,6 +647,7 @@ describe('the AI connection', () => {
   it('shows when a token was last used and what it asked for', async () => {
     server.system.tokens = [{ id: 't1', name: 'Codex', createdAt: '2026-11-01T09:00:00.000000Z', lastUsedAt: '2026-11-09T08:30:00.000000Z' }]
     server.system.callsByToken.set('t1', [
+      { at: '2026-11-09T08:31:00.000000Z', tool: 'create_workout', riderId: 'rider-a', outcome: 'ok', detail: 'Workout “Sweet spot”' },
       { at: '2026-11-09T08:30:00.000000Z', tool: 'get_ride', riderId: 'rider-a', outcome: 'ok' },
       { at: '2026-11-09T08:29:00.000000Z', tool: 'get_plan', riderId: 'rider-b', outcome: 'error' },
     ])
@@ -569,11 +658,14 @@ describe('the AI connection', () => {
     await press('What Codex asked for', ai())
     const calls = await within(dialog()).findByRole('list', { name: 'Recent calls' })
     const items = within(calls).getAllByRole('listitem')
-    expect(items).toHaveLength(2)
-    expect(items[0]!.textContent).toContain('get_ride')
-    expect(items[0]!.textContent).toContain('Anna')
-    expect(items[1]!.textContent).toContain('get_plan')
-    expect(items[1]!.textContent).toContain('refused')
+    expect(items).toHaveLength(3)
+    expect(items[0]!.textContent).toContain('create_workout')
+    expect(items[0]!.textContent).toContain('Made: Workout “Sweet spot”')
+    expect(items[1]!.textContent).toContain('get_ride')
+    expect(items[1]!.textContent).toContain('Anna')
+    expect(items[1]!.textContent).not.toContain('Made:')
+    expect(items[2]!.textContent).toContain('get_plan')
+    expect(items[2]!.textContent).toContain('refused')
   })
 
   it('says when a token has never been used', async () => {

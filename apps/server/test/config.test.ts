@@ -36,6 +36,18 @@ describe('the server’s own origin from the environment', () => {
   })
 })
 
+describe('the port on the computer that runs openHammy', () => {
+  it('is the published port compose passes in, else the port the server listens on', () => {
+    expect(configFromEnv({}).localPort).toBe(8080)
+    expect(configFromEnv({ PORT: '9000' }).localPort).toBe(9000)
+    expect(configFromEnv({ PORT: '8080', OPENHAMMY_PORT: '8081' }).localPort).toBe(8081)
+  })
+
+  it.each(['', 'abc', '0', '70000', '80.5'])('ignores OPENHAMMY_PORT=%j, which is no port to publish', (value) => {
+    expect(configFromEnv({ PORT: '8080', OPENHAMMY_PORT: value }).localPort).toBe(8080)
+  })
+})
+
 describe('where Strava is', () => {
   it('is strava.com unless a test points it at a stand-in', () => {
     expect(configFromEnv({}).stravaUrl).toBe('https://www.strava.com')

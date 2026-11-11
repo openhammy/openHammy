@@ -128,6 +128,9 @@ services:
       # the server cannot learn its address from the request, and without it a browser that does not
       # send Sec-Fetch-Site (before 2023) is refused. Current browsers work with it empty.
       OPENHAMMY_ORIGIN: ${OPENHAMMY_ORIGIN:-}
+      # The port published on this computer (see the ports below). Only so Settings can show an AI
+      # app on this computer the right address, http://127.0.0.1:<port>/mcp.
+      OPENHAMMY_PORT: ${OPENHAMMY_PORT:-8080}
     volumes:
       # EVERYTHING the household owns is in this one folder: back it up. The database is the file
       # openhammy.sqlite in it. Do not delete it unless you mean to start again from nothing.

@@ -17,6 +17,8 @@ export class FakeSystem implements SystemBackend {
   holdDownload: Promise<void> | null = null
 
   tokens: AccessToken[] = []
+  /** The addresses of /mcp this server knows. */
+  addresses: { local: string | null; remote: string[] } = { local: 'http://127.0.0.1:8080/mcp', remote: [] }
   /** What the next token made is called by the server: its id and secret. */
   nextSecret = 'ohm_test-secret-0123456789abcdefghijklmnopqrstuvwxyz'
   callsByToken = new Map<string, AccessCall[]>()
@@ -85,6 +87,12 @@ export class FakeSystem implements SystemBackend {
     this.record(`revokeAccessToken ${id}`)
     this.tokens = this.tokens.filter((token) => token.id !== id)
     return Promise.resolve()
+  }
+
+  // Async, so a failure is a rejected promise, as the real call's is.
+  async mcpAddresses(): Promise<{ local: string | null; remote: string[] }> {
+    this.record('mcpAddresses')
+    return { local: this.addresses.local, remote: [...this.addresses.remote] }
   }
 
   accessTokenCalls(id: string): Promise<AccessCall[]> {

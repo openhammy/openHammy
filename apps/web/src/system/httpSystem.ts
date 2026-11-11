@@ -72,9 +72,13 @@ export class HttpSystem implements SystemBackend {
 
   accessTokenCalls(id: string): Promise<AccessCall[]> {
     return asSystem(async () => {
-      const { body } = await this.http.client.get<{ calls: { at: string; tool: string; rider_id: string | null; outcome: 'ok' | 'error' }[] }>(`/api/access-tokens/${encodeURIComponent(id)}/calls`)
-      return body.calls.map((call) => ({ at: call.at, tool: call.tool, riderId: call.rider_id, outcome: call.outcome }))
+      const { body } = await this.http.client.get<{ calls: { at: string; tool: string; rider_id: string | null; outcome: 'ok' | 'error'; detail?: string | null }[] }>(`/api/access-tokens/${encodeURIComponent(id)}/calls`)
+      return body.calls.map((call) => ({ at: call.at, tool: call.tool, riderId: call.rider_id, outcome: call.outcome, detail: call.detail ?? null }))
     })
+  }
+
+  mcpAddresses(): Promise<{ local: string | null; remote: string[] }> {
+    return asSystem(async () => (await this.http.client.get<{ local: string | null; remote: string[] }>('/api/access-tokens/addresses')).body)
   }
 
   downloadEverything(): Promise<Download> {

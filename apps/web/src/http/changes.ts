@@ -9,6 +9,8 @@ export interface WireWorkout {
   readonly focus: string
   readonly detail: string
   readonly document: unknown
+  /** 'ai' when an AI app created it through the AI connection; absent on a server that does not say. */
+  readonly made_by?: 'ai' | null
   readonly created_at: string
   readonly deleted_at: string | null
 }
@@ -27,6 +29,8 @@ export interface WirePlanEntry {
   readonly schema_version: number
   readonly collection_id: string | null
   readonly collection_item_id: string | null
+  /** 'ai' when an AI app created it through the AI connection; absent on a server that does not say. */
+  readonly made_by?: 'ai' | null
   readonly created_at: string
   readonly deleted_at: string | null
 }

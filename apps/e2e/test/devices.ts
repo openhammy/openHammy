@@ -1,6 +1,6 @@
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { BrowserContextOptions } from 'playwright-core'
+import type { BrowserContextOptions, Page } from 'playwright-core'
 
 // The devices the screenshot passes run on: Hammy's iOS look on an iPhone and an iPad, Material 3 on an
 // Android phone, the flat desktop look on a computer.
@@ -23,6 +23,12 @@ export interface Device {
 export const isDesktop = (device: Device): boolean => device.platform === 'web' && !device.compact
 
 /**
+ * A phone: a compact screen as narrow as one, which Today, Plan and History draw their own layout for (the next ride in the
+ * hero, the week as a strip of days, History's month). An iPad in portrait is compact too and keeps the layout it had.
+ */
+export const isPhone = (device: Device): boolean => device.compact && device.options.viewport!.width <= 600
+
+/**
  * The smallest a control may be: 44 px where a finger points (Apple's and Material's minimum), and `desktop`
  * px in the desktop look, whose controls are 30 px and its sidebar rows 32.
  */
@@ -38,3 +44,12 @@ export const devices: readonly Device[] = [
 
 /** Where screenshots go, for a person to look at: E2E_SCREENSHOT_DIR, or a folder in the system's temporary directory. */
 export const screenshots = process.env['E2E_SCREENSHOT_DIR'] ?? join(tmpdir(), 'openhammy-screens')
+
+/**
+ * Waits for Today to be drawn: on a phone its heading is the hero's (the workout, "Ride something?" or "Set your FTP"), everywhere
+ * else the rider's greeting.
+ */
+export async function waitForToday(page: Page, device: Device): Promise<void> {
+  if (isPhone(device)) await page.getByRole('heading', { level: 1 }).first().waitFor()
+  else await page.getByRole('heading', { level: 1, name: /, Anna$/u }).waitFor()
+}

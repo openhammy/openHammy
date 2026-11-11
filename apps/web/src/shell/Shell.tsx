@@ -5,7 +5,7 @@ import { initial } from '@openhammy/domain'
 import { SwitchRiderDialog } from '../riders/SwitchRiderDialog'
 import { Icon, type IconName } from '../ui/Icon'
 import { AppIcon } from '../ui/AppIcon'
-import { type PageId, goBack, navigate, pages, usePage, useSearch } from '../router'
+import { type PageId, goBack, isTrainingLoadPath, navigate, pages, usePage, useSearch } from '../router'
 import { askToLeave } from '../nav/leaveGuard'
 import { NavContext } from '../nav/NavContext'
 import { TabStacks } from '../nav/stack'
@@ -16,7 +16,7 @@ import { NoticeBar } from '../plan/NoticeBar'
 import { RideScope } from '../ride/RideProvider'
 import { ScreenBoundary } from '../ui/ScreenBoundary'
 import { preloadScreensWhenIdle } from '../ui/lazyScreen'
-import { HistoryPage, LibraryPage, PlanPage, ProfilePage, RideDetailPage } from './screens'
+import { HistoryPage, LibraryPage, PlanPage, ProfilePage, RideDetailPage, TrainingLoadPage } from './screens'
 import { InspectorContext } from './Inspector'
 import { TodayPage } from './TodayPage'
 import { useLargeTitle } from './useLargeTitle'
@@ -138,7 +138,8 @@ export function Shell() {
           {page.id === 'today' && <TodayPage rider={rider} />}
           {page.id === 'plan' && <PlanPage rider={rider} />}
           {page.id === 'library' && <LibraryPage rider={rider} />}
-          {page.id === 'history' && rideId === null && <HistoryPage rider={rider} />}
+          {page.id === 'history' && rideId === null && !isTrainingLoadPath(window.location.pathname) && <HistoryPage rider={rider} />}
+          {page.id === 'history' && isTrainingLoadPath(window.location.pathname) && <TrainingLoadPage rider={rider} />}
           {page.id === 'history' && rideId !== null && <RideDetailPage key={rideId} rider={rider} rideId={rideId} />}
           {page.id === 'profile' && <ProfilePage rider={rider} />}
           </ScreenBoundary>

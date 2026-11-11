@@ -32,8 +32,8 @@ async function goToHistory(page: Page): Promise<void> {
   await page.getByRole('heading', { level: 1, name: 'History' }).waitFor()
 }
 
-/** A ride in History: its row in the list on a phone, its row in the rides' table on a computer. */
-const rideRow = 'a.ride-row, tr.ride-line'
+/** A ride in History: its row in the month's list on a phone, in the list on a tablet, in the rides' table on a computer. */
+const rideRow = 'a.ph-ride-row, a.ride-row, tr.ride-line'
 
 /** History's rides, once it has finished loading. */
 async function rideRows(page: Page) {

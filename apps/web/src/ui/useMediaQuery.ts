@@ -7,6 +7,13 @@ export const compactQuery = '(max-width: 920px)'
 /** The regular layout's breakpoint: the sidebar beside the page. The other side of `compactQuery`. */
 export const regularQuery = '(min-width: 921px)'
 
+/**
+ * A phone: the compact layout on a screen the width of one, or a phone turned on its side (too short to be a tablet).
+ * Today, Plan and History have a layout of their own here (shell/TodayPhone.tsx, plan/PlanPhone.tsx,
+ * history/HistoryPhone.tsx); an iPad in portrait keeps the compact layout the iPad has always had.
+ */
+export const phoneQuery = '(max-width: 600px), (max-height: 520px) and (max-width: 920px)'
+
 /** A touch screen: a finger, not a mouse, is what points. */
 export const coarsePointerQuery = '(pointer: coarse)'
 
@@ -36,4 +43,9 @@ export function useMediaQuery(query: string): boolean {
 export function useDesktop(): boolean {
   const regular = useMediaQuery(regularQuery)
   return regular && currentPlatform() === 'web'
+}
+
+/** The phone layout: see `phoneQuery`. False where the browser can't tell (a test's jsdom), which then shows the regular layout. */
+export function usePhone(): boolean {
+  return useMediaQuery(phoneQuery)
 }

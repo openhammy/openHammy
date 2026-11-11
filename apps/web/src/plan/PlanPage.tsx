@@ -25,16 +25,17 @@ import { useRideLauncher } from '../ride/RideProvider'
 import { type ArrowKey, stepInList, useSelection, useSelectionKeys, withSelection } from '../nav/selection'
 import { goBack, navigate, previousEntry, replaceAddress, usePathname, useSearch } from '../router'
 import { SegmentedControl } from '../ui/controls/SegmentedControl'
-import { Toolbar, ToolbarButton } from '../nav/Toolbar'
-import { useDesktop } from '../ui/useMediaQuery'
+import { Toolbar, ToolbarButton, ToolbarTextButton } from '../nav/Toolbar'
+import { useDesktop, usePhone } from '../ui/useMediaQuery'
 import { PeriodStepper } from './PlanDesktop'
 import { AddWorkoutDialog, MoveDialog } from './PlanPicker'
 import { MonthView } from './MonthView'
 import { DayInspector, EntryInspector } from './PlanInspector'
 import { PlannedWorkoutPage } from './PlannedWorkoutPage'
 import { useNotice } from './PlanProvider'
-import { parsePlanPath, planBackPath, planDayFromSearch, planListPath } from './planRoutes'
+import { parsePlanPath, phonePlanPath, planBackPath, planDayFromSearch, planListPath } from './planRoutes'
 import { type PlanView, usePlanView } from './usePlan'
+import { PlanPhoneWeek } from './PlanPhone'
 import { WeekView } from './WeekView'
 
 function storedMode(): PlanViewMode {
@@ -53,7 +54,7 @@ function storeMode(mode: PlanViewMode): void {
   }
 }
 
-type Dialog = { readonly kind: 'add'; readonly day: PlanDay } | { readonly kind: 'move'; readonly entry: PlanEntry } | null
+type Dialog = { readonly kind: 'add'; readonly day: PlanDay } | { readonly kind: 'move'; readonly entry: PlanEntry } | { readonly kind: 'swap'; readonly entry: PlanEntry } | null
 
 function Loading({ view }: { view: PlanView }) {
   if (view.state.status === 'failed' || view.catalogFailed) {
@@ -103,19 +104,27 @@ export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
   const [dialog, setDialog] = useState<Dialog>(null)
   const [picked, setPicked] = useState<PlanDay | null>(null)
   const desktop = useDesktop()
+  // On a phone the week is a strip of days and Month is one tap away in the toolbar; the choice isn't kept, so the Plan opens on the week.
+  const phone = usePhone()
+  const [phoneMode, setPhoneMode] = useState<PlanViewMode>('week')
+  const shownMode = phone ? phoneMode : mode
 
   const shown = planDayFromSearch(search) ?? view.today
   const showDay = (day: PlanDay): void => {
     setPicked(null)
-    replaceAddress(planListPath(day, view.today, mode))
+    replaceAddress(phone && shownMode === 'week' ? phonePlanPath(day, view.today) : planListPath(day, view.today, shownMode))
   }
   const switchMode = (next: PlanViewMode): void => {
+    if (phone) {
+      setPhoneMode(next)
+      return
+    }
     setMode(next)
     storeMode(next)
     // What was picked belongs to the view it was picked in.
     if (window.location.search.includes('entry=') || window.location.search.includes('sel=')) replaceAddress(planListPath(shown, view.today, next))
   }
-  const backFrom = (day: PlanDay): string => planBackPath(day, previousEntry(), view.today, mode)
+  const backFrom = (day: PlanDay): string => planBackPath(day, previousEntry(), view.today, shownMode)
 
   // What the inspector shows: a workout of the week on show, or a day of the month on show.
   const listed = desktop && route.kind === 'list' && view.ready
@@ -156,11 +165,22 @@ export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
     showNotice(deletedMessage(entry), async () => void (await view.store.reinstate(outcome.value)))
   }
 
+  /** Swap: the workout that was just added takes the place of `old`, which comes off the day; Undo puts it back. */
+  const swapOut = async (old: PlanEntry, undoAdd: () => Promise<void>): Promise<void> => {
+    const outcome = await view.store.remove(old.id)
+    if (outcome.kind === 'failed') return
+    showNotice(`${old.workout.name} swapped out`, async () => {
+      await view.store.reinstate(outcome.value)
+      await undoAdd()
+    })
+  }
+
   const ride = useRideLauncher()
   const actions = {
     ride: ride === null ? undefined : (entry: PlanEntry) => ride(libraryWorkoutOf(entry.workout, view.catalog), entry.id),
     add: (day: PlanDay) => setDialog({ kind: 'add', day }),
     move: (entry: PlanEntry) => setDialog({ kind: 'move', entry }),
+    swap: (entry: PlanEntry) => setDialog({ kind: 'swap', entry }),
     remove: (entry: PlanEntry) => void remove(entry),
     drop: (id: string, day: PlanDay) => void view.store.drop(id, day),
     copyLastWeek: (monday: PlanDay) => void view.store.copyLastWeek(monday),
@@ -171,7 +191,12 @@ export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
     selectEntry: desktop ? entrySelection.select : undefined,
   }
 
-  const addDay = mode === 'week' || route.kind === 'workout' ? firstAddDay(weekStartOf(shown), view.today) : (selected ?? defaultMonthSelection(shown, view.today))
+  const addDay =
+    phone && shownMode === 'week' && route.kind === 'list'
+      ? shown
+      : shownMode === 'week' || route.kind === 'workout'
+        ? firstAddDay(weekStartOf(shown), view.today)
+        : (selected ?? defaultMonthSelection(shown, view.today))
 
   const viewSwitch = (
     <SegmentedControl
@@ -181,7 +206,7 @@ export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
         { value: 'week', label: 'Week' },
         { value: 'month', label: 'Month' },
       ]}
-      value={mode}
+      value={shownMode}
       onChange={switchMode}
     />
   )
@@ -217,6 +242,14 @@ export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
             <ToolbarButton icon="plus" label="Add workout" onClick={() => actions.add(addDay)} />
           </Toolbar>
         </header>
+      ) : phone ? (
+        <header className="page-head plan-head">
+          <h1>Plan</h1>
+          <Toolbar>
+            <ToolbarTextButton label={shownMode === 'week' ? 'Month' : 'Week'} onClick={() => switchMode(shownMode === 'week' ? 'month' : 'week')} />
+            <ToolbarButton icon="plus" label="Add workout" onClick={() => actions.add(addDay)} />
+          </Toolbar>
+        </header>
       ) : (
         <>
           <header className="page-head plan-head">
@@ -240,8 +273,8 @@ export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
         <PlannedWorkoutPage view={view} entryId={route.id} backTo={backFrom} onMove={actions.move} onDelete={actions.remove} />
       ) : (
         <>
-          {mode === 'week' ? (
-            <WeekView view={view} day={shown} actions={actions} selected={pickedRow?.item?.entry.id ?? null} />
+          {shownMode === 'week' ? (
+            phone ? <PlanPhoneWeek view={view} day={shown} actions={actions} /> : <WeekView view={view} day={shown} actions={actions} selected={pickedRow?.item?.entry.id ?? null} />
           ) : (
             <MonthView view={view} day={shown} selected={selected} actions={actions} />
           )}
@@ -271,7 +304,20 @@ export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
           onClose={() => setDialog(null)}
           onAdded={(message, undo) => {
             setDialog(null)
-            if (message !== null && undo !== null) showNotice(message, undo)
+            if (message !== null) showNotice(message, undo)
+          }}
+        />
+      )}
+      {dialog?.kind === 'swap' && (
+        <AddWorkoutDialog
+          view={view}
+          day={dialog.entry.day}
+          swapping={dialog.entry}
+          onClose={() => setDialog(null)}
+          onAdded={(_message, undo) => {
+            const old = dialog.entry
+            setDialog(null)
+            void swapOut(old, undo)
           }}
         />
       )}

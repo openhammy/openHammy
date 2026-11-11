@@ -3,7 +3,8 @@ import { type Rider, buildWeek, dateLine, greetingText, nextEntry, quickPicks, r
 import { usePlanView } from '../plan/usePlan'
 import { FirstRideChecklist, ForYourGoal, NextLine, PlannedCard, RecentRides, RestDayCard, RideSomething, ThisWeekCard } from './TodayCards'
 import { nextLine } from '@openhammy/domain'
-import { useDesktop } from '../ui/useMediaQuery'
+import { TodayPhone, TodayPhoneMessage } from './TodayPhone'
+import { useDesktop, usePhone } from '../ui/useMediaQuery'
 
 /**
  * Today for the rider riding now: a greeting (in the coloured header on a phone and an iPad), what to do before the first ride,
@@ -14,6 +15,34 @@ export function TodayPage({ rider, now }: { rider: Rider; now?: Date }) {
   const view = usePlanView(rider, now)
   const when = view.now
   const desktop = useDesktop()
+  const phone = usePhone()
+
+  if (phone) {
+    if (!view.ready) {
+      const failed = view.state.status === 'failed' || view.catalogFailed
+      return (
+        <TodayPhoneMessage
+          failed={failed}
+          error={view.state.error}
+          onRetry={() => {
+            view.retryCatalog()
+            view.reload()
+          }}
+        />
+      )
+    }
+    const week = buildWeek(view.inputs, view.today)
+    return (
+      <TodayPhone
+        card={todayCard(week, view.state.goals, view.catalog!)}
+        rest={restDay(week, view.state.plan, view.state.deletedRides)}
+        week={week}
+        nextEntry={nextEntry(view.state.plan, view.today, view.state.deletedRides)}
+        firstRide={view.state.rides.length === 0 && view.library.ftpWatts === null}
+        view={view}
+      />
+    )
+  }
 
   let main: React.ReactNode
   let side: React.ReactNode

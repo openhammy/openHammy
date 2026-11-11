@@ -1,4 +1,4 @@
-import { pageForPath, rideIdForPath } from '../router'
+import { isTrainingLoadPath, pageForPath, rideIdForPath } from '../router'
 import { lazyScreen } from '../ui/lazyScreen'
 
 // Today is in the first download; the other sections are fetched on their own. The section the address names is
@@ -7,6 +7,7 @@ import { lazyScreen } from '../ui/lazyScreen'
 // the first visit to a tab finds its code already there.
 export const HistoryPage = lazyScreen(() => import('../history/HistoryPage').then((module) => module.HistoryPage))
 export const RideDetailPage = lazyScreen(() => import('../history/RideDetailPage').then((module) => module.RideDetailPage))
+export const TrainingLoadPage = lazyScreen(() => import('../history/TrainingLoadPage').then((module) => module.TrainingLoadPage))
 export const LibraryPage = lazyScreen(() => import('../library/LibraryPage').then((module) => module.LibraryPage))
 export const PlanPage = lazyScreen(() => import('../plan/PlanPage').then((module) => module.PlanPage))
 export const ProfilePage = lazyScreen(() => import('./ProfilePage').then((module) => module.ProfilePage))
@@ -18,7 +19,7 @@ export function preloadScreenFor(path: string): void {
     today: null,
     plan: PlanPage,
     library: LibraryPage,
-    history: rideIdForPath(path) === null ? HistoryPage : RideDetailPage,
+    history: isTrainingLoadPath(path) ? TrainingLoadPage : rideIdForPath(path) === null ? HistoryPage : RideDetailPage,
     profile: ProfilePage,
   }
   void screens[page.id]?.preload().catch(() => undefined)

@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { type Rider, type Slot, emptyDetails, newWeightEntry, withGoals, withWeight } from '@openhammy/domain'
+import { type Catalog, type Rider, type Slot, emptyDetails, newWeightEntry, planDayOf, withGoals, withWeight, workoutToJSON } from '@openhammy/domain'
 import { parseRideDetail } from '@openhammy/domain/rideRows'
 import { App } from '../App'
 import { AppContext } from '../app-context'
@@ -12,6 +12,7 @@ import { FakeLibrary } from '../library/fakeLibrary'
 import { LibraryProvider } from '../library/LibraryProvider'
 import { FakePlan } from '../plan/fakePlan'
 import { PlanProvider } from '../plan/PlanProvider'
+import { RideLauncherProvider } from '../ride/RideProvider'
 import { applyPlatform } from '../platform'
 import { testProfileServices } from '../profile/testServices'
 import { inMemoryRiderMemory } from '../riders/memory'
@@ -29,12 +30,15 @@ import { FakeStrava } from '../strava/fakeStrava'
 // in-memory data so the screens the server can't show yet (rides) and the ones a person passes through once
 // (sign-in, who's riding, a splash) can be put on the screen, in each look, by the screenshot pass. It
 // reads `?state=` (starting, loadingRiders, ridersFailed, signedOut, createHousehold, createRider, chooseRider,
-// app: the default), `?riders=` (how many riders the household has) and `?rides=` (0 for an empty History).
+// app: the default), `?riders=` (how many riders the household has), `?rides=` (0 for an empty History) and
+// `?plan=1` (a few workouts planned around today, an FTP of 250 W and a Ride button that does nothing, to see the
+// phone's Today and Plan with a ride to do; by default the Plan is empty and there is no FTP).
 
 const params = new URLSearchParams(window.location.search)
 const state = params.get('state') ?? 'app'
 const riderCount = Math.min(8, Math.max(1, Number(params.get('riders') ?? '2')))
 const withRides = params.get('rides') !== '0'
+const withPlan = params.get('plan') === '1'
 
 applyPlatform(document, navigator)
 
@@ -50,17 +54,44 @@ async function bytes(url: string): Promise<Uint8Array> {
 
 async function seedRides(history: FakeHistory, profileId: string): Promise<void> {
   const fixtures = [
-    { row: endedEarlyRow, samples: endedEarlySamples, id: 'ride-1', daysAgo: 1 },
-    { row: intervalsRow, samples: intervalsSamples, id: 'ride-2', daysAgo: 3 },
-    { row: rampRow, samples: rampSamples, id: 'ride-3', daysAgo: 10 },
-    { row: intervalsRow, samples: intervalsSamples, id: 'ride-4', daysAgo: 12 },
+    { row: endedEarlyRow, samples: endedEarlySamples, id: 'ride-1', daysAgo: 1, workoutId: 'end' },
+    { row: intervalsRow, samples: intervalsSamples, id: 'ride-2', daysAgo: 3, workoutId: 'ss' },
+    { row: rampRow, samples: rampSamples, id: 'ride-3', daysAgo: 10, workoutId: 'ftp-test-ramp' },
+    { row: intervalsRow, samples: intervalsSamples, id: 'ride-4', daysAgo: 12, workoutId: 'ss' },
   ]
   for (const fixture of fixtures) {
-    const row: Record<string, unknown> = { ...fixture.row, id: fixture.id, profile_id: profileId, started_at: new Date(now - fixture.daysAgo * day).toISOString(), summary: fixture.row.summary }
+    // The ride keeps the id of the Library workout it was ridden from, so History can draw its profile.
+    const row: Record<string, unknown> = { ...fixture.row, id: fixture.id, workout_id: fixture.workoutId, profile_id: profileId, started_at: new Date(now - fixture.daysAgo * day).toISOString(), summary: fixture.row.summary }
     const ride = parseRideDetail(row)
     history.add(profileId, ride)
     if (ride.samplesPath !== null) history.objects.set(ride.samplesPath, await bytes(fixture.samples))
   }
+}
+
+/** A week and a bit of plan around today: yesterday's ride done, today's workout, and what is coming. */
+function seedPlan(plan: FakePlan, profileId: string, catalog: Catalog): void {
+  const entries: { offset: number; workoutId: string; rideId?: string }[] = [
+    { offset: -1, workoutId: 'end', rideId: 'ride-1' },
+    { offset: 0, workoutId: 'th' },
+    { offset: 2, workoutId: 'ss' },
+    { offset: 3, workoutId: 'end' },
+    { offset: 5, workoutId: 'vo' },
+    { offset: 8, workoutId: 'tempo' },
+  ]
+  entries.forEach((entry, index) => {
+    const workout = catalog.library.find((item) => item.id === entry.workoutId)!
+    plan.seed(profileId, {
+      id: `plan-${index + 1}`,
+      day: planDayOf(new Date(now + entry.offset * day)),
+      workoutSource: 'library',
+      workoutId: workout.id,
+      name: workout.name,
+      focus: workout.focus,
+      detail: workout.detail,
+      document: workoutToJSON(workout.document),
+      rideId: entry.rideId ?? null,
+    })
+  })
 }
 
 const backend = new FakeBackend()
@@ -89,12 +120,25 @@ for (const rider of riders) {
   ])
 }
 
+// The Library's FTP, which Today and the Plan read their profiles and loads at.
+const library = new FakeLibrary()
+if (withPlan) library.ftpWatts = 250
+
+const plan = new FakePlan()
+if (withPlan) {
+  const catalog = await loadBundledCatalog()
+  for (const rider of riders) seedPlan(plan, rider.id, catalog)
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <AppContext.Provider value={{ store, history, profile: profile.services, strava: new FakeStrava() }}>
-      <LibraryProvider services={{ backend: new FakeLibrary(), loadCatalog: loadBundledCatalog }}>
-        <PlanProvider services={{ backend: new FakePlan() }}>
-          <App />
+      <LibraryProvider services={{ backend: library, loadCatalog: loadBundledCatalog }}>
+        <PlanProvider services={{ backend: plan }}>
+          {/* There is no trainer here, so Ride does nothing; with a plan it is there so the screens show it. */}
+          <RideLauncherProvider launch={withPlan ? () => undefined : null}>
+            <App />
+          </RideLauncherProvider>
         </PlanProvider>
       </LibraryProvider>
     </AppContext.Provider>

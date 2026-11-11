@@ -9,6 +9,17 @@ export function chartCeiling(segments: readonly ProfileSegment[]): number {
   return Math.max(1.25, Math.ceil(tallest * 8) / 8 + 0.05)
 }
 
+/**
+ * The scale of a small preview (Today's hero, the Plan's chosen day): the top is a share of FTP, at least 155% and room for the
+ * tallest block, so the FTP line sits a little under two thirds of the way up, as Hammy draws it. Where the FTP isn't known the
+ * blocks are in watts, and the usual `chartCeiling` stands.
+ */
+export function previewCeiling(segments: readonly ProfileSegment[], ftpWatts: number | null): number {
+  if (ftpWatts === null) return chartCeiling(segments)
+  const tallest = segments.reduce((top, segment) => Math.max(top, segment.startIntensity, segment.endIntensity), 0)
+  return Math.max(1.55, tallest)
+}
+
 /** Whole minutes between axis labels, so a workout carries about four to eight of them. */
 function tickMinutes(totalSeconds: number): number {
   const minutes = totalSeconds / 60
@@ -30,6 +41,8 @@ export interface ProfileChartProps {
   readonly showAxis?: boolean
   /** The share of FTP at the top of the plot; defaults to `chartCeiling`. */
   readonly ceiling?: number
+  /** The gap between blocks, in thousandths of the chart's width; thumbnails ask for more so it stays a pixel or two. */
+  readonly gap?: number
   /** The block drawn selected. */
   readonly isSelected?: (index: number) => boolean
   readonly onSelect?: (index: number) => void
@@ -38,7 +51,7 @@ export interface ProfileChartProps {
 }
 
 const width = 1000
-const gap = 1.2
+const defaultGap = 1.2
 
 /**
  * A workout profile drawn to scale: one block per step in workout order, as wide as it is long and as
@@ -54,6 +67,7 @@ export function ProfileChart({
   showFtpLine = false,
   showAxis = false,
   ceiling,
+  gap = defaultGap,
   isSelected,
   onSelect,
   describe,

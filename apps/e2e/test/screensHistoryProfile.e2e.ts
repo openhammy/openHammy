@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { type Browser, type Locator, type Page, chromium } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { type DevServer, startDevServer } from './devServer'
-import { type Device, devices, hitSize, isDesktop, screenshots } from './devices'
+import { type Device, devices, hitSize, isDesktop, isPhone, screenshots } from './devices'
 
 // History, a ride, Profile (and the screens it pushes), sign-in, who's riding, the rider switcher and the
 // splash in each look, light and dark: Hammy's iOS look on an iPhone and an iPad, Material 3 on an Android
@@ -62,12 +62,18 @@ describe('History, a ride, Profile and the account screens in each look', () => 
         // ---------- History: the weekly load, then the rides by week ----------
         await open(page, '/history')
         await page.getByRole('heading', { level: 1, name: 'History' }).waitFor()
-        await page.getByRole('link', { name: /Sweet Spot 3×10/u }).first().waitFor()
         expect(await page.evaluate(() => document.documentElement.dataset['platform'])).toBe(device.platform)
+        if (isPhone(device)) {
+          // A phone shows a month at a time, and the seeded rides are days old: go back to the month the sweet spot ride is in.
+          await page.getByTestId('history-month-stats').waitFor()
+          const sweetSpot = page.getByRole('link', { name: /Sweet Spot 3×10/u })
+          for (let step = 0; step < 2 && (await sweetSpot.count()) === 0; step += 1) await page.getByRole('button', { name: 'Previous month' }).click()
+        }
+        await page.getByRole('link', { name: /Sweet Spot 3×10/u }).first().waitFor()
         await noWiderThanTheScreen(page, device)
         // Rows of a list where a finger points; on a computer rows of a table, a group a week.
-        const rideRows = page.getByRole('main').locator(isDesktop(device) ? '.ride-line' : '.ride-row')
-        expect(await rideRows.count()).toBeGreaterThanOrEqual(3)
+        const rideRows = page.getByRole('main').locator(isDesktop(device) ? '.ride-line' : isPhone(device) ? '[data-testid="history-ride-row"]' : '.ride-row')
+        expect(await rideRows.count()).toBeGreaterThanOrEqual(isPhone(device) ? 1 : 3)
         // Every ride is one row you can hit.
         for (const row of await rideRows.all()) expect((await box(row)).height).toBeGreaterThanOrEqual(isDesktop(device) ? 44 : 56)
         if (isDesktop(device)) {
@@ -84,7 +90,30 @@ describe('History, a ride, Profile and the account screens in each look', () => 
         } else {
           expect(await page.getByRole('table').count()).toBe(0)
         }
+        if (isPhone(device)) {
+          // The month: three totals, a calendar with a dot on each day that has a ride, and each ride with a profile.
+          const stats = page.getByTestId('history-month-stats')
+          expect(await stats.locator('.ph-stat').count()).toBe(3)
+          expect(await page.locator('.ph-day.rode').count()).toBeGreaterThanOrEqual(1)
+          const dot = (await box(page.locator('.ph-day.rode .ph-day-number').first()))
+          expect(Math.min(dot.width, dot.height)).toBeGreaterThanOrEqual(30)
+          const sweet = rideRows.filter({ hasText: 'Sweet Spot 3×10' }).first()
+          expect(await sweet.locator('.ph-thumb .chart-plot svg path').count()).toBeGreaterThan(3)
+          // The weekly chart is not on History any more: a Training load row pushes it onto a page of its own.
+          expect(await page.getByTestId('history-week-total').count()).toBe(0)
+          await shot('history-month-full', true)
+        }
         await shot('history')
+        if (isPhone(device)) {
+          await page.getByTestId('history-training-load').click()
+          await page.getByRole('heading', { level: 1, name: 'Training load' }).waitFor()
+          await page.getByTestId('history-week-total').waitFor()
+          expect(await page.getByRole('group', { name: 'Weekly TSS, oldest week first' }).getByRole('button').count()).toBe(8)
+          await noWiderThanTheScreen(page, device)
+          await shot('history-training-load')
+          await page.getByRole('main').getByRole('link', { name: 'History', exact: true }).click()
+          await page.getByTestId('history-month-stats').waitFor()
+        }
 
         // ---------- a ride: Back in the top bar on a phone, the figures, the chart in light or dark, Delete at the foot ----------
         if (isDesktop(device)) {

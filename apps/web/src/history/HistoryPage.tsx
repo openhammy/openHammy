@@ -11,10 +11,11 @@ import { usePage, ridePath } from '../router'
 import { usePulse } from '../sync/pulse'
 import { SegmentedControl } from '../ui/controls/SegmentedControl'
 import { Icon } from '../ui/Icon'
-import { useDesktop } from '../ui/useMediaQuery'
+import { useDesktop, usePhone } from '../ui/useMediaQuery'
 import { WeeklyTssCard } from './WeeklyTssCard'
 import { describeHistoryError } from './errors'
 import { Glyph } from './glyphs'
+import { HistoryPhone } from './HistoryPhone'
 import { followInApp } from './links'
 import { RideInspector } from './RideInspector'
 import { useLoad } from './useLoad'
@@ -35,6 +36,7 @@ export function HistoryPage({ rider, now }: { rider: Rider; now?: Date }) {
   // Rides that finished uploading, or were ridden on another device, show up without a visit.
   usePulse(refresh)
   const desktop = useDesktop()
+  const phone = usePhone()
   const [weekCount, setWeekCount] = useState<number>(defaultWeekCount)
   const selection = useSelection('ride', desktop)
   const picked = state.status === 'loaded' ? state.value.rides.find((ride) => ride.id === selection.id) : undefined
@@ -73,11 +75,42 @@ export function HistoryPage({ rider, now }: { rider: Rider; now?: Date }) {
           </div>
         </section>
       )}
-      {state.status === 'loaded' && (
+      {state.status === 'loaded' && phone && state.value.rides.length > 0 && (
+        <>
+          <Waiting count={state.value.waiting} />
+          <HistoryPhone rider={rider} rides={state.value.rides} now={mountedAt} />
+          <Unreadable count={state.value.unreadable} />
+        </>
+      )}
+      {state.status === 'loaded' && !(phone && state.value.rides.length > 0) && (
         <Rides rides={state.value.rides} unreadable={state.value.unreadable} waiting={state.value.waiting} now={mountedAt} weekCount={desktop ? weekCount : defaultWeekCount} table={desktop} selection={desktop ? selection : undefined} />
       )}
       {picked !== undefined && <RideInspector key={picked.id} rider={rider} ride={picked} onClose={selection.clear} />}
     </>
+  )
+}
+
+/** Rides saved on this device that the server doesn't have yet. */
+function Waiting({ count }: { count: number }) {
+  if (count === 0) return null
+  return (
+    <p className="muted small" role="status" data-testid="history-waiting">
+      {count === 1
+        ? '1 ride is saved on this device and waiting to upload. It shows here once openHammy can be reached.'
+        : `${count} rides are saved on this device and waiting to upload. They show here once openHammy can be reached.`}
+    </p>
+  )
+}
+
+/** Rides written by a newer version of openHammy than this page understands. */
+function Unreadable({ count }: { count: number }) {
+  if (count === 0) return null
+  return (
+    <p className="muted small" data-testid="history-unreadable">
+      {count === 1
+        ? '1 ride was saved by a newer version of openHammy than this page understands, so it is not shown.'
+        : `${count} rides were saved by a newer version of openHammy than this page understands, so they are not shown.`}
+    </p>
   )
 }
 
@@ -101,13 +134,7 @@ function Rides({
   const weeks = groupByWeek(rides, (ride) => ride.startedAt)
   return (
     <>
-      {waiting > 0 && (
-        <p className="muted small" role="status" data-testid="history-waiting">
-          {waiting === 1
-            ? '1 ride is saved on this device and waiting to upload. It shows here once openHammy can be reached.'
-            : `${waiting} rides are saved on this device and waiting to upload. They show here once openHammy can be reached.`}
-        </p>
-      )}
+      <Waiting count={waiting} />
       {rides.length === 0 ? (
         <section className="card" aria-label="No rides yet" data-testid="history-empty">
           <div className="empty-state tall">
@@ -144,13 +171,7 @@ function Rides({
           </ul>
         </section>
       ))}
-      {unreadable > 0 && (
-        <p className="muted small" data-testid="history-unreadable">
-          {unreadable === 1
-            ? '1 ride was saved by a newer version of openHammy than this page understands, so it is not shown.'
-            : `${unreadable} rides were saved by a newer version of openHammy than this page understands, so they are not shown.`}
-        </p>
-      )}
+      <Unreadable count={unreadable} />
     </>
   )
 }

@@ -9,7 +9,7 @@ import { type LibraryWorkout, cardSummary, durationLabel, durationOf, metricsOf,
 import { riderGoalOrder } from './collectionPlanning'
 import { type Plan, type PlanEntry, type PlannedWorkout, liveEntries, nextEntry, statusOf } from './plan'
 import { type PlanDay, addDays, dayDate, daysBetween } from './planDay'
-import { type PlanDayModel, type PlanItem, type PlanLoad, type PlanWeekModel, weekdayNames } from './planWeek'
+import { type PlanDayModel, type PlanItem, type PlanLoad, type PlanWeekModel, dayHeading, weekdayNames } from './planWeek'
 
 /** How many collection cards Today shows for a goal. */
 export const todayCollectionLimit = 3
@@ -164,6 +164,17 @@ export function plannedSummary(workout: LibraryWorkout, ftpWatts: number | null,
 export function dayName(day: PlanDay, today: PlanDay): string {
   if (daysBetween(today, day) === 1) return 'Tomorrow'
   return weekdayNames[dayDate(day).getDay()]!
+}
+
+/** The workout the phone's Today leads with once today's is done or there is none: the first one after today still to ride, however far ahead. */
+export function upNextEntry(plan: Plan, today: PlanDay, deletedRides: ReadonlySet<string> = new Set()): PlanEntry | undefined {
+  return nextEntry(plan, today, deletedRides, 3650)
+}
+
+/** What the hero says above the workout's name: "Today · Up next", "Tomorrow · Up next", or "Thursday 12 November · Up next". */
+export function upNextKicker(day: PlanDay, today: PlanDay): string {
+  const when = day === today ? 'Today' : daysBetween(today, day) === 1 ? 'Tomorrow' : dayHeading(day, false)
+  return `${when} · Up next`
 }
 
 /** "Tomorrow: Recovery Spin 40": the next entry's line. */

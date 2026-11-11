@@ -121,9 +121,12 @@ export async function newRidingContext(browser: Browser, server: RunningServer, 
   return context
 }
 
+/** Opens Today and waits for it: on a phone its heading is the planned workout's, in the hero; everywhere else the rider's greeting. */
 export async function openToday(page: Page): Promise<void> {
   await page.goto('/')
-  await page.getByRole('heading', { level: 1, name: new RegExp(`, ${RIDER}$`, 'u') }).waitFor()
+  const greeting = page.getByRole('heading', { level: 1, name: new RegExp(`, ${RIDER}$`, 'u') })
+  const hero = page.getByTestId('today-planned').getByRole('heading', { level: 1, name: WORKOUT, exact: true })
+  await greeting.or(hero).first().waitFor()
   await page.getByTestId('today-planned').waitFor()
 }
 

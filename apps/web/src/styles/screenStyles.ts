@@ -5,6 +5,7 @@
 // Library's tabs, for one, would keep the segmented control's padding beside the inspector). The entries that
 // import app.css import this first.
 import '../history/history.css'
+import './phone.css'
 import './profile.css'
 import '../nav/Toolbar.module.css'
 import '../ride/completion.module.css'

@@ -69,8 +69,10 @@ function WorkoutChoice({ workout, ftpWatts, busy, onChoose }: { workout: Library
 interface AddWorkoutProps {
   view: PlanView
   day: PlanDay
+  /** The workout this one is to take the place of (the phone's Swap); the sheet then says so in its title and offers single workouts only. */
+  swapping?: PlanEntry | undefined
   onClose: () => void
-  onAdded: (message: string | null, undo: (() => Promise<void>) | null) => void
+  onAdded: (message: string | null, undo: () => Promise<void>) => void
 }
 
 /**
@@ -155,7 +157,8 @@ function AddWorkoutPanes({ view, day, onClose, onAdded }: AddWorkoutProps) {
     const outcome = await store.add(plannedFromLibrary(choice.workout), day)
     setBusy(false)
     if (outcome.kind === 'failed') return setError(outcome.message)
-    onAdded(null, null)
+    const added = outcome.value
+    onAdded(null, async () => void (await store.remove(added.id)))
   }
 
   /** Up and Down move the pick along the list, and the keyboard's focus with it. */
@@ -301,7 +304,7 @@ function AddWorkoutPanes({ view, day, onClose, onAdded }: AddWorkoutProps) {
 }
 
 /** Add a workout as a sheet (a phone, an iPad): each row is a workout with its +. */
-function AddWorkoutSheet({ view, day, onClose, onAdded }: AddWorkoutProps) {
+function AddWorkoutSheet({ view, day, swapping, onClose, onAdded }: AddWorkoutProps) {
   const { catalog, library, store, state } = view
   const ftp = library.ftpWatts
   const [source, setSource] = useState<Source>('curated')
@@ -313,13 +316,15 @@ function AddWorkoutSheet({ view, day, onClose, onAdded }: AddWorkoutProps) {
   const open: WorkoutCollection | undefined = ordered.find((collection) => collection.id === openId) ?? ordered[0]
   const free = isFree(state.plan, day)
   const taken = entriesOn(state.plan, day)
+  const sources = (Object.keys(sourceTitles) as Source[]).filter((key) => swapping === undefined || key !== 'collections')
 
   const addLibrary = async (workout: LibraryWorkout): Promise<void> => {
     setBusy(true)
     const outcome = await store.add(plannedFromLibrary(workout), day)
     setBusy(false)
     if (outcome.kind === 'failed') return setError(outcome.message)
-    onAdded(null, null)
+    const added = outcome.value
+    onAdded(null, async () => void (await store.remove(added.id)))
   }
   const addSlot = async (item: CollectionWorkout): Promise<void> => {
     setBusy(true)
@@ -331,12 +336,12 @@ function AddWorkoutSheet({ view, day, onClose, onAdded }: AddWorkoutProps) {
   }
 
   return (
-    <Sheet title="Add a workout" subtitle={dayHeading(day, day === view.today)} onClose={onClose} wide detents={['medium', 'large']}>
+    <Sheet title={swapping === undefined ? 'Add a workout' : `Swap ${swapping.workout.name}`} subtitle={dayHeading(day, day === view.today)} onClose={onClose} wide detents={['medium', 'large']}>
       <SegmentedControl
         kind="tabs"
         wide
         label="Where to choose from"
-        segments={(Object.keys(sourceTitles) as Source[]).map((key) => ({ value: key, label: sourceTitles[key] }))}
+        segments={sources.map((key) => ({ value: key, label: sourceTitles[key] }))}
         value={source}
         onChange={setSource}
       />

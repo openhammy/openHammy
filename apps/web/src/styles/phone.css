@@ -1,0 +1,1241 @@
+/*
+ * Today, Plan and History on a phone ("Ride first"): the next ride is the page. Today's hero, the day strip,
+ * the chosen day's card, the small profile thumbnails and History's month. The components are only drawn on
+ * a phone (usePhone), so nothing here reaches an iPad or a computer; every selector is `ph-` so it reaches
+ * nothing else.
+ *
+ * The iOS look is Hammy's: its tokens (styles/tokens.css), 20 px cards on the grouped background, a flat
+ * brand band with a 32 px sheet rising over it, capsule buttons, SF type with tabular figures. Material 3
+ * has its own block at the end of the file, following the Android skin: primaryContainer for the hero, 16 dp
+ * containers, 40 dp tonal buttons, Roboto figures. Light and dark come from the tokens.
+ */
+
+/* ---------- shared pieces ---------- */
+.ph-chev {
+  display: inline-flex;
+  flex: none;
+  color: var(--label-3);
+}
+
+.ph-chev svg {
+  transform: rotate(180deg);
+}
+
+.ph-step.prev .ph-chev svg {
+  transform: none;
+}
+
+.ph-footnote {
+  margin: 0;
+  padding: 0 4px;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--label-2);
+}
+
+.ph-link {
+  align-self: flex-start;
+  min-height: var(--hit);
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--accent-ink);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* Hammy's cards: the surface on the grouped background, 20 px corners, 20 px inside, no shadow. */
+.ph-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  padding: var(--space-l);
+  border-radius: var(--radius-group);
+  background: var(--surface);
+  min-width: 0;
+}
+
+/* A grouped list: rows on one surface, hairlines between them. */
+.ph-group {
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-group);
+  background: var(--surface);
+  overflow: hidden;
+  min-width: 0;
+}
+
+.ph-row,
+.ph-ride-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  min-height: 60px;
+  padding: 8px var(--space-m);
+  color: var(--label);
+  text-decoration: none;
+  -webkit-touch-callout: none;
+}
+
+.ph-row + .ph-row::before,
+.ph-ride-row + .ph-ride-row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: var(--space-m);
+  right: 0;
+  height: 0.5px;
+  background: var(--separator);
+}
+
+.ph-row:active,
+.ph-ride-row:active,
+.ph-next:active {
+  background: var(--row-hover);
+}
+
+.ph-row-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ph-row-text b {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.ph-row-text > span {
+  font-size: 15px;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  color: var(--label-2);
+}
+
+.ph-row-text .warn {
+  font-weight: 600;
+  color: var(--warning-ink);
+}
+
+.ph-row-kicker {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--label-2);
+}
+
+.ph-empty {
+  margin: 0;
+  padding: var(--space-m);
+  font-size: 15px;
+  color: var(--label-2);
+}
+
+/* A kicker over a block of the page. */
+.ph-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.ph-heading {
+  margin: 0;
+  padding: 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--label-2);
+}
+
+.ph-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-m);
+}
+
+.ph-section-head h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.ph-section-figure {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--hit);
+  margin: -12px 0;
+  font-size: 15px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--label);
+  text-decoration: none;
+}
+
+/* Capsule buttons, as Hammy's: a tinted one by default, the filled one is the primary. */
+.ph-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  height: 48px;
+  padding: 0 var(--space-m);
+  border: 0;
+  border-radius: 24px;
+  background: var(--accent-tint);
+  color: var(--accent-ink);
+  font-size: 17px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ph-pill.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.ph-pill:active,
+.ph-ride:active {
+  opacity: 0.8;
+  transform: scale(0.98);
+}
+
+/* A workout's profile drawn flat on what is behind it: no plate, as Hammy draws it. */
+.ph-hero .chart-plot,
+.ph-card .chart-plot,
+.ph-thumb .chart-plot,
+.ph-pick .chart-plot {
+  background: transparent;
+  border-radius: 0;
+  overflow: visible;
+}
+
+.ph-card .ftp-line span,
+.ph-hero .ftp-line span {
+  top: -20px;
+  right: 0;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--label-2);
+}
+
+/* ---------- Today: the hero and the sheet over it ---------- */
+.ph-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: calc(-1 * (var(--main-top) + 4px)) calc(-1 * var(--gutter-right)) 0 calc(-1 * var(--gutter-left));
+  padding: calc(var(--main-top) + 8px) var(--gutter-right) 56px var(--gutter-left);
+  background: var(--hero);
+  color: var(--on-brand);
+}
+
+.ph-eyebrow {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--on-brand-2);
+}
+
+.ph-hero-title {
+  margin: 0;
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.15;
+  color: var(--on-brand);
+  overflow-wrap: anywhere;
+}
+
+.ph-hero-line,
+.ph-hero-note {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  color: var(--on-brand-2);
+}
+
+.ph-hero-link {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.ph-hero-chart {
+  margin-top: var(--space-m);
+  /* On the blue, the two zones that are blue themselves read as light, as on the mockup; the others keep Hammy's colours. */
+  --z1: rgba(255, 255, 255, 0.5);
+  --z2: rgba(255, 255, 255, 0.72);
+  --z-unknown: rgba(255, 255, 255, 0.4);
+}
+
+.ph-hero-actions {
+  display: flex;
+  gap: var(--space-xs);
+  margin-top: var(--space-l);
+}
+
+.ph-ride {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  height: 56px;
+  padding: 0 var(--space-l);
+  border: 0;
+  border-radius: 28px;
+  background: #ffffff;
+  color: var(--hero);
+  font-size: 19px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ph-hero-more {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+}
+
+/* Nothing planned: chips for the goals, the collections and the four quick picks, on the band. */
+.ph-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin-top: var(--space-xs);
+}
+
+.ph-chip {
+  height: 36px;
+  padding: 0 var(--space-s);
+  border: 0;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ph-chip[aria-pressed='true'] {
+  background: #ffffff;
+  color: var(--hero);
+}
+
+.ph-pick-row,
+.ph-pick-grid {
+  margin-top: var(--space-s);
+}
+
+.ph-pick-row {
+  display: flex;
+  gap: var(--space-xs);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+}
+
+.ph-pick-row .ph-pick {
+  flex: 0 0 min(260px, 80%);
+  scroll-snap-align: start;
+}
+
+.ph-pick-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-xs);
+}
+
+.ph-pick {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: var(--space-s);
+  border-radius: var(--radius-group);
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  text-decoration: none;
+  --z1: rgba(255, 255, 255, 0.5);
+  --z2: rgba(255, 255, 255, 0.72);
+}
+
+.ph-pick .chart {
+  margin-bottom: 4px;
+}
+
+.ph-pick b {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.ph-pick span {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--on-brand-2);
+}
+
+/* The sheet over the band: rounded corners, 28 px up over it. */
+.ph-sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+  margin: -28px calc(-1 * var(--gutter-right)) 0 calc(-1 * var(--gutter-left));
+  padding: var(--space-l) var(--gutter-right) 0 var(--gutter-left);
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  background: var(--group);
+}
+
+.ph-sheet > * {
+  min-width: 0;
+}
+
+.ph-next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+  min-height: var(--hit);
+  margin: 0 -8px -8px;
+  padding: 0 8px;
+  border-radius: var(--radius-field);
+  color: var(--label);
+  font-size: 15px;
+  text-decoration: none;
+}
+
+/* ---------- the week as a strip of seven days (Today and the Plan) ---------- */
+.ph-strip {
+  display: flex;
+  justify-content: space-between;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ph-strip-day {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.ph-strip-button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  max-width: 46px;
+  height: 64px;
+  padding: 0;
+  border: 0;
+  border-radius: 23px;
+  background: transparent;
+  color: var(--label);
+  text-decoration: none;
+  font: inherit;
+}
+
+.ph-strip-weekday {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--label-2);
+}
+
+.ph-strip-date {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.ph-strip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: transparent;
+}
+
+/* Today's own day, when it isn't the chosen one: the accent in its words. */
+.ph-strip-day[data-today] .ph-strip-weekday,
+.ph-strip-day[data-today] .ph-strip-date {
+  color: var(--accent-ink);
+}
+
+/* What the day holds: planned in the accent, ridden in green, missed in the warning ink; a rest day has none. */
+.ph-strip-day[data-kind='planned'] .ph-strip-dot,
+.ph-strip-day[data-kind='today'] .ph-strip-dot {
+  background: var(--accent);
+}
+
+.ph-strip-day[data-kind='ridden'] .ph-strip-dot {
+  background: var(--success-ink);
+}
+
+.ph-strip-day[data-kind='missed'] .ph-strip-dot {
+  background: var(--warning-ink);
+}
+
+.ph-strip-button[aria-pressed='true'],
+.ph-strip-button[aria-current='date'] {
+  background: var(--accent);
+}
+
+.ph-strip-button[aria-pressed='true'] .ph-strip-weekday,
+.ph-strip-button[aria-current='date'] .ph-strip-weekday {
+  color: color-mix(in srgb, var(--on-accent) 82%, transparent);
+}
+
+.ph-strip-button[aria-pressed='true'] .ph-strip-date,
+.ph-strip-button[aria-current='date'] .ph-strip-date {
+  color: var(--on-accent);
+}
+
+.ph-strip-button[aria-pressed='true'] .ph-strip-dot,
+.ph-strip-button[aria-current='date'] .ph-strip-dot {
+  background: var(--on-accent);
+}
+
+.ph-strip-button:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- the Plan: the week, the chosen day, what is coming ---------- */
+.ph-week {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  touch-action: pan-y;
+}
+
+.ph-week-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+  min-height: var(--hit);
+}
+
+.ph-range {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: -10px;
+  min-width: 0;
+}
+
+.ph-step {
+  flex: none;
+  width: var(--hit);
+  height: var(--hit);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--accent-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ph-step:disabled {
+  color: var(--label-3);
+}
+
+.ph-step .chevron,
+.ph-step .ph-chev {
+  color: inherit;
+}
+
+.ph-range-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  line-height: 1.25;
+  text-align: center;
+}
+
+.ph-range-text b {
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ph-range-text span {
+  font-size: 13px;
+  color: var(--label-2);
+}
+
+.ph-week-load {
+  flex: none;
+  color: var(--label);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  text-decoration: none;
+}
+
+.ph-week-load b {
+  font-weight: 600;
+}
+
+.ph-empty-week {
+  gap: var(--space-s);
+  padding: var(--space-l);
+}
+
+.ph-empty-week p {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+}
+
+.ph-empty-week b {
+  font-size: 17px;
+}
+
+.ph-empty-week p span {
+  font-size: 15px;
+  color: var(--label-2);
+}
+
+.ph-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-xs);
+}
+
+.ph-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  padding: var(--space-l);
+  border-radius: var(--radius-group);
+  background: var(--surface);
+  min-width: 0;
+}
+
+.ph-card + .ph-card {
+  margin-top: var(--space-xs);
+}
+
+.ph-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-s);
+}
+
+.ph-card-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ph-card-title {
+  color: var(--label);
+  text-decoration: none;
+}
+
+.ph-card-title b {
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.ph-card-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--space-s);
+  font-size: 15px;
+  color: var(--label-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.ph-card-chart {
+  margin-top: 14px;
+}
+
+.ph-card-actions {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.ph-card-actions .ph-pill {
+  flex: 1 1 0;
+}
+
+.ph-card-more {
+  flex: none;
+  width: var(--hit);
+  height: var(--hit);
+  margin: -6px -8px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--accent-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ph-card-more[aria-expanded='true'] {
+  background: var(--fill);
+}
+
+.ph-rest {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+  min-height: 60px;
+  padding: var(--space-s) var(--space-m);
+}
+
+.ph-rest p {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.ph-rest p b {
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--label-2);
+}
+
+.ph-rest p span {
+  font-size: 13px;
+  color: var(--label-3);
+}
+
+.ph-rest .ph-pill {
+  flex: none;
+  height: 40px;
+  font-size: 15px;
+}
+
+/* Coming up: a date, a small profile, the name and the figures. */
+.ph-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: var(--radius-group);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.ph-list .plan-row + .plan-row {
+  border-top: 0.5px solid var(--separator);
+}
+
+.ph-list .plan-row-content {
+  gap: var(--space-s);
+  min-height: 64px;
+  padding: 6px 6px 6px var(--space-m);
+}
+
+.ph-date {
+  flex: none;
+  width: 36px;
+  text-align: center;
+  line-height: 1.15;
+}
+
+.ph-date small {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--label-2);
+}
+
+.ph-date b {
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ph-open {
+  gap: var(--space-s);
+}
+
+.ph-list .plan-text b {
+  font-weight: 600;
+}
+
+.ph-list .plan-text span {
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ph-thumb {
+  flex: none;
+  width: 56px;
+  height: 30px;
+}
+
+.ph-thumb-none {
+  display: block;
+  height: 4px;
+  margin-top: 26px;
+  border-radius: 2px;
+  background: var(--fill);
+}
+
+.ph-hint {
+  padding-top: var(--space-xs);
+}
+
+/* ---------- History: the month ---------- */
+.ph-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-radius: var(--radius-group);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.ph-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--space-s) var(--space-m);
+}
+
+.ph-stat + .ph-stat {
+  border-left: 0.5px solid var(--separator);
+}
+
+.ph-stat span {
+  font-size: 13px;
+  color: var(--label-2);
+}
+
+.ph-stat b {
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.ph-month {
+  gap: var(--space-xs);
+  padding: var(--space-s) var(--space-xs) var(--space-s);
+}
+
+.ph-month-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.ph-month-head h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.ph-cal {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ph-cal-heads,
+.ph-cal-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  justify-items: center;
+}
+
+.ph-cal-heads span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--label-2);
+}
+
+.ph-day {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  color: var(--label);
+}
+
+.ph-day-number {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A day with a ride: a dot in the zone the ride was mostly in, with the date on it. */
+.ph-day.rode .ph-day-number {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.ph-day[data-zone='1'] .ph-day-number { background: var(--z1); color: var(--ink-on-yellow); }
+.ph-day[data-zone='2'] .ph-day-number { background: var(--z2); color: #ffffff; }
+.ph-day[data-zone='3'] .ph-day-number { background: var(--z3); color: var(--ink-on-yellow); }
+.ph-day[data-zone='4'] .ph-day-number { background: var(--z4); color: var(--ink-on-yellow); }
+.ph-day[data-zone='5'] .ph-day-number { background: var(--z5); color: var(--ink-on-yellow); }
+.ph-day[data-zone='6'] .ph-day-number { background: var(--z6); color: #ffffff; }
+.ph-day[data-zone='7'] .ph-day-number { background: var(--z7); color: #ffffff; }
+.ph-day[data-zone='none'] .ph-day-number { background: var(--z-unknown); color: var(--ink-on-yellow); }
+
+/* Today: a ring in the accent. */
+.ph-day.today .ph-day-number {
+  box-shadow: inset 0 0 0 2px var(--accent);
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+.ph-day.today.rode .ph-day-number {
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+  color: inherit;
+}
+
+.ph-day.today.rode[data-zone='2'] .ph-day-number,
+.ph-day.today.rode[data-zone='6'] .ph-day-number,
+.ph-day.today.rode[data-zone='7'] .ph-day-number {
+  color: #ffffff;
+}
+
+.ph-month .zone-legend {
+  justify-content: center;
+  padding: 4px var(--space-xs) 0;
+}
+
+.ph-ride-row .ph-row-text > span:first-of-type {
+  font-variant-numeric: tabular-nums;
+}
+
+.ph-ride-load {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ph-ride-load b {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.ph-ride-load small {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--label-2);
+}
+
+/* ==========================================================================
+   Material 3 (Android): the same layout in the Android skin's own shapes
+   ========================================================================== */
+html[data-platform='android'] .ph-hero {
+  /* A primary-container card under the top app bar, not a band: M3 keeps the colour for what it marks. */
+  margin: calc(-1 * (var(--top-bar) - 16px)) 0 0;
+  padding: var(--space-l) var(--space-l) var(--space-l);
+  border-radius: 28px;
+  background: var(--hero);
+}
+
+html[data-platform='android'] .ph-eyebrow {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+html[data-platform='android'] .ph-hero-title {
+  font-size: 28px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 36px;
+}
+
+html[data-platform='android'] .ph-hero-line,
+html[data-platform='android'] .ph-hero-note {
+  font-size: 14px;
+  letter-spacing: 0.01em;
+}
+
+html[data-platform='android'] .ph-ride {
+  height: 56px;
+  border-radius: 20px;
+  background: var(--page);
+  color: var(--accent-ink);
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+html[data-platform='android'] .ph-hero-more {
+  width: 56px;
+  height: 56px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.2);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+html[data-platform='android'] .ph-chip {
+  height: 32px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+html[data-platform='android'] .ph-pick {
+  border-radius: 16px;
+}
+
+html[data-platform='android'] .ph-sheet {
+  margin: var(--space-m) 0 0;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  gap: var(--space-m);
+}
+
+html[data-platform='android'] .ph-panel,
+html[data-platform='android'] .ph-group,
+html[data-platform='android'] .ph-card,
+html[data-platform='android'] .ph-list,
+html[data-platform='android'] .ph-stats {
+  border-radius: var(--radius-group);
+}
+
+html[data-platform='android'] .ph-panel,
+html[data-platform='android'] .ph-card {
+  padding: var(--space-m);
+}
+
+html[data-platform='android'] .ph-row-text b,
+html[data-platform='android'] .ph-section-head h2 {
+  font-weight: 500;
+  font-size: 16px;
+}
+
+html[data-platform='android'] .ph-card-title b {
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 28px;
+}
+
+html[data-platform='android'] .ph-row-text > span,
+html[data-platform='android'] .ph-card-line {
+  font-size: 14px;
+  letter-spacing: 0.01em;
+}
+
+/* Headings are Material's label medium in the accent colour, not small caps. */
+html[data-platform='android'] .ph-heading {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--accent-ink);
+}
+
+html[data-platform='android'] .ph-row-kicker {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+html[data-platform='android'] .ph-row + .ph-row::before,
+html[data-platform='android'] .ph-ride-row + .ph-ride-row::before {
+  left: 0;
+}
+
+/* Buttons: a full capsule with Material's 48 dp target; tonal by default, filled for the primary one. */
+html[data-platform='android'] .ph-pill {
+  height: 48px;
+  padding: 0 var(--space-m);
+  border-radius: 20px;
+  background: var(--secondary-container);
+  color: var(--on-secondary-container);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+html[data-platform='android'] .ph-pill.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+html[data-platform='android'] .ph-pill:active,
+html[data-platform='android'] .ph-ride:active {
+  opacity: 1;
+  transform: none;
+}
+
+html[data-platform='android'] .ph-card-more {
+  color: var(--label-2);
+}
+
+/* The day strip: a state layer round the date as Material's date picker draws it; the chosen day a filled circle. */
+html[data-platform='android'] .ph-strip-button {
+  height: 72px;
+  max-width: 48px;
+  gap: 0;
+  border-radius: 24px;
+  background: transparent;
+}
+
+html[data-platform='android'] .ph-strip-weekday {
+  margin-bottom: 4px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+html[data-platform='android'] .ph-strip-date {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 20px;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+html[data-platform='android'] .ph-strip-day[data-today] .ph-strip-date {
+  box-shadow: inset 0 0 0 1px var(--label-3);
+  font-weight: 500;
+}
+
+html[data-platform='android'] .ph-strip-dot {
+  margin-top: 4px;
+  width: 4px;
+  height: 4px;
+}
+
+html[data-platform='android'] .ph-strip-button[aria-pressed='true'],
+html[data-platform='android'] .ph-strip-button[aria-current='date'] {
+  background: transparent;
+}
+
+html[data-platform='android'] .ph-strip-button[aria-pressed='true'] .ph-strip-date,
+html[data-platform='android'] .ph-strip-button[aria-current='date'] .ph-strip-date {
+  background: var(--accent);
+  box-shadow: none;
+}
+
+html[data-platform='android'] .ph-strip-button[aria-pressed='true'] .ph-strip-weekday,
+html[data-platform='android'] .ph-strip-button[aria-current='date'] .ph-strip-weekday {
+  color: var(--accent-ink);
+}
+
+html[data-platform='android'] .ph-strip-button[aria-pressed='true'] .ph-strip-dot,
+html[data-platform='android'] .ph-strip-button[aria-current='date'] .ph-strip-dot {
+  background: currentColor;
+}
+
+html[data-platform='android'] .ph-range-text b {
+  font-size: 16px;
+  font-weight: 500;
+}
+
+html[data-platform='android'] .ph-stat b {
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 32px;
+}
+
+html[data-platform='android'] .ph-stat span {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+html[data-platform='android'] .ph-month-head h2 {
+  font-size: 16px;
+  font-weight: 500;
+}
+
+html[data-platform='android'] .ph-day-number {
+  font-size: 14px;
+}
+
+html[data-platform='android'] .ph-stat + .ph-stat {
+  border-left-color: var(--separator);
+}
+
+/* A press feeds back as a state layer, not a scale. */
+html[data-platform='android'] .ph-row:active,
+html[data-platform='android'] .ph-ride-row:active {
+  background: var(--fill);
+}
+
+/* ---------- a pointer that hovers (a narrow desktop window): hover only where it exists ---------- */
+@media (hover: hover) and (pointer: fine) {
+  .ph-row:hover,
+  .ph-ride-row:hover {
+    background: var(--row-hover);
+  }
+
+  .ph-strip-button:hover:not([aria-pressed='true']):not([aria-current='date']) {
+    background: var(--fill);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ph-pill:active,
+  .ph-ride:active {
+    transform: none;
+  }
+}

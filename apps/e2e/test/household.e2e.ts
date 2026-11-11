@@ -103,7 +103,8 @@ describe('a household using the built server', () => {
     await phone.getByRole('button', { name: 'Sign in' }).click()
     await pickRiderIfAsked(phone, 'Alex')
     await goTo(phone, 'Plan')
-    await phone.getByRole('region', { name: 'Days of the week' }).getByText('Sunday Easy Spin').waitFor()
+    // A phone's Plan shows the chosen day (today) as a card and the rest of the week under Coming up.
+    await phone.getByRole('main').getByText('Sunday Easy Spin').first().waitFor()
 
     await context.close()
     await other.close()

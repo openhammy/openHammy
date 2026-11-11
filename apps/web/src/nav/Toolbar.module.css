@@ -59,6 +59,16 @@
     height: 24px;
   }
 
+  /* A word instead of a glyph (Month, Week): a pill, 44 pt tall. */
+  .toolbar .button.text {
+    width: auto;
+    min-width: var(--hit);
+    padding: 0 16px;
+    border-radius: calc(var(--hit) / 2);
+    font-size: 16px;
+    font-weight: 600;
+  }
+
   .label {
     position: absolute;
     width: 1px;
@@ -83,6 +93,15 @@
     backdrop-filter: none;
     box-shadow: none;
     color: var(--label-2);
+  }
+
+  :global(html[data-platform='android']) .toolbar .button.text {
+    width: auto;
+    padding: 0 12px;
+    border-radius: 24px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--accent-ink);
   }
 
   :global(html[data-platform='android']) .toolbar .button:hover,

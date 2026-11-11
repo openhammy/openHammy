@@ -37,6 +37,11 @@ export function planListPath(day: PlanDay, today: PlanDay, mode: PlanViewMode): 
   return planPath(mode === 'week' && weekStartOf(day) === weekStartOf(today) ? undefined : day)
 }
 
+/** The phone's Plan on `day`: its week with that day chosen, which is today's own plain /plan. */
+export function phonePlanPath(day: PlanDay, today: PlanDay): string {
+  return day === today ? planPath() : planPath(day)
+}
+
 /**
  * Where a planned workout's Back goes: the Plan address it was opened from (`previous`) when that shows
  * the workout's week (or month), so Back is the browser's own; otherwise the Plan's address for its day.

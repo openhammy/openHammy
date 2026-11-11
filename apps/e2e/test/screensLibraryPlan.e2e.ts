@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { type Browser, type BrowserContext, type Locator, type Page, chromium } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { type Device, devices, hitSize, isDesktop, screenshots } from './devices'
+import { type Device, devices, hitSize, isDesktop, isPhone, screenshots } from './devices'
 import { type RunningServer, startBuiltServer } from './server'
 import { waitForWrites, watchForProblems } from './watch'
 
@@ -458,6 +458,29 @@ describe('The Library, a workout, the editor and the Plan in each look', () => {
           await editor.waitFor({ state: 'detached' })
         }
 
+        // ---------- Today on a phone, with an FTP: the workout planned for today is the hero ----------
+        if (isPhone(device)) {
+          await tabBar.getByRole('link', { name: 'Today', exact: true }).click()
+          const hero = page.getByTestId('today-planned')
+          await hero.getByRole('heading', { level: 1, name: '2×20 Threshold' }).waitFor()
+          expect(await hero.textContent()).toContain('Up next')
+          expect(await hero.textContent()).toContain('IF 0.86 · TSS 87')
+          // Its profile is drawn at the rider's FTP, in the hero itself.
+          expect(await hero.getByTestId('today-profile').locator('.chart-plot svg path').count()).toBeGreaterThanOrEqual(5)
+          // Ride is the biggest thing on it, and the ⋯ beside it is as tall.
+          const ride = await box(hero.getByRole('button', { name: 'Ride', exact: true }))
+          const more = await box(hero.getByRole('button', { name: 'More for 2×20 Threshold' }))
+          expect(ride.height).toBeGreaterThanOrEqual(52)
+          expect(ride.width).toBeGreaterThan(more.width * 2)
+          expect(more.height).toBeGreaterThanOrEqual(hitSize(device))
+          if (device.platform === 'ios') expect((await box(hero)).width).toBeGreaterThanOrEqual(width - 1)
+          // Under it: This week as seven days, and the ride just made is not there yet (no rides).
+          expect(await page.getByTestId('today-this-week').getByRole('listitem').count()).toBe(7)
+          expect(await page.locator('.planned-card, .day-bars, .today-hero').count()).toBe(0)
+          await noWiderThanTheScreen(page, device)
+          await shot('today-ready')
+        }
+
         // ---------- the Plan: Week and Month, the week stepper, the days as a grouped list ----------
         await tabBar.getByRole('link', { name: 'Plan', exact: true }).click()
         await page.getByTestId('week-range').waitFor()
@@ -467,10 +490,31 @@ describe('The Library, a workout, the editor and the Plan in each look', () => {
           expect(addWorkout.y).toBeLessThan(64)
           expect(addWorkout.x + addWorkout.width).toBeGreaterThan(width - 70)
         }
+        const phone = isPhone(device)
         const days = page.getByRole('region', { name: 'Days of the week' })
-        // On a computer the bar names the week before the plan is in: wait for the days themselves.
-        await days.locator('li[data-day]').first().waitFor()
-        expect(await days.locator('li[data-day]').count()).toBe(7)
+        /** Week or Month: a segmented control, and on a phone the toolbar's button that says the other one. */
+        const showMode = (mode: 'Week' | 'Month') => (phone ? page.getByRole('button', { name: mode, exact: true }) : page.getByRole('radio', { name: mode })).click()
+        if (phone) {
+          // A strip of seven days and the chosen day (today) as one card with its profile, and Ride, Move and Swap.
+          const strip = page.getByRole('list', { name: 'Days of the week' })
+          await strip.getByRole('button').first().waitFor()
+          expect(await strip.getByRole('button').count()).toBe(7)
+          for (const day of await strip.getByRole('button').all()) expect((await box(day)).height).toBeGreaterThanOrEqual(hitSize(device))
+          expect(await strip.locator('[aria-pressed="true"]').count()).toBe(1)
+          expect(await page.locator('li.plan-row[data-day]').count()).toBe(0)
+          const card = page.getByTestId('plan-day-card')
+          await card.getByText('2×20 Threshold').first().waitFor()
+          // The profile is drawn, the FTP line is under it, and the three buttons are big enough to hit.
+          expect(await card.getByTestId('plan-day-profile').locator('.chart-plot svg path').count()).toBeGreaterThanOrEqual(5)
+          expect(await card.locator('.ftp-line').textContent()).toBe('FTP 250 W')
+          for (const name of ['Ride', 'Move 2×20 Threshold', 'Swap 2×20 Threshold']) expect((await box(card.getByRole('button', { name, exact: true }))).height).toBeGreaterThanOrEqual(hitSize(device))
+          // The week's load is in the header, and the day's own load in the card.
+          expect(await page.getByTestId('week-load-total').textContent()).toMatch(/^0 of \d+ TSS$/u)
+        } else {
+          // On a computer the bar names the week before the plan is in: wait for the days themselves.
+          await days.locator('li[data-day]').first().waitFor()
+          expect(await days.locator('li[data-day]').count()).toBe(7)
+        }
         if (isDesktop(device)) {
           // A board: the seven days side by side, today's workout in its column with its load at the foot, and the bar stepping the weeks.
           const columns = await Promise.all((await days.locator('li[data-day]').all()).map((day) => box(day)))
@@ -513,12 +557,12 @@ describe('The Library, a workout, the editor and the Plan in each look', () => {
         }
 
         // A workout's row: its ⋯ menu.
-        await days.getByRole('button', { name: 'Actions for 2×20 Threshold' }).evaluate((button: HTMLButtonElement) => button.click())
+        await (phone ? page : days).getByRole('button', { name: 'Actions for 2×20 Threshold' }).evaluate((button: HTMLButtonElement) => button.click())
         await page.getByRole('menu', { name: '2×20 Threshold' }).waitFor()
         await shot('plan-row-menu')
         await page.keyboard.press('Escape')
 
-        await page.getByRole('radio', { name: 'Month' }).click()
+        await showMode('Month')
         await page.getByTestId('month-title').waitFor()
         await noWiderThanTheScreen(page, device)
         if (device.compact) {
@@ -566,13 +610,17 @@ describe('The Library, a workout, the editor and the Plan in each look', () => {
           await days.getByText('2×20 Threshold').waitFor()
           await page.getByRole('radio', { name: 'Month' }).click()
         }
-        await page.getByRole('radio', { name: 'Week' }).click()
+        await showMode('Week')
         await page.getByTestId('week-range').waitFor()
 
         // ---------- Add a workout, from the toolbar and from a day's +: each row is a chart, a name and details, and a small Add ----------
         for (const entry of ['toolbar', 'day'] as const) {
           if (entry === 'toolbar') await page.getByRole('button', { name: 'Add workout', exact: true }).click()
-          else await days.getByRole('button', { name: /^Add a workout on/u }).first().click()
+          else if (phone) {
+            // A rest day chosen in the strip offers a workout on its card.
+            await page.getByRole('list', { name: 'Days of the week' }).locator('li[data-kind="rest"] button').first().click()
+            await page.getByTestId('plan-day-rest').getByRole('button', { name: /^Add a workout on/u }).click()
+          } else await days.getByRole('button', { name: /^Add a workout on/u }).first().click()
           const picker = page.getByRole('dialog', { name: 'Add a workout' })
           await picker.waitFor()
           if (isDesktop(device)) {

@@ -22,6 +22,15 @@ export function ToolbarButton({ icon, label, onClick }: { icon: IconName; label:
   )
 }
 
+/** A toolbar button that says its word (Month, Week) where the others are round icons: a pill of glass on iOS, a text button in the top app bar on Android. At regular widths it looks as a `ToolbarButton` does. */
+export function ToolbarTextButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <button type="button" className={`btn btn-soft btn-small ${styles.button} ${styles.text}`} onClick={onClick}>
+      {label}
+    </button>
+  )
+}
+
 /** A toolbar button that opens a menu instead of doing one thing: the + of the Library. Looks as a `ToolbarButton` does. */
 export function ToolbarButtonMenu({ icon, label, items }: { icon: IconName; label: string; items: readonly MenuItem[] }) {
   return (

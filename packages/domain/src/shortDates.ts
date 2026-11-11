@@ -18,3 +18,12 @@ export function weekdayDayMonth(date: Date): string {
 export function timeOfDay(date: Date): string {
   return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`
 }
+
+/** "Today", "Yesterday" or "Thu 24 Sep": how a ride's day is said next to a time. `now` is the day to count from. */
+export function relativeDayWord(date: Date, now: Date): string {
+  const start = (value: Date): number => new Date(value.getFullYear(), value.getMonth(), value.getDate()).getTime()
+  const days = Math.round((start(now) - start(date)) / 86_400_000)
+  if (days === 0) return 'Today'
+  if (days === 1) return 'Yesterday'
+  return weekdayDayMonth(date)
+}

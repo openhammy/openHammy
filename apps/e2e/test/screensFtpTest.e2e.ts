@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { type Browser, chromium } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { devices, hitSize, screenshots } from './devices'
+import { devices, hitSize, screenshots, waitForToday } from './devices'
 import { openRampTest, rideAMinuteAndEnd, seedHouseholdWithoutFtp, startRamp } from './ftpRoom'
 import { type RunningServer, startBuiltServer } from './server'
 import { newRidingContext, shows } from './rideRoom'
@@ -50,7 +50,7 @@ describe('the FTP test in each look', () => {
         const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth), name).toBeLessThanOrEqual(width)
 
         await page.goto('/')
-        await page.getByRole('heading', { level: 1, name: /, Anna$/u }).waitFor()
+        await waitForToday(page, device)
         await openRampTest(page)
         await startRamp(page, async () => {
           await fits()

@@ -26,10 +26,21 @@ function cleanPath(path: string): string {
   return path.length > 1 ? path.replace(/\/+$/u, '') : path
 }
 
+/** History's own page for the weekly chart, which no ride id (a UUID) can be. */
+const trainingLoadSegment = 'training-load'
+
+/** History's address for the weekly chart that opens from the Training load row. */
+export const trainingLoadPath = `/history/${trainingLoadSegment}`
+
+/** Whether a path is History's Training load page. */
+export function isTrainingLoadPath(path: string): boolean {
+  return cleanPath(path) === trainingLoadPath
+}
+
 /** The ride a `/history/<ride id>` path names, or null for every other path. */
 export function rideIdForPath(path: string): string | null {
   const match = /^\/history\/([^/]+)$/u.exec(cleanPath(path))
-  if (match === null) return null
+  if (match === null || match[1] === trainingLoadSegment) return null
   try {
     return decodeURIComponent(match[1]!)
   } catch {

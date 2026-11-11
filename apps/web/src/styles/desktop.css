@@ -839,13 +839,13 @@
     color: var(--label-3);
   }
 
-  /* Settings: a list of the sections, then the sections in two columns. */
+  /* Settings: a list of the sections, then the sections under it in one column. */
   html[data-platform='web'] .settings-layout {
     display: grid;
-    grid-template-columns: 160px minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: 160px minmax(0, 1fr);
     align-items: start;
     gap: 44px;
-    max-width: 1160px;
+    max-width: 880px;
   }
 
   html[data-platform='web'] .settings-nav {
@@ -1491,12 +1491,7 @@
 
 @media (min-width: 921px) and (max-width: 1180px) {
   html[data-platform='web'] .settings-layout {
-    grid-template-columns: 160px minmax(0, 1fr);
     gap: 32px;
-  }
-
-  html[data-platform='web'] .settings-column {
-    grid-column: 2;
   }
 
   html[data-platform='web'] .ftp-columns {

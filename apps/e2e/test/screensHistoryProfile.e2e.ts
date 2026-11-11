@@ -186,7 +186,7 @@ describe('History, a ride, Profile and the account screens in each look', () => 
           await shot('profile')
           await shot('profile-full', true)
 
-          // Settings: the list of its sections, then the sections in two columns of rows.
+          // Settings: the list of its sections, then the sections in one vertical list of rows.
           await tabs.getByRole('link', { name: 'Settings' }).click()
           await page.waitForURL(/\/profile\/settings$/u)
           const sections = page.getByRole('navigation', { name: 'Settings sections' })
@@ -194,8 +194,8 @@ describe('History, a ride, Profile and the account screens in each look', () => 
           const riders = await box(page.getByRole('region', { name: 'Riders' }))
           const ai = await box(page.getByRole('region', { name: 'AI connection' }))
           expect(riders.x).toBeGreaterThan((await box(sections)).x + 100)
-          expect(ai.x).toBeGreaterThan(riders.x + riders.width)
-          expect(Math.abs(ai.y - riders.y)).toBeLessThan(2)
+          expect(Math.abs(ai.x - riders.x)).toBeLessThan(2)
+          expect(ai.y).toBeGreaterThan(riders.y + riders.height)
           await page.getByRole('region', { name: 'Household' }).waitFor()
           // A row: the label at the start, its control at the end.
           const heart = page.getByRole('region', { name: 'Heart rate' })

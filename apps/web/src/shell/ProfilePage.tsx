@@ -198,8 +198,6 @@ function DesktopProfile({ rider }: { rider: Rider }) {
             {loaded && part('units', <UnitsSection riderName={rider.name} />)}
             {loaded && part('heart-rate', <HeartRateSection riderName={rider.name} />)}
             {loaded && part('strava', <StravaSection rider={rider} />)}
-          </div>
-          <div className="settings-column">
             {part('ai', <AiSection />)}
             {part('backups', <BackupsSection />)}
             {part('updates', <UpdatesSection />)}

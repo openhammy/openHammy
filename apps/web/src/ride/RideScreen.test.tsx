@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { preloadScreens } from '../ui/lazyScreen'
+import { asPhone, asTablet } from '../ui/testDesktop'
 import { MemoryJournalStorage } from '@openhammy/ride/journalStorage'
 import { RideHost, type RideHostState } from './rideHost'
 import { RideLayer } from './RideLayer'
@@ -208,18 +209,66 @@ describe('the ride screen', () => {
     expect(text('ride-verdict')).toBe('No power reading · trainer reconnecting')
   })
 
-  it('shows the strap and the cadence sensor with where each reading comes from, and says when there is none', () => {
+  it('on a phone draws a sensor row only once there is a source for it: no placeholder for a missing cadence source, strap or weight', () => {
+    const restore = asPhone()
     const { sensors } = ride()
-    expect(screenOf().textContent).toContain('No sensor')
+    expect(within(screenOf()).queryByText('Cadence')).toBeNull()
+    expect(within(screenOf()).queryByText('Heart rate')).toBeNull()
+    expect(within(screenOf()).queryByText('W/kg')).toBeNull()
+    expect(screenOf().textContent).not.toContain('No sensor')
+    expect(screenOf().textContent).not.toContain('No weight')
     act(() => {
       sensors.connect('heartRate', 'Polar H10')
       sensors.readings = { power: 180, heartRate: 140, cadence: 90 }
       sensors.cadenceSource = 'trainer'
       sensors.changes.send()
     })
+    expect(within(screenOf()).getByText('Heart rate')).toBeTruthy()
+    expect(within(screenOf()).getByText('Cadence')).toBeTruthy()
     expect(screenOf().textContent).toContain('140')
-    expect(screenOf().textContent).toContain('HR strap')
     expect(screenOf().textContent).toContain('90')
+    restore()
+  })
+
+  it('on an iPad keeps the board as it was: every sensor tile with its note, and the profile in the board', () => {
+    const restore = asTablet()
+    const { sensors } = ride()
+    expect(screenOf().getAttribute('data-phone')).toBeNull()
+    expect(screenOf().textContent).toContain('No sensor')
+    expect(screenOf().textContent).toContain('No weight')
+    for (const label of ['Cadence', 'Heart rate', 'W/kg', 'Calories']) expect(within(screenOf()).getByText(label)).toBeTruthy()
+    // The profile is part of the board, not pinned above the controls, and the next step is one line.
+    expect(screenOf().querySelector('[data-pinned]')).toBeNull()
+    expect(within(screenOf()).getByTestId('ride-timeline').closest('section')?.getAttribute('aria-label')).toBe('Status')
+    expect(within(screenOf()).queryByTestId('ride-next')).toBeNull()
+    act(() => {
+      sensors.readings = { power: 180, heartRate: 140 }
+      sensors.changes.send()
+    })
+    expect(screenOf().textContent).toContain('HR strap')
+    restore()
+  })
+
+  it('says where a reading comes from to a screen reader, and on a tap for a moment', () => {
+    const restore = asPhone()
+    vi.useFakeTimers()
+    const { sensors } = ride()
+    act(() => {
+      sensors.connect('heartRate', 'Polar H10')
+      sensors.readings = { power: 180, heartRate: 140 }
+      sensors.changes.send()
+    })
+    // The note is in the row's words for a screen reader.
+    expect(screenOf().textContent).toContain('HR strap')
+    const row = within(screenOf()).getByText('Heart rate').closest('div')!
+    fireEvent.click(row)
+    expect(row.textContent).toContain('HR strap')
+    expect(row.textContent).not.toContain('140')
+    act(() => {
+      vi.advanceTimersByTime(3100)
+    })
+    expect(row.textContent).toContain('140')
+    restore()
   })
 
   it('names the next interval, and says the workout is over when it is', () => {

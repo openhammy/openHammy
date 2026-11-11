@@ -5,6 +5,7 @@ import type { RideEvent, RideSample, StoredRide } from '@openhammy/ride/journal'
 import { CompletionScreen } from './CompletionScreen'
 import type { CompletedRide, RideHost } from './rideHost'
 import { shortWorkout } from './testRide'
+import { asPhone, asTablet } from '../ui/testDesktop'
 
 const downloads: { bytes: Uint8Array; filename: string }[] = []
 vi.mock('../library/download', () => ({
@@ -98,16 +99,34 @@ describe('Completion', () => {
     expect(tile('kcal')).toContain('kcal')
     expect(tile('hr')).toContain('140')
     expect(tile('cadence')).toContain('88')
-    cleanup()
-    // A ride too short to be rated says so, never a made-up number.
+  })
+
+  it('on a phone says a short ride’s missing figures in one line, never a row of empty tiles', () => {
+    const restore = asPhone()
     mount(endedEarly())
-    expect(tile('np')).toContain('Ride under 1 min')
-    expect(tile('tss')).toContain('Ride under 1 min')
+    expect(within(screenOf()).queryByTestId('completion-np')).toBeNull()
+    expect(within(screenOf()).queryByTestId('completion-tss')).toBeNull()
+    expect(within(screenOf()).getByTestId('completion-missing').textContent).toBe('NP, IF and TSS need at least a minute of riding.')
+    expect(tile('time')).toContain('0:25')
     cleanup()
     // A ride with a stretch of no power is not rated either: the gap is not filled in.
     mount(fullRide())
+    expect(within(screenOf()).queryByTestId('completion-np')).toBeNull()
+    expect(within(screenOf()).getByTestId('completion-missing').textContent).toBe('NP, IF, TSS and Work are left out: the power data has gaps.')
+    restore()
+  })
+
+  it('on an iPad keeps a tile for each figure with its reason, as it was', () => {
+    const restore = asTablet()
+    mount(endedEarly())
+    expect(screenOf().getAttribute('data-phone')).toBeNull()
+    expect(within(screenOf()).queryByTestId('completion-missing')).toBeNull()
+    expect(tile('np')).toContain('Ride under 1 min')
+    expect(tile('tss')).toContain('Ride under 1 min')
+    cleanup()
+    mount(fullRide())
     expect(tile('np')).toContain('Incomplete power data')
-    expect(tile('tss')).toContain('Incomplete power data')
+    restore()
   })
 
   it('says a ride that ended early ended, how far it got, and which interval was partial', () => {

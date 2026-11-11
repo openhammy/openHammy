@@ -1,7 +1,7 @@
 // The screens Profile pushes on a phone: each of the household's settings rows opens one. At regular
 // widths the same sections sit on Profile itself, in two columns, and these paths show Profile whole.
 
-export const profilePages = ['riders', 'units', 'goals', 'strava', 'account', 'backups', 'updates', 'ai'] as const
+export const profilePages = ['ftp', 'weight', 'riders', 'units', 'goals', 'strava', 'account', 'backups', 'updates', 'ai'] as const
 export type ProfilePageId = (typeof profilePages)[number]
 
 export function profilePath(page: ProfilePageId): string {

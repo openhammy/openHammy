@@ -50,9 +50,9 @@ describe('Profile’s tabs on a computer', () => {
     }
   })
 
-  it('lists every section once, each phone screen but Goals among them', () => {
+  it('lists every section once, each phone screen but Goals, FTP and zones and Weight (Profile’s own rows) among them', () => {
     expect(new Set(settingsSections.map((section) => section.id)).size).toBe(settingsSections.length)
     const pages = settingsSections.flatMap((section) => (section.page === null ? [] : [section.page]))
-    expect([...pages].sort()).toEqual(profilePages.filter((page) => page !== 'goals').sort())
+    expect([...pages].sort()).toEqual(profilePages.filter((page) => page !== 'goals' && page !== 'ftp' && page !== 'weight').sort())
   })
 })

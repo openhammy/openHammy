@@ -64,6 +64,10 @@ export function PlannedWorkoutPage({
             </button>
           </>
         }
+        extraMenu={[
+          ...(status.kind === 'done' ? [{ label: 'Open the ride', onSelect: () => navigate(ridePath(status.rideId)) }] : [{ label: 'Move to…', onSelect: () => onMove(entry) }]),
+          { label: 'Delete', destructive: true, onSelect: () => onDelete(entry) },
+        ]}
         onAction={() => undefined}
       />
     </>

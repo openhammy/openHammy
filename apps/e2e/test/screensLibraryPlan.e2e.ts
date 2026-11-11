@@ -298,16 +298,23 @@ describe('The Library, a workout, the editor and the Plan in each look', () => {
         await page.waitForURL(/\/library\/workout\//u)
         await page.getByRole('heading', { level: 2, name: '2×20 Threshold' }).waitFor()
         await noWiderThanTheScreen(page, device)
+        const phone = isPhone(device)
         const pinned = page.getByTestId('pinned-actions')
-        const editCopy = pinned.getByRole('button', { name: 'Edit a copy' })
-        const pinnedBox = await box(pinned)
-        if (device.compact) {
+        // A phone has no bar of buttons over its tab bar: Ride is the top bar's prominent button and Edit a copy is in the ⋯ menu.
+        const rideButton = page.getByTestId('ride-button')
+        const editCopy = phone ? page.getByRole('menuitem', { name: 'Edit a copy' }) : pinned.getByRole('button', { name: 'Edit a copy' })
+        const pinnedBox = phone ? await box(rideButton) : await box(pinned)
+        if (phone) {
+          expect(await pinned.count()).toBe(0)
+          expect(pinnedBox.y, 'Ride is in the top bar').toBeLessThan(80)
+          expect(Math.min(pinnedBox.width, pinnedBox.height)).toBeGreaterThanOrEqual(device.platform === 'android' ? 40 : 44)
+        } else if (device.compact) {
           // In reach of the thumb: just above the tab bar, and there whatever the scroll.
           const barTop = (await box(tabBar)).y
           expect(pinnedBox.y + pinnedBox.height).toBeLessThanOrEqual(barTop)
           expect(barTop - (pinnedBox.y + pinnedBox.height)).toBeLessThan(40)
         }
-        expect((await box(editCopy)).height).toBeGreaterThanOrEqual(hitSize(device))
+        if (!phone) expect((await box(editCopy)).height).toBeGreaterThanOrEqual(hitSize(device))
         if (isDesktop(device)) {
           // A page under a bar: the way back, the workout's name and its actions in the bar's 56 px.
           const bar = await box(page.locator('.page-head'))
@@ -348,11 +355,12 @@ describe('The Library, a workout, the editor and the Plan in each look', () => {
         if (device.compact) {
           await expect.poll(() => page.locator('.top-bar').getAttribute('data-collapsed')).toBe('')
           expect(await page.locator('.top-bar-title').getAttribute('data-title')).toBe('2×20 Threshold')
-          expect(Math.abs((await box(pinned)).y - pinnedBox.y)).toBeLessThan(2)
+          expect(Math.abs((await box(phone ? rideButton : pinned)).y - pinnedBox.y)).toBeLessThan(2)
         }
         await shot('workout-detail-scrolled')
 
         // ---------- the editor: a full-screen sheet on a phone with Cancel and Save in its top bar; a page on a computer ----------
+        if (phone) await page.getByRole('button', { name: 'More for 2×20 Threshold' }).click()
         await editCopy.click()
         const editor = page.getByRole(isDesktop(device) ? 'region' : 'dialog', { name: 'Edit a copy' })
         await editor.waitFor()
@@ -490,7 +498,6 @@ describe('The Library, a workout, the editor and the Plan in each look', () => {
           expect(addWorkout.y).toBeLessThan(64)
           expect(addWorkout.x + addWorkout.width).toBeGreaterThan(width - 70)
         }
-        const phone = isPhone(device)
         const days = page.getByRole('region', { name: 'Days of the week' })
         /** Week or Month: the segmented control at the top of the Plan, on a phone as well. */
         const showMode = (mode: 'Week' | 'Month') => page.getByRole('radio', { name: mode }).click()

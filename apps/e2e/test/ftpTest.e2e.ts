@@ -92,7 +92,8 @@ describe('riding an FTP test to a suggestion', () => {
     const problems = await watchForProblems(context, server.origin)
     const page = await context.newPage()
     await page.goto('/profile')
-    await shows(page.getByTestId('current-ftp'), '135 W')
+    // A phone's Profile is a list: the FTP is the value on its FTP and zones row.
+    await shows(page.getByTestId('ftp-row-value'), '135 W')
     // The ride is saved on the first device only, and answered: nothing is waiting here.
     expect(await page.getByTestId('ftp-pending-card').count()).toBe(0)
     await page.waitForLoadState('networkidle')

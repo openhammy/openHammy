@@ -28,12 +28,14 @@ import { usePendingSuggestions } from './usePendingSuggestions'
 const day = (timestamp: string): string =>
   dateOf(timestamp).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 
-/** How far FTP has moved: every manual entry on a stepped line, oldest first. */
-export function FtpChart({ entries }: { entries: readonly FtpEntry[] }) {
-  // On a phone the chart is drawn at the width it has, so its labels keep their size (a 600-wide drawing shrunk to fit makes them 6 px).
+/**
+ * How far FTP has moved: every manual entry on a stepped line, oldest first. On a phone (or when `narrow`) the chart is
+ * drawn at the width it has, so its labels keep their size (a 600-wide drawing shrunk to fit makes them 6 px).
+ */
+export function FtpChart({ entries, narrow = false }: { entries: readonly FtpEntry[]; narrow?: boolean }) {
   const phone = usePhone()
   const [ref, measured] = useWidth()
-  const width = phone ? measured : 600
+  const width = phone || narrow ? measured : 600
   const height = 140
   const pad = { left: 44, right: 14, top: 14, bottom: 26 }
   const first = entries[0]
@@ -82,15 +84,46 @@ export function FtpChart({ entries }: { entries: readonly FtpEntry[] }) {
   )
 }
 
+/** The FTP test rides whose suggestion has not been answered: each as its card, with the day it was ridden. */
+export function FtpPendingCards() {
+  const pending = usePendingSuggestions()
+  return (
+    <>
+      {pending.map((item) => (
+        <div className="subsection" key={item.rideId} data-testid="ftp-pending">
+          <FtpTestCard test={item.test} outcome={{ kind: 'suggestion', suggestion: item.suggestion }} rideId={item.rideId} inset testId="ftp-pending-card" />
+          <Footnote>Ridden {day(timestampOf(item.startedAt))}.</Footnote>
+        </div>
+      ))}
+    </>
+  )
+}
+
+/** The FTP history on its own, as Hammy's Profile shows it: how far FTP has moved since the first entry and the stepped line. */
+export function FtpHistoryCard() {
+  const { ftp } = useProfileState()
+  const chart = ftpChartEntries(ftp)
+  const change = ftpChange(chart)
+  return (
+    <section className="card ftp-history-card" aria-labelledby="ftp-history-title" data-testid="ftp-history">
+      <div className="value-line">
+        <h2 id="ftp-history-title">FTP history</h2>
+        {change !== null && <span className="muted">{change}</span>}
+      </div>
+      {chart.length === 0 ? <p className="muted">Enter your FTP or take the Ramp Test. Each new FTP adds a point here.</p> : <FtpChart entries={chart} narrow />}
+    </section>
+  )
+}
+
 /** The rider's FTP: enter a measured value; zones follow it and are never edited. The history is every entry the account holds. */
 export function FtpSection() {
   const store = useProfileStore()
   const { ftp, saving } = useProfileState()
   const [text, setText] = useState('')
+  const phone = usePhone()
   const watts = currentFtp(ftp)?.watts ?? null
   const chart = ftpChartEntries(ftp)
   const change = ftpChange(chart)
-  const pending = usePendingSuggestions()
 
   async function save(event: FormEvent): Promise<void> {
     event.preventDefault()
@@ -108,18 +141,7 @@ export function FtpSection() {
         <span>Current FTP</span>
         <b data-testid="current-ftp">{watts === null ? 'Not entered' : `${watts} W`}</b>
       </p>
-      {pending.map((item) => (
-        <div className="subsection" key={item.rideId} data-testid="ftp-pending">
-          <FtpTestCard
-            test={item.test}
-            outcome={{ kind: 'suggestion', suggestion: item.suggestion }}
-            rideId={item.rideId}
-            inset
-            testId="ftp-pending-card"
-          />
-          <Footnote>Ridden {day(timestampOf(item.startedAt))}.</Footnote>
-        </div>
-      ))}
+      <FtpPendingCards />
       <div className="entry-row">
       <form className="inline-form" onSubmit={(event) => void save(event)} noValidate>
         <div className="field">
@@ -156,7 +178,7 @@ export function FtpSection() {
           <p className="muted">Enter your FTP. Each new FTP adds a point here.</p>
         ) : (
           <>
-            <FtpChart entries={chart} />
+            <FtpChart entries={chart} narrow={phone} />
             <ul className="plain-list" aria-label="FTP entries">
               {ftpHistory(ftp).map((entry) => (
                 <li key={entry.id}>
@@ -171,26 +193,33 @@ export function FtpSection() {
 
       <div className="subsection">
         <h3>{zonesHeader(watts)}</h3>
-        <table className="zones" aria-label="Power zones">
-          <thead>
-            <tr>
-              <th scope="col">Zone</th>
-              <th scope="col">Share of FTP</th>
-              <th scope="col">Watts</th>
+        <table className="zones" aria-label="Power zones" role="table">
+          {/* The phone draws each row on two lines (profile.css), which takes the table's own meaning away in some browsers: the roles keep it. */}
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">
+                Zone
+              </th>
+              <th scope="col" role="columnheader">
+                Share of FTP
+              </th>
+              <th scope="col" role="columnheader">
+                Watts
+              </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {Array.from({ length: zoneCount }, (_, index) => index + 1).map((zone) => (
-              <tr key={zone}>
-                <td>
+              <tr key={zone} role="row">
+                <td role="cell">
                   <span className="zone-chip" style={{ ['--zone' as string]: `var(--z${zone})` }}>
                     Z{zone}
                   </span>
                   <span className="sr-only">{zoneRowTitle(zone)}</span>
                   <span aria-hidden="true">{zoneName(zone)}</span>
                 </td>
-                <td>{zonePercentText(zone)}</td>
-                <td>{zoneRowWatts(zone, watts)}</td>
+                <td role="cell">{zonePercentText(zone)}</td>
+                <td role="cell">{zoneRowWatts(zone, watts)}</td>
               </tr>
             ))}
           </tbody>

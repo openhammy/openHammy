@@ -56,6 +56,45 @@ async function checkFits(page: Page, width: number, height: number, lower: boole
   }
 }
 
+/**
+ * A phone held upright shows the whole ride without scrolling: the workout profile is on screen and sits above the controls,
+ * the board needs no scroll, no row says "No sensor" or "No weight", and the next step is on two lines, not wrapped mid-figure.
+ */
+async function checkBoardFits(page: Page, width: number, height: number): Promise<void> {
+  const profile = (await page.getByTestId('ride-timeline').boundingBox())!
+  const controlsTop = (await page.getByTestId('ride-intensity-down').boundingBox())!.y
+  expect(profile.y, 'the profile starts on screen').toBeGreaterThanOrEqual(0)
+  expect(profile.y + profile.height, 'the profile is above the controls').toBeLessThanOrEqual(controlsTop + 1)
+  expect(profile.x + profile.width).toBeLessThanOrEqual(width + 1)
+  expect(profile.height, 'the profile is tall enough to read').toBeGreaterThanOrEqual(28)
+  const scrolls = await page.evaluate(() => {
+    const board = document.querySelector('[data-pinned]')!
+    return board.scrollHeight - board.clientHeight
+  })
+  expect(scrolls, 'the board does not scroll').toBeLessThanOrEqual(1)
+  // The worst case: a cadence source and a weight too, so four rows of sensors. The board still fits, and the profile still sits above the controls.
+  const worst = await page.evaluate(() => {
+    const grid = document.querySelector('[class*="_sensors_"]')!
+    const added = [grid.children[0]!.cloneNode(true), grid.children[0]!.cloneNode(true)]
+    for (const node of added) grid.appendChild(node)
+    const board = document.querySelector('[data-pinned]')!
+    const plot = document.querySelector('[data-testid="ride-timeline"]')!.getBoundingClientRect()
+    const controls = document.querySelector('[data-testid="ride-intensity-down"]')!.getBoundingClientRect()
+    const result = { scrolls: board.scrollHeight - board.clientHeight, gap: controls.top - plot.bottom, plotHeight: plot.height }
+    for (const node of added) grid.removeChild(node)
+    return result
+  })
+  expect(worst.scrolls, 'with four sensor rows the board does not scroll').toBeLessThanOrEqual(1)
+  expect(worst.gap, 'with four sensor rows the profile is above the controls').toBeGreaterThanOrEqual(-1)
+  expect(worst.plotHeight, 'with four sensor rows the profile can still be read').toBeGreaterThanOrEqual(28)
+  const words = (await page.getByTestId('ride-screen').textContent()) ?? ''
+  expect(words).not.toContain('No sensor')
+  expect(words).not.toContain('No weight')
+  expect((await page.getByTestId('ride-next').boundingBox())!.height, 'the next step is two lines at most').toBeLessThanOrEqual(52)
+  const power = (await page.getByTestId('ride-power').boundingBox())!
+  expect(power.y + power.height, 'the power is on screen').toBeLessThanOrEqual(height)
+}
+
 describe('Preflight, the ride and Completion in each look', () => {
   it('starts with a household that has an FTP and a very short workout planned for today', async () => {
     session = await seedRidingHousehold(browser, server)
@@ -98,6 +137,7 @@ describe('Preflight, the ride and Completion in each look', () => {
         await shows(ride.getByTestId('ride-state'), 'ERG on', 15_000)
         await page.waitForTimeout(2200)
         await checkFits(page, width, height, true)
+        if (device.compact && width <= 600) await checkBoardFits(page, width, height)
         await page.screenshot({ path: join(screenshots, `ride-${name}.png`) })
 
         // Landscape, on a phone or a tablet.

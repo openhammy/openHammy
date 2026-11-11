@@ -1320,3 +1320,216 @@ html[data-platform='android'] .strip {
   font-size: 16px;
   font-weight: 600;
 }
+
+/* ==========================================================================
+   The phone's ride board (`.root[data-phone]`, set by `RideScreen` with `usePhone`): Hammy's compact board with the
+   profile pinned above the controls, one row for each sensor that has a source, and the next step on two lines.
+   An iPad or a computer keeps the board drawn above.
+   ========================================================================== */
+
+/* The step's name sits over its length and target, each kept on one line, so a figure never wraps from its unit
+   ("175 / W"). The separators between them are only for the words in the DOM. */
+.root[data-phone] .card {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.root[data-phone] .cardAside {
+  max-width: none;
+}
+
+.root[data-phone] .nextText {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.25;
+}
+
+.root[data-phone] .nextName {
+  font-size: 17px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.root[data-phone] .nextDetail {
+  color: var(--label-2);
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.root[data-phone] .nextSeparator {
+  display: none;
+}
+
+/* One row each, as on Hammy's board: the label at the leading edge, the figure at the trailing edge. Where the
+   reading comes from is under a tap. An odd one out takes the whole row. */
+.root[data-phone] .sensor {
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: var(--space-xs);
+  padding: 0 var(--space-m);
+  cursor: default;
+}
+
+.root[data-phone] .sensors .sensor:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.root[data-phone] .sensorLabel {
+  white-space: nowrap;
+}
+
+.shortLabel {
+  display: none;
+}
+
+.root[data-phone] .sensorValue {
+  white-space: nowrap;
+}
+
+/* The profile, between the board and the controls: always on screen, never scrolled away. The board keeps the
+   height it needs and the profile takes what is left, up to a strip the eye can read from the bike. */
+.root[data-phone] .scroll[data-pinned] {
+  flex: 0 1 auto;
+}
+
+.root[data-phone] .pinned {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: var(--space-xs) 0 0;
+}
+
+.root[data-phone] .pinned .timeline {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.root[data-phone] .pinned .timelinePlot {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 36px;
+  max-height: 200px;
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .root[data-phone] .sensors {
+    grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  }
+
+  .root[data-phone] .sensor {
+    gap: 0;
+    justify-content: center;
+  }
+
+  .root[data-phone] .sensors .sensor:last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+
+  /* "HR", not "HEART / RATE" over two lines. */
+  .root[data-phone] .longLabel {
+    display: none;
+  }
+
+  .root[data-phone] .shortLabel {
+    display: inline;
+  }
+}
+
+/* A short phone held upright (Bluefy's 690 px, an iPhone SE): the board gives up its empty space first, a step at a
+   time, as Hammy's snug and tight fits do, so the profile and every control stay on screen without scrolling. */
+@media (orientation: portrait) and (max-height: 780px) {
+  .root[data-phone] .scroll {
+    padding: 0 0 var(--space-xs);
+  }
+
+  .root[data-phone] .board,
+  .root[data-phone] .primary,
+  .root[data-phone] .secondary {
+    gap: var(--space-xs);
+  }
+
+  .root[data-phone] .power {
+    gap: 4px;
+    padding: 0;
+  }
+
+  .root[data-phone] .powerValue {
+    font-size: calc(var(--power-scale, 1) * clamp(52px, 15vw, 76px));
+  }
+
+  .root[data-phone] .tile {
+    min-height: 72px;
+    padding: 8px var(--space-m);
+  }
+
+  .root[data-phone] .tileValue {
+    font-size: clamp(34px, 9vw, 44px);
+  }
+
+  .root[data-phone] .card {
+    min-height: 64px;
+    padding: 8px var(--space-m);
+  }
+
+  .root[data-phone] .sensor {
+    min-height: 44px;
+  }
+
+  .root[data-phone] .pinned {
+    padding-top: 6px;
+  }
+
+  .root[data-phone] .controls {
+    gap: 6px;
+    padding-top: 6px;
+  }
+
+  .root[data-phone] .control,
+  .root[data-phone] .intensity {
+    min-height: 52px;
+  }
+}
+
+@media (orientation: portrait) and (max-height: 700px) {
+  .root[data-phone] .grabberArea {
+    padding: 4px 0 0;
+  }
+
+  .root[data-phone] .top {
+    min-height: 40px;
+  }
+
+  .root[data-phone] .powerValue {
+    font-size: calc(var(--power-scale, 1) * clamp(44px, 13vw, 60px));
+  }
+
+  .root[data-phone] .tile {
+    min-height: 64px;
+    padding: 6px var(--space-m);
+  }
+
+  .root[data-phone] .tileValue {
+    font-size: clamp(30px, 8vw, 38px);
+  }
+
+  .root[data-phone] .card {
+    min-height: 56px;
+    padding: 6px var(--space-m);
+  }
+
+  .root[data-phone] .cardBody {
+    font-size: 13px;
+  }
+
+  .root[data-phone] .pinned .timelinePlot {
+    min-height: 28px;
+  }
+
+  .root[data-phone] .control,
+  .root[data-phone] .intensity {
+    min-height: 48px;
+  }
+}

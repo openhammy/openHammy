@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type FtpEntry, type Rider, timestampOf } from '@openhammy/domain'
+import { type FtpEntry, type Rider, makeWorkout, steady, timestampOf, workoutToJSON } from '@openhammy/domain'
 import { plannedFromFixture } from '@openhammy/domain/planFixtures'
 import { catalog } from '@openhammy/domain/swiftFixtures'
 import { FakeHistory } from './history/fakeHistory'
 import { RideChart } from './history/RideChart'
 import { FtpChart } from './profile/FtpSection'
 import { HistoryPage } from './history/HistoryPage'
+import { LibraryPage } from './library/LibraryPage'
 import { TrainingLoadPage } from './history/TrainingLoadPage'
 import { addRide, profileId } from './history/testRides'
 import { FakeLibrary } from './library/fakeLibrary'
@@ -19,7 +20,7 @@ import { entryId, seedEntry } from './plan/testPlan'
 import { PlanTestProviders } from './plan/testProviders'
 import { RideLauncherProvider } from './ride/RideProvider'
 import { TodayPage } from './shell/TodayPage'
-import { asPhone } from './ui/testDesktop'
+import { asPhone, asTablet } from './ui/testDesktop'
 import { usePhone } from './ui/useMediaQuery'
 import { renderHook } from '@testing-library/react'
 
@@ -580,5 +581,59 @@ describe('History on a phone', () => {
     expect(await screen.findByTestId('history-week-total')).toBeTruthy()
     expect(screen.queryByTestId('history-month-stats')).toBeNull()
     expect(vi.isMockFunction(window.matchMedia)).toBe(false)
+  })
+})
+
+describe('the Library on a phone', () => {
+  const showLibrary = (path: string) => mount(<LibraryPage rider={rider} />, path)
+
+  it('counts the workouts under the chips, as Hammy does', async () => {
+    showLibrary('/library')
+    expect((await screen.findByTestId('library-count')).textContent).toBe('11 curated workouts')
+    fireEvent.change(screen.getByLabelText('Search workouts'), { target: { value: 'sweet' } })
+    expect(screen.getByTestId('library-count').textContent).toBe('1 curated workout')
+  })
+
+  it('has no count line on an iPad, whose Library is as it was', async () => {
+    restore()
+    restore = asTablet()
+    showLibrary('/library')
+    await screen.findByRole('link', { name: /3×12 Sweet Spot/u })
+    expect(screen.queryByTestId('library-count')).toBeNull()
+  })
+
+  it('has no bar of buttons over the tab bar on a workout’s page: Ride is in the top bar, Edit a copy in the ⋯ menu', async () => {
+    showLibrary('/library/workout/ss')
+    await screen.findByRole('heading', { name: '3×12 Sweet Spot', level: 2 })
+    expect(screen.queryByTestId('pinned-actions')).toBeNull()
+    await click(screen.getByTestId('ride-button'))
+    expect(launched).toEqual([{ name: '3×12 Sweet Spot', entryId: undefined }])
+    await click(screen.getByRole('button', { name: 'More for 3×12 Sweet Spot' }))
+    expect(within(screen.getByRole('menu', { name: 'More for 3×12 Sweet Spot' })).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Edit a copy', 'Add to collection', 'Export as FIT'])
+  })
+
+  it('keeps Edit, Duplicate and Delete of the rider’s own workout in the ⋯ menu, Delete last', async () => {
+    library.seed(rider.id, { id: 'a', name: 'First', document: workoutToJSON(makeWorkout([steady(600, 0.5)])) })
+    showLibrary('/library/workout/a')
+    await screen.findByRole('heading', { name: 'First', level: 2 })
+    expect(screen.queryByTestId('pinned-actions')).toBeNull()
+    await click(screen.getByRole('button', { name: 'More for First' }))
+    expect(within(screen.getByRole('menu', { name: 'More for First' })).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Edit', 'Add to collection', 'Duplicate', 'Export as FIT', 'Delete'])
+  })
+
+  it('puts Move to… and Delete of a planned workout in the ⋯ menu beside the Ride button', async () => {
+    seedEntry(plan, profileId, 1, '2026-10-14', th)
+    mount(<PlanPage rider={rider} now={now} />, `/plan/workout/${entryId(1)}`)
+    await click(await screen.findByTestId('ride-button'))
+    expect(launched).toEqual([{ name: '2×20 Threshold', entryId: entryId(1) }])
+    await click(screen.getByRole('button', { name: 'More for 2×20 Threshold' }))
+    expect(within(screen.getByRole('menu', { name: 'More for 2×20 Threshold' })).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Move to…', 'Delete'])
+  })
+
+  it('keeps the pinned buttons where it is not a phone', async () => {
+    restore()
+    showLibrary('/library/workout/ss')
+    await screen.findByRole('heading', { name: '3×12 Sweet Spot', level: 2 })
+    expect(within(screen.getByTestId('pinned-actions')).getAllByRole('button').map((button) => button.textContent)).toEqual(['Ride', 'Edit a copy'])
   })
 })

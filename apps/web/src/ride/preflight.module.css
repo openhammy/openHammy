@@ -139,3 +139,37 @@
 .start {
   width: 100%;
 }
+
+/* The phone's header: the profile as a thumbnail, then the workout and its length on one line. */
+.workout {
+  display: flex;
+  align-items: center;
+  gap: var(--space-s);
+  padding: 0 var(--space-xs);
+  min-width: 0;
+}
+
+.workoutName {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.workoutLength {
+  flex: none;
+  color: var(--label-2);
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Start workout stays at the foot of the sheet while the checks scroll, as on Hammy's Preflight. */
+.pinned {
+  position: sticky;
+  bottom: 0;
+  margin: 0 calc(-1 * max(20px, env(safe-area-inset-right)));
+  padding: var(--space-xs) max(20px, env(safe-area-inset-right)) var(--space-xs);
+  background: var(--sheet-bg, var(--group));
+}

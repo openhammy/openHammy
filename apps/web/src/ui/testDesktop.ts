@@ -41,3 +41,24 @@ export function asPhone(platform: 'ios' | 'android' = 'ios'): () => void {
     else document.documentElement.dataset['platform'] = before
   }
 }
+
+/**
+ * Test support: makes jsdom an iPad in portrait, which is the compact layout but not a phone (`usePhone` is false, `useDesktop` is
+ * false, the platform is iOS): only the compact query matches. Returns what puts jsdom back.
+ */
+export function asTablet(): () => void {
+  const matchMedia = window.matchMedia
+  const before = document.documentElement.dataset['platform']
+  window.matchMedia = ((query: string) => ({
+    matches: query === '(max-width: 920px)',
+    media: query,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  })) as unknown as typeof window.matchMedia
+  document.documentElement.dataset['platform'] = 'ios'
+  return () => {
+    window.matchMedia = matchMedia
+    if (before === undefined) delete document.documentElement.dataset['platform']
+    else document.documentElement.dataset['platform'] = before
+  }
+}

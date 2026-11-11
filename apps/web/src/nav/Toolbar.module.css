@@ -76,6 +76,26 @@
     font-weight: 600;
   }
 
+  /* The one prominent action (Ride): the accent as a filled pill, 44 pt tall, beside the glass ⋯. */
+  .toolbar .button.prominent {
+    width: auto;
+    min-width: var(--hit);
+    padding: 0 20px;
+    border-radius: calc(var(--hit) / 2);
+    background: var(--accent);
+    color: var(--on-accent);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: var(--shadow-control);
+    font-size: 17px;
+    font-weight: 600;
+  }
+
+  .toolbar .button.prominent:hover:not(:disabled),
+  .toolbar .button.prominent:active {
+    background: var(--accent-hover);
+  }
+
   .label {
     position: absolute;
     width: 1px;
@@ -119,6 +139,26 @@
     :global(html[data-platform='android']) .toolbar .button:hover {
       background: var(--fill);
     }
+  }
+
+  /* Material 3: a 40 dp filled button in the top app bar, its label in the label-large style. */
+  :global(html[data-platform='android']) .toolbar .button.prominent {
+    width: auto;
+    height: 40px;
+    margin: 0 8px 0 4px;
+    padding: 0 20px;
+    border-radius: 20px;
+    background: var(--accent);
+    color: var(--on-accent);
+    box-shadow: none;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.01em;
+  }
+
+  :global(html[data-platform='android']) .toolbar .button.prominent:hover,
+  :global(html[data-platform='android']) .toolbar .button.prominent:active {
+    background: var(--accent-hover);
   }
 }
 

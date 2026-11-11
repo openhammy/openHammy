@@ -68,15 +68,34 @@ describe('Profile on a phone', () => {
     expect(within(card).getByText('Riding now')).toBeTruthy()
     expect(within(card).getByRole('button', { name: 'Switch rider' })).toBeTruthy()
 
-    // FTP, weight and heart rate stay on the page; the rest is a row each.
-    expect(screen.getByRole('region', { name: 'FTP and zones' })).toBeTruthy()
-    expect(screen.getByRole('region', { name: 'Weight' })).toBeTruthy()
+    // The FTP history and the heart rate switch stay on the page; what is entered elsewhere is a row each, with its value.
+    expect(screen.getByRole('region', { name: 'FTP history' })).toBeTruthy()
     expect(screen.getByRole('region', { name: 'Heart rate' })).toBeTruthy()
-    for (const name of ['Units', 'Goals', 'Strava', 'Riders', 'Household account', 'AI connection', 'Backups', 'Updates']) expect(screen.getByRole('link', { name: new RegExp(`^${name}`, 'u') })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'FTP and zones' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'Weight' })).toBeNull()
+    expect(screen.queryByRole('table', { name: 'Power zones' })).toBeNull()
+    for (const name of ['FTP and zones', 'Weight', 'Units', 'Goals', 'Strava', 'Riders', 'Household account', 'AI connection', 'Backups', 'Updates']) expect(screen.getByRole('link', { name: new RegExp(`^${name}`, 'u') })).toBeTruthy()
+    expect(screen.getByTestId('ftp-row-value').textContent).toBe('Not entered')
+    expect(screen.getByTestId('weight-row-value').textContent).toBe('Not entered')
     expect(screen.getByTestId('goals-summary').textContent).toBe('Raise my FTP')
     expect(screen.queryByRole('heading', { level: 2, name: 'Household' })).toBeNull()
     expect(screen.queryByRole('list', { name: 'Goals' })).toBeNull()
     expect(within(screen.getByRole('main')).getByRole('button', { name: 'Sign out' })).toBeTruthy()
+  })
+
+  it('pushes FTP and zones and Weight as screens of their own, with the zones as a table', async () => {
+    await mount()
+    await screen.findByTestId('figure-ftp')
+    await press(screen.getByRole('link', { name: /^FTP and zones/u }))
+    expect(window.location.pathname).toBe('/profile/ftp')
+    const ftp = await screen.findByRole('region', { name: 'FTP and zones' })
+    expect(within(ftp).getByLabelText('Enter measured FTP')).toBeTruthy()
+    expect(within(ftp).getByRole('table', { name: 'Power zones' })).toBeTruthy()
+    expect(within(ftp).getAllByRole('row')).toHaveLength(8)
+    await press(within(screen.getByRole('main')).getByRole('link', { name: 'Profile' }))
+    await press(await screen.findByRole('link', { name: /^Weight/u }))
+    expect(window.location.pathname).toBe('/profile/weight')
+    expect(await screen.findByLabelText('Enter weight')).toBeTruthy()
   })
 
   it('offers Add rider on the card when the household has one rider', async () => {
@@ -109,7 +128,13 @@ describe('Profile on a phone', () => {
     expect(window.location.pathname).toBe('/profile/account')
     const household = await screen.findByRole('region', { name: 'Household' })
     expect(within(household).getByRole('button', { name: 'Change password' })).toBeTruthy()
+    expect(within(household).getByRole('button', { name: 'Sign out' })).toBeTruthy()
     expect(within(household).getByRole('button', { name: 'Sign out everywhere' })).toBeTruthy()
+    // List rows, not text squeezed beside a button: what the password is for is under the list.
+    expect(within(household).getAllByRole('listitem')).toHaveLength(3)
+    expect(household.textContent).toContain('Everyone in the household signs in with the household password.')
+    await press(within(household).getByRole('button', { name: 'Sign out everywhere' }))
+    expect(screen.getByRole('alertdialog', { name: 'Sign out everywhere?' })).toBeTruthy()
   })
 
   it('shows on the rows whether the nightly copy is on and whether a newer version is out', async () => {

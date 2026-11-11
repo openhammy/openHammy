@@ -6,13 +6,14 @@ import { RideChart, timeStep } from '../history/RideChart'
 import { zoneFill } from '../library/ProfileChart'
 import { ActionSheet, type SheetAction } from '../ui/sheet/ActionSheet'
 import { useModalDialog, useSheetHistory } from '../ui/sheet/overlay'
-import { useDesktop } from '../ui/useMediaQuery'
+import { useDesktop, useMediaQuery, usePhone } from '../ui/useMediaQuery'
 import { RideIcon } from './glyphs'
 import { HoldButton } from './HoldButton'
 import { RideBoard, RideEndSummary, targetQualifierLabel } from './rideBoard'
 import { type RideBoardFit, powerScale, timelineScale } from './rideBoardFit'
 import { applyControl, type RideControlCommand } from './rideControls'
 import { type RideModel, rideModelOf } from './rideModel'
+import { splitNext, visibleSensorTiles } from './sensorTiles'
 import type { ActiveRide, RideHost } from './rideHost'
 import type { RideEngineView, RideSensorsView } from './rideEngineView'
 import type { RideStatus, Tone } from './rideStatus'
@@ -34,6 +35,9 @@ function toneStyle(tone: Tone): CSSProperties {
 const fit: RideBoardFit = 'regular'
 const fitStyle = { ['--power-scale' as string]: powerScale(fit), ['--timeline-scale' as string]: timelineScale(fit) } as CSSProperties
 
+/** The phone turned on its side (and a tablet): the board is two columns (ride.module.css), with the profile in the second. */
+const sideBySideQuery = '(orientation: landscape) and (min-width: 640px)'
+
 /** How far a drag on the grabber has to go, in pixels, before the ride screen puts itself away. */
 const minimiseDistance = 90
 
@@ -52,6 +56,10 @@ export function RideScreen({ host, ride }: { host: RideHost; ride: ActiveRide })
   const titleId = useId()
   const [confirmingEnd, setConfirmingEnd] = useState(false)
   const desktop = useDesktop()
+  const phone = usePhone()
+  const sideBySide = useMediaQuery(sideBySideQuery)
+  // Only the phone pins the profile above the controls; an iPad keeps it in the board.
+  const pinned = phone && !sideBySide
   const id = useModalDialog(dialog, panel, 'panel', () => host.minimise())
   useSheetHistory(id, () => host.minimise())
 
@@ -92,7 +100,7 @@ export function RideScreen({ host, ride }: { host: RideHost; ride: ActiveRide })
   }
 
   return (
-    <dialog ref={dialog} className={`${styles.root} ride-surface`} aria-modal="true" aria-labelledby={titleId} onKeyDown={onKey} data-desktop={desktop ? '' : undefined} data-testid="ride-screen">
+    <dialog ref={dialog} className={`${styles.root} ride-surface`} aria-modal="true" aria-labelledby={titleId} onKeyDown={onKey} data-desktop={desktop ? '' : undefined} data-phone={phone && !desktop ? '' : undefined} data-testid="ride-screen">
       {desktop ? (
         <DesktopRide panel={panel} titleId={titleId} name={request.workout.name} engine={engine} sensors={sensors} model={model} run={run} extend={extend} skip={skip} end={end} onMinimise={() => host.minimise()} />
       ) : (
@@ -114,7 +122,7 @@ export function RideScreen({ host, ride }: { host: RideHost; ride: ActiveRide })
           {request.workout.name}
         </h2>
 
-        <div className={styles.scroll}>
+        <div className={styles.scroll} data-pinned={pinned ? '' : undefined}>
           <div className={styles.board} style={fitStyle} data-fit={fit}>
             <section className={styles.primary} aria-label="Now">
               <div className={styles.intervalRow}>
@@ -135,12 +143,16 @@ export function RideScreen({ host, ride }: { host: RideHost; ride: ActiveRide })
             </section>
             <section className={styles.secondary} aria-label="Status">
               <StateCard status={model.status} />
-              <div className={styles.sensors}>
-                <SensorTile label="Cadence" value={model.cadence.value} unit="rpm" note={model.cadence.note} />
-                <SensorTile label="Heart rate" value={model.heartRate.value} unit="bpm" note={model.heartRate.note} />
-                <SensorTile label="W/kg" value={model.wattsPerKilogram.value} note={model.wattsPerKilogram.note} />
-                <SensorTile label="Calories" value={model.calories.value} unit="kcal" note={model.calories.note} />
-              </div>
+              {phone ? (
+                <SensorTiles model={model} />
+              ) : (
+                <div className={styles.sensors}>
+                  <SensorTile label="Cadence" value={model.cadence.value} unit="rpm" note={model.cadence.note} />
+                  <SensorTile label="Heart rate" value={model.heartRate.value} unit="bpm" note={model.heartRate.note} />
+                  <SensorTile label="W/kg" value={model.wattsPerKilogram.value} note={model.wattsPerKilogram.note} />
+                  <SensorTile label="Calories" value={model.calories.value} unit="kcal" note={model.calories.note} />
+                </div>
+              )}
               {model.messages.length > 0 && (
                 <ul className={styles.messages} aria-label="Messages">
                   {model.messages.map((message) => (
@@ -150,11 +162,17 @@ export function RideScreen({ host, ride }: { host: RideHost; ride: ActiveRide })
                   ))}
                 </ul>
               )}
-              <Timeline model={model} />
+              {!pinned && <Timeline model={model} />}
             </section>
           </div>
         </div>
 
+        {/* On a phone held upright, the profile is pinned between the board and the controls, so it is on screen whatever the board's height. */}
+        {pinned && (
+          <div className={styles.pinned}>
+            <Timeline model={model} />
+          </div>
+        )}
         <Controls model={model} run={run} extend={extend} skip={skip} />
       </div>
       )}
@@ -523,7 +541,7 @@ function StateCard({ status }: { status: RideStatus }) {
           {card.next !== null ? (
             <>
               <span className={styles.kickerLabel}>Next</span>
-              <span className={styles.nextText}>{card.next}</span>
+              <NextStep next={card.next} />
             </>
           ) : (
             <span className={styles.kicker}>{card.kicker}</span>
@@ -539,6 +557,45 @@ function StateCard({ status }: { status: RideStatus }) {
   )
 }
 
+/**
+ * On a phone, what comes next as the step's name over its length and target; elsewhere the line as it always was ("Endurance" over "0:30 · 175 W"). The words are
+ * in the DOM as one line, with the separators hidden by the phone's layout, so a figure and its unit never wrap apart.
+ */
+function NextStep({ next }: { next: string }) {
+  const phone = usePhone()
+  if (!phone) return <span className={styles.nextText}>{next}</span>
+  const { name, detail } = splitNext(next)
+  return (
+    <span className={styles.nextText} data-testid="ride-next">
+      <span className={styles.nextName}>{name}</span>
+      {detail !== null && (
+        <>
+          <span className={styles.nextSeparator}> · </span>
+          <span className={styles.nextDetail}>{detail}</span>
+        </>
+      )}
+    </span>
+  )
+}
+
+/**
+ * The phone's sensor rows: cadence and heart rate over W/kg and calories, two to a row, each one a label and its
+ * figure on one line, as on Hammy's board. A row with no source and no figure is not drawn (`visibleSensorTiles`).
+ */
+function SensorTiles({ model }: { model: RideModel }) {
+  const shown = visibleSensorTiles(model)
+  if (shown.length === 0) return null
+  return (
+    <div className={styles.sensors} data-count={shown.length}>
+      {shown.includes('cadence') && <SensorRow label="Cadence" value={model.cadence.value} unit="rpm" note={model.cadence.note} />}
+      {shown.includes('heartRate') && <SensorRow label="Heart rate" short="HR" value={model.heartRate.value} unit="bpm" note={model.heartRate.note} />}
+      {shown.includes('wattsPerKilogram') && <SensorRow label="W/kg" value={model.wattsPerKilogram.value} note={model.wattsPerKilogram.note} />}
+      {shown.includes('calories') && <SensorRow label="Calories" value={model.calories.value} unit="kcal" note={model.calories.note} />}
+    </div>
+  )
+}
+
+/** A sensor on the board of an iPad or a computer's phone-sized window: its label, its figure or why there is none, and where the reading comes from under it. */
 function SensorTile({ label, value, unit, note }: { label: string; value: string | null; unit?: string; note: string }) {
   return (
     <div className={styles.sensor}>
@@ -554,6 +611,45 @@ function SensorTile({ label, value, unit, note }: { label: string; value: string
         )}
       </p>
       {value !== null && <p className={styles.sensorNote}>{note}</p>}
+    </div>
+  )
+}
+
+/**
+ * A sensor's live figure on one row: the label at the leading edge, the figure at the trailing edge, or the note's
+ * words where there is none. Where the reading comes from is under a tap for a moment, as on Hammy's board, and
+ * is always there for a screen reader.
+ */
+function SensorRow({ label, short, value, unit, note }: { label: string; short?: string; value: string | null; unit?: string; note: string }) {
+  const [peek, setPeek] = useState(false)
+  useEffect(() => {
+    if (!peek) return
+    const handle = window.setTimeout(() => setPeek(false), 3000)
+    return () => window.clearTimeout(handle)
+  }, [peek])
+  return (
+    <div className={styles.sensor} onClick={() => setPeek((showing) => !showing)}>
+      <p className={styles.sensorLabel}>
+        <span className={short === undefined ? undefined : styles.longLabel}>{label}</span>
+        {short !== undefined && (
+          <span className={styles.shortLabel} aria-hidden="true">
+            {short}
+          </span>
+        )}
+      </p>
+      <p className={styles.sensorValue}>
+        {peek ? (
+          <span className={styles.sensorNone}>{note}</span>
+        ) : value === null ? (
+          <span className={styles.sensorNone}>{note}</span>
+        ) : (
+          <>
+            <span>{value}</span>
+            {unit !== undefined && <span className={styles.sensorUnit}>{unit}</span>}
+          </>
+        )}
+        {!peek && value !== null && <span className={styles.srOnly}>, {note}</span>}
+      </p>
     </div>
   )
 }

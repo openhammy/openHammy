@@ -31,6 +31,18 @@ export function ToolbarTextButton({ label, onClick }: { label: string; onClick: 
   )
 }
 
+/**
+ * The screen's one prominent action, its word in a filled pill beside the ⋯ (Ride on a workout's page), as the
+ * navigation bar of a pushed page carries one. On a computer the screen draws its own button where it needs one.
+ */
+export function ToolbarProminent({ label, onClick, testId }: { label: string; onClick: () => void; testId?: string }) {
+  return (
+    <button type="button" className={`btn btn-primary btn-small ${styles.button} ${styles.prominent}`} onClick={onClick} data-testid={testId}>
+      {label}
+    </button>
+  )
+}
+
 /** A toolbar button that opens a menu instead of doing one thing: the + of the Library. Looks as a `ToolbarButton` does. */
 export function ToolbarButtonMenu({ icon, label, items }: { icon: IconName; label: string; items: readonly MenuItem[] }) {
   return (

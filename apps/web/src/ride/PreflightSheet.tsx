@@ -6,6 +6,7 @@ import { safeSegments } from '../library/WorkoutCard'
 import { navigate } from '../router'
 import { Button } from '../ui/controls/Button'
 import { Sheet } from '../ui/sheet/Sheet'
+import { usePhone } from '../ui/useMediaQuery'
 import { RideIcon, type RideIconName } from './glyphs'
 import { type Check, type CheckAction, type Conditions, type Device, type FtpCondition, preflightChecks } from './preflightChecks'
 import { type Row, rowOf, verdictLine } from './preflightPresentation'
@@ -101,6 +102,7 @@ export function PreflightSheet({
   /** Named when two riders share the device. */
   riderName: string | null
 }) {
+  const phone = usePhone()
   const { support } = state
   const sensors = support.available ? host.sensors : null
   const { workout } = request
@@ -132,8 +134,19 @@ export function PreflightSheet({
   }
 
   return (
-    <Sheet title="Ready to ride?" subtitle={`${workout.name} · ${durationLabel(workout)}`} onClose={() => host.closePreflight()} wide bodyClassName={styles.body ?? ''}>
-      <ProfileChart segments={safeSegments(workout, ftp?.watts ?? null)} label="Workout profile" decorative height={44} />
+    <Sheet title="Ready to ride?" subtitle={phone ? undefined : `${workout.name} · ${durationLabel(workout)}`} onClose={() => host.closePreflight()} wide bodyClassName={styles.body ?? ''}>
+      {phone ? (
+        // Hammy's header: the workout's profile as a thumbnail beside its name and length.
+        <div className={styles.workout}>
+          <span className="ph-thumb" aria-hidden="true">
+            <ProfileChart segments={safeSegments(workout, ftp?.watts ?? null)} label="Workout profile" decorative height={30} />
+          </span>
+          <span className={styles.workoutName}>{workout.name}</span>
+          <span className={styles.workoutLength}>{durationLabel(workout)}</span>
+        </div>
+      ) : (
+        <ProfileChart segments={safeSegments(workout, ftp?.watts ?? null)} label="Workout profile" decorative height={44} />
+      )}
 
       {!support.available ? (
         <div className={`${styles.verdict} ${styles.blocks}`} role="alert" data-testid="preflight-unsupported">
@@ -183,7 +196,7 @@ export function PreflightSheet({
       {riderName !== null && <p className={styles.footnote}>Riding as {riderName}. This ride is saved on this device.</p>}
       <p className={styles.footnote}>The screen stays on while you ride, and the ride keeps recording if you switch to another tab.</p>
 
-      <div className={styles.actions}>
+      <div className={`${styles.actions}${phone ? ` ${styles.pinned}` : ''}`}>
         <Button
           className={styles.start}
           disabled={!canStart}

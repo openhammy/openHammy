@@ -34,7 +34,7 @@ import {
 import { FilterMenu } from '../ui/controls/FilterMenu'
 import { SegmentedControl } from '../ui/controls/SegmentedControl'
 import { Icon } from '../ui/Icon'
-import { useDesktop } from '../ui/useMediaQuery'
+import { useDesktop, usePhone } from '../ui/useMediaQuery'
 import { stripSegments } from './CollectionViews'
 import { CustomCollectionCard, YourCollectionsSection } from './CustomCollectionViews'
 import type { RowSelection } from '../nav/selection'
@@ -124,6 +124,7 @@ export function LibraryList({
   selection?: RowSelection | undefined
 }) {
   const desktop = useDesktop()
+  const phone = usePhone()
   const workouts = tab === 'mine' ? saved.map((item) => item.workout) : catalog.library
   const byId = useMemo(() => new Map(workouts.map((workout) => [workout.id, workout])), [workouts])
   const listings = useMemo(() => workouts.map((workout) => listingOf(workout, ftpWatts)), [workouts, ftpWatts])
@@ -279,6 +280,11 @@ export function LibraryList({
                 </button>
               )}
             </div>
+            {phone && shown.length > 0 && (
+              <p className="workout-count" data-testid="library-count">
+                {tab === 'mine' ? `${shown.length} ${shown.length === 1 ? 'workout' : 'workouts'} of your own` : `${shown.length} curated ${shown.length === 1 ? 'workout' : 'workouts'}`}
+              </p>
+            )}
           </div>
 
           {shown.length === 0 ? (

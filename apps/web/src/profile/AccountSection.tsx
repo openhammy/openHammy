@@ -1,9 +1,11 @@
 import { type FormEvent, useState } from 'react'
 import { useAccountState, useStore } from '../app-context'
 import { MINIMUM_PASSWORD_LENGTH } from '@openhammy/domain'
+import { InsetSection, Row as ListRow } from '../ui/controls/InsetList'
 import { TextField } from '../ui/controls/TextField'
 import { Alert } from '../ui/sheet/Alert'
 import { Sheet } from '../ui/sheet/Sheet'
+import { usePhone } from '../ui/useMediaQuery'
 import { rowTint } from '../ui/colors'
 import { TileIcon } from '../ui/TileIcon'
 import { Row } from './parts'
@@ -55,9 +57,13 @@ function ChangePasswordDialog({ onDone, onClose }: { onDone: () => void; onClose
   )
 }
 
-/** The household's password and signing out. */
+/**
+ * The household's password and signing out. On a phone they are list rows: Change password with what it does under
+ * the list, then Sign out and, in red, Sign out everywhere, so no text is squeezed into a column beside a button.
+ */
 export function AccountSection() {
   const store = useStore()
+  const phone = usePhone()
   const [dialog, setDialog] = useState<'password' | 'everywhere' | null>(null)
   const [message, setMessage] = useState<{ kind: 'notice' | 'error'; text: string } | null>(null)
 
@@ -67,46 +73,57 @@ export function AccountSection() {
     setMessage({ kind: 'error', text: store.getState().error ?? 'Nobody was signed out. Try again.' })
   }
 
+  const changePassword = (): void => {
+    store.clearError()
+    setDialog('password')
+  }
+  const signOutEverywhereAsk = (): void => {
+    store.clearError()
+    setDialog('everywhere')
+  }
+  const notice = message !== null && (
+    <p className={message.kind === 'error' ? 'form-error' : 'form-notice'} role={message.kind === 'error' ? 'alert' : 'status'}>
+      {message.text}
+    </p>
+  )
+
   return (
-    <section className="card" aria-labelledby="account-title">
+    <section className={phone ? 'account-phone' : 'card'} aria-labelledby="account-title">
       <div className="card-title">
         <TileIcon glyph="person" color={rowTint.account} />
         <h2 id="account-title">Household</h2>
       </div>
-      <ul className="settings-rows">
-        <Row glyph="key" color={rowTint.password} title="Household password" detail="Everyone in the household signs in with it.">
-          <button
-            type="button"
-            className="btn btn-soft btn-small"
-            onClick={() => {
-              store.clearError()
-              setDialog('password')
-            }}
-          >
-            Change password
-          </button>
-        </Row>
-      </ul>
-      {message !== null && (
-        <p className={message.kind === 'error' ? 'form-error' : 'form-notice'} role={message.kind === 'error' ? 'alert' : 'status'}>
-          {message.text}
-        </p>
+      {phone ? (
+        <>
+          <InsetSection footer="Everyone in the household signs in with the household password.">
+            <ListRow title="Change password" leading={<TileIcon glyph="key" color={rowTint.password} />} onSelect={changePassword} />
+          </InsetSection>
+          {notice}
+          <InsetSection>
+            <ListRow title="Sign out" trailing={null} onSelect={() => void store.signOut()} />
+            <ListRow title="Sign out everywhere" destructive onSelect={signOutEverywhereAsk} />
+          </InsetSection>
+        </>
+      ) : (
+        <>
+          <ul className="settings-rows">
+            <Row glyph="key" color={rowTint.password} title="Household password" detail="Everyone in the household signs in with it.">
+              <button type="button" className="btn btn-soft btn-small" onClick={changePassword}>
+                Change password
+              </button>
+            </Row>
+          </ul>
+          {notice}
+          <div className="form-actions">
+            <button type="button" className="btn btn-ghost btn-small" onClick={() => void store.signOut()}>
+              Sign out
+            </button>
+            <button type="button" className="btn btn-ghost btn-small danger-text" onClick={signOutEverywhereAsk}>
+              Sign out everywhere
+            </button>
+          </div>
+        </>
       )}
-      <div className="form-actions">
-        <button type="button" className="btn btn-ghost btn-small" onClick={() => void store.signOut()}>
-          Sign out
-        </button>
-        <button
-          type="button"
-          className="btn btn-ghost btn-small danger-text"
-          onClick={() => {
-            store.clearError()
-            setDialog('everywhere')
-          }}
-        >
-          Sign out everywhere
-        </button>
-      </div>
       {dialog === 'everywhere' && (
         <Alert
           title="Sign out everywhere?"

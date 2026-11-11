@@ -649,3 +649,187 @@
   flex: none;
   color: var(--label-3);
 }
+
+/* ==========================================================================
+   The phone's Completion (`.root[data-phone]`, set by `CompletionScreen` with `usePhone`) follows Hammy's: a brand band
+   with the ring, the title and one context line, and the figures on a sheet that rises over it. On Android the band is
+   a primary-container card under the top of the screen, as Today's hero is. An iPad keeps the screen drawn above.
+   ========================================================================== */
+.root[data-phone] .panel {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+.root[data-phone] .scroll {
+  gap: 0;
+  padding: 0;
+}
+
+.hero {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--space-xl)) max(var(--space-m), env(safe-area-inset-right)) calc(var(--space-xl) + 28px) max(var(--space-m), env(safe-area-inset-left));
+  background: var(--hero);
+  color: var(--on-brand);
+  text-align: center;
+  /* The ring is drawn in the band's own colours. */
+  --accent: #ffffff;
+  --label-3: rgba(255, 255, 255, 0.4);
+  --success-ink: #ffffff;
+}
+
+.heroAction {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + var(--space-s));
+  right: max(var(--space-s), env(safe-area-inset-right));
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--hit);
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  color: var(--on-brand);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.heroAction:disabled {
+  opacity: 0.5;
+}
+
+.root[data-phone] .ring {
+  width: 120px;
+  height: 120px;
+  margin-bottom: var(--space-xs);
+  color: var(--on-brand);
+}
+
+.root[data-phone] .title {
+  font-size: 34px;
+  letter-spacing: 0.01em;
+}
+
+.root[data-phone] .workout {
+  overflow-wrap: anywhere;
+}
+
+.root[data-phone] .when,
+.heroNote {
+  margin: 0;
+  color: var(--on-brand-2);
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+.sheet {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  width: 100%;
+  max-width: 760px;
+  min-width: 0;
+  margin: -28px auto 0;
+  padding: var(--space-m) max(var(--space-m), env(safe-area-inset-right)) var(--space-m) max(var(--space-m), env(safe-area-inset-left));
+  border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  background: var(--group);
+}
+
+.line,
+.missing {
+  margin: 0;
+  padding: 0 4px;
+  color: var(--label-2);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+/* Two columns at a phone's width, so a figure such as "1440 kJ" has room; three where there is room for them. */
+.root[data-phone] .tiles {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.root[data-phone] .tiles > .tile:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+@media (orientation: landscape) and (min-width: 640px) {
+  .root[data-phone] .tiles[data-columns='3'] {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .root[data-phone] .tiles[data-columns='3'] > .tile:last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+}
+
+.root[data-phone] .tile {
+  min-width: 0;
+}
+
+.root[data-phone] .tileLabel {
+  white-space: nowrap;
+}
+
+.root[data-phone] .tile b {
+  font-size: 30px;
+  white-space: nowrap;
+}
+
+.root[data-phone] .tile b small {
+  font-size: 14px;
+}
+
+.root[data-phone] .footer {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: var(--space-s) max(var(--space-m), env(safe-area-inset-right)) max(var(--space-m), env(safe-area-inset-bottom)) max(var(--space-m), env(safe-area-inset-left));
+  background: var(--group);
+}
+
+/* Material 3: the band is a primary-container card (28 dp corners) below the top of the screen, the sheet no
+   sheet but the cards on the page. */
+html[data-platform='android'] .root[data-phone] .hero {
+  margin: calc(env(safe-area-inset-top, 0px) + var(--space-s)) var(--space-m) 0;
+  padding: calc(var(--space-xl) + 28px) var(--space-l) var(--space-xl);
+  border-radius: 28px;
+}
+
+html[data-platform='android'] .root[data-phone] .heroAction {
+  top: var(--space-s);
+  right: var(--space-s);
+}
+
+html[data-platform='android'] .root[data-phone] .title {
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 36px;
+  letter-spacing: 0;
+}
+
+html[data-platform='android'] .root[data-phone] .sheet {
+  margin-top: 0;
+  padding-top: var(--space-m);
+  border-radius: 0;
+}
+
+@media (orientation: landscape) and (min-width: 640px) {
+  .root[data-phone] .hero {
+    padding-bottom: calc(var(--space-l) + 28px);
+  }
+
+  .root[data-phone] .ring {
+    width: 96px;
+    height: 96px;
+  }
+}

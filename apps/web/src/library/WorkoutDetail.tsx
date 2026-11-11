@@ -18,13 +18,13 @@ import {
   workoutPhases,
 } from '@openhammy/domain'
 import { type ReactNode, useState } from 'react'
-import { Toolbar, ToolbarMenu } from '../nav/Toolbar'
+import { Toolbar, ToolbarMenu, ToolbarProminent } from '../nav/Toolbar'
 import type { PlanView } from '../plan/usePlan'
 import { useRideLauncher } from '../ride/RideProvider'
 import { Inspector } from '../shell/Inspector'
 import { Icon } from '../ui/Icon'
 import type { MenuItem } from '../ui/sheet/Menu'
-import { useDesktop } from '../ui/useMediaQuery'
+import { useDesktop, usePhone } from '../ui/useMediaQuery'
 import { DayChooser } from './DayChooser'
 import { ProfileChart, ZoneLegend } from './ProfileChart'
 import { StructureList } from './StructureList'
@@ -63,6 +63,7 @@ export function WorkoutDetail({
   readOnly = false,
   canAddToCollection = false,
   extraActions,
+  extraMenu,
   planEntryId,
   canRide = true,
   onAction,
@@ -83,6 +84,8 @@ export function WorkoutDetail({
   canAddToCollection?: boolean
   /** Buttons of the page around the workout (a planned workout's Move and Delete), pinned with the workout's own. */
   extraActions?: ReactNode
+  /** The same actions as menu items, for a phone, where the page has Ride in its top bar and everything else in the ⋯ menu. */
+  extraMenu?: readonly MenuItem[] | undefined
   /** The plan entry this workout is on, so the ride is recorded against it. */
   planEntryId?: string | undefined
   /** False for a planned workout that has been ridden already. */
@@ -112,6 +115,14 @@ export function WorkoutDetail({
   }
   const shownSteps = previewSteps(workout).length
   const desktop = useDesktop()
+  // A phone has no bar of buttons floating over its tab bar: Ride is the top bar's prominent button and the rest is in the ⋯ menu.
+  const phone = usePhone() && !desktop
+  if (phone) {
+    const own = actionItems(pinned, onAction)
+    const extra = extraMenu ?? []
+    menu.unshift(...own, ...extra.filter((item) => item.destructive !== true))
+    menu.push(...extra.filter((item) => item.destructive === true))
+  }
   // The inspector is there until it is closed; Add to Plan in the bar brings it back.
   const [paneOpen, setPaneOpen] = useState(true)
   const canPlan = desktop && planning !== undefined
@@ -132,10 +143,17 @@ export function WorkoutDetail({
   )
   const moreMenu = menu.length > 0 && (
     <Toolbar>
+      {phone && rideable && <ToolbarProminent label="Ride" onClick={() => launch(workout, planEntryId)} testId="ride-button" />}
       <ToolbarMenu label={`More for ${workout.name}`} items={menu} />
     </Toolbar>
   )
-  const ride = rideable && (
+  // On a phone with nothing in the ⋯ menu, Ride is still in the top bar.
+  const rideOnly = phone && rideable && menu.length === 0 && (
+    <Toolbar>
+      <ToolbarProminent label="Ride" onClick={() => launch(workout, planEntryId)} testId="ride-button" />
+    </Toolbar>
+  )
+  const ride = rideable && !phone && (
     <button type="button" className={desktop ? 'btn btn-primary btn-small' : 'btn btn-primary'} onClick={() => launch(workout, planEntryId)} data-testid="ride-button">
       Ride
     </button>
@@ -175,9 +193,10 @@ export function WorkoutDetail({
           <header className="detail-head">
             {titles}
             {moreMenu}
+            {rideOnly}
           </header>
 
-          {(pinned.length > 0 || extraActions !== undefined || rideable) && (
+          {!phone && (pinned.length > 0 || extraActions !== undefined || rideable) && (
             <div className="pinned-actions" data-testid="pinned-actions">
               {ride}
               {extraActions}

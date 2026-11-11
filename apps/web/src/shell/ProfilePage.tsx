@@ -1,12 +1,12 @@
 import { useAccountState, useStore } from '../app-context'
-import { type Rider, defaultUnit, goalsSummary, initial, unitOf, unitTitle } from '@openhammy/domain'
+import { type Rider, currentFtp, currentWeight, defaultUnit, goalsSummary, initial, unitOf, unitTitle, weightText } from '@openhammy/domain'
 import { BackButton } from '../nav/NavContext'
 import { Toolbar, ToolbarButton } from '../nav/Toolbar'
 import { AccountSection } from '../profile/AccountSection'
 import { AiSection } from '../profile/AiSection'
 import { BackupsSection } from '../profile/BackupsSection'
 import { FigureTiles } from '../profile/FigureTiles'
-import { FtpSection } from '../profile/FtpSection'
+import { FtpHistoryCard, FtpPendingCards, FtpSection } from '../profile/FtpSection'
 import { GoalsSection, goalsTitle } from '../profile/GoalsSection'
 import { HammyLine } from '../profile/HammyLine'
 import { HeartRateSection } from '../profile/HeartRateSection'
@@ -35,7 +35,7 @@ import { navigate, usePathname } from '../router'
 import { rowTint } from '../ui/colors'
 import { InsetSection, Row } from '../ui/controls/InsetList'
 import { type TileGlyph, TileIcon } from '../ui/TileIcon'
-import { compactQuery, useDesktop, useMediaQuery } from '../ui/useMediaQuery'
+import { compactQuery, useDesktop, useMediaQuery, usePhone } from '../ui/useMediaQuery'
 import { Inspector } from './Inspector'
 import '../styles/profile.css'
 
@@ -266,7 +266,8 @@ function WideProfile({ rider }: { rider: Rider }) {
 function PhoneProfile({ rider }: { rider: Rider }) {
   const store = useStore()
   const { riders } = useAccountState()
-  const { status, details } = useProfileState()
+  const { status, details, ftp } = useProfileState()
+  const phone = usePhone()
   const notice = useDetailsNotice(rider)
   const { state: stravaState } = useStravaState(rider.id)
   const stravaDetail =
@@ -277,6 +278,31 @@ function PhoneProfile({ rider }: { rider: Rider }) {
     event.preventDefault()
     navigate(profilePath(page))
   }
+
+  const ftpWatts = currentFtp(ftp)?.watts ?? null
+  const weight = currentWeight(details)
+  const unit = unitOf(details, defaultUnit())
+  const unitsRow = (
+    <Row title="Units" detail={unitTitle(unit)} leading={<TileIcon glyph="ruler" color={rowTint.units} />} href={profilePath('units')} onSelect={open('units')} />
+  )
+  const goalsRow = (
+    <Row
+      title="Goals"
+      detail={<span data-testid="goals-summary">{goalsSummary(details.goals)}</span>}
+      leading={<TileIcon glyph="target" color={rowTint.goal} />}
+      href={profilePath('goals')}
+      onSelect={open('goals')}
+    />
+  )
+  const stravaRow = (
+    <Row
+      title="Strava"
+      detail={<span data-testid="strava-row-status">{stravaDetail}</span>}
+      leading={<TileIcon glyph="link" color={rowTint.strava} />}
+      href={profilePath('strava')}
+      onSelect={open('strava')}
+    />
+  )
 
   return (
     <>
@@ -310,32 +336,44 @@ function PhoneProfile({ rider }: { rider: Rider }) {
       {status === 'loaded' && (
         <>
           <FigureTiles />
-          <FtpSection />
-          <WeightSection />
-          <HeartRateSection riderName={rider.name} />
-          <InsetSection header={`${rider.name}’s settings`}>
-            <Row
-              title="Units"
-              detail={unitTitle(unitOf(details, defaultUnit()))}
-              leading={<TileIcon glyph="ruler" color={rowTint.units} />}
-              href={profilePath('units')}
-              onSelect={open('units')}
-            />
-            <Row
-              title="Goals"
-              detail={<span data-testid="goals-summary">{goalsSummary(details.goals)}</span>}
-              leading={<TileIcon glyph="target" color={rowTint.goal} />}
-              href={profilePath('goals')}
-              onSelect={open('goals')}
-            />
-            <Row
-              title="Strava"
-              detail={<span data-testid="strava-row-status">{stravaDetail}</span>}
-              leading={<TileIcon glyph="link" color={rowTint.strava} />}
-              href={profilePath('strava')}
-              onSelect={open('strava')}
-            />
-          </InsetSection>
+          {phone ? (
+            <>
+              {/* Hammy's Profile: the FTP history, the heart rate switch and a row each for what is entered elsewhere. */}
+              <FtpPendingCards />
+              <FtpHistoryCard />
+              <HeartRateSection riderName={rider.name} />
+              <InsetSection header="Training" footer="Goals pick which collections and workouts Today and the Library suggest. They never change your Plan.">
+                <Row
+                  title="FTP and zones"
+                  detail={<span data-testid="ftp-row-value">{ftpWatts === null ? 'Not entered' : `${ftpWatts} W`}</span>}
+                  leading={<TileIcon glyph="bolt" color={rowTint.power} />}
+                  href={profilePath('ftp')}
+                  onSelect={open('ftp')}
+                />
+                <Row
+                  title="Weight"
+                  detail={<span data-testid="weight-row-value">{weight === null ? 'Not entered' : weightText(unit, weight.kilograms)}</span>}
+                  leading={<TileIcon glyph="weight" color={rowTint.weight} />}
+                  href={profilePath('weight')}
+                  onSelect={open('weight')}
+                />
+                {goalsRow}
+                {unitsRow}
+              </InsetSection>
+              <InsetSection header={`Sync ${rider.name}’s rides`}>{stravaRow}</InsetSection>
+            </>
+          ) : (
+            <>
+              <FtpSection />
+              <WeightSection />
+              <HeartRateSection riderName={rider.name} />
+              <InsetSection header={`${rider.name}’s settings`}>
+                {unitsRow}
+                {goalsRow}
+                {stravaRow}
+              </InsetSection>
+            </>
+          )}
         </>
       )}
       <InsetSection header="Household">
@@ -380,7 +418,7 @@ function PhoneProfile({ rider }: { rider: Rider }) {
 function PushedScreen({ page, rider }: { page: ProfilePageId; rider: Rider }) {
   const { status } = useProfileState()
   const notice = useDetailsNotice(rider)
-  const needsDetails = page === 'units' || page === 'goals'
+  const needsDetails = page === 'units' || page === 'goals' || page === 'ftp' || page === 'weight'
   return (
     <>
       <BackButton to="/profile">Profile</BackButton>
@@ -395,6 +433,8 @@ function PushedScreen({ page, rider }: { page: ProfilePageId; rider: Rider }) {
       {needsDetails && status !== 'loaded' && notice}
       {page === 'units' && status === 'loaded' && <UnitsSection riderName={rider.name} />}
       {page === 'goals' && status === 'loaded' && <GoalsSection />}
+      {page === 'ftp' && status === 'loaded' && <FtpSection />}
+      {page === 'weight' && status === 'loaded' && <WeightSection />}
     </>
   )
 }

@@ -30,8 +30,9 @@ import { useToday } from '../plan/usePlan'
 import { navigate } from '../router'
 import { Button } from '../ui/controls/Button'
 import { useModalDialog, useSheetHistory } from '../ui/sheet/overlay'
-import { useDesktop } from '../ui/useMediaQuery'
+import { useDesktop, usePhone } from '../ui/useMediaQuery'
 import { FtpTestCard, useAwaitsDecision } from './FtpTestCard'
+import { missingFigureLines, recordedFigures } from './completionFigures'
 import { RideIcon } from './glyphs'
 import type { CompletedRide, RideHost } from './rideHost'
 import styles from './completion.module.css'
@@ -69,6 +70,7 @@ function tile(figure: Figure | number | undefined, format: (value: number) => st
  */
 export function CompletionScreen({ host, completion, riderId }: { host: RideHost; completion: CompletedRide; riderId?: string | undefined }) {
   const desktop = useDesktop()
+  const phone = usePhone()
   const dialog = useRef<HTMLDialogElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const [fitError, setFitError] = useState<string | null>(null)
@@ -253,85 +255,197 @@ export function CompletionScreen({ host, completion, riderId }: { host: RideHost
     )
   }
 
+  if (!phone) {
+    return (
+      <dialog ref={dialog} className={`${styles.root} ride-surface`} aria-modal="true" aria-labelledby="completion-title" data-testid="completion-screen">
+        <div ref={panel} className={styles.panel} tabIndex={-1}>
+          <div className={styles.scroll}>
+            <header className={styles.head}>
+              <Ring completion={shape} />
+              <div>
+                <h2 id="completion-title" className={styles.title}>
+                  {title}
+                </h2>
+                <p className={styles.workout}>{completion.workout.name}</p>
+                <p className={styles.when}>
+                  {startedLine(record.startedAt)}
+                  {shape.planShare !== undefined && <> · {percentText(shape.planShare)} of the workout ridden</>}
+                </p>
+                {shape.endedAt !== undefined && <p className={styles.note}>Ended at {clock(shape.endedAt)}.</p>}
+                {shape.intensity?.changed === true && <p className={styles.note}>Ridden at {percentText(shape.intensity.atEnd)} intensity at the end.</p>}
+                <p className={styles.saved} data-testid="completion-saved">
+                  <RideIcon name="check-circle" size={16} /> Saved on this device
+                </p>
+              </div>
+            </header>
+
+            {ftpTest !== undefined && <FtpTestCard test={ftpTest.test} outcome={ftpTest.outcome} rideId={completion.ride.id} />}
+
+            <section className={styles.tiles} aria-label="Figures">
+              {tiles.map((each) => (
+                <div key={each.id} className={styles.tile} data-testid={`completion-${each.id}`}>
+                  <span className={styles.tileLabel}>{each.label}</span>
+                  {each.value === null ? (
+                    <>
+                      <b className={styles.none}>—</b>
+                      <small>{each.note}</small>
+                    </>
+                  ) : (
+                    <b>
+                      {each.value}
+                      {each.unit !== undefined && <small> {each.unit}</small>}
+                    </b>
+                  )}
+                </div>
+              ))}
+            </section>
+
+            <section className={styles.card} aria-labelledby="chart-title">
+              <h3 id="chart-title">Power vs target</h3>
+              <PowerChart completion={shape} />
+              <SpanLegend results={results} />
+            </section>
+
+            <section className={styles.card} aria-labelledby="zones-title" data-testid="completion-zones">
+              <h3 id="zones-title">Time in zone</h3>
+              {shares === null ? (
+                <p className={styles.note}>{zones.unavailable === 'noFTP' ? 'This ride has no FTP, so its power can’t be placed in zones.' : 'No power was recorded, so there is no time in zone.'}</p>
+              ) : (
+                <ul className={styles.zones}>
+                  {Array.from({ length: zoneCount }, (_, index) => (
+                    <li key={index} data-testid={`completion-zone-${index + 1}`}>
+                      <span className={styles.zoneName}>
+                        <b>Z{index + 1}</b> · {zoneNames[index]}
+                        <small>{zonePercentText(index + 1)} of FTP</small>
+                      </span>
+                      <span className={styles.zoneBar} aria-hidden="true">
+                        <span style={{ width: `${shares[index]! * 100}%`, background: `var(--z${index + 1})` }} />
+                      </span>
+                      <span className={styles.zoneValue}>
+                        <b>{percentText(shares[index]!)}</b>
+                        <small>{clock(zones.seconds[index]!)}</small>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section className={styles.card} aria-labelledby="intervals-title">
+              <h3 id="intervals-title">Intervals</h3>
+              <Intervals steps={results.steps} />
+            </section>
+          </div>
+
+          <div className={styles.footer}>
+            {fitError !== null && (
+              <p className={styles.error} role="alert">
+                {fitError}
+              </p>
+            )}
+            {awaiting && (
+              <p className={styles.note} data-testid="completion-awaits">
+                Use or dismiss the FTP suggestion to finish.
+              </p>
+            )}
+            <Button variant="tinted" onClick={download} disabled={blocker !== undefined} data-testid="completion-fit">
+              <RideIcon name="download" size={18} /> Download FIT file
+            </Button>
+            <Button onClick={close} disabled={awaiting} data-testid="completion-done">
+              Done
+            </Button>
+          </div>
+        </div>
+      </dialog>
+    )
+  }
+
+  // What the ride supports is drawn; what it can't support is named in a line or two with its reason.
+  const recorded = recordedFigures(tiles)
+  const missing = missingFigureLines(tiles)
+  const planNote = shape.planShare === undefined ? null : `${percentText(shape.planShare)} of the workout ridden`
+
   return (
-    <dialog ref={dialog} className={`${styles.root} ride-surface`} aria-modal="true" aria-labelledby="completion-title" data-testid="completion-screen">
+    <dialog ref={dialog} className={`${styles.root} ride-surface`} aria-modal="true" aria-labelledby="completion-title" data-phone="" data-testid="completion-screen">
       <div ref={panel} className={styles.panel} tabIndex={-1}>
         <div className={styles.scroll}>
-          <header className={styles.head}>
+          <header className={styles.hero}>
+            <button type="button" className={styles.heroAction} onClick={download} disabled={blocker !== undefined} aria-label="Download FIT file" data-testid="completion-fit">
+              <RideIcon name="download" size={16} /> FIT file
+            </button>
             <Ring completion={shape} />
-            <div>
-              <h2 id="completion-title" className={styles.title}>
-                {title}
-              </h2>
-              <p className={styles.workout}>{completion.workout.name}</p>
-              <p className={styles.when}>
-                {startedLine(record.startedAt)}
-                {shape.planShare !== undefined && <> · {percentText(shape.planShare)} of the workout ridden</>}
-              </p>
-              {shape.endedAt !== undefined && <p className={styles.note}>Ended at {clock(shape.endedAt)}.</p>}
-              {shape.intensity?.changed === true && <p className={styles.note}>Ridden at {percentText(shape.intensity.atEnd)} intensity at the end.</p>}
-              <p className={styles.saved} data-testid="completion-saved">
-                <RideIcon name="check-circle" size={16} /> Saved on this device
-              </p>
-            </div>
+            <h2 id="completion-title" className={styles.title}>
+              {title}
+            </h2>
+            <p className={styles.workout}>{completion.workout.name}</p>
+            <p className={styles.when}>
+              {startedLine(record.startedAt)}
+              {planNote !== null && <> · {planNote}</>}
+            </p>
+            {shape.endedAt !== undefined && <p className={styles.heroNote}>Ended at {clock(shape.endedAt)}.</p>}
           </header>
 
-          {ftpTest !== undefined && <FtpTestCard test={ftpTest.test} outcome={ftpTest.outcome} rideId={completion.ride.id} />}
+          <div className={styles.sheet}>
+            {ftpTest !== undefined && <FtpTestCard test={ftpTest.test} outcome={ftpTest.outcome} rideId={completion.ride.id} />}
 
-          <section className={styles.tiles} aria-label="Figures">
-            {tiles.map((each) => (
-              <div key={each.id} className={styles.tile} data-testid={`completion-${each.id}`}>
-                <span className={styles.tileLabel}>{each.label}</span>
-                {each.value === null ? (
-                  <>
-                    <b className={styles.none}>—</b>
-                    <small>{each.note}</small>
-                  </>
-                ) : (
+            <section className={styles.tiles} data-columns={recorded.length >= 6 ? 3 : 2} aria-label="Figures">
+              {recorded.map((each) => (
+                <div key={each.id} className={styles.tile} data-testid={`completion-${each.id}`}>
+                  <span className={styles.tileLabel}>{each.label}</span>
                   <b>
                     {each.value}
                     {each.unit !== undefined && <small> {each.unit}</small>}
                   </b>
-                )}
-              </div>
-            ))}
-          </section>
-
-          <section className={styles.card} aria-labelledby="chart-title">
-            <h3 id="chart-title">Power vs target</h3>
-            <PowerChart completion={shape} />
-            <SpanLegend results={results} />
-          </section>
-
-          <section className={styles.card} aria-labelledby="zones-title" data-testid="completion-zones">
-            <h3 id="zones-title">Time in zone</h3>
-            {shares === null ? (
-              <p className={styles.note}>{zones.unavailable === 'noFTP' ? 'This ride has no FTP, so its power can’t be placed in zones.' : 'No power was recorded, so there is no time in zone.'}</p>
-            ) : (
-              <ul className={styles.zones}>
-                {Array.from({ length: zoneCount }, (_, index) => (
-                  <li key={index} data-testid={`completion-zone-${index + 1}`}>
-                    <span className={styles.zoneName}>
-                      <b>Z{index + 1}</b> · {zoneNames[index]}
-                      <small>{zonePercentText(index + 1)} of FTP</small>
-                    </span>
-                    <span className={styles.zoneBar} aria-hidden="true">
-                      <span style={{ width: `${shares[index]! * 100}%`, background: `var(--z${index + 1})` }} />
-                    </span>
-                    <span className={styles.zoneValue}>
-                      <b>{percentText(shares[index]!)}</b>
-                      <small>{clock(zones.seconds[index]!)}</small>
-                    </span>
-                  </li>
-                ))}
-              </ul>
+                </div>
+              ))}
+            </section>
+            {missing.length > 0 && (
+              <p className={styles.missing} data-testid="completion-missing">
+                {missing.join('. ')}.
+              </p>
             )}
-          </section>
+            {shape.intensity?.changed === true && <p className={styles.line}>Ridden at {percentText(shape.intensity.atEnd)} intensity at the end.</p>}
 
-          <section className={styles.card} aria-labelledby="intervals-title">
-            <h3 id="intervals-title">Intervals</h3>
-            <Intervals steps={results.steps} />
-          </section>
+            <section className={styles.card} aria-labelledby="chart-title">
+              <h3 id="chart-title">Power vs target</h3>
+              <PowerChart completion={shape} />
+              <SpanLegend results={results} />
+            </section>
+
+            <p className={styles.saved} data-testid="completion-saved">
+              <RideIcon name="check-circle" size={16} /> Saved on this device
+            </p>
+
+            <section className={styles.card} aria-labelledby="zones-title" data-testid="completion-zones">
+              <h3 id="zones-title">Time in zone</h3>
+              {shares === null ? (
+                <p className={styles.note}>{zones.unavailable === 'noFTP' ? 'This ride has no FTP, so its power can’t be placed in zones.' : 'No power was recorded, so there is no time in zone.'}</p>
+              ) : (
+                <ul className={styles.zones}>
+                  {Array.from({ length: zoneCount }, (_, index) => (
+                    <li key={index} data-testid={`completion-zone-${index + 1}`}>
+                      <span className={styles.zoneName}>
+                        <b>Z{index + 1}</b> · {zoneNames[index]}
+                        <small>{zonePercentText(index + 1)} of FTP</small>
+                      </span>
+                      <span className={styles.zoneBar} aria-hidden="true">
+                        <span style={{ width: `${shares[index]! * 100}%`, background: `var(--z${index + 1})` }} />
+                      </span>
+                      <span className={styles.zoneValue}>
+                        <b>{percentText(shares[index]!)}</b>
+                        <small>{clock(zones.seconds[index]!)}</small>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section className={styles.card} aria-labelledby="intervals-title">
+              <h3 id="intervals-title">Intervals</h3>
+              <Intervals steps={results.steps} />
+            </section>
+          </div>
         </div>
 
         <div className={styles.footer}>
@@ -345,9 +459,6 @@ export function CompletionScreen({ host, completion, riderId }: { host: RideHost
               Use or dismiss the FTP suggestion to finish.
             </p>
           )}
-          <Button variant="tinted" onClick={download} disabled={blocker !== undefined} data-testid="completion-fit">
-            <RideIcon name="download" size={18} /> Download FIT file
-          </Button>
           <Button onClick={close} disabled={awaiting} data-testid="completion-done">
             Done
           </Button>

@@ -341,6 +341,58 @@ table.zones td:first-child {
   gap: 10px;
 }
 
+/* A phone: each zone is two lines, its name over its share of FTP, with the watts on the right, so no column runs into the next. */
+@media (max-width: 600px) {
+  table.zones thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  table.zones tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+    align-items: center;
+    padding: 8px 0;
+    border-top: 1px solid var(--separator);
+  }
+
+  table.zones tbody tr:first-child {
+    border-top: 0;
+  }
+
+  table.zones td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border-top: 0;
+  }
+
+  table.zones td:first-child {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  table.zones td:nth-child(2) {
+    grid-column: 1;
+    grid-row: 2;
+    color: var(--label-2);
+    font-size: 14px;
+  }
+
+  table.zones td:nth-child(3) {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    text-align: right;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+}
+
 .zone-chip {
   display: inline-flex;
   align-items: center;
@@ -714,4 +766,11 @@ html .ai-apps .btn.btn-soft[aria-pressed='true'] {
 .ai-calls span {
   color: var(--label-2);
   font-size: 13px;
+}
+
+/* The household screen on a phone: its title, then grouped rows with room between them. */
+.account-phone {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
 }

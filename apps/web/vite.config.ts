@@ -59,14 +59,33 @@ function securityHeadersFile(): Plugin {
   }
 }
 
+/**
+ * Keeps an import of a CSS module that uses none of its class names. Vite drops such an import as free of side
+ * effects, so the stylesheet would move to wherever its classes are first used: src/styles/screenStyles.ts
+ * imports the lazy screens' stylesheets this way to put them ahead of app.css.
+ */
+function keepStylesheetOrder(): Plugin {
+  return {
+    name: 'openhammy-keep-stylesheet-order',
+    apply: 'build',
+    enforce: 'post',
+    transform(_code, id) {
+      return /\.module\.css$/u.test(id) ? { moduleSideEffects: 'no-treeshake' } : null
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [react(), serviceWorker(), securityHeadersFile()],
+  plugins: [react(), keepStylesheetOrder(), serviceWorker(), securityHeadersFile()],
   // The ride fixtures' sample files (.gz) are imported as assets by the development-only screens page.
   assetsInclude: ['**/*.gz'],
   // `npm run dev` serves the page itself; the API is the server started with `npm run dev` in apps/server.
   server: { host: '127.0.0.1', port: 5173, strictPort: true, proxy: { '/api': 'http://127.0.0.1:8080' } },
   preview: { host: '127.0.0.1', port: 4173, strictPort: true },
-  build: { target: 'es2022', sourcemap: false },
+  // One stylesheet, loaded with the page. The scripts are split by screen, but the styles are not: a split
+  // stylesheet that fails to fetch once is never asked for again by Vite's loader, so its screen would be drawn
+  // unstyled for the rest of the visit (Completion at the end of a ride on a weak link, for one).
+  build: { target: 'es2022', sourcemap: false, cssCodeSplit: false },
   test: {
     environment: 'node',
     // Component tests opt in to jsdom with a `// @vitest-environment jsdom` comment on their first line.

@@ -1,12 +1,14 @@
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { brotliCompressSync, gunzipSync, gzipSync } from 'node:zlib'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { createApp } from '../src/app'
 import { openMemoryDatabase } from '../src/db'
+import { acceptedEncodings } from '../src/compression'
 import { headersFor, parseHeaderRules } from '../src/security/headers'
-import { testConfig } from './helpers'
+import { signedInHarness, testConfig, workoutDocument } from './helpers'
 
 const REAL_HEADERS = fileURLToPath(new URL('../../web/headers/security-headers.txt', import.meta.url))
 
@@ -129,7 +131,90 @@ describe('serving the web app', () => {
   })
 })
 
+describe('precompressed files', () => {
+  const script = `console.log(${JSON.stringify('openHammy '.repeat(200))})`
+
+  /** A web folder whose script has the copies `npm run build` writes beside it; the stylesheet has none. */
+  function compressedWebFolder() {
+    const { get, dir } = served()
+    writeFileSync(join(dir, 'assets', 'index-abc123.js'), script)
+    writeFileSync(join(dir, 'assets', 'index-abc123.js.br'), brotliCompressSync(script))
+    writeFileSync(join(dir, 'assets', 'index-abc123.js.gz'), gzipSync(script))
+    return get
+  }
+
+  it('sends Brotli to a browser that accepts it, gzip to one that does not, and the file itself to one that accepts neither', async () => {
+    const get = compressedWebFolder()
+    const br = await get('/assets/index-abc123.js', { 'accept-encoding': 'gzip, deflate, br' })
+    expect(br.headers.get('content-encoding')).toBe('br')
+    expect(br.headers.get('content-type')).toBe('text/javascript; charset=utf-8')
+    expect(br.headers.get('vary')).toBe('Accept-Encoding')
+    expect(br.headers.get('content-length')).toBe(String(brotliCompressSync(script).length))
+    expect(br.headers.get('cache-control')).toBe('public, max-age=31536000, immutable')
+
+    const gz = await get('/assets/index-abc123.js', { 'accept-encoding': 'gzip' })
+    expect(gz.headers.get('content-encoding')).toBe('gzip')
+    expect(gunzipSync(Buffer.from(await gz.arrayBuffer())).toString()).toBe(script)
+
+    for (const headers of [{}, { 'accept-encoding': 'identity' }, { 'accept-encoding': 'br;q=0, gzip;q=0' }]) {
+      const plain = await get('/assets/index-abc123.js', headers)
+      expect(plain.headers.get('content-encoding')).toBeNull()
+      expect(plain.headers.get('vary')).toBe('Accept-Encoding')
+      expect(await plain.text()).toBe(script)
+    }
+  })
+
+  it('gives each encoding its own ETag, so a 304 is for the copy the browser holds', async () => {
+    const get = compressedWebFolder()
+    const br = (await get('/assets/index-abc123.js', { 'accept-encoding': 'br' })).headers.get('etag')!
+    const gz = (await get('/assets/index-abc123.js', { 'accept-encoding': 'gzip' })).headers.get('etag')!
+    const plain = (await get('/assets/index-abc123.js')).headers.get('etag')!
+    expect(new Set([br, gz, plain]).size).toBe(3)
+    expect((await get('/assets/index-abc123.js', { 'accept-encoding': 'br', 'if-none-match': br })).status).toBe(304)
+    expect((await get('/assets/index-abc123.js', { 'accept-encoding': 'gzip', 'if-none-match': br })).status).toBe(200)
+  })
+
+  it('serves a file without copies as it is, and never treats an image as text', async () => {
+    const get = compressedWebFolder()
+    const css = await get('/assets/index-abc123.css', { 'accept-encoding': 'br, gzip' })
+    expect(css.headers.get('content-encoding')).toBeNull()
+    expect(await css.text()).toBe('body{}')
+  })
+
+  it('reads Accept-Encoding the way a browser writes it', () => {
+    const offered = ['br', 'gzip']
+    expect([...acceptedEncodings('gzip, deflate, br, zstd', offered)].sort()).toEqual(['br', 'deflate', 'gzip', 'zstd'])
+    expect([...acceptedEncodings('br;q=0.9, gzip;q=0', offered)]).toEqual(['br'])
+    expect([...acceptedEncodings('*', offered)].sort()).toEqual(['br', 'gzip'])
+    expect([...acceptedEncodings('*, gzip;q=0', offered)]).toEqual(['br'])
+    expect([...acceptedEncodings(undefined, offered)]).toEqual([])
+  })
+})
+
 describe('the API’s own manners', () => {
+  it('gzips a large JSON answer for a browser that accepts it, and leaves a small one and a gzip body alone', async () => {
+    const h = await signedInHarness()
+    const rider = await h.rider()
+    for (let index = 0; index < 5; index += 1) {
+      const saved = await h.as('PUT', `/api/profiles/${rider}/workouts/w${index}`, { base_revision: 0, name: `Workout ${index}`, focus: 'Custom', detail: 'x'.repeat(400), document: workoutDocument(600) })
+      expect(saved.status).toBe(200)
+    }
+    const path = `/api/profiles/${rider}/changes?after=0`
+    const big = await h.app.request(`http://openhammy.test${path}`, { headers: { cookie: h.cookie, 'accept-encoding': 'gzip, br' } }, { incoming: { socket: { remoteAddress: '198.51.100.7' } } })
+    expect(big.headers.get('content-encoding')).toBe('gzip')
+    expect(big.headers.get('vary')).toContain('Accept-Encoding')
+    expect(big.headers.get('cache-control')).toBe('no-store')
+    const unpacked = JSON.parse(gunzipSync(Buffer.from(await big.arrayBuffer())).toString()) as { changes: unknown[] }
+    expect(unpacked.changes.length).toBeGreaterThanOrEqual(5)
+
+    const plain = await h.call('GET', path, { cookie: h.cookie })
+    expect(plain.headers.get('content-encoding')).toBeNull()
+    expect((plain.body as { changes: unknown[] }).changes.length).toBe(unpacked.changes.length)
+
+    const small = await h.app.request('http://openhammy.test/api/health', { headers: { 'accept-encoding': 'gzip' } }, { incoming: { socket: { remoteAddress: '198.51.100.7' } } })
+    expect(small.headers.get('content-encoding')).toBeNull()
+  })
+
   it('never lets a browser cache an answer, whatever the header file says', async () => {
     const { get } = served()
     for (const path of ['/api/health', '/api/session', '/api/profiles']) {

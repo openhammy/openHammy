@@ -15,7 +15,7 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -41,6 +41,11 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      # The built web app stays within the sizes in scripts/bundle-budget.json (what a phone downloads
+      # before the first screen, the largest file fetched later, and the whole app), as Brotli.
+      - name: Bundle size
+        run: npm run check:bundle
 
       # The FIT files the ride package writes (recorded rides, and every curated and test workout),
       # decoded by three independent third-party decoders (fitdecode, fitparse and the official FIT SDK)

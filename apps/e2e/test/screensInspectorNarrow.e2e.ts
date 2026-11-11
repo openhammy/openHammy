@@ -74,6 +74,9 @@ describe('The inspector beside the page in a narrow computer window', () => {
       const workout = page.getByRole('complementary', { name: 'Workout' })
       await workout.getByRole('heading', { level: 3, name: '2×20 Threshold' }).waitFor()
       await besideThePane(page, width, workout, curated.locator('th, td, .row-more'))
+      // The sections are the bar's flat tabs (desktop.css), not the segmented control's padded segments: the
+      // desktop look still wins over the control's own stylesheet when the Library is fetched on its own.
+      expect(await page.locator('.library-head').getByRole('tab').evaluateAll((tabs) => tabs.map((tab) => getComputedStyle(tab).paddingInline))).toEqual(['0px', '0px', '0px'])
       await row.hover()
       await row.getByRole('button', { name: 'Actions for 2×20 Threshold' }).click({ trial: true })
       await shot('library-inspector')

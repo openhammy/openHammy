@@ -104,7 +104,8 @@ reads has a `seq` column, stamped from one counter (`counters.seq`) inside the w
 | `sync/` | profiles, details, FTP, workouts, plan entries, collections, rides (a row and its gzip samples) and the changes feed |
 | `strava/` | the household's Strava app, each rider's tokens, the upload queue and its worker, the FIT file built from a stored ride ([docs/strava.md](../../docs/strava.md)) |
 | `db/` | opening the file, the migrations, the `seq` counter |
-| `static.ts` | serves `apps/web/dist`, falling back to `index.html` for the app's pages |
+| `static.ts` | serves `apps/web/dist`, falling back to `index.html` for the app's pages, and the build's `.br` or `.gz` copy of a file to a browser that accepts it |
+| `compression.ts` | reading `Accept-Encoding`, and gzipping JSON answers of 1 KB or more |
 | `resetPassword.ts` | the `reset-password` command |
 | `system/qr.ts` | the QR encoder behind `openhammy qr <address>`, which `docker/start.sh` uses to show a phone where to go |
 

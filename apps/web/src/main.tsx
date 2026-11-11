@@ -24,12 +24,16 @@ import { HttpStrava } from './strava/httpStrava'
 import { applyPlatform } from './platform'
 import { registerServiceWorker } from './pwa'
 import { browserRiderMemory } from './riders/memory'
+import './styles/screenStyles'
 import './styles/app.css'
 import { syncPulse } from './sync/pulse'
+import { preloadScreenFor } from './shell/screens'
 import { Splash } from './ui/Splash'
 
 // The look (iOS, Android or the web) is picked before anything is drawn.
 applyPlatform(document, navigator)
+// The screen this address opens is fetched while the account loads, not after it.
+preloadScreenFor(window.location.pathname)
 
 /**
  * Sets the outbox going: a pulse tries what is due, coming back online or signing in tries everything

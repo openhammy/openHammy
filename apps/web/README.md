@@ -55,8 +55,8 @@ that everyone in the household signs in with it before the "Who's riding?" picke
 
 `public/manifest.webmanifest`, the icons in `public/` and `sw/sw.js` make the app
 installable. `vite build` emits the service worker as `dist/sw.js` with the list of built files; it
-is registered only in production builds. It caches the app shell and the catalog and tries the network
-first for page loads. It leaves `/api/*` alone, so nothing the server answers is kept in the browser.
+is registered only in production builds, once the page has loaded and the browser is idle. It caches the app shell and the catalog and tries the network
+first for page loads (the cached shell opens instead if the network is silent for four seconds). It leaves `/api/*` alone, so nothing the server answers is kept in the browser.
 
 The icons are made from one master, `brand/openhammy-logo.png` (1024 x 1024, the Hammy mascot on
 purple; see [TRADEMARK.md](../../TRADEMARK.md)). To change the icon, replace the master and run
@@ -69,3 +69,14 @@ and the README hero images in `docs/assets/`. Commit the results.
 `headers/security-headers.txt` holds the headers the server sends with every response, most
 importantly a Content-Security-Policy with `connect-src 'self'`: the page may talk to its own server
 and nothing else. `src/headers.test.ts` checks it. They are not applied by `npm run dev`.
+
+## Size and speed
+
+Only Today, the shell and the ride's engine are in the first download; the other sections (Plan,
+Library, History, Profile) and the ride's screens are separate files (`src/ui/lazyScreen.tsx`) that the
+app fetches as soon as it is idle after starting, so a tab opens with no wait. Their styles are not split
+off: every screen's CSS is in the one stylesheet the page loads, so a screen is never drawn unstyled. `npm run build` then
+writes a Brotli (`.br`) and a gzip (`.gz`) copy of every text file in `dist` (`scripts/precompress.mjs`),
+which the server sends to a browser that accepts them. `npm run check:bundle` fails when the built app
+is over the budget in `scripts/bundle-budget.json`; raise a budget in the same change that needs it.
+A test that draws the shell or the ride should `await preloadScreens()` in a `beforeAll`.

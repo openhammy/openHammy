@@ -30,7 +30,7 @@ npm run dev          # web client at http://127.0.0.1:5173
 npm test             # tests for every workspace (Vitest)
 npm run typecheck
 npm run build
-npm run check        # forbidden-text check, typecheck, tests, build: what CI runs, except its browser test and Docker build
+npm run check        # forbidden-text check, typecheck, tests, build, bundle size: what CI runs, except its browser test and Docker build
 ```
 
 Run `npm run check` before you finish. Run one workspace with `npm test --workspace @openhammy/web`

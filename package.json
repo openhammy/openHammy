@@ -19,7 +19,8 @@
     "build": "npm run build --workspaces --if-present",
     "e2e": "npm run e2e --workspace @openhammy/e2e",
     "check:forbidden": "node scripts/check-forbidden.mjs",
-    "check": "npm run check:forbidden && npm run typecheck && npm run test && npm run build"
+    "check:bundle": "node scripts/check-bundle-size.mjs",
+    "check": "npm run check:forbidden && npm run typecheck && npm run test && npm run build && npm run check:bundle"
   },
   "devDependencies": {
     "@types/node": "26.6.6",

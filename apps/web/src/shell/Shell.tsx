@@ -12,13 +12,11 @@ import { TabStacks } from '../nav/stack'
 import { ownsSwipeBack, useEdgeSwipe } from '../nav/useEdgeSwipe'
 import '../nav/transitions.css'
 import { currentPlatform } from '../platform'
-import { HistoryPage } from '../history/HistoryPage'
-import { RideDetailPage } from '../history/RideDetailPage'
-import { LibraryPage } from '../library/LibraryPage'
 import { NoticeBar } from '../plan/NoticeBar'
 import { RideScope } from '../ride/RideProvider'
-import { PlanPage } from '../plan/PlanPage'
-import { ProfilePage } from './ProfilePage'
+import { ScreenBoundary } from '../ui/ScreenBoundary'
+import { preloadScreensWhenIdle } from '../ui/lazyScreen'
+import { HistoryPage, LibraryPage, PlanPage, ProfilePage, RideDetailPage } from './screens'
 import { InspectorContext } from './Inspector'
 import { TodayPage } from './TodayPage'
 import { useLargeTitle } from './useLargeTitle'
@@ -83,6 +81,8 @@ export function Shell() {
     else askToLeave(() => window.scrollY > 0 && window.scrollTo({ top: 0, behavior: 'smooth' }))
   }
 
+  useEffect(() => preloadScreensWhenIdle(), [])
+
   const rider = activeRider(state)
   if (rider === null) return null
 
@@ -134,12 +134,14 @@ export function Shell() {
         <div className="main-inner">
           <NavContext.Provider value={nav}>
           <InspectorContext.Provider value={inspector}>
+          <ScreenBoundary key={page.id}>
           {page.id === 'today' && <TodayPage rider={rider} />}
           {page.id === 'plan' && <PlanPage rider={rider} />}
           {page.id === 'library' && <LibraryPage rider={rider} />}
           {page.id === 'history' && rideId === null && <HistoryPage rider={rider} />}
           {page.id === 'history' && rideId !== null && <RideDetailPage key={rideId} rider={rider} rideId={rideId} />}
           {page.id === 'profile' && <ProfilePage rider={rider} />}
+          </ScreenBoundary>
           </InspectorContext.Provider>
           </NavContext.Provider>
         </div>

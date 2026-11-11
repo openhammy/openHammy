@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { preloadScreens } from '../ui/lazyScreen'
 import { MemoryJournalStorage } from '@openhammy/ride/journalStorage'
 import { RideHost, type RideHostState } from './rideHost'
 import { RideLayer } from './RideLayer'
@@ -44,6 +45,9 @@ function ride(prepare: (engine: FakeRideEngine, sensors: FakeSensors) => void = 
 
 const screenOf = () => screen.getByTestId('ride-screen')
 const text = (id: string) => within(screenOf()).getByTestId(id).textContent
+
+// The app fetches its screens on demand; a test draws them as the app does a moment after it starts.
+beforeAll(() => preloadScreens())
 
 beforeEach(() => {
   window.history.replaceState(null, '', '/')

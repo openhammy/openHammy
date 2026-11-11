@@ -169,6 +169,84 @@ describe('riding a short workout', () => {
     expect(problems.list).toEqual([])
   })
 
+  it('shows the Reload message over the screen when the Completion screen cannot be fetched', async () => {
+    // No service worker, so the page itself fetches Completion's code, and the connection refuses it.
+    const context = await newRidingContext(browser, server, session, { ...pixel, serviceWorkers: 'block' })
+    let completionFetches = 0
+    await context.route(/\/assets\/CompletionScreen-[^/]*\.js$/u, (route) => {
+      completionFetches += 1
+      return route.abort()
+    })
+    const problems = await watchForProblems(context, server.origin)
+    const page = await context.newPage()
+    await openToday(page)
+    await fillRoom(page)
+    await pairAndStart(page)
+    const ride = page.getByTestId('ride-screen')
+    await pedal(page, 'pedal')
+    await shows(ride.getByTestId('ride-state'), 'ERG on', 15_000)
+    // The ride screen asked for Completion as soon as it opened.
+    expect(completionFetches).toBeGreaterThan(0)
+    await page.waitForTimeout(2000)
+    await ride.getByTestId('ride-end').click()
+    await page.getByRole('dialog', { name: 'End the ride?' }).getByRole('button', { name: 'End and save' }).click()
+
+    const alert = page.getByRole('alert').filter({ hasText: 'This screen could not be loaded' })
+    await alert.waitFor()
+    const box = await alert.getByRole('button', { name: 'Reload' }).boundingBox()
+    const viewport = page.viewportSize()!
+    expect(box).not.toBeNull()
+    expect(box!.y).toBeGreaterThanOrEqual(0)
+    expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height)
+    // Nothing covers it: the message is what a tap in its middle lands on.
+    const onTop = await page.evaluate(
+      ({ x, y }) => document.elementFromPoint(x, y)?.textContent ?? '',
+      { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 },
+    )
+    expect(onTop).toBe('Reload')
+    await settleUploads(page, problems)
+    await context.close()
+  })
+
+  it('draws Completion with its styles when only the stylesheets the page links can be fetched', async () => {
+    // No service worker, so the page itself fetches everything, and only the stylesheets index.html links get through.
+    const html = await (await fetch(server.origin)).text()
+    const linked = new Set([...html.matchAll(/href="(\/assets\/[^"]+\.css)"/gu)].map((match) => match[1]))
+    expect(linked.size).toBeGreaterThan(0)
+    const context = await newRidingContext(browser, server, session, { ...pixel, serviceWorkers: 'block' })
+    const refused: string[] = []
+    await context.route(/\/assets\/[^/]*\.css$/u, (route) => {
+      const path = new URL(route.request().url()).pathname
+      if (linked.has(path)) return route.continue()
+      refused.push(path)
+      return route.abort()
+    })
+    const problems = await watchForProblems(context, server.origin)
+    const page = await context.newPage()
+    await openToday(page)
+    await fillRoom(page)
+    await pairAndStart(page)
+    const ride = page.getByTestId('ride-screen')
+    await pedal(page, 'pedal')
+    await shows(ride.getByTestId('ride-state'), 'ERG on', 15_000)
+    await page.waitForTimeout(2000)
+    await ride.getByTestId('ride-end').click()
+    await page.getByRole('dialog', { name: 'End the ride?' }).getByRole('button', { name: 'End and save' }).click()
+
+    const completion = page.getByTestId('completion-screen')
+    await completion.waitFor()
+    // Its own rules apply: a borderless cover over the whole viewport, not the browser's plain dialog.
+    const look = await completion.evaluate((element) => {
+      const style = getComputedStyle(element)
+      return { position: style.position, border: style.borderTopWidth, top: element.getBoundingClientRect().top }
+    })
+    expect(look).toEqual({ position: 'fixed', border: '0px', top: 0 })
+    expect(refused).toEqual([])
+    await completion.getByTestId('completion-done').click()
+    await settleUploads(page, problems)
+    await context.close()
+  })
+
   it('offers an interrupted ride back at the next visit, and saves it as a partial ride', async () => {
     const context = await newRidingContext(browser, server, session, desktop)
     const problems = await watchForProblems(context, server.origin)

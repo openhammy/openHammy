@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { RateLimiter } from './auth/rateLimit'
+import { gzipJson } from './compression'
 import { registerAuthRoutes } from './auth/routes'
 import { type Session } from './auth/sessions'
 import { readSession } from './auth/context'
@@ -86,6 +87,7 @@ export function createApp(options: AppOptions): Hono<AppEnv> {
   app.use('*', securityHeaders(rules ?? []))
 
   const api = new Hono<AppEnv>()
+  api.use('*', gzipJson())
   api.use('*', async (c, next) => {
     await next()
     c.res.headers.set('Cache-Control', 'no-store')

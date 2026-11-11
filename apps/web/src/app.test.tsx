@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { preloadScreens } from './ui/lazyScreen'
 import { App } from './App'
 import { AppContext } from './app-context'
 import { AccountStore } from './auth/accountStore'
@@ -63,6 +64,9 @@ async function signIn(): Promise<void> {
   type('Password', 'correct horse')
   await submit('Sign in')
 }
+
+// The app fetches its screens on demand; a test draws them as the app does a moment after it starts.
+beforeAll(() => preloadScreens())
 
 beforeEach(() => {
   backend = new FakeBackend()

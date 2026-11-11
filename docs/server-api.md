@@ -8,6 +8,7 @@ The code is in `apps/server/src/` and the tests in `apps/server/test/`.
 - A refusal is `{ "error": { "code": "…" } }` with an HTTP status. The code is machine-readable and
   never repeats anything the rider typed.
 - Every API answer carries `Cache-Control: no-store`.
+- A JSON answer of 1 KB or more is gzipped (`Content-Encoding: gzip`) for a client that sends `Accept-Encoding: gzip`.
 - A write (`POST`, `PUT`, `PATCH`, `DELETE`) needs `Sec-Fetch-Site: same-origin` or an `Origin` equal to
   the server's own (the address it is reached at, or one listed in `OPENHAMMY_ORIGIN`), or it is refused
   with `403 cross_site_request`.

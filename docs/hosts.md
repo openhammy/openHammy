@@ -43,8 +43,9 @@ worth more there than anywhere.
 
 - openHammy listens on port 8080, published on the computer's `127.0.0.1` only. Nothing is opened on
   your router and nothing can reach it from outside your home.
-- Devices reach it through Tailscale on `https://openhammy.<your-tailnet>.ts.net`, at home and away. See
-  [install.md](install.md). Each device that opens it needs the Tailscale app.
+- On the computer that hosts it, you open it at `http://127.0.0.1:8080`: no Tailscale needed.
+- Other devices reach it through Tailscale on `https://openhammy.<your-tailnet>.ts.net`, at home and away,
+  if you add Tailscale. See [install.md](install.md). Each device that opens it that way needs the Tailscale app.
 - You do not need a fixed IP address, a domain name or an open port.
 
 ## What it talks to

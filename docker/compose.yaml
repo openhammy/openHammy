@@ -44,7 +44,8 @@ services:
     environment:
       # A one-off key from the Tailscale admin console (docs/install.md says how), set in the .env
       # file next to this one. It signs this machine in once. Empty means "do not join a tailnet",
-      # which is what you want to try openHammy on this computer first. Keep it in .env afterwards:
+      # which is all you need to use openHammy on this computer alone. Set it only to reach openHammy
+      # from other devices too, and keep it in .env afterwards:
       # Tailscale only starts while it is set, and a key that was already used is not sent again.
       TS_AUTHKEY: ${TS_AUTHKEY:-}
       # Only for the message above: the port published below on this computer.
@@ -65,8 +66,9 @@ services:
       # The serve settings, read-only: the container has no reason to change them.
       - ./serve.json:/config/serve.json:ro
     # The app shares this container's network (see below), so its port is published here. Only on
-    # 127.0.0.1: this computer can open http://127.0.0.1:8080 to try openHammy, nothing else on your
-    # network can. Browsers treat 127.0.0.1 as a safe address, so even the service worker works there.
+    # 127.0.0.1: this computer can open http://127.0.0.1:8080 and use openHammy there, nothing else on
+    # your network can (other devices come in through Tailscale or your own HTTPS). Browsers treat
+    # 127.0.0.1 as a safe address, so even the service worker works there.
     # If something else on this computer already uses port 8080, set OPENHAMMY_PORT in .env (for example
     # OPENHAMMY_PORT=8081) instead of editing this file: "git pull" would then refuse to update it.
     ports:

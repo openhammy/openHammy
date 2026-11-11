@@ -44,8 +44,8 @@ below), and a Tailscale, Docker or browser problem that is not caused by openHam
 > **Draft.** This describes what the server is built to do. The server exists since Phase 1B; this
 > section will be checked against its code, with the handlers named, before the first release.
 
-openHammy is meant for **one household on a private network**: your own computer, reached over
-Tailscale. It is not meant to be put on the open internet.
+openHammy is meant for **one household on a private network**: your own computer, used on that
+computer or reached over Tailscale. It is not meant to be put on the open internet.
 
 ### What it does
 

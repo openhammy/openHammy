@@ -1,15 +1,17 @@
 # Install openHammy
 
-You run openHammy on one computer at home, with Docker. It keeps everything in one folder, and a
-second container, Tailscale, gives it an HTTPS address that your phone and your other computers can
-open from anywhere.
+You run openHammy on one computer at home, with Docker. It keeps everything in one folder. There are
+two equal ways to use it, and you can start with the first and add the second any time:
 
-It takes about half an hour the first time, most of it waiting for downloads. You do this in two
-steps, so you see it working before you set up the network part:
+1. **On this computer only** ([step 2](#2-use-it-on-this-computer)): no Tailscale, no account, no
+   network setup. You ride in Chrome or Edge on the computer that hosts openHammy, with a Bluetooth
+   trainer, and add it as an app from the browser. It cannot do three things: other devices cannot
+   reach it, Safari has no Web Bluetooth, and the computer must be awake.
+2. **Also on phones, tablets and other computers** ([step 3](#3-optional-other-devices-tailscale)):
+   add Tailscale, which gives openHammy an HTTPS address that your devices can open from anywhere (a
+   free account and a few clicks in its admin console), or use your own HTTPS ([https.md](https.md)).
 
-1. [Try it on this computer](#2-try-it-on-this-computer): no account, no network setup.
-2. [Open it on your phone](#3-open-it-on-your-phone-tailscale): a free Tailscale account and a
-   few clicks in its admin console.
+It takes about half an hour the first time, most of it waiting for downloads.
 
 What you need:
 
@@ -17,8 +19,9 @@ What you need:
   or a NAS that runs Docker. Both Intel/AMD and ARM (64-bit) work. openHammy needs about 100 MB of memory.
   [hosts.md](hosts.md) has the details.
 - **Docker** with Compose, and **git**.
-- **A Tailscale account**, for step 2 only. The free Personal plan is enough (up to 6 users,
-  unlimited devices). Each phone or computer that opens openHammy needs the Tailscale app.
+- **A Tailscale account**, only if you want other devices (step 3). The free Personal plan is enough
+  (up to 6 users, unlimited devices). Each phone or computer that opens openHammy that way needs the
+  Tailscale app.
 
 On a Mac, read [On a Mac](#on-a-mac) first.
 
@@ -43,7 +46,7 @@ Run every `docker compose` command below, and `./start.sh`, from this `docker` f
 live in `docker/openhammy-data`, next to the clone. To keep it somewhere else, set `OPENHAMMY_DATA` in
 `.env`.
 
-## 2. Try it on this computer
+## 2. Use it on this computer
 
 ```sh
 ./start.sh
@@ -54,8 +57,8 @@ live in `docker/openhammy-data`, next to the clone. To keep it somewhere else, s
 The script runs `docker compose up -d`, waits until openHammy answers and prints where to open it. The
 first time, it downloads openHammy's image (about 65 MB) and Tailscale's, which takes a minute or two
 (with `--build`, it builds the image instead; see the note above).
-With no Tailscale key yet, it ends with `openHammy is running at http://127.0.0.1:8080`: open that in a
-browser on the same computer.
+With no Tailscale key, it ends with `openHammy is running at http://127.0.0.1:8080`: open that in a
+browser on the same computer. This is a complete setup, not a trial: you can stop here.
 
 `./start.sh` is a convenience. You can run `docker compose up -d` yourself, which starts the same
 containers and prints nothing about where to open them. The script also tells you in plain words what is
@@ -68,13 +71,21 @@ version of these files (a `git fetch` of a few seconds at most) and only tells y
    There is no email and no way to turn it off. Do this before you share any address: the first person
    to open a new openHammy sets the password.
 2. Add the first rider.
+3. To ride, use Chrome or Edge on this computer and connect your trainer over Bluetooth
+   ([bluetooth.md](bluetooth.md)). `http://127.0.0.1` counts as a secure address, so Web Bluetooth and
+   the service worker work without HTTPS. To add it as an app, use the install icon at the right end of
+   the address bar.
+
+What this way cannot do: no other device can reach it (the port is open on this computer only), Safari
+has no Web Bluetooth, and the computer has to be awake while you use it. For other devices, go on to
+step 3.
 
 To check that everything is running, `docker compose ps` should list `openhammy` as `healthy`, and
 `curl http://127.0.0.1:8080/api/health` should print `{"ok":true}`.
 
 While you have no Tailscale key, the Tailscale container does not start Tailscale at all: it only holds
-the network for the app, and its log (`docker compose logs tailscale`) says so. This is why this step can
-be done without an account, and only this computer can reach openHammy, because the port is published on
+the network for the app, and its log (`docker compose logs tailscale`) says so. This is why this step needs
+no account, and only this computer can reach openHammy, because the port is published on
 `127.0.0.1` and nowhere else. Apart from an optional once-a-day check for a new release on GitHub (Profile › Updates turns it off), nothing in openHammy contacts anyone.
 
 ### Port 8080 is already in use
@@ -83,10 +94,11 @@ If port 8080 is already in use on this computer, add `OPENHAMMY_PORT=8081` to `.
 again; open `http://127.0.0.1:8081` instead. (Do not edit the `ports` line in `compose.yaml`: `git pull`
 refuses to update a file you changed. `.env` is yours and is never touched by an update.)
 
-## 3. Open it on your phone (Tailscale)
+## 3. Optional: other devices (Tailscale)
 
-Your phone cannot reach `127.0.0.1` on the computer, and a plain `http://` address on your home network
-is not enough: browsers only install a web app, keep it working offline and allow Bluetooth on an HTTPS
+Only do this if you want to open openHammy on phones, tablets or other computers. Skip it to use
+openHammy on this computer alone. Another device cannot reach `127.0.0.1` on the computer, and a plain
+`http://` address on your home network is not enough: browsers only install a web app, keep it working offline and allow Bluetooth on an HTTPS
 address. Tailscale gives openHammy a real HTTPS address that works at home and away, and only for the
 devices you have signed in to your Tailscale account.
 
@@ -173,7 +185,8 @@ notices it too: with no key in `.env` it prints the `tailscale serve` command an
 
 ## 4. Put it on the home screen
 
-Open the `https://openhammy...ts.net` address on the device, with Tailscale switched on:
+On the computer that hosts openHammy, use the install icon in Chrome or Edge's address bar at
+`http://127.0.0.1:8080`. On other devices, open the `https://openhammy...ts.net` address on the device, with Tailscale switched on:
 
 - **iPhone or iPad (Safari):** Share button, then **Add to Home Screen**.
 - **Android (Chrome):** the **⋮** menu, then **Install app** (or **Add to Home screen**).

@@ -70,8 +70,8 @@ serves the web client, which syncs with it):
   app you set up yourself.
 - **Installable.** A web app manifest and a service worker keep the app shell available offline.
 - **One command to run.** `./start.sh` (or `docker compose up -d`) starts the server and, if you want
-  phone access, a Tailscale container that provides the HTTPS address. The script prints that address
-  and a QR code of it.
+  access from other devices, a Tailscale container that provides the HTTPS address. The script prints
+  that address and a QR code of it.
 
 Coming, in the order of the [roadmap](#roadmap):
 
@@ -102,8 +102,8 @@ cp .env.example .env
 downloads Node's base image and the npm packages), starts it, waits until openHammy answers, and then
 prints the address to open it at. Once there is a release, plain `./start.sh` downloads the release image
 (about 65 MB) instead. With no Tailscale key the address is
-<http://127.0.0.1:8080> on that computer: open it and choose the household password. That is the whole
-local setup, with no account anywhere. Once Tailscale is set up (below), the same script prints the
+<http://127.0.0.1:8080> on that computer: open it and choose the household password. That is a complete
+setup, with no account anywhere. Once Tailscale is added (below), the same script prints the
 `https://` address and a QR code of it, so a phone can open it by scanning the screen.
 
 Without the script, the same start is `docker compose -f compose.yaml -f compose.build.yaml up -d --build`
@@ -113,9 +113,18 @@ put `OPENHAMMY_PORT=8081` in `.env` and run it again.
 > This note disappears with the first release: there is no image to download until then, which is why
 > the commands above say `--build`.
 
-To open it on a phone, a Tailscale container in the same compose file gives the app an HTTPS address
-that your devices can reach from anywhere, and only your devices. That part takes a free Tailscale
-account, one key in `.env` and two settings in its admin console. [docs/install.md](docs/install.md)
+There are two equal ways to use it:
+
+- **On this computer only.** No Tailscale, no account. Open <http://127.0.0.1:8080> in Chrome or Edge on
+  the computer that hosts it, ride there with a Bluetooth trainer, and add it as an app from the browser.
+  What it cannot do: other devices cannot reach it, Safari has no Web Bluetooth, and the computer must
+  be awake.
+- **Also on phones, tablets and other computers.** Add Tailscale: a Tailscale container in the same
+  compose file gives the app an HTTPS address that your devices can reach from anywhere, and only your
+  devices. That takes a free Tailscale account, one key in `.env` and two settings in its admin console.
+  Or use your own HTTPS ([docs/https.md](docs/https.md)).
+
+Start with the first; add the second whenever you want other devices. [docs/install.md](docs/install.md)
 has every step, the home-screen install, resetting the password and a section for the Mac. To update
 later: `git pull`, then `docker compose pull`, then `./start.sh` (the image does not carry the script or
 the compose file, so `docker compose pull` alone is not enough; [docs/update.md](docs/update.md)).
@@ -144,8 +153,9 @@ On an iPhone or iPad, add openHammy to the home screen for everyday use. To ride
 address in Bluefy ([docs/ios.md](docs/ios.md)). Or ride from a laptop or an Android device. If a trainer
 does not connect, see [docs/bluetooth.md](docs/bluetooth.md).
 
-HTTPS is required for the service worker, the home-screen install and Web Bluetooth. The install
-guide uses Tailscale to provide it; [docs/https.md](docs/https.md) shows the way without Tailscale,
+HTTPS is required for the service worker, the home-screen install and Web Bluetooth, except on the
+computer that hosts openHammy, where `http://127.0.0.1` counts as secure. For other devices the install
+guide uses Tailscale to provide HTTPS; [docs/https.md](docs/https.md) shows the way without Tailscale,
 with a certificate of your own.
 
 ## Your data
@@ -169,7 +179,7 @@ release on GitHub and, if you turn it on, uploads to the Strava app you set up y
 | Install it | [docs/install.md](docs/install.md) |
 | Update it, or go back a release | [docs/update.md](docs/update.md) |
 | Know what computer it needs | [docs/hosts.md](docs/hosts.md) |
-| Use my own HTTPS certificate, not Tailscale | [docs/https.md](docs/https.md) |
+| Use my own HTTPS certificate, not Tailscale, for other devices | [docs/https.md](docs/https.md) |
 | Ride from an iPhone or iPad | [docs/ios.md](docs/ios.md) |
 | Fix a trainer that will not connect | [docs/bluetooth.md](docs/bluetooth.md) |
 | Connect Strava | [docs/strava.md](docs/strava.md) |

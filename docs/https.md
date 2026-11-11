@@ -1,6 +1,6 @@
 # HTTPS without Tailscale
 
-This is the advanced way to open openHammy on your phone. **Most people should use Tailscale**
+This is the advanced way to open openHammy on other devices, such as phones. (To use it on the computer that hosts it, you need neither this nor Tailscale: [install.md](install.md#2-use-it-on-this-computer).) **Most people should use Tailscale for other devices**
 ([install.md](install.md)): it needs no certificates, no DNS settings and nothing installed on your
 devices except Tailscale itself. Read on only if you do not want Tailscale, and you are comfortable with
 certificates.

@@ -458,8 +458,9 @@ if [ "$key" = nokey ]; then
     exit 1
   fi
   say '' "openHammy is running at $local_url" '' \
-    "That address works on this computer only. To open it on your phone it needs Tailscale: put a key in .env" \
-    "(TS_AUTHKEY, step 3c in docs/install.md) and run ./start.sh again."
+    "That is all you need to use it on this computer (Chrome or Edge, for riding). Nothing else to set up." \
+    "Using it on other devices too? Add a Tailscale key: put it in .env (TS_AUTHKEY, step 3c in docs/install.md)" \
+    "and run ./start.sh again."
   suggest_host_tailscale
   exit 0
 fi

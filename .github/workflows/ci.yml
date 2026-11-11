@@ -76,7 +76,7 @@ jobs:
       - name: Shell check
         run: shellcheck --shell=sh docker/start.sh
 
-      # The compose file has to be valid, with no key set (the "try it on this computer" case).
+      # The compose file has to be valid, with no key set (the "this computer only" case).
       - name: Check the compose files
         run: |
           docker compose --file docker/compose.yaml config --quiet

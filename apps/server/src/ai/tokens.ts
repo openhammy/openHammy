@@ -127,7 +127,9 @@ export function tokenExists(db: Db, id: string): boolean {
   return db.prepare('SELECT 1 FROM access_tokens WHERE id = ?').get(id) !== undefined
 }
 
-/** Forgets calls older than the log is kept. */
+/** Forgets calls, and the changes kept for undo, older than the log is kept. */
 export function pruneAudit(db: Db, now: Date): void {
-  db.prepare('DELETE FROM ai_audit WHERE at < ?').run(timestamp(new Date(now.getTime() - AUDIT_DAYS * 24 * 60 * 60 * 1000)))
+  const before = timestamp(new Date(now.getTime() - AUDIT_DAYS * 24 * 60 * 60 * 1000))
+  db.prepare('DELETE FROM ai_audit WHERE at < ?').run(before)
+  db.prepare('DELETE FROM ai_changes WHERE at < ?').run(before)
 }

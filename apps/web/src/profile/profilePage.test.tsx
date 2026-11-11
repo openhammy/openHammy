@@ -512,7 +512,7 @@ describe('the AI connection', () => {
   it('says what it is, with no tokens at first, and links to how to connect', async () => {
     await mount()
     expect(await within(ai()).findByText('No tokens yet')).toBeTruthy()
-    expect(within(ai()).getByText(/add workouts, plan entries and collections for any rider in the household\. It cannot change or delete anything\./u)).toBeTruthy()
+    expect(within(ai()).getByText(/add workouts, plan entries and collections for any rider in the household\. It can change or remove only what it added itself/u)).toBeTruthy()
     expect(within(ai()).getByText(/openHammy never calls an AI itself\./u)).toBeTruthy()
     const link = within(ai()).getByRole('link', { name: 'How to connect an AI' })
     expect(link.getAttribute('href')).toBe(HOW_TO_CONNECT_AI_URL)
@@ -558,7 +558,7 @@ describe('the AI connection', () => {
 
   it('says what a token can do: read, and add workouts, plan entries and collections, nothing else', async () => {
     const sheet = await makeToken()
-    expect(within(sheet).getByText(/add workouts, plan entries and collections for them, but cannot change or delete anything/u)).toBeTruthy()
+    expect(within(sheet).getByText(/add workouts, plan entries and collections for them, change or remove what it added itself, and suggest an FTP/u)).toBeTruthy()
   })
 
   it('offers "Set up in…" for seven apps, and shows the chosen one with the address and token written in', async () => {
@@ -666,6 +666,56 @@ describe('the AI connection', () => {
     expect(items[1]!.textContent).not.toContain('Made:')
     expect(items[2]!.textContent).toContain('get_plan')
     expect(items[2]!.textContent).toContain('refused')
+  })
+
+  describe('changes by AI', () => {
+    const change = (id: number, summary: string, state: 'available' | 'undone' | 'changed' = 'available') =>
+      ({ id, at: `2026-11-09T08:3${id}:00.000000Z`, tool: 'update_workout', riderId: 'rider-a', kind: 'workout', action: 'update', summary, state }) as const
+
+    async function open(): Promise<HTMLElement> {
+      server.system.tokens = [{ id: 't1', name: 'Codex', createdAt: '2026-11-01T09:00:00.000000Z', lastUsedAt: '2026-11-09T08:30:00.000000Z' }]
+      await mount({ riders: [anna, ben] })
+      await within(ai()).findByText('Codex')
+      await press('What Codex asked for', ai())
+      return dialog()
+    }
+
+    it('lists what the AI changed in what it added, newest first, with an Undo for each that can be undone', async () => {
+      server.system.changesByToken.set('t1', [change(3, 'Moved “Tempo” from 2026-11-12 to 2026-11-14'), change(2, 'Deleted workout “Old”', 'undone'), change(1, 'Changed workout “Sweet spot”', 'changed')])
+      const sheet = await open()
+      const list = await within(sheet).findByRole('list', { name: 'Changes by AI' })
+      const items = within(list).getAllByRole('listitem')
+      expect(items.map((item) => item.querySelector('b')?.textContent)).toEqual(['Moved “Tempo” from 2026-11-12 to 2026-11-14', 'Deleted workout “Old”', 'Changed workout “Sweet spot”'])
+      expect(items[0]!.textContent).toContain('Anna')
+      expect(items[1]!.textContent).toContain('undone')
+      expect(items[2]!.textContent).toContain('changed since')
+      expect(within(list).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Undo: Moved “Tempo” from 2026-11-12 to 2026-11-14'])
+      expect(within(sheet).getByText(/never what you made/u)).toBeTruthy()
+    })
+
+    it('undoes a change in one tap and shows it as undone', async () => {
+      server.system.changesByToken.set('t1', [change(1, 'Changed workout “Sweet spot”')])
+      const sheet = await open()
+      await press('Undo: Changed workout “Sweet spot”', sheet)
+      await waitFor(() => expect(server.system.calls).toContain('undoAccessTokenChange t1 1'))
+      expect(await within(sheet).findByText(/· undone/u)).toBeTruthy()
+      expect(within(sheet).queryByRole('button', { name: /^Undo/u })).toBeNull()
+    })
+
+    it('says why a change could not be undone, and keeps it listed', async () => {
+      server.system.changesByToken.set('t1', [change(1, 'Changed workout “Sweet spot”')])
+      const sheet = await open()
+      await within(sheet).findByRole('list', { name: 'Changes by AI' })
+      server.system.failNext.set('undoAccessTokenChange', new SystemBackendError('changed_since'))
+      await press('Undo: Changed workout “Sweet spot”', sheet)
+      expect((await within(sheet).findByRole('alert')).textContent).toContain('changed after the AI changed it')
+      expect(within(sheet).getByRole('button', { name: 'Undo: Changed workout “Sweet spot”' })).toBeTruthy()
+    })
+
+    it('says so when the AI has changed nothing', async () => {
+      const sheet = await open()
+      expect(await within(sheet).findByText(/It has not changed or removed anything it added/u)).toBeTruthy()
+    })
   })
 
   it('says when a token has never been used', async () => {

@@ -67,7 +67,7 @@ serves the web client, which syncs with it):
   [docs/backup-and-restore.md](docs/backup-and-restore.md).
 - **Connect your own AI.** *Profile › Settings › AI connection* makes access tokens for AI apps on your own
   computer (Claude Code, Codex, Cursor, VS Code, Kimi Code, LM Studio and others), which can then read your
-  rides, plan and workouts through an MCP server, and add workouts, plan entries and collections (marked AI), nothing else. Your own subscription pays for the AI;
+  rides (down to their samples), plan and workouts through an MCP server, add workouts, plan entries and collections (marked AI), change or remove only what it added itself (each change can be undone), and suggest an FTP that changes only if you accept it. Your own subscription pays for the AI;
   openHammy never calls one. See [docs/ai.md](docs/ai.md).
 - **An update notice.** Once a day the server asks GitHub whether a newer release exists, and Profile
   says so. You can turn the check off there; it is the only call openHammy makes besides the Strava

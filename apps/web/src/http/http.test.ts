@@ -359,6 +359,15 @@ describe('the History adapter', () => {
     expect(await history.ftpTestDecision('p1', 'other')).toBeNull()
   })
 
+  it('reads the FTPs an AI app suggested from the changes feed', async () => {
+    const { server, http } = setup()
+    server.changes = [
+      { seq: 1, kind: 'ftp_suggestion', id: 'ai-1', watts: 262, reason: 'Stronger.', created_at: '2026-11-08T09:00:00.000000Z' },
+      { seq: 2, kind: 'something_newer', id: 'x' },
+    ]
+    expect(await new HttpProfileBackend(http).fetchAiSuggestions('p1')).toEqual([{ id: 'ai-1', watts: 262, reason: 'Stronger.', createdAt: '2026-11-08T09:00:00.000000Z' }])
+  })
+
   it('opens a ride with its intervals and events, and finds nothing for a deleted or unknown one', async () => {
     const { server, http } = setup()
     server.changes = [ride(1, 'r1', '2026-10-09T08:00:00.000000Z'), ride(2, 'r2', '2026-10-09T09:00:00.000000Z'), tombstone(3, 'r2'), ride(4, 'r3', '2026-10-09T10:00:00.000000Z', { step_results: 'nonsense' })]

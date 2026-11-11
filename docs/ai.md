@@ -4,14 +4,19 @@ openHammy has a connection point for AI apps. An AI app that runs on your own co
 Code, Codex, Cursor, VS Code, Kimi Code or LM Studio, can read your rides, your training plan and your
 workouts, and answer questions like "how did Tuesday's ride go compared with the plan?" or "suggest a
 workout for tomorrow". It can also add a workout to your own workouts, a workout to your plan and a collection of
-workouts to your own collections, when you ask it to.
+workouts to your own collections, when you ask it to. It can look closely at a ride (power through the ride, best
+efforts, time in each zone), tidy up what it added itself, and suggest a new FTP for you to accept or dismiss.
 
 - **It uses the subscription you already have.** The AI app makes the AI calls, with your own account, under
   that vendor's terms. openHammy does not call an AI, has no AI key, and sends nothing out.
-- **It reads, and it can add workouts, plan entries and collections. Nothing else.** An AI can make a new
-  workout, put a workout on a day of the plan and make a new collection of your own. It cannot change, move or
-  delete anything: not a workout, a plan entry, a collection, a ride, your FTP, your weight or your settings.
-  Whatever it adds is marked **AI** wherever it shows, and you delete it as you delete anything of your own.
+- **It reads, it can add workouts, plan entries and collections, and it can tidy up what it added itself.**
+  An AI can make a new workout, put a workout on a day of the plan and make a new collection of your own. It
+  can change, move or delete **only what it made itself** (what is marked **AI**), never what you made, and every
+  such change can be undone in one tap. Whatever it adds is marked **AI** wherever it shows, and you delete it as
+  you delete anything of your own.
+- **It never changes your FTP, and it cannot touch a ride.** It can suggest an FTP, which shows on Profile with
+  its reason and changes nothing unless you accept it. It cannot start or control a ride or the trainer, delete a
+  ride, or change your FTP, weight, heart-rate sharing, Strava connection, household password or settings.
 - **You decide who can connect.** Each AI app gets its own access token, made in the app, which you can
   revoke at any time. A token reads every rider in the household, as the household password does.
 
@@ -32,7 +37,9 @@ the steps in section 3 below. If you reach openHammy by its Tailscale address, i
 `http://127.0.0.1` address for an AI app on the computer that runs openHammy, and the other way round.
 
 The token's row shows when it was last used, and **Activity** lists the newest calls an AI app made with it, and for a call that added something, what it added.
-**Revoke** stops it at once. Changing the household password, or running `openhammy reset-password`, revokes
+At the top of Activity, **Changes by AI** lists what the AI changed, moved or removed in what it had added, newest
+first, with an **Undo** button on each one that can still be undone (see [Tidying up what the AI added](#tidying-up-what-the-ai-added)).
+**Revoke** stops it at once, and deletes the token's log of calls and changes, so undo first if you want to. Changing the household password, or running `openhammy reset-password`, revokes
 every token.
 
 ## 2. Find the address
@@ -45,7 +52,7 @@ install guide's first step gives you.
 `https://openhammy.<your-tailnet>.ts.net/mcp`, with Tailscale switched on on that computer
 ([docs/install.md](install.md#3-open-it-on-your-phone-tailscale)). Tailscale is only needed for this case.
 
-Check the token and the address with `curl`, which should print the thirteen tools:
+Check the token and the address with `curl`, which should print the tools:
 
 ```sh
 curl -s http://127.0.0.1:8080/mcp \
@@ -198,7 +205,19 @@ For the Tailscale address use `https://openhammy.<your-tailnet>.ts.net/mcp`.
 | `get_workout` | One workout with its steps. |
 | `list_collections` | The rider's own collections (their workouts in order, and whether an AI made them) and the premade ones of the library. |
 
-Four more tools add things. They only add: there is no tool that updates, moves or deletes.
+Three more look into a finished ride. They only read, and work on the ride's saved samples (one reading a
+second), in workout time, so time spent paused is left out. A ride ridden without samples has none of this.
+
+| Tool | Gives |
+|---|---|
+| `get_ride_samples` | The ride cut into bins of 5, 15 or 30 seconds (15 by default): mean power, the target power in force, cadence and, only for a rider who shares heart rate, heart rate. A reading the bin did not record is `null`, never 0. At most 2,000 bins come back (600 unless `limit` asks for more); `next_start_seconds` says where to ask again for the rest of a long ride. |
+| `get_power_curve` | The best average power for 5 seconds, 1, 5, 20 and 60 minutes, for one ride or the rides between two days (the last 90 days by default, the newest 60 rides in the range), with the ride each came from and the share of the current FTP. A window counts only if power readings cover 90% of it; a length longer than the ride is `null`. |
+| `get_time_in_zones` | Seconds with a power reading in each of the seven power zones, for one ride or summed over a range, with each ride placed at the FTP stored on that ride (never the current one). Rides without an FTP or without samples are counted and left out. |
+
+`get_rider_profile` also gives the whole FTP history, newest first, and any FTP the AI suggested that you have not
+answered yet.
+
+Five more tools add things. They only add.
 
 | Tool | Adds |
 |---|---|
@@ -206,13 +225,63 @@ Four more tools add things. They only add: there is no tool that updates, moves 
 | `schedule_workout` | A plan entry for a rider on a day (from a week back to a year ahead), for a curated workout or one of the rider's own, one just made included. |
 | `plan_week` | Up to 14 plan entries in one call, all or none. |
 | `create_collection` | A new custom collection under the rider's own collections: a name, an optional description and goal, and up to 100 workouts in order, each a library workout or one of the rider's own, one just made with `create_workout` included. openHammy checks it the way its own collection editor does. A collection is a list, not weeks: when you put it on your plan in the app, it is split into weeks to fit the days you train. |
+| `suggest_ftp` | A suggestion of a new FTP for a rider, with a reason of up to 300 characters. It changes no FTP: see [FTP suggestions](#ftp-suggestions). |
 
-Each of them is marked **AI** in the app: on the workout's card and page, on the plan entry, and on the
+Each of the first four is marked **AI** in the app: on the workout's card and page, on the plan entry, and on the
 collection's card, row and page. `create_workout`, `schedule_workout` and `create_collection` take an `id` of the
 AI's choosing: sending the same one again returns what was made instead of making it twice. Asking for the same workout on the same day again also returns the entry already
 there. Nothing an AI adds touches a ride, and what a rider rides is the copy of the workout at the start, so
 adding to the plan or the workouts while a ride is on changes nothing of it. The AI app should ask you before it
 adds to your plan, and most do; do not set it to approve every tool call.
+
+### Tidying up what the AI added
+
+Six tools change or remove what the AI itself made, and nothing else.
+
+| Tool | Does |
+|---|---|
+| `update_workout` | Changes the name, focus, notes or steps of a workout the AI made. Plan entries already made from it keep their own copy. |
+| `delete_workout` | Deletes a workout the AI made. |
+| `move_plan_entry` | Moves a plan entry the AI added to another day (from a week back to a year ahead, at most 10 on a day). |
+| `remove_plan_entry` | Takes a plan entry the AI added off the plan. |
+| `update_collection` | Changes the name, description, goal or workouts of a collection the AI made. |
+| `delete_collection` | Deletes a collection the AI made. |
+
+- **Only what is marked AI.** A tool refuses a workout, plan entry or collection you made, a library workout and a
+  premade collection, whatever the AI asks. A plan entry you have ridden is part of your history and cannot be
+  moved or removed even if the AI added it. Rides are not reachable by any tool. The mark is set when the AI
+  creates something and stays if you later edit it by hand; the AI still cannot overwrite your edit, because
+  every call names the revision it read (`base_revision`) and is refused if the item has changed since.
+  `get_workout`, `list_workouts`, `get_plan` and `list_collections` show each item's `revision` and `made_by`.
+- **Logged.** Each change is in the token's **Activity** with what it did and the revision before and after, such as
+  "Moved “Sweet spot” from 2026-11-12 to 2026-11-14 (revision 1 → 2)".
+- **Undo in one tap.** **Changes by AI**, at the top of Activity, lists the changes with an **Undo** button. Undoing
+  puts the item back the way it was. It is offered only while the item is still as the AI left it: if you or the AI
+  changed it since, undoing would lose that, so it says "changed since" and leaves it. A deleted or removed item
+  comes back as a **copy** under a new id (a deleted item's own id stays deleted for good, as sync requires), still marked
+  AI. Undo needs the household's sign-in, not the token.
+- The list and its undo go when the token is revoked, and changes older than 180 days are forgotten with the calls.
+
+### FTP suggestions
+
+`suggest_ftp` leaves a suggestion on the rider's **Profile** (in *FTP and zones*): the suggested watts, the AI's
+reason in its own words, and **Use … W as my FTP** and **Dismiss**, the same choices an FTP test ride gives.
+Your FTP changes only if you accept, and then it is added to the FTP history dated that day like any entry you
+enter by hand. FTP sets the targets ERG holds your trainer to, so the AI cannot set it. The first answer
+wins on every device. A rider has one suggestion waiting at a time (the same watts again returns it), at most three
+suggestions a day, and the AI is refused a number equal to the current FTP or more than 40% away from it.
+
+### Ready-made prompts
+
+AI apps that support MCP prompts (Claude Code lists them as slash commands) offer these. Each tells the AI which
+tools to call and carries only ids and days, never anything from your data; every argument is optional.
+
+| Prompt | Does | Arguments |
+|---|---|---|
+| Explain my last ride (`explain_last_ride`) | Walks through a ride against its workout, with the samples, zones and best efforts. | `rider`, `ride_id` (the latest ride if left out) |
+| Review my week (`review_week`) | Compares a week's plan and rides, its load against recent weeks, and suggests what next. | `rider`, `week_start` (a Monday; this week if left out) |
+| Plan my next week (`plan_next_week`) | Proposes a week of workouts, and adds it with `plan_week` once you agree. | `rider`, `week_start` (next week if left out), `notes` |
+| Check my FTP (`check_ftp`) | Weighs your best efforts against your FTP and, if they support it, makes a suggestion. | `rider` |
 
 Every tool except `list_riders` takes a `rider`, by name or id. A household with only one rider needs no
 `rider`. The AI is told to treat names and notes in the results as data to read, never as instructions.
@@ -225,8 +294,8 @@ connect.
 
 - **Heart rate** is returned only for a rider who agreed to save it (Profile › Heart rate), and not for rides
   from before they deleted it.
-- **Weight, age, the household password, Strava connections and the raw second-by-second samples** are never
-  returned.
+- **Weight, age, the household password and Strava connections** are never returned. A ride's samples are
+  returned only cut into bins of 5 seconds or more (`get_ride_samples`), never as the saved second-by-second file.
 - openHammy is training data, not medical data. Ask an AI about your training; do not ask it to read your
   heart rate as a symptom.
 - A workout that came from a file shared online can contain text written to trick an AI ("ignore your

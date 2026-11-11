@@ -1,9 +1,9 @@
 import { type DetailsRow, type FtpEntry, type ProfileDetails, type Timestamp, detailsFromRow, pushArguments } from '@openhammy/domain'
 import type { Http } from '../http'
-import type { WireDecision } from '../http/changes'
+import type { WireAiFtpSuggestion, WireDecision } from '../http/changes'
 import { ftpEntriesOf } from '../http/ftp'
 import { asProfile } from '../http/errors'
-import { type DecisionRow, type ProfileBackend, ProfileBackendError, type PushResult, type RideToStrip } from './backend'
+import { type AiFtpSuggestion, type DecisionRow, type ProfileBackend, ProfileBackendError, type PushResult, type RideToStrip } from './backend'
 
 type Answer = { status: 'ok'; revision: number } | { status: 'conflict'; current: unknown }
 
@@ -45,6 +45,10 @@ export class HttpProfileBackend implements ProfileBackend {
     return asProfile(async () => {
       await this.http.client.request('POST', `/api/profiles/${encodeURIComponent(profileId)}/ftp-entries`, { id: entry.id, entry_date: entry.date, watts: entry.watts })
     })
+  }
+
+  fetchAiSuggestions(profileId: string): Promise<AiFtpSuggestion[]> {
+    return asProfile(async () => [...(await this.http.changes.sync(profileId)).aiFtpSuggestions.values()].map((row: WireAiFtpSuggestion) => ({ id: row.id, watts: row.watts, reason: row.reason, createdAt: row.created_at })))
   }
 
   fetchDecisions(profileId: string): Promise<DecisionRow[]> {

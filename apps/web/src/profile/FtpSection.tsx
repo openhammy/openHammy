@@ -21,6 +21,7 @@ import { FtpTestCard } from '../ride/FtpTestCard'
 import { rowTint } from '../ui/colors'
 import { TileIcon } from '../ui/TileIcon'
 import { usePhone } from '../ui/useMediaQuery'
+import { AiFtpSuggestions } from './AiFtpSuggestions'
 import { Footnote, Status } from './parts'
 import { useProfileState, useProfileStore } from './profile-context'
 import { usePendingSuggestions } from './usePendingSuggestions'
@@ -84,11 +85,12 @@ export function FtpChart({ entries, narrow = false }: { entries: readonly FtpEnt
   )
 }
 
-/** The FTP test rides whose suggestion has not been answered: each as its card, with the day it was ridden. */
+/** The FTP suggestions waiting for an answer: the AI's, then each FTP test ride's card with the day it was ridden. */
 export function FtpPendingCards() {
   const pending = usePendingSuggestions()
   return (
     <>
+      <AiFtpSuggestions />
       {pending.map((item) => (
         <div className="subsection" key={item.rideId} data-testid="ftp-pending">
           <FtpTestCard test={item.test} outcome={{ kind: 'suggestion', suggestion: item.suggestion }} rideId={item.rideId} inset testId="ftp-pending-card" />

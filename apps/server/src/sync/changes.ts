@@ -1,3 +1,4 @@
+import { type AiFtpSuggestionDb, wireAiFtpSuggestion } from '../ai/suggestions'
 import { type Db, headSeq } from '../db'
 import { badRequest } from '../errors'
 import {
@@ -21,7 +22,7 @@ export const DEFAULT_LIMIT = 100
 export const MAXIMUM_LIMIT = 500
 
 /** The kinds of change a profile's feed carries. A client skips a kind it doesn't know. */
-export type ChangeKind = 'profile_details' | 'ftp_entry' | 'ftp_test_decision' | 'workout' | 'plan_entry' | 'collection' | 'ride'
+export type ChangeKind = 'profile_details' | 'ftp_entry' | 'ftp_test_decision' | 'ftp_suggestion' | 'workout' | 'plan_entry' | 'collection' | 'ride'
 
 export type Change = { readonly seq: number; readonly kind: ChangeKind } & Record<string, unknown>
 
@@ -62,6 +63,7 @@ export function pullChanges(db: Db, profileId: string, after: number, limit: num
     ...rows<DetailsDb>('profile_details').map((row) => ({ seq: row.seq, kind: 'profile_details' as const, ...wireDetails(row) })),
     ...rows<FtpEntryDb>('ftp_entries').map((row) => ({ seq: row.seq, kind: 'ftp_entry' as const, ...wireFtpEntry(row) })),
     ...rows<DecisionDb>('ftp_test_decisions').map((row) => ({ seq: row.seq, kind: 'ftp_test_decision' as const, ...wireDecision(row) })),
+    ...rows<AiFtpSuggestionDb>('ai_ftp_suggestions').map((row) => ({ seq: row.seq, kind: 'ftp_suggestion' as const, ...wireAiFtpSuggestion(row) })),
     ...rows<WorkoutDb>('workouts').map((row) => ({ seq: row.seq, kind: 'workout' as const, ...wireWorkout(row) })),
     ...rows<PlanEntryDb>('plan_entries').map((row) => ({ seq: row.seq, kind: 'plan_entry' as const, ...wirePlanEntry(row) })),
     ...rows<CollectionDb>('collections').map((row) => ({ seq: row.seq, kind: 'collection' as const, ...wireCollection(row) })),

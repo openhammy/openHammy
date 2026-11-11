@@ -1,7 +1,7 @@
 import { AI_APPS, type AiApp, HOW_TO_CONNECT_AI_URL, type McpAddress, aiSetupSnippets, mcpAddresses } from '@openhammy/domain'
 import { type FormEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { useAccountState, useServices } from '../app-context'
-import type { AccessCall, AccessToken } from '../system/backend'
+import type { AccessCall, AccessChange, AccessToken } from '../system/backend'
 import { describeSystemError } from '../system/errors'
 import { rowTint } from '../ui/colors'
 import { InsetSection, Row } from '../ui/controls/InsetList'
@@ -169,7 +169,7 @@ function NewTokenSheet({ onClose, onMade }: { onClose: () => void; onMade: () =>
       <Sheet title="Your access token" onClose={onClose} closeButton={false} initialFocus="panel">
         <div className="dialog-form ai-token">
           <p className="muted">
-            Copy it now: it is shown once and openHammy cannot show it again. If you lose it, revoke it and make another. Anyone who has it can read every rider in the household and add workouts, plan entries and collections for them, but cannot change or delete anything.
+            Copy it now: it is shown once and openHammy cannot show it again. If you lose it, revoke it and make another. Anyone who has it can read every rider in the household, add workouts, plan entries and collections for them, change or remove what it added itself, and suggest an FTP. It cannot change or delete anything a rider made, change an FTP, start a ride or change a setting.
           </p>
           <div className="ai-secret">
             <input ref={secret} readOnly aria-label="Access token" value={made} onFocus={(event) => event.currentTarget.select()} />
@@ -228,7 +228,84 @@ function NewTokenSheet({ onClose, onMade }: { onClose: () => void; onMade: () =>
   )
 }
 
-/** What an AI app did with one token: the newest calls. */
+/** What an AI app changed in the items it had created, each with an Undo while the item is as the change left it. */
+function ChangesByAi({ token, names }: { token: AccessToken; names: ReadonlyMap<string, string> }) {
+  const { profile } = useServices()
+  const [changes, setChanges] = useState<AccessChange[] | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState<number | null>(null)
+  const alive = useRef(true)
+
+  const load = useCallback(() => {
+    profile.system.accessTokenChanges(token.id).then(
+      (value) => {
+        if (alive.current) setChanges(value)
+      },
+      (failure: unknown) => {
+        if (alive.current) setError(describeSystemError(failure))
+      },
+    )
+  }, [profile.system, token.id])
+
+  useEffect(() => {
+    alive.current = true
+    load()
+    return () => {
+      alive.current = false
+    }
+  }, [load])
+
+  async function undo(change: AccessChange): Promise<void> {
+    setBusy(change.id)
+    setError(null)
+    try {
+      await profile.system.undoAccessTokenChange(token.id, change.id)
+    } catch (failure) {
+      if (alive.current) setError(describeSystemError(failure))
+    }
+    if (alive.current) setBusy(null)
+    load()
+  }
+
+  return (
+    <section className="ai-changes" aria-labelledby="ai-changes-title">
+      <h3 id="ai-changes-title">Changes by AI</h3>
+      {error !== null && (
+        <p className="form-error" role="alert">
+          {error}
+        </p>
+      )}
+      {changes === null && error === null && (
+        <p className="muted" role="status">
+          Loading…
+        </p>
+      )}
+      {changes?.length === 0 && <p className="muted">None. It has not changed or removed anything it added.</p>}
+      {changes !== null && changes.length > 0 && (
+        <ul className="ai-calls" aria-label="Changes by AI">
+          {changes.map((change) => (
+            <li key={change.id}>
+              <b>{change.summary}</b>
+              <span>
+                {names.get(change.riderId) ?? 'A rider'} · {formatMoment(change.at)}
+                {change.state === 'undone' ? ' · undone' : ''}
+                {change.state === 'changed' ? ' · changed since, so it cannot be undone here' : ''}
+              </span>
+              {change.state === 'available' && (
+                <button type="button" className="btn btn-soft btn-small ai-undo" aria-label={`Undo: ${change.summary}`} disabled={busy !== null} onClick={() => void undo(change)}>
+                  Undo
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="muted">It can change or remove only what it added itself, never what you made. Undoing puts it back as it was; a removed item comes back as a copy.</p>
+    </section>
+  )
+}
+
+/** What an AI app did with one token: what it changed, and the newest calls. */
 function ActivitySheet({ token, names, onClose }: { token: AccessToken; names: ReadonlyMap<string, string>; onClose: () => void }) {
   const { profile } = useServices()
   const [calls, setCalls] = useState<AccessCall[] | null>(null)
@@ -252,6 +329,8 @@ function ActivitySheet({ token, names, onClose }: { token: AccessToken; names: R
   return (
     <Sheet title={token.name} subtitle="What it asked for" onClose={onClose}>
       <div className="dialog-form">
+        <ChangesByAi token={token} names={names} />
+        <h3>Calls</h3>
         {error !== null && (
           <p className="form-error" role="alert">
             {error}
@@ -268,7 +347,7 @@ function ActivitySheet({ token, names, onClose }: { token: AccessToken; names: R
             {calls.map((call, index) => (
               <li key={`${call.at}-${index}`}>
                 <b>{call.tool}</b>
-                {call.detail != null && call.detail !== '' && <span className="ai-made">Made: {call.detail}</span>}
+                {call.detail != null && call.detail !== '' && <span className="ai-made">{madeBy(call.tool)}: {call.detail}</span>}
                 <span>
                   {call.riderId === null ? '' : `${names.get(call.riderId) ?? 'A rider'} · `}
                   {formatMoment(call.at)}
@@ -278,16 +357,21 @@ function ActivitySheet({ token, names, onClose }: { token: AccessToken; names: R
             ))}
           </ul>
         )}
-        <p className="muted">The newest 50 calls, kept for 180 days.</p>
+        <p className="muted">The newest 50 calls and changes, kept for 180 days.</p>
       </div>
     </Sheet>
   )
 }
 
+/** "Made" for a call that added something; "Did" for one that changed or removed what it had added. */
+const madeBy = (tool: string): string => (/^(update|delete|move|remove)_/u.test(tool) ? 'Did' : 'Made')
+
 /**
  * The AI connection: personal access tokens for AI apps (Claude Code, Codex, Cursor and others) that run on
- * your own computer and read your rides, plan and workouts through openHammy's /mcp, and add workouts, plan
- * entries and collections. An app can change or delete nothing; openHammy never calls an AI itself. A token is made here, shown once, and can be revoked at any time.
+ * your own computer and read your rides, plan and workouts through openHammy's /mcp, add workouts, plan
+ * entries and collections, change or remove only what they added themselves (each change can be undone from
+ * Activity) and suggest an FTP that changes only if the rider accepts it. openHammy never calls an AI itself.
+ * A token is made here, shown once, and can be revoked at any time.
  */
 export function AiSection() {
   const { profile } = useServices()
@@ -348,7 +432,7 @@ export function AiSection() {
     >
       <Row
         title="Connect your own AI"
-        subtitle="An AI app on your computer, such as Claude Code, Codex or Cursor, can read your rides, plan and workouts, and add workouts, plan entries and collections for any rider in the household. It cannot change or delete anything. It uses your own subscription, and openHammy never calls an AI itself."
+        subtitle="An AI app on your computer, such as Claude Code, Codex or Cursor, can read your rides (down to their samples, best powers and time in zones), plan and workouts, and add workouts, plan entries and collections for any rider in the household. It can change or remove only what it added itself, and you can undo each change under Activity. It can suggest a new FTP, which changes only if you accept it on Profile. It cannot start a ride, delete rides, or change anything else of yours, such as weight, heart-rate sharing, Strava or the password. It uses your own subscription, and openHammy never calls an AI itself."
         leading={<TileIcon glyph="bolt" color={rowTint.pro} />}
         trailing={
           <button type="button" className="btn btn-soft btn-small" onClick={() => setDialog({ kind: 'new' })}>
@@ -379,7 +463,7 @@ export function AiSection() {
       {dialog?.kind === 'activity' && <ActivitySheet token={dialog.token} names={names} onClose={() => setDialog(null)} />}
       {dialog?.kind === 'revoke' && (
         <Alert title={`Revoke ${dialog.token.name}?`} confirmLabel="Revoke" destructive onCancel={() => setDialog(null)} onConfirm={() => void revoke(dialog.token)}>
-          The AI app using this token stops working at once, and its log of calls is deleted. Making a new token takes a moment.
+          The AI app using this token stops working at once, and its log of calls and changes (and so their undo) is deleted. Making a new token takes a moment.
         </Alert>
       )}
     </InsetSection>

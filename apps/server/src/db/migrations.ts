@@ -1,7 +1,8 @@
 // The schema, as numbered steps. A step that has run is never edited: change the schema with a new
 // step at the end. 0002 adds `rides` and `ride_samples`; 0003 adds the Strava tables; 0004 adds the
 // personal access tokens of the AI connection and the log of what they did; 0005 marks the
-// workouts and plan entries an AI app created, and lets the log say what a call created.
+// workouts and plan entries an AI app created, and lets the log say what a call created; 0007 keeps what an
+// AI app changed in its own items (so the rider can undo it) and the FTP values it suggested.
 //
 // Every table that sync reads has a `seq` column. One counter (`counters.seq`) hands out the next
 // number to every write in the house, so a pull can say "everything after seq N" for one profile.
@@ -316,6 +317,44 @@ export const MIGRATIONS: readonly Migration[] = [
       -- 'ai' on a custom collection an AI app created through /mcp; null on everything a person made.
       -- Like workouts and plan entries: only the AI connection writes it, and the rider's edits keep it.
       ALTER TABLE collections ADD COLUMN made_by TEXT;
+    `,
+  },
+  {
+    id: '0007_ai_edits',
+    sql: `
+      -- One row for each change an AI app made to an item it created (a workout, a plan entry, a collection):
+      -- what the item was before, so the rider can undo it. It goes with the token when that is revoked.
+      CREATE TABLE ai_changes (
+        id              INTEGER PRIMARY KEY AUTOINCREMENT,
+        token_id        TEXT NOT NULL REFERENCES access_tokens (id) ON DELETE CASCADE,
+        at              TEXT NOT NULL,
+        tool            TEXT NOT NULL,
+        profile_id      TEXT NOT NULL REFERENCES profiles (id) ON DELETE CASCADE,
+        kind            TEXT NOT NULL CHECK (kind IN ('workout', 'plan_entry', 'collection')),
+        action          TEXT NOT NULL CHECK (action IN ('update', 'move', 'remove')),
+        item_id         TEXT NOT NULL,
+        summary         TEXT NOT NULL,
+        previous        TEXT NOT NULL,
+        revision_before INTEGER NOT NULL,
+        revision_after  INTEGER NOT NULL,
+        undone_at       TEXT,
+        restored_id     TEXT
+      ) STRICT;
+      CREATE INDEX ai_changes_token ON ai_changes (token_id, id);
+      CREATE INDEX ai_changes_at ON ai_changes (at);
+
+      -- An FTP an AI app suggests for a rider. It is answered like an FTP test's suggestion: the rider's accept
+      -- or dismiss is a row in ftp_test_decisions whose ride_id is this id. Nothing here changes an FTP.
+      CREATE TABLE ai_ftp_suggestions (
+        profile_id TEXT NOT NULL REFERENCES profiles (id) ON DELETE CASCADE,
+        id         TEXT NOT NULL,
+        watts      INTEGER NOT NULL CHECK (watts BETWEEN 50 AND 2000),
+        reason     TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        seq        INTEGER NOT NULL,
+        PRIMARY KEY (profile_id, id)
+      ) STRICT, WITHOUT ROWID;
+      CREATE INDEX ai_ftp_suggestions_seq ON ai_ftp_suggestions (profile_id, seq);
     `,
   },
 ]

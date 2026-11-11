@@ -12,9 +12,9 @@ describe('the database', () => {
   it('has a table for everything', () => {
     const db = openMemoryDatabase()
     expect(tables(db)).toEqual(
-      ['access_tokens', 'ai_audit', 'collections', 'counters', 'ftp_entries', 'ftp_test_decisions', 'household', 'plan_entries', 'profile_details', 'profiles', 'ride_sample_uploads', 'ride_samples', 'rides', 'schema_migrations', 'sessions', 'settings', 'strava_connection', 'strava_oauth_states', 'strava_uploads', 'workouts'].sort(),
+      ['access_tokens', 'ai_audit', 'ai_changes', 'ai_ftp_suggestions', 'collections', 'counters', 'ftp_entries', 'ftp_test_decisions', 'household', 'plan_entries', 'profile_details', 'profiles', 'ride_sample_uploads', 'ride_samples', 'rides', 'schema_migrations', 'sessions', 'settings', 'strava_connection', 'strava_oauth_states', 'strava_uploads', 'workouts'].sort(),
     )
-    expect(schemaVersion(db)).toBe('0006_ai_collections')
+    expect(schemaVersion(db)).toBe('0007_ai_edits')
   })
 
   it('creates the data folder and the file on first run, in WAL mode with foreign keys on', () => {
@@ -41,14 +41,14 @@ describe('the database', () => {
     first.prepare("INSERT INTO settings (key, value, updated_at) VALUES ('kept', 'yes', 'now')").run()
     first.close()
 
-    const next = { id: '0006_later', sql: 'CREATE TABLE later (id TEXT PRIMARY KEY) STRICT;' }
+    const next = { id: '0008_later', sql: 'CREATE TABLE later (id TEXT PRIMARY KEY) STRICT;' }
     const upgraded = openDatabase(dir, { migrations: [...MIGRATIONS, next], now: () => new Date('2026-12-01T10:00:00Z') })
-    expect(schemaVersion(upgraded)).toBe('0006_later')
+    expect(schemaVersion(upgraded)).toBe('0008_later')
     expect(tables(upgraded)).toContain('later')
     upgraded.close()
 
     const copies = readdirSync(join(dir, 'backups'))
-    expect(copies).toEqual(['openhammy-before-0006_later-2026-12-01.sqlite'])
+    expect(copies).toEqual(['openhammy-before-0008_later-2026-12-01.sqlite'])
   })
 
   it('a failed step leaves no half-applied schema', () => {
@@ -58,7 +58,7 @@ describe('the database', () => {
     expect(() => openDatabase(dir, { migrations: [...MIGRATIONS, broken] })).toThrow()
     const db = openDatabase(dir)
     expect(tables(db)).not.toContain('half')
-    expect(schemaVersion(db)).toBe('0006_ai_collections')
+    expect(schemaVersion(db)).toBe('0007_ai_edits')
     db.close()
   })
 

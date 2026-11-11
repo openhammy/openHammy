@@ -52,23 +52,23 @@ import {
 } from './tools'
 
 // The tools that create. They only ever add: an AI app can make a workout, put a workout on the plan and make a
-// custom collection, and nothing else. There is no tool that updates, moves or deletes anything, and a row made here
+// custom collection. Changing or removing one of them later is editTools.ts, only for a row made here. A row made here
 // is marked as made by an AI ('ai' in `made_by`) so the app shows it. They write through the same push the app uses
 // (`pushWorkout`, `pushPlanEntry`, `pushCollection`), as a new row at revision 1, so sync, the changes feed and the rider's own edits and deletes
 // work on it as on any other row. None of it touches a ride: a ride is recorded in the browser that rides it.
 
-const MAXIMUM_NAME = 200
-const MAXIMUM_FOCUS = 100
-const MAXIMUM_DETAIL = 2000
+export const MAXIMUM_NAME = 200
+export const MAXIMUM_FOCUS = 100
+export const MAXIMUM_DETAIL = 2000
 const MAXIMUM_STEP_NAME = 100
 const MAXIMUM_TOP_STEPS = 100
 const MAXIMUM_STEP_SECONDS = 6 * 60 * 60
-const MAXIMUM_WORKOUT_SECONDS = 8 * 60 * 60
+export const MAXIMUM_WORKOUT_SECONDS = 8 * 60 * 60
 /** Targets are fractions of FTP (0.75 is 75%); anything above three times FTP is a mistake of units, not a workout. */
 const MAXIMUM_TARGET = 3
 const MAXIMUM_OWN_WORKOUTS = 500
 const MAXIMUM_OWN_COLLECTIONS = 100
-const MAXIMUM_ENTRIES_PER_DAY = 10
+export const MAXIMUM_ENTRIES_PER_DAY = 10
 const MAXIMUM_WEEK_ENTRIES = 14
 const DAYS_BACK = 7
 const DAYS_AHEAD = 366
@@ -79,7 +79,7 @@ const HIDDEN = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f​-‏‪-�
 const length = (value: string): number => Array.from(value).length
 
 /** Words an AI typed, as the household will read them: trimmed, with no control or hidden characters, within a length. */
-function words(args: Record<string, unknown>, key: string, maximum: number, fallback?: string): string {
+export function words(args: Record<string, unknown>, key: string, maximum: number, fallback?: string): string {
   const value = args[key]
   if (value === undefined || value === null) {
     if (fallback === undefined) throw new ToolError(`${key} is required.`)
@@ -100,7 +100,7 @@ function idArgument(args: Record<string, unknown>): string {
   return value
 }
 
-const quoted = (value: string): string => `“${clean(value, 80)}”`
+export const quoted = (value: string): string => `“${clean(value, 80)}”`
 
 // MARK: A workout from steps
 
@@ -140,7 +140,7 @@ function cleanedNames(steps: readonly Step[]): Step[] {
 }
 
 /** The workout document for steps an AI sent: relative to FTP, as the app's editor makes them, or a refusal that says what to fix. */
-function workoutFrom(value: unknown) {
+export function workoutFrom(value: unknown) {
   if (!Array.isArray(value) || value.length === 0) throw new ToolError('steps is required: a list of at least one step.')
   if (value.length > MAXIMUM_TOP_STEPS) throw new ToolError(`steps can hold at most ${MAXIMUM_TOP_STEPS} steps at the top level; use a repeat for intervals.`)
   try {
@@ -159,7 +159,7 @@ function workoutFrom(value: unknown) {
 const sameDocument = (row: WorkoutDb, name: string, focus: string, detail: string, document: string): boolean =>
   row.name === name && row.focus === focus && row.detail === detail && JSON.stringify(JSON.parse(row.document)) === document
 
-function workoutAnswer(context: ToolContext, row: WorkoutDb, ftp: number | null) {
+export function workoutAnswer(context: ToolContext, row: WorkoutDb, ftp: number | null) {
   const workout = ownWorkouts(context, row.profile_id).find((candidate) => candidate.id === row.id)
   return {
     id: row.id,
@@ -168,21 +168,22 @@ function workoutAnswer(context: ToolContext, row: WorkoutDb, ftp: number | null)
     focus: clean(row.focus, 200),
     duration_seconds: workout === undefined ? null : seconds(workout),
     planned_training_stress: workout === undefined ? null : listingOf(workout, ftp).plannedTSS,
+    revision: row.revision,
     made_by: row.made_by === 'ai' ? 'ai' : null,
   }
 }
 
 /** Raised for the one failure the push can have that the AI can act on: the app refused what the tool had checked. */
-function refused(error: unknown): never {
+export function refused(error: unknown): never {
   if (error instanceof ApiError) throw new ToolError(`openHammy refused it (${error.code}).`)
   throw error
 }
 
-const createWorkout = tool({
+export const createWorkout = tool({
   name: 'create_workout',
   title: 'Create a workout',
   description:
-    'Adds a new workout to a rider’s own workouts, marked in the app as made by an AI. It only adds: it never changes or deletes a workout. ' +
+    'Adds a new workout to a rider’s own workouts, marked in the app as made by an AI. It only adds; to change or delete a workout the AI made, there are update_workout and delete_workout. ' +
     'Steps are as get_workout shows them: {"type":"steady","seconds":n,"target":x}, {"type":"ramp","seconds":n,"from":x,"to":y} or {"type":"repeat","times":n,"steps":[…]}, ' +
     'with targets as fractions of FTP (0.75 is 75% of FTP). Send an "id" of your own choosing and a retry with the same id returns the workout already made instead of making a second one.',
   creates: true,
@@ -235,7 +236,7 @@ const createWorkout = tool({
       // A retry: the same id with the same content is the same workout. Anything else on that id is not the AI's to touch.
       if (existing.made_by !== 'ai') throw new ToolError('That id is already used by another workout. Choose another id.')
       if (existing.deleted_at !== null) throw new ToolError('A workout with that id was made and then deleted by the rider. Choose another id to make it again.')
-      if (!sameDocument(existing, name, focus, detail, JSON.stringify(document))) throw new ToolError('A workout with that id already exists with different content. Workouts cannot be changed: choose another id.')
+      if (!sameDocument(existing, name, focus, detail, JSON.stringify(document))) throw new ToolError('A workout with that id already exists with different content. To change a workout you made, use update_workout; or choose another id.')
       return {
         data: { rider: { id: profile.id, name: clean(profile.name, 80) }, created: false, workout: workoutAnswer(context, existing, ftp) },
         riderId: profile.id,
@@ -259,7 +260,7 @@ const createWorkout = tool({
   },
 })
 
-function durationOfSteps(workout: ReturnType<typeof makeWorkout>): number {
+export function durationOfSteps(workout: ReturnType<typeof makeWorkout>): number {
   const total = (steps: readonly Step[]): number => steps.reduce((sum, step) => sum + (step.type === 'repeat' ? step.times * total(step.steps) : step.seconds), 0)
   return total(workout.structure.steps)
 }
@@ -280,7 +281,7 @@ function planned(context: ToolContext, profile: ProfileDb, id: string, source: s
   throw new ToolError('No such workout for this rider: use list_workouts for the ids, or create_workout first.')
 }
 
-function dayWithin(context: ToolContext, args: Record<string, unknown>): string {
+export function dayWithin(context: ToolContext, args: Record<string, unknown>): string {
   const day = dayArgument(args, 'day')
   if (day === undefined) throw new ToolError('day is required, written YYYY-MM-DD.')
   if (parsePlanDay(day) !== day) throw new ToolError('day must be a real day, written YYYY-MM-DD.')
@@ -289,8 +290,8 @@ function dayWithin(context: ToolContext, args: Record<string, unknown>): string 
   return day
 }
 
-function planAnswer(row: PlanEntryDb) {
-  return { id: row.id, day: row.day, workout_id: row.workout_id, workout_source: row.workout_source, workout_name: clean(row.name, 200), made_by: row.made_by === 'ai' ? 'ai' : null }
+export function planAnswer(row: PlanEntryDb) {
+  return { id: row.id, day: row.day, workout_id: row.workout_id, workout_source: row.workout_source, workout_name: clean(row.name, 200), revision: row.revision, made_by: row.made_by === 'ai' ? 'ai' : null }
 }
 
 /** Puts one workout on one day. The same entry asked for again (by id, or the same workout on the same day that an AI already planned) is returned, not added again. */
@@ -304,7 +305,7 @@ function schedule(context: ToolContext, profile: ProfileDb, args: Record<string,
   if (byId !== undefined) {
     if (byId.made_by !== 'ai') throw new ToolError('That id is already used by another plan entry. Choose another id.')
     if (byId.deleted_at !== null) throw new ToolError('An entry with that id was made and then removed by the rider. Choose another id to plan it again.')
-    if (byId.day !== day || byId.workout_id !== workoutId) throw new ToolError('An entry with that id already exists for another day or workout. Plan entries cannot be moved: choose another id.')
+    if (byId.day !== day || byId.workout_id !== workoutId) throw new ToolError('An entry with that id already exists for another day or workout. To move an entry you added, use move_plan_entry; or choose another id.')
     return { created: false, row: byId }
   }
   const again = find("SELECT * FROM plan_entries WHERE profile_id = ? AND deleted_at IS NULL AND made_by = 'ai' AND day = ? AND workout_source = ? AND workout_id = ? ORDER BY created_at, id LIMIT 1", day, from, workoutId)
@@ -331,7 +332,7 @@ const scheduleWorkout = tool({
   title: 'Put a workout on the plan',
   description:
     'Adds a workout to a rider’s training plan on a day, marked in the app as made by an AI. The workout is a library workout or one of the rider’s own, including one just made with create_workout. ' +
-    'It only adds: it never moves, changes or removes a plan entry. Asking again for the same workout on the same day returns the entry already there; an "id" of your own choosing makes a retry safe too.',
+    'It only adds; to move or remove an entry the AI added, there are move_plan_entry and remove_plan_entry. Asking again for the same workout on the same day returns the entry already there; an "id" of your own choosing makes a retry safe too.',
   creates: true,
   inputSchema: {
     type: 'object',
@@ -361,7 +362,7 @@ const planWeek = tool({
   title: 'Plan several days',
   description:
     `Adds up to ${MAXIMUM_WEEK_ENTRIES} workouts to a rider’s plan in one call, each as schedule_workout would, marked in the app as made by an AI. Either all of them are added or none is. ` +
-    'It only adds: nothing is moved, changed or removed. The answer lists each entry and whether it was added now or was already there.',
+    'It only adds. The answer lists each entry and whether it was added now or was already there.',
   creates: true,
   inputSchema: {
     type: 'object',
@@ -416,7 +417,7 @@ const planWeek = tool({
 
 // MARK: A custom collection
 
-const GOAL_KEYS = GOALS.map((goal) => goal.key)
+export const GOAL_KEYS = GOALS.map((goal) => goal.key)
 
 interface Choice {
   readonly id: string
@@ -424,7 +425,7 @@ interface Choice {
 }
 
 /** The workouts an AI listed for a collection, in order: each is a workout id, with where to look if it matters. */
-function choicesFrom(value: unknown): Choice[] {
+export function choicesFrom(value: unknown): Choice[] {
   if (!Array.isArray(value) || value.length === 0) throw new ToolError('workouts is required: a list of at least one workout.')
   if (value.length > maximumItems) throw new ToolError(`workouts can hold at most ${maximumItems} workouts.`)
   return value.map((entry: unknown, index): Choice => {
@@ -454,7 +455,7 @@ function askedOf(args: Record<string, unknown>): Asked {
 }
 
 /** The collection the AI asked for, with each workout found among the rider's own and the library's. */
-function collectionOf(id: string, asked: Asked, mine: readonly LibraryWorkout[]): CustomCollection {
+export function collectionOf(id: string, asked: Asked, mine: readonly LibraryWorkout[]): CustomCollection {
   const curated = catalog().library
   const sources = makeSources({ mine, curated, catalog: catalog().collections })
   try {
@@ -498,10 +499,11 @@ function sameChoice(held: CustomCollection, asked: Asked): boolean {
   )
 }
 
-function collectionAnswer(collection: CustomCollection, sources: ReturnType<typeof makeSources>) {
+export function collectionAnswer(collection: CustomCollection, sources: ReturnType<typeof makeSources>, revision: number) {
   const items = resolvedItems(collection, sources)
   return {
     id: collection.id,
+    revision,
     name: clean(collection.name, 200),
     description: clean(collection.about),
     goal: collection.goal,
@@ -518,7 +520,7 @@ const createCollection = tool({
   description:
     'Adds a new custom collection to a rider’s own collections, marked in the app as made by an AI: a named list of workouts in order, with an optional description and goal, that the rider can put on their plan from the app, ' +
     'where it is split into weeks to fit the days they train. The workouts are library workouts or the rider’s own, including ones just made with create_workout. ' +
-    'It only adds: it never changes or deletes a collection or a workout. Send an "id" of your own choosing and a retry with the same id returns the collection already made instead of making a second one.',
+    'It only adds; to change or delete a collection the AI made, there are update_collection and delete_collection. Send an "id" of your own choosing and a retry with the same id returns the collection already made instead of making a second one.',
   creates: true,
   idempotent: false,
   inputSchema: {
@@ -560,9 +562,9 @@ const createCollection = tool({
       if (existing.made_by !== 'ai') throw new ToolError('That id is already used by another collection. Choose another id.')
       if (existing.deleted_at !== null) throw new ToolError('A collection with that id was made and then deleted by the rider. Choose another id to make it again.')
       const held = collectionFromRow({ id: existing.id, name: existing.name, goal: existing.goal, document: JSON.parse(existing.document), madeBy: existing.made_by })
-      if (held === null || !sameChoice(held, asked)) throw new ToolError('A collection with that id already exists with different content. Collections cannot be changed: choose another id.')
+      if (held === null || !sameChoice(held, asked)) throw new ToolError('A collection with that id already exists with different content. To change a collection you made, use update_collection; or choose another id.')
       return {
-        data: { rider: { id: profile.id, name: clean(profile.name, 80) }, created: false, collection: collectionAnswer(held, sources) },
+        data: { rider: { id: profile.id, name: clean(profile.name, 80) }, created: false, collection: collectionAnswer(held, sources, existing.revision) },
         riderId: profile.id,
         detail: `Collection ${quoted(existing.name)} was already made`,
       }
@@ -579,7 +581,7 @@ const createCollection = tool({
     const made = collectionFromRow({ id: row.id, name: row.name, goal: row.goal, document: JSON.parse(row.document), madeBy: row.made_by })
     if (made === null) throw new ToolError('openHammy could not keep that collection.')
     return {
-      data: { rider: { id: profile.id, name: clean(profile.name, 80) }, created: true, collection: collectionAnswer(made, sources) },
+      data: { rider: { id: profile.id, name: clean(profile.name, 80) }, created: true, collection: collectionAnswer(made, sources, row.revision) },
       riderId: profile.id,
       detail: `Collection ${quoted(made.name)} with ${made.items.length} ${made.items.length === 1 ? 'workout' : 'workouts'}`,
     }

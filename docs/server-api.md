@@ -52,6 +52,8 @@ The code is in `apps/server/src/` and the tests in `apps/server/test/`.
 | `POST /api/access-tokens` `{ name }` | Makes a personal access token (`201 { token, secret }`). The `secret` (`ohm_…`) is in this answer only. `400 invalid_name` (1 to 60 characters), `409 too_many_tokens` (20). |
 | `GET /api/access-tokens/addresses` | `{ local, remote }`: the address an AI app on the computer that runs openHammy uses (`http://127.0.0.1:<OPENHAMMY_PORT>/mcp`, or `null` when the server serves HTTPS itself) and the addresses in `OPENHAMMY_ORIGIN` with `/mcp`. For the "Set up in…" screen. |
 | `DELETE /api/access-tokens/:id` | Revokes the token and deletes its log. `404 unknown_token`. |
+| `GET /api/access-tokens/:id/changes` | `{ changes: [{ id, at, tool, rider_id, kind, action, summary, state }] }`: the newest 50 changes an AI app made to what it had created, newest first. `kind` is `workout`, `plan_entry` or `collection`; `action` is `update`, `move` or `remove`; `state` is `available` (can be undone), `undone`, or `changed` (the item changed since, so undoing would lose that). Needs the sign-in. `404 unknown_token`. |
+| `POST /api/access-tokens/:id/changes/:change/undo` | Puts the item back the way it was: `{ status: 'ok', restored_id }`, where `restored_id` is the id of the copy made when undoing a removal, else `null`. `409 changed_since` (the item was changed after the AI's change), `409 already_undone`, `404 unknown_token / unknown_change`, `400 invalid_change`. |
 | `GET /api/access-tokens/:id/calls` | `{ calls: [{ at, tool, rider_id, outcome, detail }] }`: the newest 50 tool calls an AI app made with it, newest first; `outcome` is `ok` or `error`; `detail` says what a call that added something made, else `null`. |
 
 A household holds at most 8 riders (`MAXIMUM_RIDERS` in `packages/domain/src/riders.ts`). A profile id
@@ -85,7 +87,7 @@ household exists, and not at all when turned off. The browser only reads the res
 ## The AI connection
 
 `POST /mcp` (`apps/server/src/mcp/`) is a [Model Context Protocol](https://modelcontextprotocol.io)
-server for AI apps, set up in [ai.md](ai.md). It reads, and it can add workouts, plan entries and custom collections; it cannot change or delete anything. It is outside the household's cookie and outside the
+server for AI apps, set up in [ai.md](ai.md). It reads, it can add workouts, plan entries and custom collections, it can change or delete only what an AI made, and it can leave an FTP suggestion; it can change no ride, no FTP and nothing the household made. It is outside the household's cookie and outside the
 cross-site check: its only credential is an access token, `Authorization: Bearer ohm_…`, made with
 `/api/access-tokens`. The cookie opens nothing there, and a token opens nothing else.
 
@@ -99,12 +101,21 @@ cross-site check: its only credential is an access token, `Authorization: Bearer
 - `401` with `WWW-Authenticate: Bearer` for no token, an unknown token or a revoked one; 20 such tries a
   minute for an address, then `429`. 60 calls a minute for a token, then `429`. `/.well-known/*` is `404`:
   there is no OAuth.
+- Prompts: `prompts/list` and `prompts/get` (`explain_last_ride`, `review_week`, `plan_next_week`, `check_ftp`;
+  `capabilities: { prompts: {} }`; `Mcp-Name` is checked for `prompts/get` as for `tools/call`). A prompt is one `user`
+  message that tells the AI which tools to call. It carries only ids and days the server worked out and the
+  rider's own `notes` quoted as JSON, never a name or note from the household's data. A bad argument is `-32602`.
+  A call is logged as `prompt:<name>`.
 - Tools: `list_riders`, `get_rider_profile`, `list_rides`, `get_ride`, `get_training_load`, `get_plan`,
-  `list_workouts`, `get_workout`, `list_collections` (`readOnlyHint`), and the four that add, `create_workout`,
-  `schedule_workout`, `plan_week` and `create_collection` (`readOnlyHint: false`, `destructiveHint: false`).
-  `schedule_workout` and `plan_week` are `idempotentHint: true`: they skip a day and workout already planned.
+  `list_workouts`, `get_workout`, `list_collections`, and the three that look into a ride, `get_ride_samples`,
+  `get_power_curve` and `get_time_in_zones` (`readOnlyHint`); the five that add, `create_workout`,
+  `schedule_workout`, `plan_week`, `create_collection` and `suggest_ftp` (`readOnlyHint: false`,
+  `destructiveHint: false`); and the six that change or remove what an AI made, `update_workout`,
+  `delete_workout`, `move_plan_entry`, `remove_plan_entry`, `update_collection` and `delete_collection`
+  (`readOnlyHint: false`, `destructiveHint: true`, `idempotentHint: true`).
+  `schedule_workout`, `plan_week` and `suggest_ftp` are `idempotentHint: true`: they skip a day and workout already planned, and the same watts again returns the waiting suggestion.
   `create_workout` and `create_collection` are `idempotentHint: false`: without an `id` they make a new one each time.
-  There is no tool that updates, moves or deletes (`registry.ts` is the whole list). A tool answers with its JSON in `structuredContent` and
+  `registry.ts` is the whole list; no tool reaches a ride, an FTP entry, a weight, heart-rate consent, Strava, the password or a setting. A tool answers with its JSON in `structuredContent` and
   as one block of text. A refusal (a rider that does not exist, a bad date) is a result with `isError`. Names and notes are returned as the values of fields,
   without control or hidden characters and at most 2,000 characters.
 - The tools that add write through the same code as `PUT …/workouts/:id`, `PUT …/plan-entries/:id` and
@@ -118,6 +129,26 @@ cross-site check: its only credential is an access token, `Authorization: Bearer
   collection), then pushes it as above; a retry is the same when the name, description, goal and workouts match.
   Limits: 500 workouts and 100 collections for a rider, 10 plan entries on a day, 14 in `plan_week`, steps of 100
   at the top, 8 hours, targets up to 3 × FTP. A ride is never written.
+- The tools that change write through the same push as the app (`pushWorkout`, `pushPlanEntry`, `pushCollection`) with
+  the `base_revision` the AI names, in one transaction with the log row, and only on a row whose `made_by` is `'ai'`
+  (otherwise a tool error); a stale `base_revision`, a row the rider deleted and a plan entry that has a ride are
+  tool errors too. A plan entry with a `ride_id` is never moved or removed. Each change adds a row to `ai_changes`
+  (migration `0007`: token, time, tool, rider, kind, action, item id, summary, the content before as JSON, the
+  revision before and after, `undone_at`, `restored_id`), and the call's `ai_audit.detail` names the revisions
+  ("Changed workout “X” (revision 1 → 2)"). Undo is the same push with the old content at the current revision, and
+  only while the revision is still the one the AI's change made. Undoing a removal makes a copy of the content under a new id with
+  `made_by = 'ai'`, since a tombstone never changes. `ai_changes` rows go with the token and, like `ai_audit`, after 180 days.
+- `suggest_ftp` adds a row to `ai_ftp_suggestions` (migration `0007`: rider, id `ai-<uuid>`, watts 50 to 2000,
+  reason up to 300 characters, time, `seq`). It writes no `ftp_entries` row. The rider's answer is a row in
+  `ftp_test_decisions` whose `ride_id` is the suggestion's id, through `POST …/ftp-test-decisions/:id`, so the first answer
+  wins on every device; accepting is the app adding the `ftp_entries` row (with the suggestion's id as its id) and recording
+  the decision with that `entry_id`. A suggestion is waiting while it has no decision. A rider has one waiting at a time and at
+  most three in 24 hours; the watts must differ from the current FTP and not by more than 40%. The row is in the changes
+  feed as `kind: 'ftp_suggestion'`, `{ id, watts, reason, created_at }`.
+- `get_ride_samples` reads the ride's stored samples object (gunzip capped at 64 MB, the format of `rideSamples.ts`),
+  and cuts it into bins of 5, 15 or 30 seconds by the ride page's time model (`rideAnalysis.ts`, on `rideChart.timeline`);
+  at most 2,000 bins a call. Heart rate is in the columns only when `keepsHeartRate` allows it. `get_power_curve` and
+  `get_time_in_zones` decode the newest 60 rides of the range one after the other.
 - Heart rate is in a ride only when `keepsHeartRate` allows it for the rider (consent given and not erased
   through that ride), as for the export. Weight and age are never returned.
 - Every `tools/call` adds a row to `ai_audit` (token, time, tool, rider, `ok` or `error`, and for a call that
@@ -241,7 +272,7 @@ cursor the last page returned (0 for everything); `limit` is 1–500, 100 by def
   transaction, and SQLite runs one write at a time, so a change with a lower `seq` is never committed
   after one with a higher: a pull can't skip a row that lands late.
 - A document changed several times appears once, at its latest `seq`. A tombstone is a change.
-- `kind` is one of `profile_details`, `ftp_entry`, `ftp_test_decision`, `workout`, `plan_entry`,
+- `kind` is one of `profile_details`, `ftp_entry`, `ftp_test_decision`, `ftp_suggestion`, `workout`, `plan_entry`,
   `collection`, `ride`; a client skips a kind it doesn't know and moves its cursor past it.
 - A `ride` change is the row as the Rides section lists it, plus `id`, `created_at`, `deleted_at` (null) and
   `samples_path`, the path the samples are fetched from (null for a ride without samples); the summary,

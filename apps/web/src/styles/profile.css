@@ -774,3 +774,22 @@ html .ai-apps .btn.btn-soft[aria-pressed='true'] {
   flex-direction: column;
   gap: var(--space-m);
 }
+
+.ai-changes {
+  display: grid;
+  gap: var(--space-s);
+}
+
+.ai-calls li:has(> .ai-undo) {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+
+.ai-calls li:has(> .ai-undo) > :not(.ai-undo) {
+  grid-column: 1;
+}
+
+.ai-calls .ai-undo {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}

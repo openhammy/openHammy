@@ -63,6 +63,20 @@ export interface AccessCall {
   readonly detail?: string | null
 }
 
+/** One change an AI app made in an item it had created (a workout, a plan entry, a collection), as the Activity sheet lists it. */
+export interface AccessChange {
+  readonly id: number
+  readonly at: string
+  readonly tool: string
+  readonly riderId: string
+  readonly kind: 'workout' | 'plan_entry' | 'collection'
+  readonly action: 'update' | 'move' | 'remove'
+  /** In a few words, such as `Changed workout “Sweet spot”`. */
+  readonly summary: string
+  /** `available`: it can be undone. `undone`: it was. `changed`: the item was changed since, so undoing would lose that. */
+  readonly state: 'available' | 'undone' | 'changed'
+}
+
 /**
  * What Settings needs from the server about itself: its version, the nightly copy, the update notice, the
  * "Download everything" zip and the access tokens of the AI connection. The browser never asks GitHub: the server does, once a day. The app
@@ -79,12 +93,16 @@ export interface SystemBackend {
 
   /** The personal access tokens that exist, oldest first. */
   accessTokens(): Promise<AccessToken[]>
-  /** Makes a token for an AI app; it reads every rider and can add workouts, plan entries and collections for them. The secret is returned here and never again. */
+  /** Makes a token for an AI app; it reads every rider, can add workouts, plan entries and collections for them and change or remove only what it added, and can suggest an FTP. The secret is returned here and never again. */
   createAccessToken(name: string): Promise<{ token: AccessToken; secret: string }>
   /** Takes a token away, with the log of what it did. */
   revokeAccessToken(id: string): Promise<void>
   /** The newest calls an AI app made with the token, newest first. */
   accessTokenCalls(id: string): Promise<AccessCall[]>
+  /** The newest changes an AI app made to what it had created, newest first. */
+  accessTokenChanges(id: string): Promise<AccessChange[]>
+  /** Puts an item back the way it was before the change. Refused with `changed_since` when the item was changed after, and `already_undone`. */
+  undoAccessTokenChange(id: string, changeId: number): Promise<void>
   /** The addresses of /mcp the server knows: on the computer that runs it (none while it serves HTTPS itself), and the HTTPS addresses the household set. */
   mcpAddresses(): Promise<{ local: string | null; remote: string[] }>
 }

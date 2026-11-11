@@ -601,7 +601,8 @@ function decodeDecisions(text: string): FtpSuggestionDecision[] {
  * Records the rider's accept or dismiss for each test ride's suggestion, and is the only path by
  * which a suggestion can reach the FTP profile. Accepting adds a dated manual-style entry through
  * the profile writer, which keeps every earlier entry; rides already saved keep the FTP stored on
- * them. One answer per ride: the first one stands.
+ * them. One answer per ride: the first one stands. A suggestion an AI app made is answered the same way, under
+ * its own id in place of a ride's: only its watts matter here.
  */
 export class FtpSuggestionStore {
   private decisions: Map<string, FtpSuggestionDecision>
@@ -664,7 +665,7 @@ export class FtpSuggestionStore {
    * recorded first and withdrawn if the profile write fails, so one suggestion can never add two
    * entries and a failure changes nothing.
    */
-  async accept(suggestion: FtpTestSuggestion, rideId: string, date: Date = new Date()): Promise<FtpEntry> {
+  async accept<Suggestion extends { readonly watts: number }>(suggestion: Suggestion, rideId: string, date: Date = new Date()): Promise<FtpEntry> {
     await this.exclusive(() => this.recordNew({ rideId, choice: 'accepted', watts: suggestion.watts, date, entryId: null }))
     const entry = await this.profile.addManual(suggestion.watts, date, rideId).catch(async (error: unknown) => {
       await this.exclusive(() => this.withdraw(rideId)).catch(() => undefined)
@@ -676,7 +677,7 @@ export class FtpSuggestionStore {
   }
 
   /** Leaves the FTP profile untouched. */
-  dismiss(suggestion: FtpTestSuggestion, rideId: string, date: Date = new Date()): Promise<void> {
+  dismiss<Suggestion extends { readonly watts: number }>(suggestion: Suggestion, rideId: string, date: Date = new Date()): Promise<void> {
     return this.exclusive(() => this.recordNew({ rideId, choice: 'dismissed', watts: suggestion.watts, date, entryId: null }))
   }
 

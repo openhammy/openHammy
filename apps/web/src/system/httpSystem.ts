@@ -1,6 +1,6 @@
 import { HttpError } from '../http/client'
 import type { Http } from '../http'
-import { type AccessCall, type AccessToken, type Download, type SystemBackend, SystemBackendError, type SystemStatus } from './backend'
+import { type AccessCall, type AccessChange, type AccessToken, type Download, type SystemBackend, SystemBackendError, type SystemStatus } from './backend'
 
 interface WireSystem {
   version: string
@@ -74,6 +74,19 @@ export class HttpSystem implements SystemBackend {
     return asSystem(async () => {
       const { body } = await this.http.client.get<{ calls: { at: string; tool: string; rider_id: string | null; outcome: 'ok' | 'error'; detail?: string | null }[] }>(`/api/access-tokens/${encodeURIComponent(id)}/calls`)
       return body.calls.map((call) => ({ at: call.at, tool: call.tool, riderId: call.rider_id, outcome: call.outcome, detail: call.detail ?? null }))
+    })
+  }
+
+  accessTokenChanges(id: string): Promise<AccessChange[]> {
+    return asSystem(async () => {
+      const { body } = await this.http.client.get<{ changes: (Omit<AccessChange, 'riderId'> & { rider_id: string })[] }>(`/api/access-tokens/${encodeURIComponent(id)}/changes`)
+      return body.changes.map(({ rider_id: riderId, ...change }) => ({ ...change, riderId }))
+    })
+  }
+
+  undoAccessTokenChange(id: string, changeId: number): Promise<void> {
+    return asSystem(async () => {
+      await this.http.client.request('POST', `/api/access-tokens/${encodeURIComponent(id)}/changes/${changeId}/undo`)
     })
   }
 

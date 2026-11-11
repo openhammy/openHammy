@@ -16,9 +16,8 @@ import {
   type FtpSuggestionDecision,
   FtpSuggestionError,
   FtpSuggestionStore,
-  type FtpTestSuggestion,
 } from '@openhammy/ride/ftpTest'
-import type { DecisionRow, ProfileBackend } from './backend'
+import type { AiFtpSuggestion, DecisionRow, ProfileBackend } from './backend'
 import { describeProfileError } from './errors'
 
 const toDecision = (row: DecisionRow): FtpSuggestionDecision => ({ rideId: row.rideId, choice: row.choice, watts: row.watts, date: dateOf(row.decidedAt), entryId: row.entryId })
@@ -125,6 +124,8 @@ export interface SuggestionsState {
   /** Why the answers can't be recorded, when `status` is `unavailable`. */
   readonly error: string | null
   readonly decisions: ReadonlyMap<string, FtpSuggestionDecision>
+  /** The FTPs an AI app suggested for the rider, answered or not: a suggestion is waiting while `decisions` has no answer under its id. */
+  readonly aiSuggestions: readonly AiFtpSuggestion[]
   /** Why the last accept or dismiss of a ride failed. */
   readonly failures: ReadonlyMap<string, string>
   /** Rides whose answer is being saved. */
@@ -142,7 +143,7 @@ export interface SuggestionsDeps {
 }
 
 export class FtpSuggestions {
-  private state: SuggestionsState = { status: 'loading', error: null, decisions: new Map(), failures: new Map(), saving: new Set() }
+  private state: SuggestionsState = { status: 'loading', error: null, decisions: new Map(), aiSuggestions: [], failures: new Map(), saving: new Set() }
   private readonly listeners = new Set<() => void>()
   private readonly storage: AccountDecisionStorage
   private store: FtpSuggestionStore | null = null
@@ -184,12 +185,14 @@ export class FtpSuggestions {
   private async openNow(): Promise<void> {
     try {
       const rows = await this.deps.backend.fetchDecisions(this.deps.profileId)
+      // An AI app's suggestions are a courtesy: where they can't be read, the test results still work.
+      const aiSuggestions = await this.deps.backend.fetchAiSuggestions(this.deps.profileId).catch(() => this.state.aiSuggestions)
       this.storage.know(rows)
       await this.storage.resend().catch(() => undefined)
       const store = this.store ?? (await FtpSuggestionStore.open(this.storage, this.deps.profile))
       await store.adopt([...rows, ...this.storage.unsent()].map(toDecision))
       this.store = store
-      this.set({ status: 'ready', error: null, decisions: decisionsOf(store) })
+      this.set({ status: 'ready', error: null, decisions: decisionsOf(store), aiSuggestions })
     } catch (error) {
       if (this.store === null) {
         this.set({ status: 'unavailable', error: `Earlier FTP test decisions couldn't be read, so test results can't be accepted: ${describeProfileError(error)}` })
@@ -208,13 +211,13 @@ export class FtpSuggestions {
     return this.state.decisions.get(rideId)
   }
 
-  /** Adds `suggestion` to the FTP history, dated now. Never throws: a failure is `failures` of the ride. */
-  accept(suggestion: FtpTestSuggestion, rideId: string): Promise<void> {
+  /** Adds `suggestion` to the FTP history, dated now. `rideId` is the test ride, or the id of a suggestion an AI app made. Never throws: a failure is `failures` of the ride. */
+  accept<Suggestion extends { readonly watts: number }>(suggestion: Suggestion, rideId: string): Promise<void> {
     return this.decide(rideId, (store) => store.accept(suggestion, rideId, this.now()).then(() => undefined), "FTP wasn't updated")
   }
 
   /** Leaves the FTP as it is and does not offer the suggestion again. */
-  dismiss(suggestion: FtpTestSuggestion, rideId: string): Promise<void> {
+  dismiss<Suggestion extends { readonly watts: number }>(suggestion: Suggestion, rideId: string): Promise<void> {
     return this.decide(rideId, (store) => store.dismiss(suggestion, rideId, this.now()), "The decision wasn't saved")
   }
 

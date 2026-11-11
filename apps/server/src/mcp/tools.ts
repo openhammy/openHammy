@@ -34,6 +34,7 @@ import {
   workoutToJSON,
 } from '@openhammy/domain'
 import { weeklyLoad } from '@openhammy/domain/weeklyLoad'
+import { pendingSuggestions } from '../ai/suggestions'
 import type { Db } from '../db'
 import { type CollectionDb, type DetailsDb, type PlanEntryDb, type ProfileDb, type RideDb, type WorkoutDb, wireDetails } from '../sync/rows'
 import { isRecord } from '../validate'
@@ -42,6 +43,8 @@ import { isRecord } from '../validate'
 export interface ToolContext {
   readonly db: Db
   readonly now: Date
+  /** The access token the call came with, for the log of what it changed. */
+  readonly tokenId: string
 }
 
 /** A refusal the AI can read and act on (a rider that does not exist, a date that is not one). It is a tool result with `isError`, not a protocol error. */
@@ -63,6 +66,8 @@ export interface Tool {
   readonly inputSchema: Record<string, unknown>
   /** True for a tool that adds something to openHammy. Such a tool only ever creates: nothing is changed or deleted. */
   readonly creates?: boolean
+  /** True for a tool that changes or removes an item the AI created itself. It is logged with what the item was before, so the rider can undo it. */
+  readonly edits?: boolean
   /** False for a tool where asking again can add a second thing. Every other tool is idempotent. */
   readonly idempotent?: boolean
   readonly run: (context: ToolContext, args: Record<string, unknown>) => ToolResult
@@ -141,7 +146,7 @@ function detailsOf(context: ToolContext, profileId: string): ProfileDetails | nu
   return row === undefined ? null : (detailsFromRow(wireDetails(row))?.details ?? null)
 }
 
-const consentOf = (context: ToolContext, profileId: string): HeartRateConsent | null => detailsOf(context, profileId)?.heartRateConsent ?? null
+export const consentOf = (context: ToolContext, profileId: string): HeartRateConsent | null => detailsOf(context, profileId)?.heartRateConsent ?? null
 
 function ftpOf(context: ToolContext, profileId: string): FtpEntry[] {
   const rows = context.db.prepare('SELECT id, entry_date, watts FROM ftp_entries WHERE profile_id = ? ORDER BY created_at, id').all(profileId) as { id: string; entry_date: string; watts: number }[]
@@ -154,7 +159,7 @@ export const currentFtpWatts = (context: ToolContext, profileId: string): number
 
 type Figures = Record<string, unknown>
 
-function figures(row: RideDb): Figures {
+export function figures(row: RideDb): Figures {
   try {
     const value: unknown = JSON.parse(row.summary ?? 'null')
     return isRecord(value) ? value : {}
@@ -168,7 +173,7 @@ const figure = (summary: Figures, key: string): number | null => {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
-const rounded = (value: number | null, places = 0): number | null => (value === null ? null : Math.round(value * 10 ** places) / 10 ** places)
+export const rounded = (value: number | null, places = 0): number | null => (value === null ? null : Math.round(value * 10 ** places) / 10 ** places)
 
 /** A ride in a list, and the start of a ride on its own. Heart rate is in it only when the rider's heart-rate setting lets it leave the account. */
 function rideSummary(row: RideDb, consent: HeartRateConsent | null): Record<string, unknown> {
@@ -194,7 +199,7 @@ function rideSummary(row: RideDb, consent: HeartRateConsent | null): Record<stri
   }
 }
 
-function liveRides(context: ToolContext, profileId: string, from?: string, to?: string, limit = 1000): RideDb[] {
+export function liveRides(context: ToolContext, profileId: string, from?: string, to?: string, limit = 1000): RideDb[] {
   const clauses = ['profile_id = ?', 'deleted_at IS NULL']
   const values: (string | number)[] = [profileId]
   if (from !== undefined) {
@@ -272,6 +277,12 @@ function ownCollections(context: ToolContext, profileId: string): CustomCollecti
   })
 }
 
+/** The revision and the maker of each of a rider's own workouts: what an edit needs (`base_revision`) and what decides whether the AI may make it. */
+export function ownMeta(context: ToolContext, profileId: string): Map<string, { revision: number; made_by: 'ai' | null }> {
+  const rows = context.db.prepare('SELECT id, revision, made_by FROM workouts WHERE profile_id = ? AND deleted_at IS NULL').all(profileId) as { id: string; revision: number; made_by: string | null }[]
+  return new Map(rows.map((row) => [row.id, { revision: row.revision, made_by: row.made_by === 'ai' ? 'ai' : null }]))
+}
+
 export const seconds = (workout: LibraryWorkout): number | null => {
   if (workout.openEnded) return null
   try {
@@ -306,7 +317,8 @@ export const TOOLS: readonly Tool[] = [
   tool({
     name: 'get_rider_profile',
     title: 'Get a rider’s profile',
-    description: 'A rider’s current FTP and FTP history, training goals, unit system and whether they share heart rate.',
+    description:
+      'A rider’s current FTP and FTP history (newest first, with dates), training goals, unit system, whether they share heart rate, and any FTP you suggested that they have not answered yet.',
     inputSchema: { type: 'object', properties: { rider }, additionalProperties: false },
     run: (context, args) => {
       const profile = riderOf(context, args)
@@ -324,6 +336,7 @@ export const TOOLS: readonly Tool[] = [
             .map((entry) => ({ date: entry.date, watts: entry.watts })),
           goals: (details?.goals ?? []).map((goal) => ({ id: goal, title: clean(goalInfo(goal).title, 80) })),
           heart_rate_shared: details?.heartRateConsent?.isGranted ?? false,
+          pending_ftp_suggestions: pendingSuggestions(context.db, profile.id).map((suggestion) => ({ watts: suggestion.watts, reason: clean(suggestion.reason, 300), suggested_at: suggestion.created_at })),
         },
         riderId: profile.id,
       }
@@ -445,6 +458,8 @@ export const TOOLS: readonly Tool[] = [
               workout_focus: clean(entry.focus, 200),
               workout_id: clean(entry.workout_id, 200),
               workout_source: entry.workout_source,
+              revision: entry.revision,
+              made_by: entry.made_by === 'ai' ? 'ai' : null,
               planned_seconds: metrics === null ? null : Math.round(metrics.duration),
               planned_training_stress: metrics?.trainingStressScore == null ? null : Math.round(metrics.trainingStressScore),
             }
@@ -476,6 +491,7 @@ export const TOOLS: readonly Tool[] = [
       const search = (text(args, 'search', 80) ?? '').trim().toLowerCase()
       const limit = count(args, 'limit', 60, 1, 200)
       const ftp = currentFtpWatts(context, profile.id)
+      const meta = ownMeta(context, profile.id)
       const listed = [
         ...(source === 'mine' ? [] : catalog().library.map((workout) => ({ workout, source: 'library' as const }))),
         ...(source === 'library' ? [] : ownWorkouts(context, profile.id).map((workout) => ({ workout, source: 'mine' as const }))),
@@ -485,7 +501,16 @@ export const TOOLS: readonly Tool[] = [
           rider: { id: profile.id, name: clean(profile.name, 80) },
           workouts: listed.slice(0, limit).map(({ workout, source: from }) => {
             const listing = listingOf(workout, ftp)
-            return { id: workout.id, source: from, name: clean(workout.name, 200), focus: clean(workout.focus, 200), duration_seconds: seconds(workout), planned_training_stress: listing.plannedTSS }
+            const own = from === 'mine' ? meta.get(workout.id) : undefined
+            return {
+              id: workout.id,
+              source: from,
+              name: clean(workout.name, 200),
+              focus: clean(workout.focus, 200),
+              duration_seconds: seconds(workout),
+              planned_training_stress: listing.plannedTSS,
+              ...(own === undefined ? {} : { revision: own.revision, made_by: own.made_by }),
+            }
           }),
           more_workouts_exist: listed.length > limit,
         },
@@ -527,6 +552,7 @@ export const TOOLS: readonly Tool[] = [
       const { workout, from } = found
       const metrics = metricsOf(workout, currentFtpWatts(context, profile.id))
       const structure = workoutToJSON(workout.document)['structure'] as Record<string, unknown>
+      const own = from === 'mine' ? ownMeta(context, profile.id).get(workout.id) : undefined
       return {
         data: {
           rider: { id: profile.id, name: clean(profile.name, 80) },
@@ -536,6 +562,7 @@ export const TOOLS: readonly Tool[] = [
             name: clean(workout.name, 200),
             focus: clean(workout.focus, 200),
             detail: clean(workout.detail),
+            ...(own === undefined ? {} : { revision: own.revision, made_by: own.made_by }),
             open_ended: workout.openEnded,
             duration_seconds: seconds(workout),
             planned_training_stress: metrics?.displayed.trainingStressScore ?? null,
@@ -570,6 +597,7 @@ export const TOOLS: readonly Tool[] = [
       if (source !== 'all' && source !== 'library' && source !== 'mine') throw new ToolError('source must be all, library or mine.')
       const limit = count(args, 'limit', 50, 1, 100)
       const own = source === 'library' ? [] : ownCollections(context, profile.id)
+      const revisions = new Map((context.db.prepare('SELECT id, revision FROM collections WHERE profile_id = ? AND deleted_at IS NULL').all(profile.id) as { id: string; revision: number }[]).map((row) => [row.id, row.revision]))
       const sources = makeSources({ mine: ownWorkouts(context, profile.id), curated: catalog().library, catalog: catalog().collections })
       return {
         data: {
@@ -584,6 +612,7 @@ export const TOOLS: readonly Tool[] = [
               goal: collection.goal,
               workout_count: items.length,
               workouts: items.map((item) => ({ workout_id: item.workout.id, source: item.workout.source, name: clean(item.workout.name, 200) })),
+              revision: revisions.get(collection.id) ?? null,
               made_by: collection.madeBy === 'ai' ? 'ai' : null,
             }
           }),

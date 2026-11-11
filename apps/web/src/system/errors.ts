@@ -12,6 +12,12 @@ export function describeSystemError(error: unknown): string {
         return 'There is too much to put in one file. Copy the data folder instead (see the backup guide).'
       case 'too_many_tokens':
         return 'There are 20 access tokens already. Revoke one you no longer use first.'
+      case 'changed_since':
+        return 'It was changed after the AI changed it, so undoing would lose that. Change it by hand if you want it back.'
+      case 'already_undone':
+        return 'That change was undone already.'
+      case 'unknown_change':
+        return 'That change is no longer in the list.'
       case 'invalid_name':
         return 'Give the token a name of up to 60 characters.'
       default:

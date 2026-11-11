@@ -8,6 +8,7 @@ import {
   storedConsentAfterPush,
 } from '@openhammy/domain'
 import {
+  type AiFtpSuggestion,
   type DecisionRow,
   type ProfileBackend,
   ProfileBackendError,
@@ -36,6 +37,8 @@ export class FakeProfileBackend implements ProfileBackend {
   ftp = new Map<string, FtpEntry[]>()
   /** The answers to FTP test suggestions, by profile and then by ride. */
   decisions = new Map<string, Map<string, DecisionRow>>()
+  /** The FTPs an AI app suggested, by rider. */
+  aiSuggestions = new Map<string, AiFtpSuggestion[]>()
   rides = new Map<string, FakeRide[]>()
   /** The stored samples objects by path. */
   objects = new Map<string, Uint8Array>()
@@ -100,6 +103,11 @@ export class FakeProfileBackend implements ProfileBackend {
     if (!entries.some((existing) => existing.id === entry.id)) entries.push(entry)
     this.ftp.set(profileId, entries)
     return Promise.resolve()
+  }
+
+  fetchAiSuggestions(profileId: string): Promise<AiFtpSuggestion[]> {
+    this.record(`fetchAiSuggestions ${profileId}`)
+    return Promise.resolve([...(this.aiSuggestions.get(profileId) ?? [])])
   }
 
   fetchDecisions(profileId: string): Promise<DecisionRow[]> {

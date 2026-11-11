@@ -94,6 +94,25 @@ describe('HttpSystem', () => {
     ])
   })
 
+  it('lists the changes an AI app made and undoes one', async () => {
+    const wireChange = { id: 7, at: '2026-11-09T09:06:00.000000Z', tool: 'update_workout', rider_id: 'r1', kind: 'workout', action: 'update', summary: 'Changed workout “Tempo”', state: 'available' }
+    const { system, calls } = server({
+      'GET /api/access-tokens/t1/changes': { body: { changes: [wireChange] } },
+      'POST /api/access-tokens/t1/changes/7/undo': { body: { status: 'ok', restored_id: null } },
+    })
+    expect(await system.accessTokenChanges('t1')).toEqual([{ id: 7, at: '2026-11-09T09:06:00.000000Z', tool: 'update_workout', riderId: 'r1', kind: 'workout', action: 'update', summary: 'Changed workout “Tempo”', state: 'available' }])
+    await system.undoAccessTokenChange('t1', 7)
+    expect(calls.map((call) => [call.method, call.path])).toEqual([
+      ['GET', '/api/access-tokens/t1/changes'],
+      ['POST', '/api/access-tokens/t1/changes/7/undo'],
+    ])
+  })
+
+  it('turns a refused undo into its code', async () => {
+    const { system } = server({ 'POST /api/access-tokens/t1/changes/7/undo': { status: 409, body: { error: { code: 'changed_since' } } } })
+    await expect(system.undoAccessTokenChange('t1', 7)).rejects.toEqual(new SystemBackendError('changed_since'))
+  })
+
   it('reads the addresses of /mcp the server knows', async () => {
     const { system, calls } = server({ 'GET /api/access-tokens/addresses': { body: { local: 'http://127.0.0.1:8080/mcp', remote: ['https://openhammy.example.ts.net/mcp'] } } })
     expect(await system.mcpAddresses()).toEqual({ local: 'http://127.0.0.1:8080/mcp', remote: ['https://openhammy.example.ts.net/mcp'] })

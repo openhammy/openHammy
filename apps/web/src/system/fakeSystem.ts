@@ -1,4 +1,4 @@
-import { type AccessCall, type AccessToken, type Download, type SystemBackend, SystemBackendError, type SystemStatus } from './backend'
+import { type AccessCall, type AccessChange, type AccessToken, type Download, type SystemBackend, SystemBackendError, type SystemStatus } from './backend'
 
 /** An in-memory server for tests: its version, the two switches, and the zip it hands out. It records what was called. */
 export class FakeSystem implements SystemBackend {
@@ -22,6 +22,7 @@ export class FakeSystem implements SystemBackend {
   /** What the next token made is called by the server: its id and secret. */
   nextSecret = 'ohm_test-secret-0123456789abcdefghijklmnopqrstuvwxyz'
   callsByToken = new Map<string, AccessCall[]>()
+  changesByToken = new Map<string, AccessChange[]>()
 
   private record(call: string): void {
     this.calls.push(call)
@@ -93,6 +94,21 @@ export class FakeSystem implements SystemBackend {
   async mcpAddresses(): Promise<{ local: string | null; remote: string[] }> {
     this.record('mcpAddresses')
     return { local: this.addresses.local, remote: [...this.addresses.remote] }
+  }
+
+  // Async, so a failure is a rejected promise, as the real call's is.
+  async accessTokenChanges(id: string): Promise<AccessChange[]> {
+    this.record(`accessTokenChanges ${id}`)
+    return [...(this.changesByToken.get(id) ?? [])]
+  }
+
+  async undoAccessTokenChange(id: string, changeId: number): Promise<void> {
+    this.record(`undoAccessTokenChange ${id} ${changeId}`)
+    const list = this.changesByToken.get(id) ?? []
+    this.changesByToken.set(
+      id,
+      list.map((change) => (change.id === changeId ? { ...change, state: 'undone' as const } : change)),
+    )
   }
 
   accessTokenCalls(id: string): Promise<AccessCall[]> {

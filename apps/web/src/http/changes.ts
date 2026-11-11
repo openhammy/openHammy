@@ -61,6 +61,14 @@ export interface WireDecision {
   readonly entry_id: string | null
 }
 
+/** An FTP an AI app suggested, waiting for the rider; its answer is a `ftp_test_decision` whose `ride_id` is this id. */
+export interface WireAiFtpSuggestion {
+  readonly id: string
+  readonly watts: number
+  readonly reason: string
+  readonly created_at: string
+}
+
 /**
  * A `ride` change: the ride's row as `parseRideDetail` reads it, or a tombstone (`id` and `deleted_at`
  * only). It has more fields than these two, which the reader checks.
@@ -86,6 +94,7 @@ export class Snapshot {
   details: WireDetails | null = null
   readonly ftpEntries = new Map<string, WireFtpEntry>()
   readonly decisions = new Map<string, WireDecision>()
+  readonly aiFtpSuggestions = new Map<string, WireAiFtpSuggestion>()
   readonly workouts = new Map<string, WireWorkout>()
   readonly planEntries = new Map<string, WirePlanEntry>()
   readonly collections = new Map<string, WireCollection>()
@@ -103,6 +112,9 @@ export class Snapshot {
         break
       case 'ftp_test_decision':
         this.decisions.set(String(change['ride_id']), change as unknown as WireDecision)
+        break
+      case 'ftp_suggestion':
+        this.aiFtpSuggestions.set(String(change['id']), change as unknown as WireAiFtpSuggestion)
         break
       case 'workout':
         this.workouts.set(String(change['id']), change as unknown as WireWorkout)

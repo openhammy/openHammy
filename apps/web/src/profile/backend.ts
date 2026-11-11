@@ -22,6 +22,15 @@ export interface DecisionRow {
   readonly entryId: string | null
 }
 
+/** An FTP an AI app suggested for the rider. Nothing changes until the rider accepts it, which is answered like an FTP test's suggestion under this id. */
+export interface AiFtpSuggestion {
+  readonly id: string
+  readonly watts: number
+  /** The AI's words for why, as the rider reads them next to the suggestion. */
+  readonly reason: string
+  readonly createdAt: Timestamp
+}
+
 export type PushResult =
   /** The details were written; `revision` is the server's new one. */
   | { readonly status: 'ok'; readonly revision: number }
@@ -45,6 +54,9 @@ export interface ProfileBackend {
   fetchFtp(profileId: string): Promise<FtpEntry[]>
   /** Adds an entry; the same id again is the same entry, not a second one. */
   addFtp(profileId: string, entry: FtpEntry): Promise<void>
+
+  /** The FTPs an AI app suggested for the rider, answered or not, in no particular order. A server that has none says so with an empty list. */
+  fetchAiSuggestions(profileId: string): Promise<AiFtpSuggestion[]>
 
   /** The rider's answers to FTP test suggestions (`ftp_test_decisions`), in no particular order. */
   fetchDecisions(profileId: string): Promise<DecisionRow[]>

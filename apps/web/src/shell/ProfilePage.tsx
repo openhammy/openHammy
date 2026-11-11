@@ -3,6 +3,7 @@ import { type Rider, defaultUnit, goalsSummary, initial, unitOf, unitTitle } fro
 import { BackButton } from '../nav/NavContext'
 import { Toolbar, ToolbarButton } from '../nav/Toolbar'
 import { AccountSection } from '../profile/AccountSection'
+import { AiSection } from '../profile/AiSection'
 import { BackupsSection } from '../profile/BackupsSection'
 import { FigureTiles } from '../profile/FigureTiles'
 import { FtpSection } from '../profile/FtpSection'
@@ -199,6 +200,7 @@ function DesktopProfile({ rider }: { rider: Rider }) {
             {loaded && part('strava', <StravaSection rider={rider} />)}
           </div>
           <div className="settings-column">
+            {part('ai', <AiSection />)}
             {part('backups', <BackupsSection />)}
             {part('updates', <UpdatesSection />)}
             {part('household', <AccountSection />)}
@@ -234,6 +236,7 @@ function WideProfile({ rider }: { rider: Rider }) {
             <StravaSection rider={rider} />
             <RidersSection />
             <AccountSection />
+            <AiSection />
             <BackupsSection />
             <UpdatesSection />
           </div>
@@ -243,6 +246,7 @@ function WideProfile({ rider }: { rider: Rider }) {
         <div className="profile-grid">
           <div className="profile-column">
             <AccountSection />
+            <AiSection />
             <BackupsSection />
             <UpdatesSection />
           </div>
@@ -342,6 +346,7 @@ function PhoneProfile({ rider }: { rider: Rider }) {
           href={profilePath('account')}
           onSelect={open('account')}
         />
+        <Row title="AI connection" leading={<TileIcon glyph="bolt" color={rowTint.pro} />} href={profilePath('ai')} onSelect={open('ai')} />
         <Row
           title="Backups"
           detail={system === null ? undefined : system.backups.enabled ? 'Nightly' : 'Off'}
@@ -377,6 +382,7 @@ function PushedScreen({ page, rider }: { page: ProfilePageId; rider: Rider }) {
       <h1 className="sr-only">Profile</h1>
       {page === 'riders' && <RidersSection />}
       {page === 'account' && <AccountSection />}
+      {page === 'ai' && <AiSection />}
       {page === 'backups' && <BackupsSection />}
       {page === 'updates' && <UpdatesSection />}
       {page === 'strava' && <StravaSection rider={rider} />}

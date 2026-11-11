@@ -1,4 +1,5 @@
 import { stdin, stderr } from 'node:process'
+import { revokeAllTokens } from './ai/tokens'
 import { checkNewPassword, readHousehold, replacePassword } from './auth/household'
 import { endSessions } from './auth/sessions'
 import type { Config } from './config'
@@ -70,7 +71,11 @@ export async function resetPassword(config: Config, options: { fromStdin: boolea
     }
     await replacePassword(db, valid, config.scryptCost, new Date())
     const signedOut = endSessions(db)
-    console.log(`The household password was changed. ${signedOut} signed-in browser${signedOut === 1 ? ' was' : 's were'} signed out.`)
+    const revoked = revokeAllTokens(db)
+    console.log(
+      `The household password was changed. ${signedOut} signed-in browser${signedOut === 1 ? ' was' : 's were'} signed out` +
+        `${revoked === 0 ? '.' : ` and ${revoked} AI access token${revoked === 1 ? ' was' : 's were'} revoked.`}`,
+    )
     return 0
   } finally {
     db.close()

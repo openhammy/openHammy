@@ -1,4 +1,4 @@
-import { type Download, type SystemBackend, SystemBackendError, type SystemStatus } from './backend'
+import { type AccessCall, type AccessToken, type Download, type SystemBackend, SystemBackendError, type SystemStatus } from './backend'
 
 /** An in-memory server for tests: its version, the two switches, and the zip it hands out. It records what was called. */
 export class FakeSystem implements SystemBackend {
@@ -15,6 +15,11 @@ export class FakeSystem implements SystemBackend {
   failNext = new Map<string, SystemBackendError>()
   /** Holds the next "Download everything" until the test lets it go. */
   holdDownload: Promise<void> | null = null
+
+  tokens: AccessToken[] = []
+  /** What the next token made is called by the server: its id and secret. */
+  nextSecret = 'ohm_test-secret-0123456789abcdefghijklmnopqrstuvwxyz'
+  callsByToken = new Map<string, AccessCall[]>()
 
   private record(call: string): void {
     this.calls.push(call)
@@ -62,5 +67,28 @@ export class FakeSystem implements SystemBackend {
     this.record('downloadEverything')
     if (this.holdDownload !== null) await this.holdDownload
     return { bytes: this.zip, filename: 'openhammy-export-2026-11-09.zip' }
+  }
+
+  accessTokens(): Promise<AccessToken[]> {
+    this.record('accessTokens')
+    return Promise.resolve([...this.tokens])
+  }
+
+  createAccessToken(name: string): Promise<{ token: AccessToken; secret: string }> {
+    this.record(`createAccessToken ${name}`)
+    const token: AccessToken = { id: `token-${this.tokens.length + 1}`, name, createdAt: '2026-11-09T09:00:00.000000Z', lastUsedAt: null }
+    this.tokens.push(token)
+    return Promise.resolve({ token, secret: this.nextSecret })
+  }
+
+  revokeAccessToken(id: string): Promise<void> {
+    this.record(`revokeAccessToken ${id}`)
+    this.tokens = this.tokens.filter((token) => token.id !== id)
+    return Promise.resolve()
+  }
+
+  accessTokenCalls(id: string): Promise<AccessCall[]> {
+    this.record(`accessTokenCalls ${id}`)
+    return Promise.resolve([...(this.callsByToken.get(id) ?? [])])
   }
 }

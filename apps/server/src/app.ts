@@ -3,6 +3,7 @@ import { bodyLimit } from 'hono/body-limit'
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
+import { registerAccessTokenRoutes } from './ai/routes'
 import { RateLimiter } from './auth/rateLimit'
 import { gzipJson } from './compression'
 import { registerAuthRoutes } from './auth/routes'
@@ -11,6 +12,7 @@ import { readSession } from './auth/context'
 import type { Config } from './config'
 import { type Db, headSeq } from './db'
 import { ApiError } from './errors'
+import { registerMcpRoute } from './mcp/route'
 import { csrf } from './security/csrf'
 import { registerStravaRoutes } from './strava/routes'
 import { StravaService } from './strava/service'
@@ -42,6 +44,10 @@ export interface Services {
   readonly backups: BackupService
   /** The once-a-day look for a newer release. */
   readonly updates: UpdateChecker
+  /** What an AI app may ask through /mcp: 60 calls a minute for each access token. */
+  readonly aiLimiter: RateLimiter
+  /** The tries at /mcp with no valid token: 20 a minute for each address, apart from the sign-in limit. */
+  readonly badTokenLimiter: RateLimiter
 }
 
 export interface AppOptions {
@@ -77,6 +83,8 @@ export function createApp(options: AppOptions): Hono<AppEnv> {
     strava: options.strava ?? new StravaService({ db: options.db, clock, url: options.config.stravaUrl }),
     backups: options.backups ?? new BackupService({ db: options.db, dataDir: options.config.dataDir, clock }),
     updates: options.updates ?? new UpdateChecker({ db: options.db, clock, current: VERSION }),
+    aiLimiter: new RateLimiter(60, 60_000, () => clock().getTime()),
+    badTokenLimiter: new RateLimiter(20, 60_000, () => clock().getTime()),
   }
   const hasWebApp = existsSync(join(options.config.webDir, 'index.html'))
   const rules = options.headerRules ?? loadHeaderRules(options.config.webDir)
@@ -126,12 +134,18 @@ export function createApp(options: AppOptions): Hono<AppEnv> {
 
   registerSystemRoutes(api, services)
   registerProfileRoutes(api, services)
+  registerAccessTokenRoutes(api, services)
   registerStravaRoutes(api, services)
   api.all('*', () => {
     throw new ApiError(404, 'not_found')
   })
 
   app.route('/api', api)
+
+  // The AI connection point has its own sign-in (an access token), so it sits outside the cookie gate and the CSRF check.
+  registerMcpRoute(app, services)
+  // An AI app that is refused looks here for OAuth metadata. There is none: say so rather than show it the web app.
+  app.all('/.well-known/*', (c) => c.json({ error: { code: 'not_found' } }, 404))
 
   // Strava sends the rider's browser back here with a one-time code. It is a page address, not an API call:
   // the server trades the code for tokens itself and sends the browser on to the app.

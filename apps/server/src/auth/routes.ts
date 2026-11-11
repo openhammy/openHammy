@@ -6,6 +6,7 @@ import { readObject } from '../validate'
 import { clearSessionCookie, readSession, setSessionCookie } from './context'
 import { checkNewPassword, createHousehold, readHousehold, replacePassword } from './household'
 import { verifyPassword } from './password'
+import { revokeAllTokens } from '../ai/tokens'
 import { createSession, endSession, endSessions } from './sessions'
 
 /** The guess limit: 5 attempts a minute for one address, over sign-in, first-run creation and the password check of a change. */
@@ -88,6 +89,8 @@ export function registerAuthRoutes(api: Hono<AppEnv>, services: Services): void 
     await replacePassword(services.db, next, services.config.scryptCost, services.clock())
     // Every other browser has to sign in again with the new password.
     endSessions(services.db, session.id)
+    // The tokens AI apps hold were made with the old password's sign-in: they go too.
+    revokeAllTokens(services.db)
     return c.json({ ok: true })
   })
 }

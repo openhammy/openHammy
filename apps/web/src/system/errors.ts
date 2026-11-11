@@ -10,6 +10,10 @@ export function describeSystemError(error: unknown): string {
         return "You're not signed in any more. Sign in again."
       case 'export_too_large':
         return 'There is too much to put in one file. Copy the data folder instead (see the backup guide).'
+      case 'too_many_tokens':
+        return 'There are 20 access tokens already. Revoke one you no longer use first.'
+      case 'invalid_name':
+        return 'Give the token a name of up to 60 characters.'
       default:
         return `That didn't work (${error.code}). Try again.`
     }

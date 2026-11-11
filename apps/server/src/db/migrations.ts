@@ -1,5 +1,6 @@
 // The schema, as numbered steps. A step that has run is never edited: change the schema with a new
-// step at the end. 0002 adds `rides` and `ride_samples`; 0003 adds the Strava tables.
+// step at the end. 0002 adds `rides` and `ride_samples`; 0003 adds the Strava tables; 0004 adds the
+// personal access tokens of the AI connection and the log of what they did.
 //
 // Every table that sync reads has a `seq` column. One counter (`counters.seq`) hands out the next
 // number to every write in the house, so a pull can say "everything after seq N" for one profile.
@@ -268,6 +269,32 @@ export const MIGRATIONS: readonly Migration[] = [
         time_zone  TEXT,
         expires_at TEXT NOT NULL
       ) STRICT;
+    `,
+  },
+  {
+    id: '0004_ai_access',
+    sql: `
+      -- A personal access token for an AI app the household runs on its own computer. Only the SHA-256
+      -- of the token is stored, so a copy of the database can't be used to connect.
+      CREATE TABLE access_tokens (
+        id           TEXT PRIMARY KEY,
+        token_hash   TEXT NOT NULL UNIQUE,
+        name         TEXT NOT NULL,
+        created_at   TEXT NOT NULL,
+        last_used_at TEXT
+      ) STRICT;
+
+      -- One row for each tool call an AI app made with a token. It goes with the token when that is revoked.
+      CREATE TABLE ai_audit (
+        id       INTEGER PRIMARY KEY AUTOINCREMENT,
+        token_id TEXT NOT NULL REFERENCES access_tokens (id) ON DELETE CASCADE,
+        at       TEXT NOT NULL,
+        tool     TEXT NOT NULL,
+        rider_id TEXT,
+        outcome  TEXT NOT NULL CHECK (outcome IN ('ok', 'error'))
+      ) STRICT;
+      CREATE INDEX ai_audit_token ON ai_audit (token_id, id);
+      CREATE INDEX ai_audit_at ON ai_audit (at);
     `,
   },
 ]

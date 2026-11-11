@@ -72,7 +72,7 @@ describe('Profile on a phone', () => {
     expect(screen.getByRole('region', { name: 'FTP and zones' })).toBeTruthy()
     expect(screen.getByRole('region', { name: 'Weight' })).toBeTruthy()
     expect(screen.getByRole('region', { name: 'Heart rate' })).toBeTruthy()
-    for (const name of ['Units', 'Goals', 'Strava', 'Riders', 'Household account', 'Backups', 'Updates']) expect(screen.getByRole('link', { name: new RegExp(`^${name}`, 'u') })).toBeTruthy()
+    for (const name of ['Units', 'Goals', 'Strava', 'Riders', 'Household account', 'AI connection', 'Backups', 'Updates']) expect(screen.getByRole('link', { name: new RegExp(`^${name}`, 'u') })).toBeTruthy()
     expect(screen.getByTestId('goals-summary').textContent).toBe('Raise my FTP')
     expect(screen.queryByRole('heading', { level: 2, name: 'Household' })).toBeNull()
     expect(screen.queryByRole('list', { name: 'Goals' })).toBeNull()
@@ -120,6 +120,17 @@ describe('Profile on a phone', () => {
     expect(await screen.findByTestId('updates-row-status')).toBeTruthy()
     expect(screen.getByTestId('updates-row-status').textContent).toBe('1.3.0 available')
     expect(screen.getByRole('link', { name: /^Backups/u }).textContent).toContain('Nightly')
+  })
+
+  it('opens the AI connection as a pushed screen', async () => {
+    await mount()
+    await screen.findByTestId('figure-ftp')
+    await press(screen.getByRole('link', { name: /^AI connection/u }))
+    expect(window.location.pathname).toBe('/profile/ai')
+    const section = await screen.findByRole('region', { name: 'AI connection' })
+    expect(within(section).getByRole('button', { name: 'Make a token' })).toBeTruthy()
+    expect(await within(section).findByText('No tokens yet')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Backups' })).toBeNull()
   })
 
   it('opens Backups and Updates as pushed screens, each with its own section', async () => {

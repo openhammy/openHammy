@@ -6,7 +6,7 @@ import { AppContext } from '../app-context'
 import { AccountStore } from '../auth/accountStore'
 import { BackendError } from '../auth/backend'
 import { FakeBackend } from '../auth/fakeBackend'
-import { HAMMY_LINK_SETTINGS, HOW_TO_RESTORE_URL, HOW_TO_UPDATE_URL, type ProfileDetails, type Rider, emptyDetails, newWeightEntry, withGoals, withWeight } from '@openhammy/domain'
+import { HAMMY_LINK_SETTINGS, HOW_TO_CONNECT_AI_URL, HOW_TO_RESTORE_URL, HOW_TO_UPDATE_URL, type ProfileDetails, type Rider, emptyDetails, newWeightEntry, withGoals, withWeight } from '@openhammy/domain'
 import { FakeHistory } from '../history/fakeHistory'
 import { FakePlan } from '../plan/fakePlan'
 import { PlanProvider } from '../plan/PlanProvider'
@@ -499,6 +499,104 @@ describe('backups', () => {
     const link = within(backups()).getByRole('link', { name: 'How to restore a backup' })
     expect(link.getAttribute('href')).toBe(HOW_TO_RESTORE_URL)
     expect(link.getAttribute('rel')).toContain('noopener')
+  })
+})
+
+describe('the AI connection', () => {
+  const ai = (): HTMLElement => screen.getByRole('region', { name: 'AI connection' })
+  const clipboard = navigator.clipboard
+  afterEach(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: clipboard, configurable: true })
+  })
+
+  it('says what it is, with no tokens at first, and links to how to connect', async () => {
+    await mount()
+    expect(await within(ai()).findByText('No tokens yet')).toBeTruthy()
+    expect(within(ai()).getByText(/It can only read\. openHammy never calls an AI itself\./u)).toBeTruthy()
+    const link = within(ai()).getByRole('link', { name: 'How to connect an AI' })
+    expect(link.getAttribute('href')).toBe(HOW_TO_CONNECT_AI_URL)
+    expect(link.getAttribute('rel')).toContain('noopener')
+  })
+
+  it('makes a token, shows its secret once and lists it', async () => {
+    const copied: string[] = []
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: (text: string) => Promise.resolve(void copied.push(text)) }, configurable: true })
+    await mount({ riders: [anna, ben] })
+    await within(ai()).findByText('No tokens yet')
+    await press('Make a token', ai())
+    expect(within(dialog()).getByRole('button', { name: 'Make token' }).hasAttribute('disabled')).toBe(true)
+    type('Name', '  Claude Code on my MacBook ')
+    await press('Make token', dialog())
+
+    const secret = (await within(dialog()).findByLabelText('Access token')) as HTMLInputElement
+    expect(secret.value).toBe(server.system.nextSecret)
+    expect(secret.readOnly).toBe(true)
+    expect(within(dialog()).getByText(/shown once/u)).toBeTruthy()
+    expect(within(dialog()).getByText(`${window.location.origin}/mcp`)).toBeTruthy()
+    await press('Copy', dialog())
+    expect(copied).toEqual([server.system.nextSecret])
+    expect(server.system.calls).toContain('createAccessToken Claude Code on my MacBook')
+
+    await press('Done', dialog())
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(await within(ai()).findByText('Claude Code on my MacBook')).toBeTruthy()
+    expect(within(ai()).getByText('Never used.')).toBeTruthy()
+    // The secret is not on the page any more, and the list never had it.
+    expect(document.body.textContent).not.toContain(server.system.nextSecret)
+  })
+
+  it('says why a token could not be made, and keeps the form', async () => {
+    await mount()
+    await within(ai()).findByText('No tokens yet')
+    await press('Make a token', ai())
+    type('Name', 'One too many')
+    server.system.failNext.set('createAccessToken', new SystemBackendError('too_many_tokens'))
+    await press('Make token', dialog())
+    expect((await within(dialog()).findByRole('alert')).textContent).toContain('20 access tokens already')
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('One too many')
+  })
+
+  it('shows when a token was last used and what it asked for', async () => {
+    server.system.tokens = [{ id: 't1', name: 'Codex', createdAt: '2026-11-01T09:00:00.000000Z', lastUsedAt: '2026-11-09T08:30:00.000000Z' }]
+    server.system.callsByToken.set('t1', [
+      { at: '2026-11-09T08:30:00.000000Z', tool: 'get_ride', riderId: 'rider-a', outcome: 'ok' },
+      { at: '2026-11-09T08:29:00.000000Z', tool: 'get_plan', riderId: 'rider-b', outcome: 'error' },
+    ])
+    await mount({ riders: [anna, ben] })
+    expect(await within(ai()).findByText('Codex')).toBeTruthy()
+    expect(within(ai()).queryByText(/Never used/u)).toBeNull()
+    expect(within(ai()).getByText(/^Last used/u)).toBeTruthy()
+    await press('What Codex asked for', ai())
+    const calls = await within(dialog()).findByRole('list', { name: 'Recent calls' })
+    const items = within(calls).getAllByRole('listitem')
+    expect(items).toHaveLength(2)
+    expect(items[0]!.textContent).toContain('get_ride')
+    expect(items[0]!.textContent).toContain('Anna')
+    expect(items[1]!.textContent).toContain('get_plan')
+    expect(items[1]!.textContent).toContain('refused')
+  })
+
+  it('says when a token has never been used', async () => {
+    server.system.tokens = [{ id: 't1', name: 'Codex', createdAt: '2026-11-01T09:00:00.000000Z', lastUsedAt: null }]
+    await mount()
+    await within(ai()).findByText('Codex')
+    await press('What Codex asked for', ai())
+    expect(await within(dialog()).findByText(/No AI app has used this token/u)).toBeTruthy()
+  })
+
+  it('revokes a token after asking, and keeps it when the answer is cancel', async () => {
+    server.system.tokens = [{ id: 't1', name: 'Codex', createdAt: '2026-11-01T09:00:00.000000Z', lastUsedAt: null }]
+    await mount()
+    await within(ai()).findByText('Codex')
+    await press('Revoke Codex', ai())
+    expect(screen.getByRole('alertdialog').textContent).toContain('stops working at once')
+    await press('Cancel', screen.getByRole('alertdialog'))
+    expect(server.system.tokens).toHaveLength(1)
+    await press('Revoke Codex', ai())
+    await press('Revoke', screen.getByRole('alertdialog'))
+    await waitFor(() => expect(server.system.tokens).toHaveLength(0))
+    expect(server.system.calls).toContain('revokeAccessToken t1')
+    expect(await within(ai()).findByText('No tokens yet')).toBeTruthy()
   })
 })
 

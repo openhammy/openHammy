@@ -15,5 +15,7 @@ export const RELEASES_URL = 'https://github.com/openhammy/openHammy/releases'
 export const HOW_TO_UPDATE_URL = 'https://github.com/openhammy/openHammy/blob/main/docs/install.md#update'
 /** The page that says how to put a backup back. */
 export const HOW_TO_RESTORE_URL = 'https://github.com/openhammy/openHammy/blob/main/docs/backup-and-restore.md'
+/** How to connect an AI app to this openHammy (the AI connection in Settings). */
+export const HOW_TO_CONNECT_AI_URL = 'https://github.com/openhammy/openHammy/blob/main/docs/ai.md'
 /** Release pages the update notice may link to; anything else GitHub sends back is not trusted as a link. */
 export const RELEASES_URL_PREFIX = 'https://github.com/openhammy/openHammy/'

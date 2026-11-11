@@ -117,7 +117,7 @@ describe('Profile on a computer', () => {
     await press(within(tabs()).getByRole('link', { name: 'Settings' }))
     expect(window.location.pathname).toBe('/profile/settings')
     expect(within(tabs()).getByRole('link', { name: 'Settings' }).getAttribute('aria-current')).toBe('page')
-    for (const name of ['Riders', 'Units', 'Heart rate', 'Strava', 'Backups', 'Updates', 'Household']) {
+    for (const name of ['Riders', 'Units', 'Heart rate', 'Strava', 'AI connection', 'Backups', 'Updates', 'Household']) {
       expect(await screen.findByRole('region', { name })).toBeTruthy()
       expect(within(sections()).getByRole('link', { name })).toBeTruthy()
     }

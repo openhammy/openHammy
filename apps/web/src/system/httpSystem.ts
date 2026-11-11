@@ -1,12 +1,21 @@
 import { HttpError } from '../http/client'
 import type { Http } from '../http'
-import { type Download, type SystemBackend, SystemBackendError, type SystemStatus } from './backend'
+import { type AccessCall, type AccessToken, type Download, type SystemBackend, SystemBackendError, type SystemStatus } from './backend'
 
 interface WireSystem {
   version: string
   backups: { enabled: boolean; last_at: string | null; count: number; next_at: string | null; failed: boolean }
   update: { enabled: boolean; available: boolean; latest_version: string | null; release_url: string | null; checked_at: string | null }
 }
+
+interface WireToken {
+  id: string
+  name: string
+  created_at: string
+  last_used_at: string | null
+}
+
+const tokenOf = (wire: WireToken): AccessToken => ({ id: wire.id, name: wire.name, createdAt: wire.created_at, lastUsedAt: wire.last_used_at })
 
 const statusOf = (wire: WireSystem): SystemStatus => ({
   version: wire.version,
@@ -42,6 +51,30 @@ export class HttpSystem implements SystemBackend {
 
   setUpdateCheck(on: boolean): Promise<SystemStatus> {
     return asSystem(async () => statusOf((await this.http.client.request<WireSystem>('PATCH', '/api/system', { update_check: on })).body))
+  }
+
+  accessTokens(): Promise<AccessToken[]> {
+    return asSystem(async () => (await this.http.client.get<{ tokens: WireToken[] }>('/api/access-tokens')).body.tokens.map(tokenOf))
+  }
+
+  createAccessToken(name: string): Promise<{ token: AccessToken; secret: string }> {
+    return asSystem(async () => {
+      const { body } = await this.http.client.request<{ token: WireToken; secret: string }>('POST', '/api/access-tokens', { name })
+      return { token: tokenOf(body.token), secret: body.secret }
+    })
+  }
+
+  revokeAccessToken(id: string): Promise<void> {
+    return asSystem(async () => {
+      await this.http.client.request('DELETE', `/api/access-tokens/${encodeURIComponent(id)}`)
+    })
+  }
+
+  accessTokenCalls(id: string): Promise<AccessCall[]> {
+    return asSystem(async () => {
+      const { body } = await this.http.client.get<{ calls: { at: string; tool: string; rider_id: string | null; outcome: 'ok' | 'error' }[] }>(`/api/access-tokens/${encodeURIComponent(id)}/calls`)
+      return body.calls.map((call) => ({ at: call.at, tool: call.tool, riderId: call.rider_id, outcome: call.outcome }))
+    })
   }
 
   downloadEverything(): Promise<Download> {

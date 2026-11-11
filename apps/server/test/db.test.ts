@@ -12,9 +12,9 @@ describe('the database', () => {
   it('has a table for everything', () => {
     const db = openMemoryDatabase()
     expect(tables(db)).toEqual(
-      ['collections', 'counters', 'ftp_entries', 'ftp_test_decisions', 'household', 'plan_entries', 'profile_details', 'profiles', 'ride_sample_uploads', 'ride_samples', 'rides', 'schema_migrations', 'sessions', 'settings', 'strava_connection', 'strava_oauth_states', 'strava_uploads', 'workouts'].sort(),
+      ['access_tokens', 'ai_audit', 'collections', 'counters', 'ftp_entries', 'ftp_test_decisions', 'household', 'plan_entries', 'profile_details', 'profiles', 'ride_sample_uploads', 'ride_samples', 'rides', 'schema_migrations', 'sessions', 'settings', 'strava_connection', 'strava_oauth_states', 'strava_uploads', 'workouts'].sort(),
     )
-    expect(schemaVersion(db)).toBe('0003_strava')
+    expect(schemaVersion(db)).toBe('0004_ai_access')
   })
 
   it('creates the data folder and the file on first run, in WAL mode with foreign keys on', () => {
@@ -54,11 +54,11 @@ describe('the database', () => {
   it('a failed step leaves no half-applied schema', () => {
     const dir = mkdtempSync(join(tmpdir(), 'openhammy-data-'))
     openDatabase(dir).close()
-    const broken = { id: '0004_broken', sql: 'CREATE TABLE half (id TEXT); THIS IS NOT SQL;' }
+    const broken = { id: '0005_broken', sql: 'CREATE TABLE half (id TEXT); THIS IS NOT SQL;' }
     expect(() => openDatabase(dir, { migrations: [...MIGRATIONS, broken] })).toThrow()
     const db = openDatabase(dir)
     expect(tables(db)).not.toContain('half')
-    expect(schemaVersion(db)).toBe('0003_strava')
+    expect(schemaVersion(db)).toBe('0004_ai_access')
     db.close()
   })
 

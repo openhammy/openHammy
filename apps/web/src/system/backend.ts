@@ -44,9 +44,26 @@ export interface Download {
   readonly filename: string
 }
 
+/** A personal access token an AI app uses to read this household's training through openHammy's /mcp. The secret itself is shown once, when it is made. */
+export interface AccessToken {
+  readonly id: string
+  readonly name: string
+  readonly createdAt: string
+  /** When an AI app last used it, or null if none has. */
+  readonly lastUsedAt: string | null
+}
+
+/** One tool call an AI app made with a token. */
+export interface AccessCall {
+  readonly at: string
+  readonly tool: string
+  readonly riderId: string | null
+  readonly outcome: 'ok' | 'error'
+}
+
 /**
- * What Settings needs from the server about itself: its version, the nightly copy, the update notice and
- * the "Download everything" zip. The browser never asks GitHub: the server does, once a day. The app
+ * What Settings needs from the server about itself: its version, the nightly copy, the update notice, the
+ * "Download everything" zip and the access tokens of the AI connection. The browser never asks GitHub: the server does, once a day. The app
  * runs on `HttpSystem`; `FakeSystem` is for tests.
  */
 export interface SystemBackend {
@@ -57,4 +74,13 @@ export interface SystemBackend {
   setUpdateCheck(on: boolean): Promise<SystemStatus>
   /** Everything the household holds, as one zip. */
   downloadEverything(): Promise<Download>
+
+  /** The personal access tokens that exist, oldest first. */
+  accessTokens(): Promise<AccessToken[]>
+  /** Makes a token for an AI app; it reads every rider. The secret is returned here and never again. */
+  createAccessToken(name: string): Promise<{ token: AccessToken; secret: string }>
+  /** Takes a token away, with the log of what it did. */
+  revokeAccessToken(id: string): Promise<void>
+  /** The newest calls an AI app made with the token, newest first. */
+  accessTokenCalls(id: string): Promise<AccessCall[]>
 }

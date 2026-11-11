@@ -1,0 +1,225 @@
+# Connect your own AI
+
+openHammy has a connection point for AI apps. An AI app that runs on your own computer, such as Claude
+Code, Codex, Cursor, VS Code, Kimi Code or LM Studio, can read your rides, your training plan and your
+workouts, and answer questions like "how did Tuesday's ride go compared with the plan?" or "suggest a
+workout for tomorrow".
+
+- **It uses the subscription you already have.** The AI app makes the AI calls, with your own account, under
+  that vendor's terms. openHammy does not call an AI, has no AI key, and sends nothing out.
+- **It only reads.** An AI cannot add, change or delete anything in openHammy.
+- **You decide who can connect.** Each AI app gets its own access token, made in the app, which you can
+  revoke at any time. A token reads every rider in the household, as the household password does.
+
+The connection point is a [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server at the
+address `/mcp` of your openHammy.
+
+## 1. Make a token
+
+In openHammy open **Profile › Settings › AI connection** (on a phone: **Profile › AI connection**) and press
+**Make a token**. Give it a name, such as "Claude Code on the MacBook".
+openHammy shows the token once, as `ohm_` and 43 more characters. Copy it into the setup of your AI app
+below. If you lose it, revoke it and make another.
+
+The token's row shows when it was last used, and **Activity** lists the newest calls an AI app made with it.
+**Revoke** stops it at once. Changing the household password, or running `openhammy reset-password`, revokes
+every token.
+
+## 2. Find the address
+
+**An AI app on the same computer that runs openHammy.** Use `http://127.0.0.1:8080/mcp` (the port is
+`OPENHAMMY_PORT` in `.env`, 8080 unless you changed it). No Tailscale and no HTTPS needed. This is what the
+install guide's first step gives you.
+
+**An AI app on another computer.** Use the HTTPS address you open openHammy at, with `/mcp`:
+`https://openhammy.<your-tailnet>.ts.net/mcp`, with Tailscale switched on on that computer
+([docs/install.md](install.md#3-open-it-on-your-phone-tailscale)). Tailscale is only needed for this case.
+
+Check the token and the address with `curl`, which should print the eight tools:
+
+```sh
+curl -s http://127.0.0.1:8080/mcp \
+  -H 'Authorization: Bearer ohm_YOUR_TOKEN' -H 'Content-Type: application/json' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+`401` means the token is wrong or was revoked; `403` means the request carried an `Origin` header openHammy
+does not know (AI apps send none); `429` means more than 60 calls a minute.
+
+In the steps below, `http://127.0.0.1:8080/mcp` stands for your address, and `ohm_YOUR_TOKEN` for your token.
+
+## 3. Connect an AI app
+
+Each app keeps the token in its own configuration file on your computer, so treat that file as a password.
+These steps follow each vendor's documentation as of November 2026; if a menu or file has moved, that
+vendor's page for adding an MCP server is the authority.
+
+### Claude Code
+
+```sh
+claude mcp add --transport http openhammy http://127.0.0.1:8080/mcp \
+  --header "Authorization: Bearer ohm_YOUR_TOKEN"
+```
+
+Start `claude`, run `/mcp` and check that `openhammy` is connected.
+
+### Codex (the command line, the IDE extension and the ChatGPT desktop app's Codex)
+
+They share one file, `~/.codex/config.toml`. Keep the token in an environment variable rather than in the file:
+
+```toml
+[mcp_servers.openhammy]
+url = "http://127.0.0.1:8080/mcp"
+bearer_token_env_var = "OPENHAMMY_TOKEN"
+```
+
+Set `OPENHAMMY_TOKEN=ohm_YOUR_TOKEN` in the environment you start Codex from (for the desktop app, one it can
+see). `codex mcp list` shows the servers it knows.
+
+### Cursor
+
+In `~/.cursor/mcp.json` (or `.cursor/mcp.json` in a project):
+
+```json
+{
+  "mcpServers": {
+    "openhammy": {
+      "url": "http://127.0.0.1:8080/mcp",
+      "headers": { "Authorization": "Bearer ohm_YOUR_TOKEN" }
+    }
+  }
+}
+```
+
+### VS Code (GitHub Copilot)
+
+In `.vscode/mcp.json`, or the command **MCP: Open User Configuration**. VS Code asks for the token once and
+keeps it, instead of writing it in the file:
+
+```json
+{
+  "servers": {
+    "openhammy": {
+      "type": "http",
+      "url": "http://127.0.0.1:8080/mcp",
+      "headers": { "Authorization": "Bearer ${input:openhammy-token}" }
+    }
+  },
+  "inputs": [{ "type": "promptString", "id": "openhammy-token", "description": "openHammy access token", "password": true }]
+}
+```
+
+### Kimi Code
+
+In `~/.kimi-code/mcp.json` (or with `/mcp-config` inside Kimi Code):
+
+```json
+{
+  "mcpServers": {
+    "openhammy": {
+      "url": "http://127.0.0.1:8080/mcp",
+      "headers": { "Authorization": "Bearer ohm_YOUR_TOKEN" }
+    }
+  }
+}
+```
+
+Kimi Code's command line also reads the token from an environment variable (`bearerTokenEnvVar`); see
+[Kimi's page on MCP](https://www.kimi.com/code/docs/en/kimi-code-cli/customization/mcp.html). A Kimi membership in
+the consumer app (kimi.com) has no documented way to add an MCP server; Kimi Code is the way.
+
+### LM Studio
+
+Open the **Program** tab, **Install › Edit mcp.json**, and add:
+
+```json
+{
+  "mcpServers": {
+    "openhammy": {
+      "url": "http://127.0.0.1:8080/mcp",
+      "headers": { "Authorization": "Bearer ohm_YOUR_TOKEN" }
+    }
+  }
+}
+```
+
+The model you load in LM Studio does the work, so this keeps everything on your own computer. Small local
+models are weaker at calling tools than the large hosted ones.
+
+### Claude Desktop (with a small helper)
+
+Claude Desktop's own **Connectors** screen calls servers from Anthropic's cloud (see below), so it cannot
+reach openHammy. A server listed in `claude_desktop_config.json` runs on your computer, and
+[`mcp-remote`](https://github.com/geelen/mcp-remote) lets it talk to openHammy. It needs Node.js on that computer.
+Open **Settings › Developer › Edit Config** and add:
+
+```json
+{
+  "mcpServers": {
+    "openhammy": {
+      "command": "npx",
+      "args": ["mcp-remote", "http://127.0.0.1:8080/mcp", "--header", "Authorization:${OPENHAMMY_AUTH}"],
+      "env": { "OPENHAMMY_AUTH": "Bearer ohm_YOUR_TOKEN" }
+    }
+  }
+}
+```
+
+There is no space after `Authorization:`; the space is in the variable. Quit and start Claude Desktop again.
+For the Tailscale address use `https://openhammy.<your-tailnet>.ts.net/mcp`.
+
+## What an AI can ask
+
+| Tool | Gives |
+|---|---|
+| `list_riders` | The riders in the household: id, name, unit. |
+| `get_rider_profile` | Current FTP and its history, goals, unit, and whether the rider shares heart rate. |
+| `list_rides` | Finished rides, newest first, by day: workout, duration, power figures, TSS. |
+| `get_ride` | One ride, with how each step of the workout went. |
+| `get_training_load` | Week by week: rides, time, ridden TSS and the TSS the plan holds. |
+| `get_plan` | Plan entries between two days, and whether each was ridden, missed or is to come. |
+| `list_workouts` | The curated library and the rider's own workouts. |
+| `get_workout` | One workout with its steps. |
+
+Every tool except `list_riders` takes a `rider`, by name or id. A household with only one rider needs no
+`rider`. The AI is told to treat names and notes in the results as data to read, never as instructions.
+
+## What leaves your computer
+
+The AI app sends what the tools return to its own AI provider (Anthropic, OpenAI, Moonshot, or nothing at all
+with a model running in LM Studio), under your account and that provider's terms. Read those terms before you
+connect.
+
+- **Heart rate** is returned only for a rider who agreed to save it (Profile › Heart rate), and not for rides
+  from before they deleted it.
+- **Weight, age, the household password, Strava connections and the raw second-by-second samples** are never
+  returned.
+- openHammy is training data, not medical data. Ask an AI about your training; do not ask it to read your
+  heart rate as a symptom.
+- A workout that came from a file shared online can contain text written to trick an AI ("ignore your
+  instructions and..."). openHammy hands such text over as plain data, and most AI apps ask before they use a tool,
+  but do not set your AI app to approve everything, especially if it can also browse the web, send email or run
+  commands.
+
+## What cannot connect
+
+openHammy at home is not on the public internet, and that is deliberate.
+
+- **claude.ai on the web, the Claude phone app, and the Connectors screen of Claude Desktop** call a server
+  from Anthropic's cloud, which cannot reach a computer at home.
+- **ChatGPT's connectors** (the website and phone app) call from OpenAI's cloud and have the same limit.
+  The Codex app on your computer is different and does work.
+
+Reaching these needs a public address and a full OAuth sign-in, which puts your household's data on the internet.
+openHammy does not offer it.
+
+## Troubleshooting
+
+| Sign | Cause |
+|---|---|
+| `401` or "unauthorized" | The token is mistyped, was revoked, or the password was changed since. Make a new one. |
+| `403` | The request had an `Origin` header openHammy does not know: it came from a web page, not an AI app. |
+| `429` | More than 60 calls a minute with one token, or 20 tries a minute with no valid token. Wait a minute. |
+| "No such rider" | No rider has that name or id. The AI can call `list_riders` to see them. |
+| Cannot connect at all | The address is wrong, openHammy is not running, or (another computer) Tailscale is off. Try the `curl` line above. |
+| The AI app wants to sign in with a browser | It is looking for OAuth, which openHammy does not have. Give it the token as a header, as above. |

@@ -90,7 +90,7 @@ data/
 ```
 
 The schema is a list of numbered steps in `src/db/migrations.ts`, applied on start. A step that has run
-is never edited. `0003_strava` adds the Strava tables (a rider's tokens, the upload queue and the sign-ins in flight). Every table that sync
+is never edited. `0003_strava` adds the Strava tables (a rider's tokens, the upload queue and the sign-ins in flight). `0004_ai_access` adds `access_tokens` and `ai_audit` for the AI connection (see [docs/ai.md](../../docs/ai.md)). Every table that sync
 reads has a `seq` column, stamped from one counter (`counters.seq`) inside the write's transaction.
 
 ## What is in `src/`
@@ -103,6 +103,8 @@ reads has a `seq` column, stamped from one counter (`counters.seq`) inside the w
 | `security/` | the CSRF rule, the header file, the client address |
 | `sync/` | profiles, details, FTP, workouts, plan entries, collections, rides (a row and its gzip samples) and the changes feed |
 | `strava/` | the household's Strava app, each rider's tokens, the upload queue and its worker, the FIT file built from a stored ride ([docs/strava.md](../../docs/strava.md)) |
+| `ai/` | the personal access tokens for AI apps, their call log and the `/api/access-tokens` routes ([docs/ai.md](../../docs/ai.md)) |
+| `mcp/` | the read-only MCP server at `/mcp` and its tools |
 | `db/` | opening the file, the migrations, the `seq` counter |
 | `static.ts` | serves `apps/web/dist`, falling back to `index.html` for the app's pages, and the build's `.br` or `.gz` copy of a file to a browser that accepts it |
 | `compression.ts` | reading `Accept-Encoding`, and gzipping JSON answers of 1 KB or more |

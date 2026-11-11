@@ -43,7 +43,21 @@ describe('the running server', () => {
     expect(created.status).toBe(201)
     const rider = await call('POST', '/api/profiles', { name: 'Anna' }, created.cookie!)
     expect(rider.status).toBe(201)
-    expect((await call('GET', '/api/system', undefined, created.cookie!)).body).toMatchObject({ name: 'openHammy', schema: '0003_strava' })
+    expect((await call('GET', '/api/system', undefined, created.cookie!)).body).toMatchObject({ name: 'openHammy', schema: '0004_ai_access' })
+  })
+
+  it('lets an AI app on the same computer call /mcp at 127.0.0.1 with a token, and no one without', async () => {
+    const { url, call } = await start(join(mkdtempSync(join(tmpdir(), 'openhammy-run-')), 'data'))
+    const created = await call('POST', '/api/auth/household', { password: PASSWORD })
+    const made = await call('POST', '/api/access-tokens', { name: 'Claude Code' }, created.cookie!)
+    expect(made.status).toBe(201)
+    const message = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'list_riders', arguments: {} } })
+    const send = (authorization?: string) =>
+      fetch(`${url}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json', ...(authorization === undefined ? {} : { authorization }) }, body: message })
+    expect((await send()).status).toBe(401)
+    const answered = await send(`Bearer ${made.body.secret as string}`)
+    expect(answered.status).toBe(200)
+    expect(((await answered.json()) as { result: { structuredContent: unknown } }).result.structuredContent).toEqual({ riders: [] })
   })
 
   it('refuses a write from a page that is not its own, over a real socket', async () => {
@@ -101,15 +115,18 @@ describe('openhammy reset-password', () => {
     // The server was started with a cheap scrypt cost; the CLI uses the normal one. Both verify.
     const created = await call('POST', '/api/auth/household', { password: PASSWORD })
     expect((await call('GET', '/api/profiles', undefined, created.cookie!)).status).toBe(200)
+    expect((await call('POST', '/api/access-tokens', { name: 'Claude Code' }, created.cookie!)).status).toBe(201)
 
     const result = await run(dataDir, 'a new household password\n')
     expect(result.err).toBe('')
     expect(result.code).toBe(0)
-    expect(result.out).toContain('The household password was changed. 1 signed-in browser was signed out.')
+    expect(result.out).toContain('The household password was changed. 1 signed-in browser was signed out and 1 AI access token was revoked.')
 
     expect((await call('GET', '/api/profiles', undefined, created.cookie!)).status).toBe(401)
     expect((await call('POST', '/api/auth/sign-in', { password: PASSWORD })).status).toBe(401)
-    expect((await call('POST', '/api/auth/sign-in', { password: 'a new household password' })).status).toBe(200)
+    const signedIn = await call('POST', '/api/auth/sign-in', { password: 'a new household password' })
+    expect(signedIn.status).toBe(200)
+    expect((await call('GET', '/api/access-tokens', undefined, signedIn.cookie!)).body).toEqual({ tokens: [] })
   }, 30_000)
 
   it('refuses a password the app would refuse, and changes nothing', async () => {

@@ -65,6 +65,10 @@ serves the web client, which syncs with it):
   the database (off until you turn it on) keeps the last 14 in the data folder, and a copy is made
   before any update changes the database. To put one back, see
   [docs/backup-and-restore.md](docs/backup-and-restore.md).
+- **Connect your own AI.** *Profile › Settings › AI connection* makes access tokens for AI apps on your own
+  computer (Claude Code, Codex, Cursor, VS Code, Kimi Code, LM Studio and others), which can then read your
+  rides, plan and workouts through a read-only MCP server. Your own subscription pays for the AI;
+  openHammy never calls one. See [docs/ai.md](docs/ai.md).
 - **An update notice.** Once a day the server asks GitHub whether a newer release exists, and Profile
   says so. You can turn the check off there; it is the only call openHammy makes besides the Strava
   app you set up yourself.
@@ -183,6 +187,7 @@ release on GitHub and, if you turn it on, uploads to the Strava app you set up y
 | Ride from an iPhone or iPad | [docs/ios.md](docs/ios.md) |
 | Fix a trainer that will not connect | [docs/bluetooth.md](docs/bluetooth.md) |
 | Connect Strava | [docs/strava.md](docs/strava.md) |
+| Connect my own AI (Claude Code, Codex, Cursor…) | [docs/ai.md](docs/ai.md) |
 | Back up and restore my data | [docs/backup-and-restore.md](docs/backup-and-restore.md) |
 | See all the docs | [docs/README.md](docs/README.md) |
 | Report a security problem | [SECURITY.md](SECURITY.md) |

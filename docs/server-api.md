@@ -48,6 +48,10 @@ The code is in `apps/server/src/` and the tests in `apps/server/test/`.
 | `PUT /api/profiles/:profile/rides/:id` | A finished ride's row. Sent second; immutable, idempotent by id. |
 | `GET /api/profiles/:profile/rides/:id/samples` | The samples object as stored (`application/gzip`, `X-Content-SHA256`). |
 | `DELETE /api/profiles/:profile/rides/:id` | Deletes the ride: its row becomes a tombstone and its samples go. |
+| `GET /api/access-tokens` | `{ tokens: [{ id, name, created_at, last_used_at }] }`, oldest first. A token reads every rider. |
+| `POST /api/access-tokens` `{ name }` | Makes a personal access token (`201 { token, secret }`). The `secret` (`ohm_…`) is in this answer only. `400 invalid_name` (1 to 60 characters), `409 too_many_tokens` (20). |
+| `DELETE /api/access-tokens/:id` | Revokes the token and deletes its log. `404 unknown_token`. |
+| `GET /api/access-tokens/:id/calls` | `{ calls: [{ at, tool, rider_id, outcome }] }`: the newest 50 tool calls an AI app made with it, newest first; `outcome` is `ok` or `error`. |
 
 A household holds at most 8 riders (`MAXIMUM_RIDERS` in `packages/domain/src/riders.ts`). A profile id
 the household doesn't have is `404 not_your_profile`.
@@ -76,6 +80,32 @@ household's own Strava app. Once a day, and an hour after a failed try, it sends
 Pre-releases, drafts and tags that are not `X.Y.Z` are ignored; a release page that is not on
 `github.com/openhammy/openHammy/` is replaced by the tag's own address. It does not run until the
 household exists, and not at all when turned off. The browser only reads the result from `/api/system`.
+
+## The AI connection
+
+`POST /mcp` (`apps/server/src/mcp/`) is a read-only [Model Context Protocol](https://modelcontextprotocol.io)
+server for AI apps, set up in [ai.md](ai.md). It is outside the household's cookie and outside the
+cross-site check: its only credential is an access token, `Authorization: Bearer ohm_…`, made with
+`/api/access-tokens`. The cookie opens nothing there, and a token opens nothing else.
+
+- Streamable HTTP with no sessions and no streams: one JSON answer for each POST. `GET` and `DELETE` are
+  `405`; a message without an `id` is a notification, answered `202`. Messages are 64 KB at most, one at a time.
+- Revision `2026-07-28` (every request names its version in `_meta` and in the `MCP-Protocol-Version`,
+  `Mcp-Method` and `Mcp-Name` headers; `server/discover`; `400` for a mismatch or an unsupported version) and
+  the earlier `2025-11-25`, `2025-06-18` and `2025-03-26` (`initialize`, answered without a session).
+- An `Origin` header that is not the server's own address or one in `OPENHAMMY_ORIGIN` is `403`: AI apps send
+  none. The address can be `http://127.0.0.1:<port>` or the Tailscale one.
+- `401` with `WWW-Authenticate: Bearer` for no token, an unknown token or a revoked one; 20 such tries a
+  minute for an address, then `429`. 60 calls a minute for a token, then `429`. `/.well-known/*` is `404`:
+  there is no OAuth.
+- Tools: `list_riders`, `get_rider_profile`, `list_rides`, `get_ride`, `get_training_load`, `get_plan`,
+  `list_workouts`, `get_workout`; all `readOnlyHint`. A tool answers with its JSON in `structuredContent` and
+  as one block of text. A refusal (a rider that does not exist, a bad date) is a result with `isError`. Names and notes are returned as the values of fields,
+  without control or hidden characters and at most 2,000 characters.
+- Heart rate is in a ride only when `keepsHeartRate` allows it for the rider (consent given and not erased
+  through that ride), as for the export. Weight and age are never returned.
+- Every `tools/call` adds a row to `ai_audit` (token, time, tool, rider, `ok` or `error`); rows go with the
+  token, and each new call deletes rows older than 180 days (so does opening a token's calls). A password change or `openhammy reset-password` deletes every token.
 
 ## Strava
 

@@ -9,6 +9,7 @@
 | [ios.md](ios.md) | iPhone and iPad: the home-screen icon cannot ride; riding works in Bluefy. |
 | [bluetooth.md](bluetooth.md) | Troubleshooting Bluetooth: no trainer in the list, no ERG, drops. |
 | [server-api.md](server-api.md) | Server API: the HTTP form of the sync rules, the household password, the changes feed and Strava. |
+| [ai.md](ai.md) | Connect your own AI: make an access token, then copy-paste setup for Claude Code, Codex, Cursor, VS Code, Kimi Code, LM Studio and Claude Desktop, on the same computer or over Tailscale. |
 | [backup-and-restore.md](backup-and-restore.md) | Download everything, the optional nightly copy, the copy made before an update, and how to restore one. |
 | [strava.md](strava.md) | Send rides to Strava through an app you create yourself: set-up, connecting each rider, how uploads run, disconnecting, troubleshooting. |
 

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { HAMMY_APP_STORE_URL, HAMMY_LINK_README, HAMMY_LINK_SETTINGS, HOW_TO_RESTORE_URL, HOW_TO_UPDATE_URL, RELEASES_URL, RELEASES_URL_PREFIX } from './links'
+import { HAMMY_APP_STORE_URL, HAMMY_LINK_README, HAMMY_LINK_SETTINGS, HOW_TO_CONNECT_AI_URL, HOW_TO_RESTORE_URL, HOW_TO_UPDATE_URL, RELEASES_URL, RELEASES_URL_PREFIX } from './links'
 
 const readme = readFileSync(new URL('../../../README.md', import.meta.url), 'utf8')
 
@@ -33,7 +33,8 @@ describe('the paid-app links', () => {
 
 describe('the release links', () => {
   it('are on this project’s GitHub page', () => {
-    for (const link of [RELEASES_URL, HOW_TO_UPDATE_URL, HOW_TO_RESTORE_URL]) expect(link.startsWith(RELEASES_URL_PREFIX)).toBe(true)
+    for (const link of [RELEASES_URL, HOW_TO_UPDATE_URL, HOW_TO_RESTORE_URL, HOW_TO_CONNECT_AI_URL]) expect(link.startsWith(RELEASES_URL_PREFIX)).toBe(true)
     expect(HOW_TO_RESTORE_URL).toMatch(/docs\/backup-and-restore\.md$/u)
+    expect(HOW_TO_CONNECT_AI_URL).toMatch(/docs\/ai\.md$/u)
   })
 })

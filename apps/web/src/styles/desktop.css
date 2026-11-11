@@ -777,7 +777,7 @@
     height: 9px;
   }
 
-  /* Goals: a list of checkboxes. */
+  /* Goals: one list of rows. */
   html[data-platform='web'] .goal-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
@@ -803,35 +803,19 @@
     font-weight: 600;
   }
 
-  html[data-platform='web'] .goal-card .tile-icon,
+  /* A goal is a row: its coloured tile, its title, and a check in the goal's colour once it is picked, as on the iPhone. */
+  html[data-platform='web'] .goal-card,
+  html[data-platform='web'] .goal-card[aria-pressed='true'] {
+    min-height: 48px;
+    padding: 6px 30px 6px 0;
+  }
+
   html[data-platform='web'] .goal-card .goal-check {
-    display: none;
-  }
-
-  html[data-platform='web'] .goal-card::before {
-    content: '';
-    flex: none;
-    width: 16px;
-    height: 16px;
-    border: 1.5px solid var(--fill-strong);
-    border-radius: 4px;
-  }
-
-  html[data-platform='web'] .goal-card[aria-pressed='true']::before {
-    border-color: var(--accent);
-    background: var(--accent);
-  }
-
-  html[data-platform='web'] .goal-card[aria-pressed='true']::after {
-    content: '';
-    position: absolute;
-    left: 5.5px;
     top: 50%;
-    width: 5px;
-    height: 9px;
-    border: solid var(--on-accent);
-    border-width: 0 2px 2px 0;
-    transform: translateY(-62%) rotate(45deg);
+    right: 2px;
+    width: 20px;
+    height: 20px;
+    transform: translateY(-50%);
   }
 
   html[data-platform='web'] .form-actions .muted {
@@ -878,6 +862,61 @@
 
   html[data-platform='web'] .settings-section {
     scroll-margin-top: calc(var(--page-bar) + 20px);
+  }
+
+  /*
+   * Settings in the iPhone and iPad look: the page is the grouped grey, and each section a rounded card of
+   * rows with leading coloured tiles (the sections' own markup; the desktop's flat rules above leave them
+   * out). The sections keep the desktop's type and controls, in one column of a readable width.
+   */
+  html[data-platform='web'] .main:has(.settings-layout) {
+    --page: var(--settings-page);
+    background: var(--page);
+  }
+
+  html[data-platform='web'] .settings-column {
+    --surface: var(--settings-card);
+    --cell-bg: var(--settings-card);
+    gap: 22px;
+  }
+
+  html[data-platform='web'] .settings-column .card {
+    gap: 4px;
+    padding: 14px 16px;
+    border-radius: var(--list-radius);
+    background: var(--surface);
+  }
+
+  html[data-platform='web'] .settings-column .card > .card-title {
+    gap: 10px;
+    padding-bottom: 6px;
+    border-bottom: 0;
+  }
+
+  html[data-platform='web'] .settings-column .card > .card-title .tile-icon,
+  html[data-platform='web'] .settings-column .row .tile-icon {
+    display: inline-flex;
+  }
+
+  html[data-platform='web'] .settings-column .entry-row,
+  html[data-platform='web'] .settings-column .settings-rows li.row:last-child,
+  html[data-platform='web'] .settings-column .card > p.value-line:last-child {
+    border-bottom: 0;
+  }
+
+  html[data-platform='web'] .settings-column .row,
+  html[data-platform='web'] .settings-column .settings-rows li {
+    gap: 12px;
+  }
+
+  html[data-platform='web'] .settings-nav a {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  html[data-platform='web'] .settings-nav .tile-icon {
+    border-radius: 6px;
   }
 
   html[data-platform='web'] .hammy-line {

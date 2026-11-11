@@ -435,6 +435,9 @@ html[data-platform='android'] {
     --fill: #eff1f4;
     --fill-strong: #c5cad3;
     --knob: #ffffff;
+    /* Settings wears the iPhone and iPad look: the grouped grey, and the white cards on it */
+    --settings-page: #f2f2f7;
+    --settings-card: #ffffff;
 
     --switch-on: #1e6fe0;
     --danger-ink: #c4001a;
@@ -480,6 +483,8 @@ html[data-platform='android'] {
     --fill: #1e2229;
     --fill-strong: #444b58;
     --knob: #ffffff;
+    --settings-page: #0f1115;
+    --settings-card: #1b1f27;
 
     --switch-on: #2f7cf0;
     --danger-ink: #ff6961;

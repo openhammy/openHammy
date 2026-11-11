@@ -123,6 +123,10 @@ describe('Profile on a computer', () => {
     }
     expect(screen.queryByRole('region', { name: 'FTP and zones' })).toBeNull()
     expect(screen.queryByRole('complementary', { name: 'Goals' })).toBeNull()
+    // The list beside the sections has each one's tile, as its card and a phone's row do, and the sections follow one another in it.
+    for (const link of within(sections()).getAllByRole('link')) expect(link.querySelector('.tile-icon')).toBeTruthy()
+    const column = screen.getByRole('region', { name: 'Riders' }).closest('.settings-column')!
+    for (const name of ['Units', 'Heart rate', 'Strava', 'AI connection', 'Backups', 'Updates', 'Household']) expect(column.contains(screen.getByRole('region', { name }))).toBe(true)
     // Units is a row there: what it sets, and the control.
     const units = screen.getByRole('region', { name: 'Units' })
     expect(within(units).getByText('Weight and watts per kilo')).toBeTruthy()
@@ -201,6 +205,21 @@ describe('Profile on a computer', () => {
     const units = screen.getByRole('region', { name: 'Units' })
     expect(within(units).queryByText('Weight and watts per kilo')).toBeNull()
     expect(within(units).getByText(/^Used for weight and watts per kilo\. Kept with Anna’s profile/u)).toBeTruthy()
+  })
+
+  it('lists every section in one column on an iPad in landscape, the settings in the order the desktop lists them', async () => {
+    await mount('/profile', { desktop: false })
+    await screen.findByRole('region', { name: 'FTP and zones' })
+    const names = ['FTP and zones', 'Weight', 'What are you training for?', 'Riders', 'Units', 'Heart rate', 'Strava', 'AI connection', 'Backups', 'Updates', 'Household']
+    const regions = names.map((name) => screen.getByRole('region', { name }))
+    // One list: the sections are siblings in one column (the AI, Backups and Updates lists sit in the same one), in this order.
+    const column = regions[0]!.parentElement!
+    expect(column.className).toBe('profile-grid')
+    expect(regions.every((region) => region.parentElement === column)).toBe(true)
+    const order = regions.map((region) => Array.from(column.children).indexOf(region))
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    // Each section that is a card has its coloured tile, as on a phone's rows.
+    for (const region of regions.filter((item) => item.classList.contains('card'))) expect(region.querySelector('.tile-icon')).toBeTruthy()
   })
 })
 

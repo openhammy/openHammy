@@ -293,3 +293,49 @@ button.main:hover {
     color: var(--label-3);
   }
 }
+
+/*
+ * The desktop's Settings page wears the iPhone and iPad look (styles/desktop.css): its lists are rounded cards of
+ * rows with leading tiles on the grouped page, with the desktop's type and density.
+ */
+@media (min-width: 921px) {
+  :global(html[data-platform='web'] .main:has(.settings-layout)) .section {
+    gap: 6px;
+  }
+
+  :global(html[data-platform='web'] .main:has(.settings-layout)) .header {
+    padding: 0 2px;
+    border-bottom: 0;
+  }
+
+  :global(html[data-platform='web'] .main:has(.settings-layout)) .footer {
+    padding: 0 16px;
+  }
+
+  :global(html[data-platform='web'] .main:has(.settings-layout)) .list {
+    overflow: hidden;
+    border-radius: var(--list-radius);
+    background: var(--cell-bg, var(--surface));
+  }
+
+  :global(html[data-platform='web'] .main:has(.settings-layout)) .row {
+    border-bottom: 0;
+  }
+
+  :global(html[data-platform='web'] .main:has(.settings-layout)) .row + .row::before {
+    display: block;
+  }
+
+  :global(html[data-platform='web'] .main:has(.settings-layout)) .content {
+    background: var(--cell-bg, var(--surface));
+  }
+
+  :global(html[data-platform='web'] .main:has(.settings-layout)) .main {
+    gap: 12px;
+    padding: 6px 16px;
+  }
+
+  :global(html[data-platform='web'] .main:has(.settings-layout)) .leading {
+    display: flex;
+  }
+}

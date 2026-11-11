@@ -3,18 +3,14 @@
  * cards, switches and the dialogs it opens. Same tokens as the rest of the app (tokens.css).
  */
 
+/* Profile on an iPad in landscape: every section in one column, as wide as a list reads well. */
 .profile-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: var(--space-xl);
-  align-items: start;
-}
-
-.profile-column {
   display: flex;
   flex-direction: column;
   gap: var(--space-xl);
-  min-width: 0;
+  max-width: 720px;
+  margin-inline: auto;
+  width: 100%;
 }
 
 .card-title {

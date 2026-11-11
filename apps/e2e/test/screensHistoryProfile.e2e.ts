@@ -225,13 +225,17 @@ describe('History, a ride, Profile and the account screens in each look', () => 
           expect(riders.x).toBeGreaterThan((await box(sections)).x + 100)
           expect(Math.abs(ai.x - riders.x)).toBeLessThan(2)
           expect(ai.y).toBeGreaterThan(riders.y + riders.height)
+          // Each section is a rounded card on the grouped page with its coloured tile, as on an iPhone and an iPad.
+          expect(await page.getByRole('region', { name: 'Riders' }).evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)')
+          expect(await page.getByRole('region', { name: 'Riders' }).locator('.tile-icon').first().isVisible()).toBe(true)
+          expect(await sections.locator('.tile-icon').count()).toBe(8)
           await page.getByRole('region', { name: 'Household' }).waitFor()
-          // A row: the label at the start, its control at the end.
+          // A row on its card: the label at the start, its control at the end, each inside the card's 16 px padding.
           const heart = page.getByRole('region', { name: 'Heart rate' })
           const toggle = await box(heart.getByRole('switch'))
           const heartBox = await box(heart)
-          expect(toggle.x + toggle.width).toBeGreaterThan(heartBox.x + heartBox.width - 4)
-          expect((await box(heart.getByText('Save heart rate', { exact: true }))).x).toBeLessThan(heartBox.x + 4)
+          expect(toggle.x + toggle.width).toBeGreaterThan(heartBox.x + heartBox.width - 20)
+          expect((await box(heart.getByText('Save heart rate', { exact: true }))).x).toBeLessThan(heartBox.x + 20)
           await noWiderThanTheScreen(page, device)
           await sections.getByRole('link', { name: 'Updates' }).click()
           await page.waitForURL(/\/profile\/settings\/updates$/u)
@@ -240,11 +244,14 @@ describe('History, a ride, Profile and the account screens in each look', () => 
           await page.getByRole('navigation', { name: 'Profile' }).getByRole('link', { name: 'Training' }).click()
           await page.getByTestId('figure-ftp').waitFor()
         } else {
-          // Two columns, every section on the page.
+          // One column, every section on the page, one under the other.
           const ftp = await box(page.getByRole('region', { name: 'FTP and zones' }))
           const riders = await box(page.getByRole('region', { name: 'Riders' }))
-          expect(riders.x).toBeGreaterThan(ftp.x + ftp.width - 2)
-          await page.getByRole('region', { name: 'Household' }).waitFor()
+          expect(Math.abs(riders.x - ftp.x)).toBeLessThan(2)
+          expect(riders.y).toBeGreaterThan(ftp.y + ftp.height - 2)
+          const household = await box(page.getByRole('region', { name: 'Household' }))
+          expect(Math.abs(household.x - ftp.x)).toBeLessThan(2)
+          expect(household.y).toBeGreaterThan(riders.y + riders.height)
         }
         if (!isDesktop(device)) {
           await shot('profile')

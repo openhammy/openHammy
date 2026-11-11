@@ -34,7 +34,7 @@ import { followInApp } from '../history/links'
 import { navigate, usePathname } from '../router'
 import { rowTint } from '../ui/colors'
 import { InsetSection, Row } from '../ui/controls/InsetList'
-import { TileIcon } from '../ui/TileIcon'
+import { type TileGlyph, TileIcon } from '../ui/TileIcon'
 import { compactQuery, useDesktop, useMediaQuery } from '../ui/useMediaQuery'
 import { Inspector } from './Inspector'
 import '../styles/profile.css'
@@ -45,7 +45,7 @@ import '../styles/profile.css'
  *
  * On a computer Profile has two tabs in its bar: Training (the figures, FTP and zones, weight, and the
  * goals in the shell's inspector at the right, where the window has room for it) and Settings (everything else as rows of a label and its control, with a
- * list of the sections). On an iPad in landscape every section is on the page, in two columns. On a
+ * list of the sections). On an iPad in landscape every section is on the page, in one column. On a
  * phone, or an iPad in portrait, Profile is Hammy's: a large title with ⚙, the rider card, the figures,
  * FTP, weight and heart rate, then grouped settings rows that push a screen each for riders, units, goals,
  * Strava and the household account, with Sign out at the foot.
@@ -91,6 +91,18 @@ function useDetailsNotice(rider: Rider): React.ReactNode {
 
 /** Where the page keeps a comfortable width beside the inspector (styles/desktop.css); narrower, Profile keeps its goals inline. */
 const inspectorBesideQuery = '(min-width: 1181px)'
+
+/** The tile each section of Settings has in the list beside it: the one it wears on its card, and on a phone's row. */
+const sectionTiles: Record<SettingsSectionId, { glyph: TileGlyph; color: string }> = {
+  riders: { glyph: 'people', color: rowTint.riders },
+  units: { glyph: 'ruler', color: rowTint.units },
+  'heart-rate': { glyph: 'heart', color: rowTint.heartRate },
+  strava: { glyph: 'link', color: rowTint.strava },
+  ai: { glyph: 'bolt', color: rowTint.pro },
+  backups: { glyph: 'shield', color: rowTint.privacy },
+  updates: { glyph: 'bolt', color: rowTint.pro },
+  household: { glyph: 'person', color: rowTint.account },
+}
 
 function reveal(id: SettingsSectionId) {
   document.getElementById(`settings-${id}`)?.scrollIntoView?.({ block: 'start' })
@@ -188,6 +200,7 @@ function DesktopProfile({ rider }: { rider: Rider }) {
                   })
                 }
               >
+                <TileIcon glyph={sectionTiles[item.id].glyph} color={sectionTiles[item.id].color} size={22} />
                 {item.title}
               </a>
             ))}
@@ -210,44 +223,39 @@ function DesktopProfile({ rider }: { rider: Rider }) {
   )
 }
 
+/**
+ * Profile on an iPad in landscape: one page in one column, the figures, FTP, weight and goals first, then the
+ * settings in the order the desktop's Settings list has them, each a card with its coloured tile.
+ */
 function WideProfile({ rider }: { rider: Rider }) {
   const { status } = useProfileState()
   const { riders } = useAccountState()
   const notice = useDetailsNotice(rider)
+  const loaded = status === 'loaded'
   return (
     <>
       <header className="page-head">
         <h1>Profile</h1>
       </header>
       {notice}
-      {status === 'loaded' && (
+      {(loaded || riders.length > 0) && (
         <div className="profile-grid">
-          <div className="profile-column">
-            <FigureTiles />
-            <FtpSection />
-            <WeightSection />
-            <GoalsSection />
-            <UnitsSection riderName={rider.name} />
-          </div>
-          <div className="profile-column">
-            <HeartRateSection riderName={rider.name} />
-            <StravaSection rider={rider} />
-            <RidersSection />
-            <AccountSection />
-            <AiSection />
-            <BackupsSection />
-            <UpdatesSection />
-          </div>
-        </div>
-      )}
-      {status !== 'loaded' && riders.length > 0 && (
-        <div className="profile-grid">
-          <div className="profile-column">
-            <AccountSection />
-            <AiSection />
-            <BackupsSection />
-            <UpdatesSection />
-          </div>
+          {loaded && (
+            <>
+              <FigureTiles />
+              <FtpSection />
+              <WeightSection />
+              <GoalsSection />
+            </>
+          )}
+          <RidersSection />
+          {loaded && <UnitsSection riderName={rider.name} />}
+          {loaded && <HeartRateSection riderName={rider.name} />}
+          {loaded && <StravaSection rider={rider} />}
+          <AiSection />
+          <BackupsSection />
+          <UpdatesSection />
+          <AccountSection />
         </div>
       )}
       <HammyLine />

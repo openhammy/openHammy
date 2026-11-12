@@ -45,6 +45,11 @@ export function ProfileProvider({ rider, children }: { rider: Rider; children: R
   )
 }
 
+/** The rider's profile for what is below it: the one the app already loaded for the ride, or else its own (a screen read in a test, a build with no ride). */
+export function ProfileScope({ rider, children }: { rider: Rider; children: ReactNode }) {
+  return useContext(ProfileContext) === null ? <ProfileProvider rider={rider}>{children}</ProfileProvider> : <>{children}</>
+}
+
 export function useProfileStore(): ProfileStore {
   const store = useContext(ProfileContext)
   if (store === null) throw new Error('ProfileContext is missing: wrap the page in <ProfileProvider>.')

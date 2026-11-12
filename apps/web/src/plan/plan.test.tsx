@@ -335,23 +335,55 @@ describe('Today', () => {
     plan.goals = goals
     return mount(<TodayPage rider={rider} now={now} />, '/')
   }
+  const coming = () => screen.getByTestId('today-coming-up')
+  const suggestions = () => within(coming()).queryAllByTestId('today-suggestion')
+  const plannedTiles = () => Array.from(coming().querySelectorAll('li.tw-tile')).filter((tile) => !tile.classList.contains('suggested'))
 
-  it('shows the workout planned for today with no Ride button, this week and the next entry', async () => {
-    addRide(history, 'ended-early', { id: 'ride-1', startedAt: new Date(2026, 9, 14, 6, 0) })
+  it('leads with the workout planned for today, then the next rides, this week and the last rides', async () => {
+    addRide(history, 'ended-early', { id: 'ride-1', startedAt: new Date(2026, 9, 14, 6, 0), patch: { workout_id: 'end' } })
     seedEntry(plan, profileId, 1, '2026-10-14', th)
     seedEntry(plan, profileId, 2, '2026-10-15', rec)
     showToday()
-    const card = await screen.findByTestId('today-planned')
-    expect(within(card).getByRole('heading', { name: '2×20 Threshold' })).toBeTruthy()
-    expect(card.textContent).toContain('Threshold · 1:10:00 · IF 0.86 · TSS 87')
-    expect(within(card).getByRole('link', { name: 'Details' }).getAttribute('href')).toBe(`/plan/workout/${entryId(1)}`)
+    const hero = await screen.findByTestId('today-planned')
+    expect(within(hero).getByRole('heading', { level: 1 }).textContent).toBe('Good morning, Anna')
+    expect(within(hero).getByRole('heading', { level: 2, name: '2×20 Threshold' })).toBeTruthy()
+    expect(within(hero).getByText('Today · Up next')).toBeTruthy()
+    expect(hero.textContent).toContain('Threshold · 1:10:00 · IF 0.86 · TSS 87')
+    expect(within(hero).getByRole('link', { name: 'Details' }).getAttribute('href')).toBe(`/plan/workout/${entryId(1)}`)
+    expect(within(hero).getByTestId('today-profile').querySelectorAll('.chart-plot svg path').length).toBeGreaterThanOrEqual(5)
+    // Riding is not offered here (no ride host), so there is no Ride button.
     expect(screen.queryByRole('button', { name: /^Ride/u })).toBeNull()
-    expect(screen.queryByRole('link', { name: /^Ride$/u })).toBeNull()
-    expect(screen.getByTestId('today-next').textContent).toBe('Tomorrow: Recovery Spin 40')
+    // Coming up lists what follows the hero's workout, in the row format of Recent rides: its day, name, figures and how far off it is.
+    const tiles = plannedTiles()
+    expect(tiles).toHaveLength(1)
+    expect(within(tiles[0] as HTMLElement).getByRole('link').getAttribute('href')).toBe(`/plan/workout/${entryId(2)}`)
+    expect(tiles[0]?.textContent).toContain('Thu 15 Oct')
+    expect(tiles[0]?.textContent).toContain('Recovery Spin 40')
+    expect(tiles[0]?.textContent).toContain('tomorrow')
+    expect(tiles[0]?.querySelectorAll('.chart-plot svg path').length).toBeGreaterThan(0)
+    // The chart is the card's own top, not in a box, and the pill is on the line of the figures, at its end.
+    expect(tiles[0]?.querySelector('.tw-thumb')?.getAttribute('aria-hidden')).toBe('true')
+    const figures = tiles[0]?.querySelector('.tw-tile-figures')
+    expect(figures?.firstElementChild?.textContent).toMatch(/^\d+:\d{2}(:\d{2})? · TSS \d+$/u)
+    expect(figures?.lastElementChild?.textContent).toBe('tomorrow')
+    expect(figures?.lastElementChild?.tagName).toBe('EM')
+    expect(within(coming()).queryByText('2×20 Threshold')).toBeNull()
     expect(screen.getByTestId('today-week-total').textContent).toMatch(/^\d+ of 103 TSS$/u)
-    expect(document.querySelectorAll('.day-bars li')).toHaveLength(7)
+    // The last eight weeks as bars, this week last and marked: this week's 31 ridden of its 103 planned (and the week before has no plan).
+    const weeks = screen.getByRole('list', { name: 'The last weeks, oldest first' })
+    expect(within(weeks).getAllByRole('listitem')).toHaveLength(8)
+    expect(weeks.querySelector('li.current')?.getAttribute('aria-label')).toMatch(/^Week of 12 Oct: \d+ TSS of 103 planned$/u)
+    expect(weeks.querySelector('li.current .tw-week-plan')).toBeTruthy()
     expect(screen.getByTestId('today-this-week').querySelector('a.week-link')?.getAttribute('href')).toBe('/plan')
-    expect(within(screen.getByTestId('today-recent')).getAllByRole('link', { name: /Endurance 60/u })).toHaveLength(1)
+    const recent = screen.getByTestId('today-recent')
+    expect(within(recent).getAllByRole('link', { name: /Endurance 60/u })).toHaveLength(1)
+    // The same row format: the ride's profile, its day, name and figures, with a pill.
+    await waitFor(() => expect(recent.querySelector('li.tw-tile .chart-plot svg path')).toBeTruthy())
+    expect(recent.textContent).toContain('Wed 14 Oct')
+    expect(recent.querySelector('.tw-tile-figures em')?.textContent).toBe('Ended early')
+    // FTP and the week's planned time in zone.
+    expect(screen.getByTestId('today-ftp-value').textContent).toBe('250 W')
+    expect(within(screen.getByTestId('today-zones')).getByText('Time in zone')).toBeTruthy()
   })
 
   it('lists nothing to set up before the first ride once there is a ride', async () => {
@@ -362,34 +394,104 @@ describe('Today', () => {
     expect(screen.queryByTestId('today-first-ride')).toBeNull()
   })
 
-  it('shows a rest day with the next entry, and what to ride instead', async () => {
+  it('leads with tomorrow\'s workout on a rest day without a second Rest day line in the hero', async () => {
     seedEntry(plan, profileId, 1, '2026-10-15', rec)
     showToday()
-    const rest = await screen.findByTestId('today-rest-day')
-    expect(rest.textContent).toContain('Rest day')
-    expect(rest.textContent).toContain('Tomorrow: Recovery Spin 40')
-    expect(screen.getByTestId('today-ride-something')).toBeTruthy()
-    expect(document.querySelectorAll('[data-testid="today-ride-something"] .tile')).toHaveLength(4)
+    const hero = await screen.findByTestId('today-planned')
+    expect(within(hero).getByText('Tomorrow · Up next')).toBeTruthy()
+    expect(within(hero).getByRole('heading', { level: 2, name: 'Recovery Spin 40' })).toBeTruthy()
+    expect(within(hero).queryByTestId('today-rest-day')).toBeNull()
+    expect(within(hero).queryByText('Rest day')).toBeNull()
+    expect(plannedTiles()).toHaveLength(0)
   })
 
-  it('says Done for today once today\'s workout is ridden', async () => {
+  it('says Done for today once today\'s workout is ridden, and leads with the next one', async () => {
     addRide(history, 'structured-intervals', { id: 'ride-1', startedAt: new Date(2026, 9, 14, 7, 0) })
     seedEntry(plan, profileId, 1, '2026-10-14', th, { rideId: 'ride-1' })
+    seedEntry(plan, profileId, 2, '2026-10-16', ss)
     showToday()
-    expect((await screen.findByTestId('today-rest-day')).textContent).toContain('Done for today')
+    const hero = await screen.findByTestId('today-planned')
+    expect(within(hero).getByTestId('today-rest-day').textContent).toBe('Done for today')
+    expect(within(hero).getByRole('heading', { level: 2, name: '3×12 Sweet Spot' })).toBeTruthy()
   })
 
-  it('suggests collections and workouts for the rider\'s goal, with chips for more than one', async () => {
+  it('with nothing planned says so, and fills Coming up with three suggestions from the Library in black and white', async () => {
+    showToday()
+    const hero = await screen.findByTestId('today-nothing-planned')
+    expect(within(hero).getByRole('heading', { level: 2, name: 'Ride something?' })).toBeTruthy()
+    expect(within(hero).getByRole('link', { name: 'Browse Library' }).getAttribute('href')).toBe('/library')
+    expect(screen.queryByTestId('today-planned')).toBeNull()
+    expect(plannedTiles()).toHaveLength(0)
+    const tiles = suggestions()
+    expect(tiles).toHaveLength(3)
+    for (const tile of tiles) {
+      // Labelled as a suggestion, in the same row format (a profile, a name, figures), and drawn grey.
+      expect(tile.classList.contains('suggested')).toBe(true)
+      expect(within(tile).getByText('Suggested')).toBeTruthy()
+      expect(tile.querySelectorAll('.chart-plot svg path').length).toBeGreaterThan(0)
+      expect(within(tile).getByRole('link').getAttribute('href')).toMatch(/^\/library\/workout\//u)
+      expect(tile.textContent).toMatch(/TSS \d+/u)
+      // No category pill: just the figures.
+      expect(tile.querySelector('.tw-pill')).toBeNull()
+    }
+    expect(new Set(tiles.map((tile) => within(tile).getByRole('link').getAttribute('href'))).size).toBe(3)
+    expect(coming().textContent).not.toMatch(/in \d+ days|tomorrow/u)
+  })
+
+  it('fills only the slots the plan leaves empty: one planned after the hero shows two suggestions, a full list shows none', async () => {
+    seedEntry(plan, profileId, 1, '2026-10-14', th)
+    seedEntry(plan, profileId, 2, '2026-10-16', ss)
+    showToday()
+    await screen.findByTestId('today-planned')
+    expect(plannedTiles()).toHaveLength(1)
+    expect(suggestions()).toHaveLength(2)
+    // The workouts already planned are not suggested again.
+    expect(within(coming()).getAllByText('3×12 Sweet Spot')).toHaveLength(1)
+    cleanup()
+
+    plan = new FakePlan()
+    seedEntry(plan, profileId, 1, '2026-10-14', th)
+    seedEntry(plan, profileId, 2, '2026-10-15', rec)
+    seedEntry(plan, profileId, 3, '2026-10-16', ss)
+    showToday()
+    await screen.findByTestId('today-planned')
+    expect(plannedTiles()).toHaveLength(2)
+    expect(suggestions()).toHaveLength(1)
+    cleanup()
+
+    plan = new FakePlan()
+    seedEntry(plan, profileId, 1, '2026-10-14', th)
+    for (const [index, key] of [[2, rec], [3, ss], [4, end], [5, th]] as const) seedEntry(plan, profileId, index, `2026-10-${13 + index}`, key)
+    showToday()
+    await screen.findByTestId('today-planned')
+    // Four are still to come after the hero's: the card has room for three, and nothing is suggested.
+    expect(plannedTiles()).toHaveLength(3)
+    expect(suggestions()).toHaveLength(0)
+    expect(within(coming()).queryByText('Suggested')).toBeNull()
+  })
+
+  it('suggests the workouts for the rider\'s goals first', async () => {
     showToday(['raise_ftp', 'race'])
-    const card = await screen.findByTestId('today-for-your-goal')
-    expect(within(card).getByRole('heading', { name: 'For your goal' })).toBeTruthy()
-    expect(within(card).getByRole('button', { name: 'Raise my FTP' }).getAttribute('aria-pressed')).toBe('true')
-    expect(within(card).getAllByRole('link').filter((link) => link.getAttribute('href')?.startsWith('/library/collection/'))).toHaveLength(3)
-    expect(within(card).getByTestId('goal-workouts').querySelectorAll('.tile')).toHaveLength(4)
-    expect(within(card).getByText('≈25 min · sets FTP')).toBeTruthy()
-    await click(within(card).getByRole('button', { name: 'Race' }))
-    expect(within(card).getByRole('button', { name: 'Race' }).getAttribute('aria-pressed')).toBe('true')
-    expect(screen.queryByTestId('today-ride-something')).toBeNull()
+    await screen.findByTestId('today-nothing-planned')
+    const goal = catalog.goals.find((item) => item.id === 'raise_ftp')!
+    const wanted = goal.libraryWorkoutIDs.filter((id) => catalog.library.find((workout) => workout.id === id)?.test === null).slice(0, 3)
+    expect(suggestions().map((tile) => within(tile).getByRole('link').getAttribute('href'))).toEqual(wanted.map((id) => `/library/workout/${id}`))
+  })
+
+  it('always has the time-in-zone bar on the FTP card: the week’s planned time per zone, or an empty bar with nothing planned', async () => {
+    showToday()
+    const none = await screen.findByTestId('today-zones')
+    expect(within(none).getByText('Nothing planned this week')).toBeTruthy()
+    expect(none.querySelectorAll('.tw-zone-bar i')).toHaveLength(0)
+    expect(within(none).getByRole('img').getAttribute('aria-label')).toBe('No planned time in zone this week')
+    cleanup()
+    plan = new FakePlan()
+    seedEntry(plan, profileId, 1, '2026-10-14', th)
+    showToday()
+    const zones = await screen.findByTestId('today-zones')
+    expect(within(zones).getByText(/^This week’s plan · \d+:\d{2} h$/u)).toBeTruthy()
+    expect(zones.querySelectorAll('.tw-zone-bar i').length).toBeGreaterThanOrEqual(3)
+    expect(within(zones).getByRole('img').getAttribute('aria-label')).toMatch(/^Planned time in zone this week: Z1 \d+%/u)
   })
 
   it('says there are no rides yet, and keeps load unestimated', async () => {
@@ -397,6 +499,16 @@ describe('Today', () => {
     expect(await screen.findByText('Rides from the app will show here.')).toBeTruthy()
     expect(screen.getByTestId('today-this-week').textContent).toContain('No rides yet')
     expect(screen.getByTestId('today-this-week').textContent).toContain('Nothing is estimated')
+  })
+
+  it('says where the week stands: behind its plan once a day passed without a ride', async () => {
+    seedEntry(plan, profileId, 1, '2026-10-12', th)
+    seedEntry(plan, profileId, 2, '2026-10-16', ss)
+    showToday()
+    const week = await screen.findByTestId('today-this-week')
+    expect(within(week).getByText('Behind plan')).toBeTruthy()
+    expect(week.textContent).toContain('1 missed')
+    expect(week.textContent).toContain('TSS to come')
   })
 })
 

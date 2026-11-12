@@ -1,33 +1,9 @@
 /*
- * Today: the greeting in a coloured header, what to set up before the first ride, the planned workout
- * (or the rest day and what to ride instead), This week and the last rides, as grouped sections the way
- * the iPhone app lays them out. Selectors here are Today's own: this file is bundled with every other
- * screen's, so a bare class name would reach them too.
+ * Today on a computer and an iPad: the greeting and the next workout on the brand blue, then the cards under it, in two
+ * columns whose tops line up (Coming up and Recent rides on the left, the week's TSS and FTP on the right) and in one column,
+ * as the iPad's portrait has them, where the width is short. The phone's Today is phone.css's. Selectors here are Today's
+ * own: this file is bundled with every other screen's, so a bare class name would reach them too.
  */
-
-/* ---------- the header ---------- */
-.page-head.today-hero {
-  background: var(--hero);
-  color: var(--on-brand);
-  border-radius: var(--radius-sheet);
-  padding: 28px 32px 32px;
-  gap: 6px;
-}
-
-.page-head.today-hero .sub {
-  color: var(--on-brand-2);
-}
-
-.page-head.today-hero h1 {
-  color: var(--on-brand);
-}
-
-.today-main {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-xl);
-  min-width: 0;
-}
 
 /* ---------- grouped sections: a label over a card ---------- */
 .today-section {
@@ -92,240 +68,612 @@
   font-size: 16px;
 }
 
-/* ---------- the planned workout ---------- */
-.card.planned-card {
-  padding: var(--space-l);
-  gap: var(--space-s);
-  border-radius: var(--radius-group);
+/* ---------- the page ---------- */
+/* Where the page has the room, Today fits the screen: its top and foot are as tight as its cards. */
+@media (min-width: 921px) {
+  .main:has(.tw-today) {
+    padding-top: 20px;
+    padding-bottom: 20px;
+  }
 }
 
-.planned-link {
+.tw-today {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  color: var(--label);
-  text-decoration: none;
+  gap: var(--space-l);
+  min-width: 0;
 }
 
-.planned-link h2 {
-  font-size: 24px;
-  letter-spacing: -0.01em;
+.tw-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-l);
+  min-width: 0;
+}
+
+/* ---------- the hero ---------- */
+.tw-hero {
+  --hero-plate: #1c1c1e;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  align-items: center;
+  gap: var(--space-xl);
+  padding: 18px 26px;
+  border-radius: var(--radius-sheet);
+  background: var(--hero);
+  color: var(--on-brand);
+}
+
+.tw-hero[data-kind='nothing'],
+.tw-hero[data-kind='message'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.tw-hero-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tw-hero-head,
+.tw-hero-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.tw-hero-line,
+.tw-hero-note {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  color: var(--on-brand-2);
+}
+
+.tw-greeting {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 500;
+  letter-spacing: 0;
   line-height: 1.2;
+  color: var(--on-brand);
 }
 
-.planned-link .chart {
+.tw-kicker {
+  margin: var(--space-xs) 0 0;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--on-brand-2);
+}
+
+.tw-hero-title {
+  margin: 0;
+  font-size: 36px;
+  font-weight: 700;
+  letter-spacing: -0.005em;
+  line-height: 1.1;
+  color: var(--on-brand);
+  overflow-wrap: anywhere;
+  /* A long name takes two lines at most, so Today keeps to one screen. */
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.tw-hero-actions {
+  display: flex;
+  gap: var(--space-xs);
   margin-top: var(--space-s);
 }
 
+.tw-hero .ph-ride,
+.tw-hero .ph-hero-more {
+  height: 48px;
+}
+
+.tw-hero .ph-hero-more {
+  width: 48px;
+}
+
+.tw-hero .ph-ride {
+  border-radius: 24px;
+  font-size: 18px;
+}
+
+.tw-hero-status {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-m);
+  margin: var(--space-xs) 0 0;
+  font-size: 15px;
+  line-height: 1.3;
+  color: var(--on-brand-2);
+}
+
+.tw-hero-status span:last-child:not(:first-child) {
+  white-space: nowrap;
+}
+
+.tw-hero-status:has(span:empty:only-child) {
+  display: none;
+}
+
+.tw-hero-chart {
+  min-width: 0;
+  padding: 34px 18px 14px;
+  border-radius: 28px;
+  background: var(--hero-plate);
+  --z1: #8e8e93;
+  --z2: #0a84ff;
+}
+
+.tw-hero-chart .chart-plot {
+  background: transparent;
+  border-radius: 0;
+  overflow: visible;
+}
+
+.tw-hero-chart .ftp-line {
+  border-top-color: rgba(255, 255, 255, 0.5);
+}
+
+.tw-hero-chart .ftp-line span {
+  top: -30px;
+  right: 0;
+  padding: 0;
+  background: none;
+  font-size: 15px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+/* ---------- the cards: two columns, tops aligned ---------- */
+.tw-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  grid-template-areas:
+    'coming week'
+    'recent ftp';
+  gap: var(--space-s) var(--space-l);
+  min-width: 0;
+}
+
+.tw-coming {
+  grid-area: coming;
+}
+
+.tw-week {
+  grid-area: week;
+}
+
+.tw-recent {
+  grid-area: recent;
+}
+
+.tw-ftp {
+  grid-area: ftp;
+}
+
+.tw-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.tw-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-m);
+  padding: 0 var(--space-xs);
+}
+
+.tw-label {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  line-height: 1.3;
+  text-transform: uppercase;
+  color: var(--label-2);
+}
+
+.tw-link {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--accent-ink);
+  text-decoration: none;
+}
+
+.tw-link::after {
+  content: ' ›';
+}
+
 @media (hover: hover) and (pointer: fine) {
-  .planned-link:hover h2 {
+  .tw-link:hover {
     text-decoration: underline;
   }
 }
 
-.planned-status {
-  text-align: right;
-  font-size: 15px;
-}
-
-.planned-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-s);
-}
-
-.planned-actions .btn {
-  width: 100%;
+.tw-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  padding: var(--space-m) var(--space-m) var(--space-s);
+  border-radius: var(--radius-group);
+  background: var(--surface);
   min-width: 0;
 }
 
-/* ---------- a rest day ---------- */
-.card.rest-card {
+.tw-card .week-link {
+  flex: 1;
+}
+
+.tw-note {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+/* ---------- ride tiles: the profile as tall as the tile allows, the figures under it ---------- */
+.tw-tiles {
+  flex: 1;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-s);
+}
+
+.tw-tile {
+  display: flex;
+  min-width: 0;
+  border-radius: var(--radius-group);
+  background: var(--surface);
+}
+
+.tw-tile-link {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-width: 0;
+  padding: var(--space-m) var(--space-m) var(--space-s);
+  border-radius: var(--radius-group);
+  color: var(--label);
+  text-decoration: none;
+}
+
+.tw-tile-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .tw-tile-link:hover {
+    background: var(--row-hover);
+  }
+}
+
+/* The profile fills the top of the card, edge to edge in it, with no box of its own, and takes what height the card has to spare. */
+.tw-thumb {
+  flex: 1;
+  display: flex;
+  align-items: stretch;
+  min-height: 68px;
+}
+
+.tw-thumb .chart {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.tw-thumb .chart-plot {
+  flex: 1;
+  height: auto !important;
+  min-height: 56px;
+  background: transparent;
+  border-radius: 0;
+  overflow: visible;
+}
+
+.tw-thumb-none {
+  flex: 1;
+  height: 64px;
+}
+
+.tw-tile-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tw-tile-kicker {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--label-2);
+}
+
+.tw-tile-text b {
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.2;
+  /* A long name stays on one line, ending in an ellipsis, so the cards keep Today on one screen. */
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.tw-tile-figures {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--label-2);
+}
+
+.tw-pill {
+  display: inline-block;
+  padding: 1px 9px;
+  border-radius: 999px;
+  background: var(--fill);
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 500;
+  color: var(--label-2);
+}
+
+.tw-pill.done {
+  background: rgba(52, 199, 89, 0.16);
+  color: var(--success-ink);
+}
+
+.tw-pill.warn {
+  background: var(--warning-tint);
+  color: var(--warning-ink);
+}
+
+/* A suggestion: the same tile in black and white, its words muted. */
+.tw-tile.suggested .tw-thumb .chart {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+
+.tw-tile.suggested .tw-tile-text b,
+.tw-tile.suggested .tw-tile-figures {
+  color: var(--label-2);
+}
+
+.tw-tile.suggested .tw-tile-kicker {
+  color: var(--label-3);
+}
+
+.tw-empty {
   flex-direction: row;
   align-items: center;
   gap: var(--space-m);
 }
 
-.rest-card h2 {
-  font-size: 20px;
-}
-
-.next-link,
-.next-line {
+.tw-empty p {
+  margin: 0;
   color: var(--label-2);
-  text-decoration: none;
+}
+
+/* ---------- the week ---------- */
+.tw-week-total {
+  margin: 0;
   font-size: 15px;
+  line-height: 1.3;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .next-link:hover,
-.next-line:hover {
-    text-decoration: underline;
-  }
+.tw-week-total b {
+  font-size: 24px;
+  font-weight: 700;
 }
 
-/* ---------- what to ride instead ---------- */
-.tile-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-xs);
+.tw-week-total b .muted {
+  font-size: 17px;
+  font-weight: 500;
 }
 
-.tile-row {
+.tw-standing {
   display: flex;
-  gap: var(--space-xs);
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory;
-  padding-bottom: 4px;
-}
-
-.tile.pick-tile {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 12px;
-  border-radius: 16px;
-  background: var(--inset);
-  color: var(--label);
-  text-decoration: none;
-  min-width: 0;
-  scroll-snap-align: start;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .tile.pick-tile:hover {
-    background: var(--accent-tint);
-  }
-}
-
-.tile.pick-tile:focus-visible,
-.week-link:focus-visible,
-.planned-link:focus-visible,
-.next-line:focus-visible,
-.next-link:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: 12px;
-}
-
-.tile.pick-tile b {
-  font-size: 16px;
-  letter-spacing: normal;
-  overflow-wrap: anywhere;
-}
-
-.tile.pick-tile span {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px var(--space-xs);
+  margin: 0;
+  padding-top: var(--space-xs);
+  border-top: 0.5px solid var(--separator);
   font-size: 14px;
-}
-
-.collection-tile {
-  flex: 0 0 min(260px, 80%);
-}
-
-/* A section label with a link at its end, as Recent rides has */
-.today-section .section-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-m);
-  padding: 0 var(--space-m);
-}
-
-.today-section .section-head .section-label {
-  padding: 0;
-}
-
-/* ---------- This week ---------- */
-.card.this-week {
-  gap: var(--space-s);
 }
 
 .week-link {
   display: flex;
   flex-direction: column;
-  gap: var(--space-s);
+  gap: var(--space-xs);
   color: var(--label);
   text-decoration: none;
 }
 
-.day-bars {
+/* The last eight weeks: what was ridden over what the plan had; this week is outlined. */
+.tw-weeks {
+  flex: 1;
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 6px;
+  min-height: 90px;
 }
 
-.day-bars li {
+.tw-weeks li {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 4px;
+  min-width: 0;
 }
 
-.day-bars small {
-  font-size: 12px;
-  font-weight: 700;
+/* A label is never cut: a month label ("21 Sep") may be a little wider than its bar, so it spills evenly to both sides; its
+   neighbours are bare day numbers, which are narrower than their bars. */
+.tw-weeks small {
+  overflow: visible;
+  font-size: 11px;
+  white-space: nowrap;
   color: var(--label-2);
 }
 
-.bar-track {
-  width: 100%;
-  height: 72px;
-  display: flex;
-  align-items: flex-end;
+.tw-weeks .current small {
+  font-weight: 700;
+  color: var(--label);
 }
 
-.bar-track i {
+.tw-week-track {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  min-height: 60px;
+}
+
+.tw-week-track i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
   display: block;
-  width: 100%;
   border-radius: 6px;
-  background: var(--inset);
 }
 
-.bar-ridden .bar-track i {
+.tw-week-plan {
+  background: var(--accent-tint-strong);
+}
+
+.tw-week-done {
   background: var(--accent);
 }
 
-.bar-planned .bar-track i {
-  background: repeating-linear-gradient(135deg, var(--accent-tint-strong) 0 4px, transparent 4px 8px);
-  box-shadow: inset 0 0 0 1px var(--accent-tint-strong);
+.tw-weeks .current .tw-week-track {
+  border: 1.5px dashed var(--accent);
+  border-radius: 7px;
 }
 
-.bar-today .bar-track i {
-  background: var(--accent-tint-strong);
-  box-shadow: inset 0 0 0 2px var(--accent);
+.tw-weeks .current .tw-week-track i {
+  left: -1.5px;
+  right: -1.5px;
+  bottom: -1.5px;
 }
 
-.bar-missed .bar-track i {
-  background: var(--warning-tint);
-  box-shadow: inset 0 0 0 1px var(--warning-ink);
-}
-
-.bar-rest .bar-track i {
-  background: var(--separator);
-}
-
-.next-line {
+/* ---------- FTP ---------- */
+.tw-ftp-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: var(--space-xs);
+  margin: 0;
+}
+
+.tw-ftp-head b {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.tw-ftp-since {
+  margin-left: auto;
+  font-size: 14px;
+}
+
+.tw-ftp-line {
+  width: 100%;
+  height: 48px;
+  flex: 1;
+  stroke: var(--accent);
+}
+
+.tw-zones {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: var(--space-xs);
+  border-top: 0.5px solid var(--separator);
+}
+
+.tw-zones-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
   justify-content: space-between;
-  gap: var(--space-s);
-  padding: 4px 8px;
+  gap: 2px var(--space-s);
+  margin: 0;
+  font-size: 14px;
 }
 
-.next-line svg {
-  transform: rotate(180deg);
-  color: var(--label-3);
+.tw-zones-head b {
+  font-size: 17px;
+  font-weight: 600;
 }
 
-/* ---------- Android: Material 3 type for the header and the section labels ---------- */
-html[data-platform='android'] .today-section .section-label {
+.tw-zone-bar {
+  display: flex;
+  min-height: 12px;
+  background: var(--fill);
+  height: 12px;
+  gap: 2px;
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.tw-zone-bar i {
+  flex-basis: 0;
+}
+
+.tw-zone-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px var(--space-s);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--label-2);
+}
+
+.tw-zone-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.tw-zone-legend i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+/* ---------- Android: Material 3 type for the section labels ---------- */
+html[data-platform='android'] .today-section .section-label,
+html[data-platform='android'] .tw-label {
   font-size: 14px;
   font-weight: 500;
   letter-spacing: 0.01em;
+  text-transform: none;
   color: var(--accent-ink);
 }
 
@@ -335,28 +683,153 @@ html[data-platform='android'] .btn.btn-pill {
   font-size: 14px;
 }
 
-html[data-platform='android'] .planned-link h2 {
-  font-size: 22px;
+html[data-platform='android'] .tw-hero-title {
   font-weight: 500;
   letter-spacing: 0;
 }
 
-/* ---------- the compact layout: the header runs edge to edge under the top bar ---------- */
+/*
+ * ---------- two columns where they are narrow: an iPad in landscape, 11-inch or 13-inch ----------
+ * The ride cards take more of the width and their figures are a size smaller, so a tile's pill stays on the line of its
+ * duration and TSS, as on the iPad.
+ */
+@media (min-width: 1101px) and (max-width: 1400px) {
+  /* The hero's words take more of its width, and the workout's name keeps to one line, so the hero is no taller than on a computer. */
+  .tw-hero {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: var(--space-l);
+  }
+
+  .tw-hero-title {
+    display: block;
+    font-size: 32px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .tw-body {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    column-gap: var(--space-m);
+  }
+
+  .tw-tiles {
+    gap: 10px;
+  }
+
+  .tw-tile-link {
+    padding: var(--space-s) var(--space-s) 10px;
+  }
+
+  /* The figures keep to the pill's line whatever font draws them: they end in an ellipsis before the pill wraps. */
+  .tw-tile-figures {
+    flex-wrap: nowrap;
+    gap: 2px 6px;
+    font-size: 12px;
+  }
+
+  .tw-tile-figures > span {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .tw-tile-figures .tw-pill {
+    flex: none;
+  }
+
+  /* The FTP card's note, Time in zone line and zone legend are a size smaller too, so each keeps to one line and the card is no
+     taller than a ride tile: what follows Time in zone ends in an ellipsis before it wraps. */
+  .tw-ftp .tw-note {
+    font-size: 13px;
+  }
+
+  .tw-zones-head {
+    flex-wrap: nowrap;
+    font-size: 13px;
+  }
+
+  .tw-zones-head b {
+    flex: none;
+  }
+
+  .tw-zones-head span {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .tw-zone-legend {
+    gap: 2px 8px;
+    font-size: 12px;
+  }
+
+  .tw-tile-figures .tw-pill {
+    padding: 1px 7px;
+    font-size: 12px;
+  }
+}
+
+/* ---------- one column: the iPad's portrait, and a window that is not wide ---------- */
+@media (max-width: 1100px) {
+  .tw-body {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'coming coming'
+      'week ftp'
+      'recent recent';
+  }
+}
+
+@media (max-width: 760px) {
+  .tw-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'coming'
+      'week'
+      'ftp'
+      'recent';
+  }
+
+  .tw-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ---------- the compact layout: the hero runs edge to edge under the top bar, the cards rise over it on a sheet ---------- */
+@media (max-width: 700px) {
+  /* The profile between the workout's name and the Ride button. */
+  .tw-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-s);
+  }
+
+  .tw-hero-text {
+    display: contents;
+  }
+
+  .tw-hero-head {
+    order: 1;
+  }
+
+  .tw-hero-chart {
+    order: 2;
+  }
+
+  .tw-hero-foot {
+    order: 3;
+  }
+}
+
 @media (max-width: 920px) {
-  .page-head.today-hero {
+  .tw-hero {
     margin: calc(-1 * (var(--main-top) + 4px)) calc(-1 * var(--gutter-right)) 0 calc(-1 * var(--gutter-left));
     padding: calc(var(--main-top) + 8px) var(--gutter-right) 52px var(--gutter-left);
     border-radius: 0;
   }
 
-  .page-head.today-hero h1 {
-    font-size: 36px;
-    letter-spacing: 0.005em;
-    line-height: 1.15;
-  }
-
-  /* The content rises over the header on a sheet with rounded top corners. */
-  .page-head.today-hero + .today-grid {
+  .tw-hero + .tw-sheet {
     position: relative;
     margin: calc(-28px - var(--space-l)) calc(-1 * var(--gutter-right)) 0 calc(-1 * var(--gutter-left));
     padding: var(--space-l) var(--gutter-right) 0 var(--gutter-left);
@@ -365,19 +838,8 @@ html[data-platform='android'] .planned-link h2 {
     gap: var(--space-l);
   }
 
-  .today-main,
-  .today-side {
-    gap: var(--space-l);
-  }
-
-  .card.planned-card {
-    padding: var(--space-m) var(--space-l) var(--space-l);
-  }
-
-  html[data-platform='android'] .page-head.today-hero h1 {
+  html[data-platform='android'] .tw-hero-title {
     font-size: 32px;
-    font-weight: 400;
-    letter-spacing: 0;
     line-height: 40px;
   }
 }

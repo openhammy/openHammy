@@ -692,20 +692,15 @@ describe('the inspector in the shell', () => {
     expect(pane('Workout')).toBeTruthy()
   })
 
-  it('holds Profile’s goals, as a pane that belongs to the page: no close button, and Escape leaves it', async () => {
+  it('holds nothing for Profile: its goals are a section of the page, on Training and in Settings alike', async () => {
     await mountApp('/profile')
-    const goals = await screen.findByRole('complementary', { name: 'Goals' })
-    expect(slot().contains(goals)).toBe(true)
-    expect(within(goals).getByRole('heading', { level: 2 }).textContent).toBe('What are you training for?')
-    expect(within(goals).getAllByRole('heading')).toHaveLength(1)
-    expect(within(goals).getByRole('region', { name: 'What are you training for?' })).toBeTruthy()
-    expect(within(goals).getByRole('button', { name: 'Raise my FTP' }).getAttribute('aria-pressed')).toBe('true')
-    expect(within(goals).queryByRole('button', { name: /^Close/u })).toBeNull()
-    await press('Escape')
-    expect(screen.getByRole('complementary', { name: 'Goals' })).toBeTruthy()
-    // Settings has no pane.
+    const goals = await screen.findByRole('region', { name: 'What are you training for?' })
+    expect(slot().contains(goals)).toBe(false)
+    expect(slot().childElementCount).toBe(0)
+    expect(screen.queryByRole('complementary', { name: 'Goals' })).toBeNull()
+    expect(shell().hasAttribute('data-inspector')).toBe(false)
     await click(within(screen.getByRole('navigation', { name: 'Profile' })).getByRole('link', { name: 'Settings' }))
-    await waitFor(() => expect(slot().childElementCount).toBe(0))
+    expect(slot().childElementCount).toBe(0)
     expect(shell().hasAttribute('data-inspector')).toBe(false)
   })
 

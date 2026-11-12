@@ -279,6 +279,44 @@
   stroke: var(--on-tint);
 }
 
+/* On an iPad in landscape the goals are rows, as Settings' lists are: the goal's coloured tile, its title, and a check in its colour once it is picked. */
+.profile-grid .goal-grid {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+}
+
+.profile-grid .goal-card,
+.profile-grid .goal-card[aria-pressed='true'] {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-s);
+  min-height: 52px;
+  padding: 6px 36px 6px 0;
+  border: 0;
+  border-bottom: 0.5px solid var(--separator);
+  border-radius: 0;
+  background: none;
+  font-size: 17px;
+  font-weight: 400;
+}
+
+.profile-grid .goal-card[aria-pressed='true'] {
+  font-weight: 600;
+}
+
+.profile-grid .goal-grid li:last-child .goal-card {
+  border-bottom: 0;
+}
+
+.profile-grid .goal-check {
+  top: 50%;
+  right: 2px;
+  width: 22px;
+  height: 22px;
+  transform: translateY(-50%);
+}
+
 /* ---------- FTP ---------- */
 .ftp-chart-box {
   min-width: 0;

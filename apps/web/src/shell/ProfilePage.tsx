@@ -7,7 +7,7 @@ import { AiSection } from '../profile/AiSection'
 import { BackupsSection } from '../profile/BackupsSection'
 import { FigureTiles } from '../profile/FigureTiles'
 import { FtpHistoryCard, FtpPendingCards, FtpSection } from '../profile/FtpSection'
-import { GoalsSection, goalsTitle } from '../profile/GoalsSection'
+import { GoalsSection } from '../profile/GoalsSection'
 import { HammyLine } from '../profile/HammyLine'
 import { HeartRateSection } from '../profile/HeartRateSection'
 import { RidersSection } from '../profile/RidersSection'
@@ -29,23 +29,22 @@ import {
 } from '../profile/routes'
 import { useStravaState } from '../strava/useStrava'
 import { useSystem } from '../system/useSystem'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { followInApp } from '../history/links'
 import { navigate, usePathname } from '../router'
 import { rowTint } from '../ui/colors'
 import { InsetSection, Row } from '../ui/controls/InsetList'
 import { type TileGlyph, TileIcon } from '../ui/TileIcon'
 import { compactQuery, useDesktop, useMediaQuery, usePhone } from '../ui/useMediaQuery'
-import { Inspector } from './Inspector'
 import '../styles/profile.css'
 
 /**
  * Profile: the riding rider's details, FTP and zones, weight, goals, units and heart rate, then what the
  * household shares: riders, Strava, the household password, backups and the export, update notices and signing out.
  *
- * On a computer Profile has two tabs in its bar: Training (the figures, FTP and zones, weight, and the
- * goals in the shell's inspector at the right, where the window has room for it) and Settings (everything else as rows of a label and its control, with a
- * list of the sections). On an iPad in landscape every section is on the page, in one column. On a
+ * On a computer Profile has two tabs in its bar, each the same page: a list of its sections beside one vertical
+ * list of grouped cards with their coloured tiles. Training has the figures, FTP and zones, weight and the goals;
+ * Settings has everything else as rows of a label and its control. On an iPad in landscape every section is on the page, in one column. On a
  * phone, or an iPad in portrait, Profile is Hammy's: a large title with ⚙, the rider card, the figures,
  * FTP, weight and heart rate, then grouped settings rows that push a screen each for riders, units, goals,
  * Strava and the household account, with Sign out at the foot.
@@ -89,9 +88,6 @@ function useDetailsNotice(rider: Rider): React.ReactNode {
   return null
 }
 
-/** Where the page keeps a comfortable width beside the inspector (styles/desktop.css); narrower, Profile keeps its goals inline. */
-const inspectorBesideQuery = '(min-width: 1181px)'
-
 /** The tile each section of Settings has in the list beside it: the one it wears on its card, and on a phone's row. */
 const sectionTiles: Record<SettingsSectionId, { glyph: TileGlyph; color: string }> = {
   riders: { glyph: 'people', color: rowTint.riders },
@@ -104,8 +100,66 @@ const sectionTiles: Record<SettingsSectionId, { glyph: TileGlyph; color: string 
   household: { glyph: 'person', color: rowTint.account },
 }
 
-function reveal(id: SettingsSectionId) {
+/** Training's sections in the order its list shows them, each with the tile its card wears. */
+const trainingSections = [
+  { id: 'ftp', title: 'FTP and zones', tile: { glyph: 'bolt', color: rowTint.power } },
+  { id: 'weight', title: 'Weight', tile: { glyph: 'weight', color: rowTint.weight } },
+  { id: 'goals', title: 'Goals', tile: { glyph: 'target', color: rowTint.goal } },
+] as const satisfies readonly { id: string; title: string; tile: { glyph: TileGlyph; color: string } }[]
+
+type TrainingSectionId = (typeof trainingSections)[number]['id']
+
+/** The list of a tab's sections beside them, each with its coloured tile: Settings' and Training's are this one. */
+function SectionNav({
+  label,
+  title,
+  items,
+  current,
+  onChoose,
+}: {
+  label: string
+  title: string
+  items: readonly { id: string; title: string; href: string; tile: { glyph: TileGlyph; color: string } }[]
+  current: string
+  onChoose: (id: string, href: string) => void
+}) {
+  return (
+    <nav className="settings-nav" aria-label={label}>
+      <h2>{title}</h2>
+      {items.map((item) => (
+        <a
+          key={item.id}
+          href={item.href}
+          aria-current={current === item.id ? 'true' : undefined}
+          onClick={(event) => followInApp(event, item.href, () => onChoose(item.id, item.href))}
+        >
+          <TileIcon glyph={item.tile.glyph} color={item.tile.color} size={22} />
+          {item.title}
+        </a>
+      ))}
+    </nav>
+  )
+}
+
+/** The screens a phone pushes for Training's sections: a link made on a phone opens the same section here. */
+const trainingPages: Readonly<Record<string, TrainingSectionId>> = { ftp: 'ftp', weight: 'weight', goals: 'goals' }
+
+function trainingSectionFor(path: string): TrainingSectionId | null {
+  const page = profilePageFor(path)
+  return page === null ? null : (trainingPages[page] ?? null)
+}
+
+function reveal(id: string) {
   document.getElementById(`settings-${id}`)?.scrollIntoView?.({ block: 'start' })
+}
+
+/** One section of a tab's list: where its link and an address bring it into view, under the bar. */
+function Part({ id, children }: { id: string; children: React.ReactNode }) {
+  return (
+    <div id={`settings-${id}`} className="settings-section">
+      {children}
+    </div>
+  )
 }
 
 /** Profile on a computer: Training and Settings as tabs in the page's bar. The tab, and the section of Settings, are in the address. */
@@ -115,24 +169,26 @@ function DesktopProfile({ rider }: { rider: Rider }) {
   const path = usePathname()
   const tab = profileTabFor(path)
   const section = settingsSectionFor(path)
+  const training = trainingSectionFor(path)
+  // Training's list marks the section last chosen; the first until one is.
+  const [chosen, setChosen] = useState<TrainingSectionId | null>(null)
   const loaded = status === 'loaded'
-  // The goals are in the inspector where the page keeps its width beside it; in a narrower window they follow the page.
-  const roomy = useMediaQuery(inspectorBesideQuery)
 
   // A section's link, or an address that names one, brings it into view under the bar.
   useEffect(() => {
     if (section !== null) reveal(section)
   }, [section, loaded])
+  useEffect(() => {
+    if (training !== null) {
+      setChosen(training)
+      if (loaded) reveal(training)
+    }
+  }, [training, loaded])
 
   const tabs = [
     { id: 'training', title: 'Training', href: '/profile' },
     { id: 'settings', title: 'Settings', href: settingsPath },
   ] as const
-  const part = (id: SettingsSectionId, content: React.ReactNode) => (
-    <div id={`settings-${id}`} className="settings-section">
-      {content}
-    </div>
-  )
 
   return (
     <>
@@ -163,58 +219,79 @@ function DesktopProfile({ rider }: { rider: Rider }) {
         </span>
       </header>
       {tab === 'training' ? (
-        <>
-          {notice}
-          {loaded && (
-            <div className="profile-training">
-              <div className="profile-main">
+        <div className="settings-layout">
+          <SectionNav
+            label="Training sections"
+            title="Training"
+            items={trainingSections.map((item) => ({ ...item, href: profilePath(item.id) }))}
+            current={chosen ?? trainingSections[0].id}
+            onChoose={(id) => {
+              setChosen(id as TrainingSectionId)
+              reveal(id)
+            }}
+          />
+          <div className="settings-column">
+            {notice}
+            {loaded && (
+              <>
                 <FigureTiles />
-                <FtpSection />
-                <WeightSection />
-              </div>
-              {roomy ? (
-                <Inspector label="Goals" title={goalsTitle}>
-                  <GoalsSection bare />
-                </Inspector>
-              ) : (
-                <aside className="side-pane" aria-label="Goals">
+                <Part id="ftp">
+                  <FtpSection />
+                </Part>
+                <Part id="weight">
+                  <WeightSection />
+                </Part>
+                <Part id="goals">
                   <GoalsSection />
-                </aside>
-              )}
-            </div>
-          )}
-        </>
+                </Part>
+              </>
+            )}
+          </div>
+        </div>
       ) : (
         <div className="settings-layout">
-          <nav className="settings-nav" aria-label="Settings sections">
-            <h2>Settings</h2>
-            {settingsSections.map((item) => (
-              <a
-                key={item.id}
-                href={settingsSectionPath(item.id)}
-                aria-current={(section ?? settingsSections[0].id) === item.id ? 'true' : undefined}
-                onClick={(event) =>
-                  followInApp(event, settingsSectionPath(item.id), (to) => {
-                    navigate(to, { replace: true })
-                    reveal(item.id)
-                  })
-                }
-              >
-                <TileIcon glyph={sectionTiles[item.id].glyph} color={sectionTiles[item.id].color} size={22} />
-                {item.title}
-              </a>
-            ))}
-          </nav>
+          <SectionNav
+            label="Settings sections"
+            title="Settings"
+            items={settingsSections.map((item) => ({ ...item, href: settingsSectionPath(item.id), tile: sectionTiles[item.id] }))}
+            current={section ?? settingsSections[0].id}
+            onChoose={(id, href) => {
+              navigate(href, { replace: true })
+              reveal(id)
+            }}
+          />
           <div className="settings-column">
-            {part('riders', <RidersSection />)}
+            <Part id="riders">
+              <RidersSection />
+            </Part>
             {!loaded && notice}
-            {loaded && part('units', <UnitsSection riderName={rider.name} />)}
-            {loaded && part('heart-rate', <HeartRateSection riderName={rider.name} />)}
-            {loaded && part('strava', <StravaSection rider={rider} />)}
-            {part('ai', <AiSection />)}
-            {part('backups', <BackupsSection />)}
-            {part('updates', <UpdatesSection />)}
-            {part('household', <AccountSection />)}
+            {loaded && (
+              <Part id="units">
+                <UnitsSection riderName={rider.name} />
+              </Part>
+            )}
+            {loaded && (
+              <Part id="heart-rate">
+                <HeartRateSection riderName={rider.name} />
+              </Part>
+            )}
+            {loaded && (
+              <Part id="strava">
+                <StravaSection rider={rider} />
+              </Part>
+            )}
+            <Part id="ai">
+              <AiSection />
+            </Part>
+            <Part id="backups">
+              <BackupsSection />
+            </Part>
+            <Part id="updates">
+              <UpdatesSection />
+            </Part>
+            <Part id="household">
+              <AccountSection />
+            </Part>
           </div>
         </div>
       )}

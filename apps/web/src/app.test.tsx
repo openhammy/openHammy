@@ -227,7 +227,7 @@ describe('the shell', () => {
     await signIn()
     await screen.findByRole('heading', { level: 1, name: 'Good morning, Anna' }).catch(() => undefined)
     expect(screen.getByRole('heading', { level: 1 }).textContent).toMatch(/^Good (morning|afternoon|evening), Anna$/u)
-    for (const section of ['Ride something?', 'Recent rides', 'This week']) {
+    for (const section of ['Ride something?', 'Coming up', 'Recent rides', 'Weekly TSS', 'FTP']) {
       expect(await screen.findByRole('heading', { name: section })).toBeTruthy()
     }
     // Riding comes in a later phase: no card has a Ride button.

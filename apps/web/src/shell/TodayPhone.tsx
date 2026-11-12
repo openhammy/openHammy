@@ -40,7 +40,7 @@ import { navigate, ridePath } from '../router'
 import { Chev, MoreGlyph } from '../ui/PhoneParts'
 import { Menu } from '../ui/sheet/Menu'
 
-function Link({ href, className, children, label }: { href: string; className?: string; children: ReactNode; label?: string }) {
+export function Link({ href, className, children, label }: { href: string; className?: string; children: ReactNode; label?: string }) {
   return (
     <a className={className} href={href} aria-label={label} onClick={(event) => followInApp(event, href, navigate)}>
       {children}
@@ -49,7 +49,7 @@ function Link({ href, className, children, label }: { href: string; className?: 
 }
 
 /** The ⋯ beside Ride: where else the planned workout leads. */
-function MoreMenu({ entry, name }: { entry: PlanEntry; name: string }) {
+export function MoreMenu({ entry, name }: { entry: PlanEntry; name: string }) {
   return (
     <Menu
       label={name}

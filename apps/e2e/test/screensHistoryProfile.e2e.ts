@@ -184,8 +184,8 @@ describe('History, a ride, Profile and the account screens in each look', () => 
           expect(await page.getByRole('heading', { level: 2, name: 'Household' }).count()).toBe(0)
           await page.getByRole('button', { name: 'Sign out', exact: true }).waitFor()
         } else if (isDesktop(device)) {
-          // The desktop look: Training and Settings as tabs in the page's bar. Training has the figures as one
-          // strip between hairlines, FTP and weight as rows, and the goals in the inspector at the window's right edge.
+          // The desktop look: Training and Settings as tabs in the page's bar, each a list of its sections beside one vertical
+          // list of cards on the grouped page. Training has the figures as a card of three, then FTP, weight and the goals.
           const tabs = page.getByRole('navigation', { name: 'Profile' })
           expect(await tabs.getByRole('link', { name: 'Training' }).getAttribute('aria-current')).toBe('page')
           const bar = await box(page.locator('.page-head'))
@@ -196,16 +196,22 @@ describe('History, a ride, Profile and the account screens in each look', () => 
           expect(weightFigure.y).toBe(ftpFigure.y)
           expect(await figures.nth(0).evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
           expect(await figures.nth(1).evaluate((element) => getComputedStyle(element).borderLeftWidth)).toBe('1px')
-          const pane = await box(page.getByRole('complementary', { name: 'Goals' }))
-          expect(pane.x + pane.width).toBe(width)
-          expect(pane.y).toBe(0)
-          expect(pane.height).toBe(device.options.viewport!.height)
-          expect(pane.width).toBe(332)
-          // The pane belongs to the page: it is in the shell's slot, with nothing to close it.
-          expect(await page.getByRole('complementary', { name: 'Goals' }).evaluate((element) => element.parentElement?.className)).toBe('inspector-slot')
-          expect(await page.getByRole('complementary', { name: 'Goals' }).getByRole('button', { name: /^Close/u }).count()).toBe(0)
+          expect(await page.getByRole('list', { name: 'Your figures' }).evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)')
+          // No pane at the window's edge: the goals are a card in the column, as Settings' sections are.
+          expect(await page.getByRole('complementary', { name: 'Goals' }).count()).toBe(0)
+          const trainingSections = page.getByRole('navigation', { name: 'Training sections' })
+          expect(await trainingSections.getByRole('link').count()).toBe(3)
+          expect(await trainingSections.locator('.tile-icon').count()).toBe(3)
           const ftp = await box(page.getByRole('region', { name: 'FTP and zones' }))
-          expect(ftp.x + ftp.width).toBeLessThanOrEqual(pane.x)
+          const weight = await box(page.getByRole('region', { name: 'Weight' }))
+          const goals = await box(page.getByRole('region', { name: 'What are you training for?' }))
+          expect(Math.abs(weight.x - ftp.x)).toBeLessThan(2)
+          expect(Math.abs(goals.x - ftp.x)).toBeLessThan(2)
+          expect(weight.y).toBeGreaterThan(ftp.y + ftp.height)
+          expect(goals.y).toBeGreaterThan(weight.y + weight.height)
+          expect(ftp.x).toBeGreaterThan((await box(trainingSections)).x + 100)
+          expect(await page.getByRole('region', { name: 'FTP and zones' }).evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)')
+          expect(await page.getByRole('region', { name: 'FTP and zones' }).locator('.tile-icon').first().isVisible()).toBe(true)
           // FTP's entry is a row: its label at the start, the field and Save at the end, on one line.
           const label = await box(page.getByText('Enter measured FTP', { exact: true }))
           const save = await box(page.getByRole('button', { name: 'Save FTP' }))

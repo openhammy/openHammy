@@ -679,7 +679,6 @@
     font-size: 11px;
   }
 
-  html[data-platform='web'] .profile-main,
   html[data-platform='web'] .settings-column {
     display: flex;
     flex-direction: column;
@@ -687,20 +686,12 @@
     min-width: 0;
   }
 
-  html[data-platform='web'] .profile-main .card,
-  html[data-platform='web'] .settings-column .card,
-  html[data-platform='web'] .side-pane .card {
+  html[data-platform='web'] .settings-column .card {
     gap: 4px;
   }
 
-  html[data-platform='web'] :is(.profile-main, .settings-column, .side-pane) .card > :is(p.muted, .btn, .form-actions, .strava-connect, .strava-powered, div[role='alert']) {
+  html[data-platform='web'] .settings-column .card > :is(p.muted, .btn, .form-actions, .strava-connect, .strava-powered, div[role='alert']) {
     margin-top: 8px;
-  }
-
-  html[data-platform='web'] .profile-training {
-    display: flex;
-    flex-direction: column;
-    gap: 26px;
   }
 
   html[data-platform='web'] .ftp-columns {
@@ -915,6 +906,20 @@
     gap: 8px;
   }
 
+  /* Training's figures are a card of three on the grouped page, as the iPad has them. */
+  html[data-platform='web'] .settings-column .figures {
+    padding: 0 16px;
+    border-bottom: 0;
+    border-radius: var(--list-radius);
+    background: var(--surface);
+  }
+
+  /* FTP's history and the zones one under the other: a card in one column is narrower than the two side by side need. */
+  html[data-platform='web'] .settings-column .ftp-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+
   html[data-platform='web'] .settings-nav .tile-icon {
     border-radius: 6px;
   }
@@ -924,60 +929,26 @@
   }
 
   /* ---------- Today ---------- */
-  html[data-platform='web'] .main-inner:has(> .today-hero) {
-    max-width: 1156px;
-    padding: 28px 48px 40px;
+  /* The page is the grouped grey with white cards on it, as Settings has it; the hero is the brand blue. */
+  html[data-platform='web'] .main:has(.tw-today) {
+    --page: var(--settings-page);
+    background: var(--page);
   }
 
-  html[data-platform='web'] .page-head.today-hero {
-    position: static;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
-    height: auto;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: none;
-    color: var(--label);
+  html[data-platform='web'] .main-inner:has(> .tw-today) {
+    max-width: 1280px;
+    padding: 28px 40px 40px;
   }
 
-  html[data-platform='web'] .page-head.today-hero .sub {
-    font-size: 13px;
-    font-weight: 400;
-    color: var(--label-3);
+  html[data-platform='web'] .tw-today {
+    --surface: var(--settings-card);
+    --inset: var(--settings-page);
+    --row-hover: color-mix(in srgb, var(--settings-page) 60%, var(--settings-card));
+    gap: 24px;
   }
 
-  html[data-platform='web'] .page-head.today-hero h1 {
-    font-size: 26px;
-    letter-spacing: -0.02em;
-    line-height: 1.15;
-    color: var(--label);
-  }
-
-  html[data-platform='web'] .today-main,
-  html[data-platform='web'] .today-side {
-    gap: 30px;
-  }
-
-  html[data-platform='web'] .today-section {
-    position: relative;
-    gap: 10px;
-  }
-
-  html[data-platform='web'] .today-section .section-head {
-    padding: 0;
-  }
-
-  html[data-platform='web'] .today-section .back-link {
-    min-height: 0;
-    font-size: 13px;
-    font-weight: 550;
-  }
-
-  /* Before the first ride: one line between hairlines. */
-  html[data-platform='web'] .first-ride .section-label {
+  /* Before the first ride: one line between hairlines, on a computer and an iPad in landscape alike, so Today still fits the iPad's screen. */
+  html[data-platform] .first-ride .section-label {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -985,49 +956,49 @@
     clip: rect(0 0 0 0);
   }
 
-  html[data-platform='web'] .first-ride .card.grouped-rows {
+  html[data-platform] .first-ride .card.grouped-rows {
     padding: 0;
     border-top: 1px solid var(--separator);
     border-bottom: 1px solid var(--separator);
     border-radius: 0;
   }
 
-  html[data-platform='web'] .first-ride .grouped-row {
+  html[data-platform] .first-ride .grouped-row {
     gap: 12px;
     min-height: 0;
     padding: 10px 0;
     border-bottom: 1px solid var(--separator-soft);
   }
 
-  html[data-platform='web'] .first-ride .grouped-row:last-child {
+  html[data-platform] .first-ride .grouped-row:last-child {
     border-bottom: 0;
   }
 
-  html[data-platform='web'] .first-ride .tile-icon {
+  html[data-platform] .first-ride .tile-icon {
     width: auto !important;
     height: auto !important;
     background: none !important;
     color: var(--tint-orange);
   }
 
-  html[data-platform='web'] .first-ride .grouped-text {
+  html[data-platform] .first-ride .grouped-text {
     flex-direction: row;
     flex-wrap: wrap;
     align-items: baseline;
     gap: 0 6px;
   }
 
-  html[data-platform='web'] .first-ride .grouped-text b,
-  html[data-platform='web'] .first-ride .grouped-text span {
+  html[data-platform] .first-ride .grouped-text b,
+  html[data-platform] .first-ride .grouped-text span {
     font-size: 14px;
     line-height: 1.4;
   }
 
-  html[data-platform='web'] .first-ride .grouped-text span::before {
+  html[data-platform] .first-ride .grouped-text span::before {
     content: '· ';
   }
 
-  html[data-platform='web'] .first-ride .btn.btn-pill {
+  html[data-platform] .first-ride .btn.btn-pill {
     height: auto;
     padding: 0;
     border: 0;
@@ -1036,234 +1007,9 @@
     color: var(--accent-ink);
   }
 
-  html[data-platform='web'] .first-ride .btn.btn-pill:hover {
+  html[data-platform] .first-ride .btn.btn-pill:hover {
     background: none;
     text-decoration: underline;
-  }
-
-  /* The planned workout: its name, its line, the profile, its structure, then the actions in a row. */
-  html[data-platform='web'] .card.planned-card {
-    padding: 0;
-    gap: 16px;
-    border-radius: 0;
-  }
-
-  html[data-platform='web'] .planned-link h2,
-  html[data-platform='web'] .today-main > .card > h2 {
-    font-size: 22px;
-    font-weight: 650;
-    letter-spacing: -0.015em;
-    line-height: 1.2;
-  }
-
-  html[data-platform='web'] .planned-link .t {
-    margin-top: 4px;
-    font-size: 14px;
-  }
-
-  html[data-platform='web'] .planned-link .chart {
-    margin-top: 14px;
-  }
-
-  html[data-platform='web'] .planned-status {
-    order: 1;
-    text-align: left;
-    font-size: 12.5px;
-    color: var(--label-3);
-  }
-
-  html[data-platform='web'] .planned-actions {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  html[data-platform='web'] .planned-actions .btn {
-    width: auto;
-    height: 32px;
-    padding: 0 13px;
-    font-size: 14px;
-  }
-
-  html[data-platform='web'] .card.rest-card {
-    gap: 12px;
-    padding: 12px 0;
-    border-top: 1px solid var(--separator);
-    border-bottom: 1px solid var(--separator);
-  }
-
-  html[data-platform='web'] .rest-card .icon-tile {
-    width: 28px;
-    height: 28px;
-    border-radius: var(--radius-field);
-  }
-
-  html[data-platform='web'] .rest-card .icon-tile svg {
-    width: 16px;
-    height: 16px;
-  }
-
-  html[data-platform='web'] .rest-card h2 {
-    font-size: 15px;
-  }
-
-  html[data-platform='web'] .next-link,
-  html[data-platform='web'] .next-line {
-    font-size: 13px;
-  }
-
-  /* What to ride instead: rows with the profile at the start, not tiles. */
-  html[data-platform='web'] .tile-grid {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0;
-    border-top: 1px solid var(--separator);
-  }
-
-  html[data-platform='web'] .tile-row {
-    flex-direction: column;
-    gap: 0;
-    padding-bottom: 0;
-    overflow: visible;
-    border-top: 1px solid var(--separator);
-  }
-
-  html[data-platform='web'] .tile-row + .tile-grid {
-    margin-top: -12px;
-    border-top: 0;
-  }
-
-  html[data-platform='web'] .tile.pick-tile {
-    display: grid;
-    grid-template-columns: 90px minmax(0, 1fr);
-    align-items: center;
-    gap: 0 12px;
-    min-height: 52px;
-    padding: 7px 0;
-    border-bottom: 1px solid var(--separator-soft);
-    border-radius: 0;
-    background: none;
-  }
-
-  html[data-platform='web'] .tile.pick-tile:hover {
-    background: var(--row-hover);
-  }
-
-  html[data-platform='web'] .tile.pick-tile .chart {
-    grid-row: 1 / span 2;
-  }
-
-  html[data-platform='web'] .tile.pick-tile .chart-plot {
-    height: 26px !important;
-    border-radius: 3px;
-  }
-
-  html[data-platform='web'] .tile.pick-tile b {
-    align-self: end;
-    font-size: 14px;
-    font-weight: 580;
-  }
-
-  html[data-platform='web'] .tile.pick-tile span {
-    align-self: start;
-    font-size: 12.5px;
-    color: var(--label-3);
-  }
-
-  html[data-platform='web'] .collection-tile {
-    flex: none;
-  }
-
-  html[data-platform='web'] .chip {
-    height: 26px;
-    padding: 0 10px;
-    border-radius: 13px;
-    background: none;
-    font-size: 12.5px;
-    font-weight: 550;
-    color: var(--label-2);
-  }
-
-  html[data-platform='web'] .chip:hover {
-    background: var(--row-hover);
-  }
-
-  html[data-platform='web'] .chip.on {
-    background: var(--accent-tint);
-    color: var(--accent-ink);
-  }
-
-  /* This week: the load beside the label, seven bars, the next workout as a line. */
-  html[data-platform='web'] .card.this-week {
-    gap: 8px;
-  }
-
-  html[data-platform='web'] .this-week .load-head {
-    position: absolute;
-    top: 0;
-    right: 0;
-    font-size: 12px;
-    line-height: 16px;
-    color: var(--label-3);
-  }
-
-  html[data-platform='web'] .this-week .load-head b {
-    font-size: 12px;
-    font-weight: 500;
-  }
-
-  html[data-platform='web'] .day-bars {
-    gap: 6px;
-  }
-
-  html[data-platform='web'] .day-bars li {
-    gap: 6px;
-  }
-
-  html[data-platform='web'] .bar-track {
-    height: 92px;
-  }
-
-  html[data-platform='web'] .bar-track i {
-    border-radius: 3px 3px 0 0;
-  }
-
-  html[data-platform='web'] .day-bars small {
-    font-size: 12px;
-    font-weight: 400;
-    color: var(--label-3);
-  }
-
-  html[data-platform='web'] .day-bars .bar-today small {
-    font-weight: 650;
-    color: var(--accent-ink);
-  }
-
-  html[data-platform='web'] .next-line {
-    padding: 8px 0 0;
-    border-top: 1px solid var(--separator);
-  }
-
-  /* Recent rides: rows under a hairline. */
-  html[data-platform='web'] .today-side .plan-rows {
-    border-top: 1px solid var(--separator);
-  }
-
-  html[data-platform='web'] .today-side .plan-row,
-  html[data-platform='web'] .today-side .card .plan-rows:not(.inset-list) .plan-row + .plan-row {
-    min-height: 46px;
-    padding: 6px 0;
-    border-top: 0;
-    border-bottom: 1px solid var(--separator-soft);
-  }
-
-  html[data-platform='web'] .today-side .plan-text b {
-    font-size: 14px;
-    font-weight: 580;
-  }
-
-  html[data-platform='web'] .today-side .plan-text span {
-    font-size: 12.5px;
-    color: var(--label-3);
   }
 
   html[data-platform='web'] .settings-column .card > p.muted {
@@ -1517,14 +1263,6 @@
   html[data-platform='web'] .splash h1 {
     font-size: 17px;
     font-weight: 650;
-  }
-}
-
-/* The planned workout beside This week and the last rides, where there is room for both. */
-@media (min-width: 1181px) {
-  html[data-platform='web'] .today-grid {
-    grid-template-columns: minmax(0, 1fr) 300px;
-    gap: 56px;
   }
 }
 

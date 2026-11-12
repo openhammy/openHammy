@@ -95,19 +95,30 @@ describe('Profile on a computer', () => {
     server.backend.ftp.set('rider-a', [{ id: 'f1', date: '2026-09-01T08:00:00.000000Z', watts: 250 }])
   })
 
-  it('opens on Training: the figures, FTP and zones, weight and the goals, and none of the settings', async () => {
+  it('opens on Training: its list of sections beside the figures, FTP and zones, weight and the goals, and none of the settings', async () => {
     await mount('/profile')
     expect(within(tabs()).getByRole('link', { name: 'Training' }).getAttribute('aria-current')).toBe('page')
     expect(within(tabs()).getByRole('link', { name: 'Settings' }).getAttribute('aria-current')).toBeNull()
     await screen.findByRole('region', { name: 'FTP and zones' })
     expect(screen.getByTestId('figure-ftp').textContent).toBe('FTP250 W')
     expect(screen.getByRole('region', { name: 'Weight' })).toBeTruthy()
-    // The goals are in the pane beside the page.
-    const pane = screen.getByRole('complementary', { name: 'Goals' })
-    expect(within(pane).getByRole('button', { name: 'Raise my FTP' }).getAttribute('aria-pressed')).toBe('true')
-    expect(within(pane).getByTestId('goals-summary').textContent).toBe('Raise my FTP')
+    // The goals follow weight in the same column, as a section of their own.
+    const goals = screen.getByRole('region', { name: 'What are you training for?' })
+    expect(within(goals).getByRole('button', { name: 'Raise my FTP' }).getAttribute('aria-pressed')).toBe('true')
+    expect(within(goals).getByTestId('goals-summary').textContent).toBe('Raise my FTP')
+    expect(screen.queryByRole('complementary', { name: 'Goals' })).toBeNull()
     for (const name of ['Riders', 'Units', 'Heart rate', 'Strava', 'Household']) expect(screen.queryByRole('region', { name })).toBeNull()
     expect(screen.queryByRole('navigation', { name: 'Settings sections' })).toBeNull()
+    // It is laid out as Settings is: the list of its sections with each one's tile, and the sections one under another in one column.
+    const list = screen.getByRole('navigation', { name: 'Training sections' })
+    expect(within(list).getAllByRole('link').map((link) => link.textContent)).toEqual(['FTP and zones', 'Weight', 'Goals'])
+    for (const link of within(list).getAllByRole('link')) expect(link.querySelector('.tile-icon')).toBeTruthy()
+    expect(within(list).getByRole('link', { name: 'FTP and zones' }).getAttribute('aria-current')).toBe('true')
+    const column = screen.getByRole('region', { name: 'FTP and zones' }).closest('.settings-column')!
+    expect(column.parentElement?.className).toBe('settings-layout')
+    for (const name of ['Weight', 'What are you training for?']) expect(column.contains(screen.getByRole('region', { name }))).toBe(true)
+    expect(column.contains(screen.getByTestId('figure-ftp'))).toBe(true)
+    for (const region of ['FTP and zones', 'Weight', 'What are you training for?']) expect(screen.getByRole('region', { name: region }).querySelector('.card-title .tile-icon')).toBeTruthy()
     // The rider the page belongs to is named in its bar.
     expect(screen.getByTestId('profile-rider').textContent).toBe('AAnna')
   })
@@ -164,10 +175,31 @@ describe('Profile on a computer', () => {
     expect(within(sections()).getByRole('link', { name: 'Household' }).getAttribute('aria-current')).toBe('true')
     cleanup()
     restore()
-    // A phone's Goals screen is on Training.
+    // A phone's Goals screen is on Training, with Goals marked in its list.
     await mount('/profile/goals')
     expect(within(tabs()).getByRole('link', { name: 'Training' }).getAttribute('aria-current')).toBe('page')
-    expect(screen.getByRole('complementary', { name: 'Goals' })).toBeTruthy()
+    expect(await screen.findByRole('region', { name: 'What are you training for?' })).toBeTruthy()
+    expect(within(screen.getByRole('navigation', { name: 'Training sections' })).getByRole('link', { name: 'Goals' }).getAttribute('aria-current')).toBe('true')
+  })
+
+  it('marks the section of Training last chosen in its list and brings it into view, without leaving the page', async () => {
+    const scrolled: string[] = []
+    const original = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.id)
+    }
+    try {
+      await mount('/profile')
+      await screen.findByRole('region', { name: 'Weight' })
+      const list = screen.getByRole('navigation', { name: 'Training sections' })
+      await press(within(list).getByRole('link', { name: 'Weight' }))
+      expect(window.location.pathname).toBe('/profile')
+      expect(within(list).getByRole('link', { name: 'Weight' }).getAttribute('aria-current')).toBe('true')
+      expect(within(list).getByRole('link', { name: 'FTP and zones' }).getAttribute('aria-current')).toBeNull()
+      expect(scrolled).toContain('settings-weight')
+    } finally {
+      Element.prototype.scrollIntoView = original
+    }
   })
 
   it('brings the section an address names into view once it is on the page, and again when its link is chosen again', async () => {
@@ -248,29 +280,36 @@ describe('Today on a computer', () => {
     seedEntry(plan, profileId, 1, '2026-10-14', plannedFromFixture('th'))
   })
 
-  it('lists the planned workout’s structure under its profile, and what to set up first over both columns', async () => {
-    restore = asDesktop()
-    show()
-    const card = await screen.findByTestId('today-planned')
-    const steps = within(card).getByRole('list')
-    expect(within(steps).getAllByRole('listitem').length).toBeGreaterThanOrEqual(4)
-    expect(steps.textContent).toContain('20:00')
-    expect(card.querySelector('.structure-head')?.textContent).toBe('StructureTargetTime')
-    // The profile and the structure are both in view: the profile is 210 px tall.
-    expect((card.querySelector('.chart-plot') as HTMLElement).style.height).toBe('210px')
-    // Before the first ride: one line across the page, not in the left column.
-    const first = screen.getByTestId('today-first-ride')
-    expect(within(first).getByRole('link', { name: 'Enter your FTP' }).getAttribute('href')).toBe('/profile')
-    expect(document.querySelector('.today-main')?.contains(first)).toBe(false)
-    expect(first.compareDocumentPosition(document.querySelector('.today-grid')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  it('arranges Today as the hero over the cards in two columns, the same on an iPad in landscape, with what to set up first over both', async () => {
+    for (const desktop of [true, false]) {
+      if (desktop) restore = asDesktop()
+      show()
+      const hero = await screen.findByTestId('today-planned')
+      const today = hero.parentElement!
+      expect(today.className).toBe('tw-today')
+      expect(within(hero).getByRole('heading', { level: 2, name: '2×20 Threshold' })).toBeTruthy()
+      expect(within(hero).getByTestId('today-profile')).toBeTruthy()
+      // The cards: Coming up and Recent rides in the left column, the week's TSS and FTP in the right one, as the grid areas the styles line up.
+      const body = today.querySelector('.tw-body')!
+      expect(Array.from(body.children).map((card) => card.className.split(' ').find((name) => /^tw-(coming|week|recent|ftp)$/u.test(name)))).toEqual(['tw-coming', 'tw-week', 'tw-recent', 'tw-ftp'])
+      expect(Array.from(body.children).map((card) => card.querySelector('h2')?.textContent)).toEqual(['Coming up', 'Weekly TSS', 'Recent rides', 'FTP'])
+      // Before the first ride: one line across the page over the cards, under the hero.
+      const first = screen.getByTestId('today-first-ride')
+      expect(within(first).getByRole('link', { name: 'Enter your FTP' }).getAttribute('href')).toBe('/profile')
+      expect(hero.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(first.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      expect(first.parentElement).toBe(body.parentElement)
+      cleanup()
+      if (desktop) restore()
+    }
   })
 
-  it('keeps the card as it was everywhere else: no structure, and the first-ride list in the column', async () => {
+  it('has no structure table under the hero’s profile: the cards below carry the rest', async () => {
+    restore = asDesktop()
     show()
-    const card = await screen.findByTestId('today-planned')
-    expect(within(card).queryByRole('list')).toBeNull()
-    expect((card.querySelector('.chart-plot') as HTMLElement).style.height).toBe('120px')
-    await waitFor(() => expect(document.querySelector('.today-main')?.contains(screen.getByTestId('today-first-ride'))).toBe(true))
+    const hero = await screen.findByTestId('today-planned')
+    expect(within(hero).queryByRole('list')).toBeNull()
+    expect(hero.querySelector('.structure-head')).toBeNull()
   })
 })
 

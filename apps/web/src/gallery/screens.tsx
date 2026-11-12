@@ -32,13 +32,15 @@ import { FakeStrava } from '../strava/fakeStrava'
 // reads `?state=` (starting, loadingRiders, ridersFailed, signedOut, createHousehold, createRider, chooseRider,
 // app: the default), `?riders=` (how many riders the household has), `?rides=` (0 for an empty History) and
 // `?plan=1` (a few workouts planned around today, an FTP of 250 W and a Ride button that does nothing, to see the
-// phone's Today and Plan with a ride to do; by default the Plan is empty and there is no FTP).
+// phone's Today and Plan with a ride to do; by default the Plan is empty and there is no FTP) and `?plan=one` (the same
+// with only today's workout and one more coming, to see Today's Coming up list come up short).
 
 const params = new URLSearchParams(window.location.search)
 const state = params.get('state') ?? 'app'
 const riderCount = Math.min(8, Math.max(1, Number(params.get('riders') ?? '2')))
 const withRides = params.get('rides') !== '0'
-const withPlan = params.get('plan') === '1'
+const withPlan = params.get('plan') === '1' || params.get('plan') === 'one'
+const fewPlanned = params.get('plan') === 'one'
 
 applyPlatform(document, navigator)
 
@@ -78,7 +80,8 @@ function seedPlan(plan: FakePlan, profileId: string, catalog: Catalog): void {
     { offset: 5, workoutId: 'vo' },
     { offset: 8, workoutId: 'tempo' },
   ]
-  entries.forEach((entry, index) => {
+  const planned = fewPlanned ? entries.filter((entry) => entry.offset === 0 || entry.offset === 3) : entries
+  planned.forEach((entry, index) => {
     const workout = catalog.library.find((item) => item.id === entry.workoutId)!
     plan.seed(profileId, {
       id: `plan-${index + 1}`,

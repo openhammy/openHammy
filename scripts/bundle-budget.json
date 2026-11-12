@@ -1,6 +1,6 @@
 {
   "initialJsBrotli": 160000,
-  "initialCssBrotli": 33000,
+  "initialCssBrotli": 34000,
   "totalBrotli": 315000,
   "largestLazyBrotli": 23000
 }

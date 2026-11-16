@@ -20,7 +20,9 @@
     "e2e": "npm run e2e --workspace @openhammy/e2e",
     "check:forbidden": "node scripts/check-forbidden.mjs",
     "check:bundle": "node scripts/check-bundle-size.mjs",
-    "check": "npm run check:forbidden && npm run typecheck && npm run test && npm run build && npm run check:bundle"
+    "check": "npm run check:forbidden && npm run typecheck && npm run test && npm run build && npm run check:bundle",
+    "build:demo": "npm run build:demo --workspace @openhammy/web",
+    "preview:demo": "npm run preview:demo --workspace @openhammy/web"
   },
   "devDependencies": {
     "@types/node": "26.6.6",

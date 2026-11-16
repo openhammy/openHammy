@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { goBack, navigate, useSearch } from '../router'
+import { appPathname } from './base'
 
 // The item the inspector shows (shell/Inspector.tsx) is named in the address, as a query parameter of
 // the list it was picked from: /library?workout=<id>, /plan?entry=<id>, /history?ride=<id>. So a reload
@@ -23,7 +24,7 @@ export function withSelection(path: string, key: string, id: string | null): str
   return search === '' ? pathname : `${pathname}?${search}`
 }
 
-const here = (): string => window.location.pathname + window.location.search
+const here = (): string => appPathname() + window.location.search
 
 export interface Selection {
   /** The selected item, or null when nothing is (or the screen has no inspector). */

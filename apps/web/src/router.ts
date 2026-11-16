@@ -1,6 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { askToLeave, isHeld } from './nav/leaveGuard'
+import { appPathname, browserPath } from './nav/base'
 import { directionBetween, pathOnly, tabOf } from './nav/stack'
 
 // A small router for the shell's five pages. The app is a static single-page app: Cloudflare Pages
@@ -82,7 +83,7 @@ let poppingListener: ((event: PopStateEvent) => void) | null = null
 /** The next Back has been drawn already (a swipe), so it doesn't slide again. */
 let drawnBack = false
 
-const currentPath = (): string => window.location.pathname + window.location.search
+const currentPath = (): string => appPathname() + window.location.search
 
 /** This entry's state, or a fresh one for an entry the app didn't make. */
 export function entryState(state: unknown = window.history.state): EntryState {
@@ -223,9 +224,9 @@ export function navigate(path: string, options: NavigateOptions = {}): void {
   const replace = options.replace === true || here.sheet !== undefined
   entries[here.index] = from
   if (replace) {
-    window.history.replaceState(withEntry({ index: here.index }), '', path)
+    window.history.replaceState(withEntry({ index: here.index }), '', browserPath(path))
   } else {
-    window.history.pushState(withEntry({ index: here.index + 1 }, null), '', path)
+    window.history.pushState(withEntry({ index: here.index + 1 }, null), '', browserPath(path))
   }
   remember(path)
   show(from, options.animate !== false)
@@ -251,14 +252,14 @@ export function replaceAddress(path: string): void {
 }
 
 export function usePage(): { page: PageInfo; go: (path: string) => void; rideId: string | null } {
-  const path = useSyncExternalStore(subscribe, () => window.location.pathname)
+  const path = useSyncExternalStore(subscribe, appPathname)
   const go = useCallback((target: string) => navigate(target), [])
   return { page: pageForPath(path), go, rideId: rideIdForPath(path) }
 }
 
 /** The address bar's path, for pages that read their own sub-paths. */
 export function usePathname(): string {
-  return useSyncExternalStore(subscribe, () => window.location.pathname)
+  return useSyncExternalStore(subscribe, appPathname)
 }
 
 /** The address bar's query string ("?day=2026-10-12", or an empty string), for pages that keep their place in it. */

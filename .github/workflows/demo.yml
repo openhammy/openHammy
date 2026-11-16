@@ -1,0 +1,75 @@
+# Publishes the live demo (the web app on sample data, no server) to GitHub Pages.
+#
+# It runs only when someone starts it by hand (Actions > Demo > Run workflow). Nothing starts it on a
+# push, a pull request or a schedule, so no publishing happens until the owner decides where the demo is
+# hosted and turns Pages on (Settings > Pages > Source: GitHub Actions). docs/demo.md has the details.
+#
+# The page is served from https://<owner>.github.io/<repo>/, so the demo is built with that sub-path.
+# For another host (a custom domain at its root, Cloudflare Pages) build it yourself: docs/demo.md.
+name: Demo
+
+on:
+  workflow_dispatch:
+    inputs:
+      base:
+        description: "Sub-path to build the demo for, with slashes (blank: /<repository name>/; use / for a custom domain)"
+        required: false
+        default: ""
+
+# Only the page is published; nothing in the repository is written.
+permissions:
+  contents: read
+
+# Two runs never publish at the same time, and one is never cancelled half way.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Test the demo
+        run: npm test --workspace @openhammy/web -- src/demo src/nav/base
+
+      - name: Build the demo
+        env:
+          INPUT_BASE: ${{ inputs.base }}
+          REPOSITORY_NAME: ${{ github.event.repository.name }}
+        run: |
+          DEMO_BASE="${INPUT_BASE:-/${REPOSITORY_NAME}/}"
+          export DEMO_BASE
+          echo "Building the demo for $DEMO_BASE"
+          npm run build:demo
+          # GitHub Pages answers an unknown path with 404.html: the app's own addresses (/openHammy/plan)
+          # are not files, so a reload or a shared link opens the app on that screen.
+          cp apps/web/dist-demo/index.html apps/web/dist-demo/404.html
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: apps/web/dist-demo
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write # publish to GitHub Pages
+      id-token: write # prove to Pages that the deploy comes from this workflow
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

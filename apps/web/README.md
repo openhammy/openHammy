@@ -7,6 +7,8 @@ npm run dev          # http://127.0.0.1:5173, from the repository root or this f
 npm test             # the Vitest suites (screens run in jsdom)
 npm run typecheck
 npm run build        # type-checks, then writes dist/ (including sw.js)
+npm run build:demo   # the live demo as a static folder, dist-demo/ (see docs/demo.md)
+npm run preview:demo # serves it at http://127.0.0.1:4174/
 ```
 
 ## Five ports: the server, and in-memory fakes for tests

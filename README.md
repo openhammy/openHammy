@@ -24,6 +24,20 @@
 > (the [Quick start](#quick-start) shows how). Riding is in but has not been tried on real trainers
 > yet. See [Roadmap](#roadmap).
 
+## Try the demo
+
+The demo is the web app running entirely in your browser, on sample data: no server, no account, no
+trainer. Click around, or start a ride on the made-up trainer. Nothing you do is sent anywhere.
+
+<!-- DEMO-URL: add the live demo link here once the demo is hosted (docs/demo.md, "Publishing it"). -->
+
+```sh
+npm install
+npm run build:demo && npm run preview:demo   # http://127.0.0.1:4174/
+```
+
+More in [docs/demo.md](docs/demo.md).
+
 ## Why openHammy
 
 openHammy is a self-hosted copy of [Hammy](https://apps.apple.com/app/id6820151693), the indoor

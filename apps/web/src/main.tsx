@@ -21,42 +21,21 @@ import { HttpProfileBackend } from './profile/httpProfileBackend'
 import { createProfileServices } from './profile/services'
 import { HttpSystem } from './system/httpSystem'
 import { HttpStrava } from './strava/httpStrava'
+import { appPathname } from './nav/base'
 import { applyPlatform } from './platform'
 import { registerServiceWorker } from './pwa'
 import { browserRiderMemory } from './riders/memory'
 import './styles/screenStyles'
 import './styles/app.css'
 import { syncPulse } from './sync/pulse'
+import { startUploading } from './sync/startUploading'
 import { preloadScreenFor } from './shell/screens'
 import { Splash } from './ui/Splash'
 
 // The look (iOS, Android or the web) is picked before anything is drawn.
 applyPlatform(document, navigator)
 // The screen this address opens is fetched while the account loads, not after it.
-preloadScreenFor(window.location.pathname)
-
-/**
- * Sets the outbox going: a pulse tries what is due, coming back online or signing in tries everything
- * at once, the first sign-in of a launch also tries what the server refused, and a finished upload
- * pulses so History shows the ride.
- */
-function startUploading(uploader: RideUploader, store: AccountStore): void {
-  uploader.subscribe(() => syncPulse.fire())
-  syncPulse.subscribe(() => void uploader.flush('due'))
-  window.addEventListener('online', () => void uploader.flush('now'))
-  let launched = false
-  let wasSignedIn = false
-  const check = (): void => {
-    const signedIn = store.getState().status === 'signedIn'
-    if (signedIn && !wasSignedIn) {
-      void uploader.flush(launched ? 'now' : 'launch')
-      launched = true
-    }
-    wasSignedIn = signedIn
-  }
-  store.subscribe(check)
-  check()
-}
+preloadScreenFor(appPathname())
 
 const container = document.getElementById('root')
 if (container === null) throw new Error('index.html has no #root element.')

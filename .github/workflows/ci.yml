@@ -42,6 +42,14 @@ jobs:
       - name: Build
         run: npm run build
 
+      # The live demo (the app on sample data, no server) builds as a static folder, for the root of a host
+      # and for a sub-path. It is not published from here: .github/workflows/demo.yml does that, by hand.
+      - name: Build the demo
+        run: |
+          npm run build:demo
+          DEMO_BASE=/openHammy/ npm run build:demo
+          grep --quiet '/openHammy/assets/' apps/web/dist-demo/index.html
+
       # The built web app stays within the sizes in scripts/bundle-budget.json (what a phone downloads
       # before the first screen, the largest file fetched later, and the whole app), as Brotli.
       - name: Bundle size

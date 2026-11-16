@@ -13,3 +13,4 @@ docker/certs/
 # The default data folder of a local run of the server (OPENHAMMY_DATA_DIR).
 /data/
 /apps/server/data/
+dist-demo/

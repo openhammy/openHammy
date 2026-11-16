@@ -6,6 +6,7 @@ import { SwitchRiderDialog } from '../riders/SwitchRiderDialog'
 import { Icon, type IconName } from '../ui/Icon'
 import { AppIcon } from '../ui/AppIcon'
 import { type PageId, goBack, isTrainingLoadPath, navigate, pages, usePage, useSearch } from '../router'
+import { appPathname } from '../nav/base'
 import { askToLeave } from '../nav/leaveGuard'
 import { NavContext } from '../nav/NavContext'
 import { TabStacks } from '../nav/stack'
@@ -51,11 +52,11 @@ export function Shell() {
   const search = useSearch()
   const topBar = useRef<HTMLDivElement>(null)
   const main = useRef<HTMLElement>(null)
-  useLargeTitle(topBar, window.location.pathname, page.title)
+  useLargeTitle(topBar, appPathname(), page.title)
 
   // Each section keeps its own stack of screens, so its tab brings back the screen it was left on.
   const [stacks] = useState(() => new TabStacks())
-  const path = window.location.pathname + search
+  const path = appPathname() + search
   useEffect(() => stacks.show(path), [stacks, path])
   // The screen on show says where its Back goes (nav/NavContext's BackButton); the edge swipe uses it too.
   const [back, setBack] = useState<string | null>(null)
@@ -138,8 +139,8 @@ export function Shell() {
           {page.id === 'today' && <TodayPage rider={rider} />}
           {page.id === 'plan' && <PlanPage rider={rider} />}
           {page.id === 'library' && <LibraryPage rider={rider} />}
-          {page.id === 'history' && rideId === null && !isTrainingLoadPath(window.location.pathname) && <HistoryPage rider={rider} />}
-          {page.id === 'history' && isTrainingLoadPath(window.location.pathname) && <TrainingLoadPage rider={rider} />}
+          {page.id === 'history' && rideId === null && !isTrainingLoadPath(appPathname()) && <HistoryPage rider={rider} />}
+          {page.id === 'history' && isTrainingLoadPath(appPathname()) && <TrainingLoadPage rider={rider} />}
           {page.id === 'history' && rideId !== null && <RideDetailPage key={rideId} rider={rider} rideId={rideId} />}
           {page.id === 'profile' && <ProfilePage rider={rider} />}
           </ScreenBoundary>

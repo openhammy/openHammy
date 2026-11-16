@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto'
-import { readFileSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { readFileSync, readdirSync, renameSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { type Plugin } from 'vite'
-import { defineConfig } from 'vitest/config'
+import { type ViteUserConfig, defineConfig } from 'vitest/config'
 
 /** Every file under `public/`, by the URL it is served at, with its path on disk. Vite copies these after the bundle is generated, so they are not in it. */
 function publicFiles(directory = fileURLToPath(new URL('./public', import.meta.url)), prefix = ''): [url: string, path: string][] {
@@ -75,20 +75,62 @@ function keepStylesheetOrder(): Plugin {
   }
 }
 
-export default defineConfig({
-  plugins: [react(), keepStylesheetOrder(), serviceWorker(), securityHeadersFile()],
-  // The ride fixtures' sample files (.gz) are imported as assets by the development-only screens page.
-  assetsInclude: ['**/*.gz'],
-  // `npm run dev` serves the page itself; the API is the server started with `npm run dev` in apps/server.
-  server: { host: '127.0.0.1', port: 5173, strictPort: true, proxy: { '/api': 'http://127.0.0.1:8080' } },
-  preview: { host: '127.0.0.1', port: 4173, strictPort: true },
-  // One stylesheet, loaded with the page. The scripts are split by screen, but the styles are not: a split
-  // stylesheet that fails to fetch once is never asked for again by Vite's loader, so its screen would be drawn
-  // unstyled for the rest of the visit (Completion at the end of a ride on a weak link, for one).
-  build: { target: 'es2022', sourcemap: false, cssCodeSplit: false },
-  test: {
-    environment: 'node',
-    // Component tests opt in to jsdom with a `// @vitest-environment jsdom` comment on their first line.
-    include: ['src/**/*.test.{ts,tsx}', 'sw/**/*.test.ts'],
-  },
+/**
+ * The demo build (`vite build --mode demo`, see `npm run build:demo`): `demo.html` becomes the folder's
+ * `index.html`, so any static host can serve the folder as it is.
+ */
+function demoIndex(): Plugin {
+  let outDir = ''
+  return {
+    name: 'openhammy-demo-index',
+    apply: 'build',
+    configResolved(config) {
+      outDir = resolve(config.root, config.build.outDir)
+    },
+    closeBundle() {
+      renameSync(join(outDir, 'demo.html'), join(outDir, 'index.html'))
+    },
+  }
+}
+
+export default defineConfig(({ mode }) => {
+  const shared: ViteUserConfig = {
+    // The ride fixtures' sample files (.gz) are imported as assets by the development-only screens page.
+    assetsInclude: ['**/*.gz'],
+    test: {
+      environment: 'node',
+      // Component tests opt in to jsdom with a `// @vitest-environment jsdom` comment on their first line.
+      include: ['src/**/*.test.{ts,tsx}', 'sw/**/*.test.ts'],
+    },
+  }
+  if (mode === 'demo') {
+    // The demo is a static folder with no server, no service worker and no security-headers file. It can be
+    // served from a sub-path: `DEMO_BASE=/openHammy/ npm run build:demo` (default: the root of the host).
+    const base = (process.env['DEMO_BASE'] ?? '/').replace(/\/*$/u, '/')
+    return {
+      ...shared,
+      base,
+      plugins: [react(), keepStylesheetOrder(), demoIndex()],
+      build: {
+        target: 'es2022',
+        sourcemap: false,
+        cssCodeSplit: false,
+        outDir: 'dist-demo',
+        emptyOutDir: true,
+        rollupOptions: { input: fileURLToPath(new URL('./demo.html', import.meta.url)) },
+      },
+      preview: { host: '127.0.0.1', port: 4174, strictPort: true },
+    }
+  }
+  return {
+    ...shared,
+    plugins: [react(), keepStylesheetOrder(), serviceWorker(), securityHeadersFile()],
+    // `npm run dev` serves the page itself; the API is the server started with `npm run dev` in apps/server.
+    server: { host: '127.0.0.1', port: 5173, strictPort: true, proxy: { '/api': 'http://127.0.0.1:8080' } },
+    preview: { host: '127.0.0.1', port: 4173, strictPort: true },
+    // One stylesheet, loaded with the page. The scripts are split by screen, but the styles are not: a split
+    // stylesheet that fails to fetch once is never asked for again by Vite's loader, so its screen would be drawn
+    // unstyled for the rest of the visit (Completion at the end of a ride on a weak link, for one).
+    build: { target: 'es2022', sourcemap: false, cssCodeSplit: false },
+  }
 })

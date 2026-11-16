@@ -2,6 +2,7 @@
 
 | Page | What |
 |---|---|
+| [demo.md](demo.md) | The live demo: the app in the browser on sample data, with a simulated trainer to ride. Run it from the repository, build it for a static host, and where to publish it. |
 | [install.md](install.md) | Install openHammy with Docker, use it on this computer, optionally open it on phones and other computers with Tailscale, reset the password. Includes a section for the Mac. Start here. |
 | [update.md](update.md) | Update to a new release, stay on one, go back, and what to do when the compose files change. |
 | [hosts.md](hosts.md) | Which computers can run it, what it needs in memory, disk and network, and what it talks to. |

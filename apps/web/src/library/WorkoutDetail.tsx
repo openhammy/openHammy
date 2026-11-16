@@ -66,6 +66,7 @@ export function WorkoutDetail({
   extraMenu,
   planEntryId,
   canRide = true,
+  embedded = false,
   onAction,
   onExport,
 }: {
@@ -90,6 +91,8 @@ export function WorkoutDetail({
   planEntryId?: string | undefined
   /** False for a planned workout that has been ridden already. */
   canRide?: boolean
+  /** The workout is the pane of a wide screen's list and pane (the Plan's): no bar of its own, no inspector, as on an iPad. */
+  embedded?: boolean
   onAction: (action: LibraryMenuAction) => void
   /** Saves the workout as a FIT file; its item in the ⋯ menu is Export as FIT. Not offered without it. */
   onExport?: (() => void) | undefined
@@ -114,7 +117,7 @@ export function WorkoutDetail({
     menu.splice(firstDestructive < 0 ? menu.length : firstDestructive, 0, { label: 'Export as FIT', onSelect: onExport })
   }
   const shownSteps = previewSteps(workout).length
-  const desktop = useDesktop()
+  const desktop = useDesktop() && !embedded
   // A phone has no bar of buttons floating over its tab bar: Ride is the top bar's prominent button and the rest is in the ⋯ menu.
   const phone = usePhone() && !desktop
   if (phone) {

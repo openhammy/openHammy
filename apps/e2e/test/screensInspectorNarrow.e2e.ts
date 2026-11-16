@@ -6,9 +6,9 @@ import { type DevServer, startDevServer } from './devServer'
 import { screenshots } from './devices'
 
 // The inspector in a narrow computer window: from 921 px up the page makes room for the 332 px pane, so the
-// pane never lies over anything that can still be used. The Library's tables, History's and the Plan's week
-// board compress into the width that is left, without the page or the main column scrolling sideways. They
-// So do a workout's page beside its add-to-day inspector and the editor's page beside the selected step, and
+// pane never lies over anything that can still be used. The Library's tables compress into the width that is
+// left, without the page or the main column scrolling sideways. History's and the Plan's column and pane
+// share the width instead, each whole. So do a workout's page beside its add-to-day inspector and the editor's page beside the selected step, and
 // the Add a workout dialog keeps its two panes inside the window. They
 // run on the development-only screens page (apps/web/screens.html: the whole app on in-memory data).
 
@@ -39,6 +39,17 @@ async function open(page: Page, path: string): Promise<void> {
     window.history.pushState({ openhammy: { index: 1 } }, '', to)
     window.dispatchEvent(new PopStateEvent('popstate'))
   }, path)
+}
+
+/** A column and its pane side by side, each whole in the window, nothing scrolling sideways. */
+async function sideBySide(page: Page, width: number, column: Locator, pane: Locator): Promise<void> {
+  const left = await box(column)
+  const right = await box(pane)
+  expect(left.x + left.width).toBeLessThanOrEqual(right.x + 1)
+  expect(right.x + right.width).toBeLessThanOrEqual(width)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+  expect(await page.locator('.main').evaluate((main) => main.scrollWidth - main.clientWidth)).toBeLessThanOrEqual(0)
+  for (const side of [column, pane]) expect(await side.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
 }
 
 /** The pane at the window's right edge, everything in `content` to its left, and nothing scrolling sideways. */
@@ -127,21 +138,20 @@ describe('The inspector beside the page in a narrow computer window', () => {
       await editor.getByRole('button', { name: 'Cancel' }).click()
       await editor.waitFor({ state: 'detached' })
 
-      // ---------- History: a ride picked ----------
+      // ---------- History: the column and the ride pane side by side, whole in the window ----------
       await open(page, '/history')
-      const rides = page.getByRole('table', { name: 'Rides' })
-      await rides.getByRole('link', { name: /Sweet Spot 3×10/u }).first().click()
-      const ride = page.getByRole('complementary', { name: 'Ride' })
-      await ride.getByRole('heading', { level: 3, name: 'Sweet Spot 3×10' }).waitFor()
-      await besideThePane(page, width, ride, rides.locator('th, td'))
-      await shot('history-inspector')
-      await page.keyboard.press('Escape')
-      await ride.waitFor({ state: 'detached' })
+      const historyColumn = page.getByRole('region', { name: 'History', exact: true })
+      const ridePane = page.getByRole('region', { name: 'Ride', exact: true })
+      await ridePane.locator('.ride-title').waitFor()
+      await sideBySide(page, width, historyColumn, ridePane)
+      // The rides keep their profile, their name and their TSS inside the column.
+      const rideRows = historyColumn.getByTestId('history-ride-row')
+      expect(await rideRows.evaluateAll((rows) => rows.filter((row) => row.scrollWidth > row.clientWidth + 1).length)).toBe(0)
+      await shot('history-wide')
 
-      // ---------- the Plan: a workout on the board picked, Saturday and Sunday still in reach ----------
+      // ---------- the Plan: a workout added, then the column and the workout's pane side by side ----------
       await open(page, '/plan')
-      const days = page.getByRole('region', { name: 'Days of the week' })
-      await days.locator('li.today').getByRole('button', { name: /^Add a workout on/u }).click()
+      await page.getByRole('button', { name: 'Add workout', exact: true }).first().click()
       const picker = page.getByRole('dialog', { name: 'Add a workout' })
       await picker.getByRole('button', { name: /^2×20 Threshold/u }).click()
       // The dialog keeps its list and its preview side by side, inside the window.
@@ -156,28 +166,21 @@ describe('The inspector beside the page in a narrow computer window', () => {
       expect(await picker.locator('.choice-pick b').evaluateAll((names) => names.filter((name) => name.scrollWidth > name.clientWidth + 1).length)).toBe(0)
       await shot('plan-add')
       await picker.getByRole('button', { name: 'Add 2×20 Threshold' }).click()
-      const block = days.locator('li.today .board-block')
-      await block.getByRole('link', { name: /2×20 Threshold/u }).click()
-      const planned = page.getByRole('complementary', { name: 'Planned workout' })
-      await planned.getByRole('heading', { level: 3, name: '2×20 Threshold' }).waitFor()
-      expect(await days.locator('li[data-day]').count()).toBe(7)
-      await besideThePane(page, width, planned, days.locator('li[data-day], .board-block, .rest-add'))
-      // Every day keeps a column you can drop on, and its date reads.
-      for (const day of await days.locator('li[data-day]').all()) {
-        expect((await box(day)).width).toBeGreaterThanOrEqual(40)
-        const date = day.locator('.plan-date')
-        expect(await date.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
-      }
-      // A workout's state stays on its block as its mark, inside the block, and its word stays in the link's name.
-      const state = block.locator('.state svg')
-      await state.waitFor({ state: 'visible' })
-      const mark = await box(state)
-      const blockBox = await box(block)
-      expect(mark.width).toBeGreaterThan(0)
-      expect(mark.x + mark.width).toBeLessThanOrEqual(blockBox.x + blockBox.width)
-      await block.getByRole('link', { name: /2×20 Threshold.*Today/u }).waitFor()
-      expect(await block.locator('.state').evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0)
-      await shot('plan-week-inspector')
+      const planColumn = page.getByRole('region', { name: 'Plan', exact: true })
+      const workoutPane = page.getByRole('region', { name: 'Workout', exact: true })
+      await workoutPane.getByRole('heading', { level: 2, name: '2×20 Threshold' }).waitFor()
+      await sideBySide(page, width, planColumn, workoutPane)
+      // All seven days of the strip stay in the column, each one to hit, and the day's card keeps its three buttons whole.
+      const strip = planColumn.getByRole('list', { name: 'Days of the week' })
+      expect(await strip.getByRole('button').count()).toBe(7)
+      for (const day of await strip.getByRole('button').all()) expect((await box(day)).width).toBeGreaterThanOrEqual(30)
+      expect(await planColumn.getByTestId('plan-day-card').locator('button, a').evaluateAll((items) => items.filter((item) => item.scrollWidth > item.clientWidth + 1).length)).toBe(0)
+      await shot('plan-week-wide')
+      // The month takes the pane and the column stays whole.
+      await page.getByRole('radio', { name: 'Month' }).click()
+      await page.getByTestId('plan-month').waitFor()
+      await sideBySide(page, width, planColumn, page.getByRole('region', { name: 'Month', exact: true }))
+      await shot('plan-month-wide')
 
       expect(errors).toEqual([])
       await context.close()

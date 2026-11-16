@@ -17,8 +17,6 @@ import {
 import { Icon } from '../ui/Icon'
 import { followInApp } from '../history/links'
 import { navigate } from '../router'
-import { useDesktop } from '../ui/useMediaQuery'
-import { DayLoadChart, WeekBoard } from './PlanDesktop'
 import { Chevron, DateColumn, ItemText, RestButton, RowMenu, Rows, StateBadge, SwipeRow, entryActions, rowPath } from './PlanRows'
 import type { PlanView } from './usePlan'
 
@@ -31,8 +29,6 @@ export interface WeekActions {
   readonly copyLastWeek: (monday: PlanDay) => void
   readonly browseCollections: () => void
   readonly showDay: (day: PlanDay) => void
-  /** On a computer: picks a workout for the inspector. */
-  readonly selectEntry?: ((entryId: string) => void) | undefined
 }
 
 /** Week load: ridden against planned, as the three parts the bar draws. */
@@ -132,62 +128,15 @@ function WeekRow({
 }
 
 /**
- * The Plan's week: its load, the chevrons between weeks, and Monday to Sunday one row per workout or rest day.
- * On a computer (styles/desktop.css) the days are a board of seven columns, with the load of each under it;
- * the page's bar steps between weeks there, and a workout that is clicked is picked for the inspector.
+ * The Plan's week where it is one column and not a phone's (an iPad in portrait): its load, the chevrons between weeks, and Monday to
+ * Sunday one row per workout or rest day. A wide screen has the column and the pane (PlanWide.tsx), a phone its strip (PlanPhone.tsx).
  */
-export function WeekView({ view, day, actions, selected = null }: { view: PlanView; day: PlanDay; actions: WeekActions; /** The workout the inspector shows. */ selected?: string | null }) {
+export function WeekView({ view, day, actions }: { view: PlanView; day: PlanDay; actions: WeekActions }) {
   const week = buildWeek(view.inputs, day)
   const offset = weeksFrom(week.start, view.today)
   const [dragging, setDragging] = useState<string | null>(null)
   const [dropDay, setDropDay] = useState<PlanDay | null>(null)
   const canCopy = canCopyLastWeek(view.state.plan, week.start)
-  const desktop = useDesktop()
-  if (desktop) {
-    return (
-      <>
-        {(week.hasEntries || week.load.rides > 0) && (
-          <a className="week-load" href="/history" onClick={(event) => followInApp(event, '/history', navigate)} aria-label={`Week load ${loadTotal(week.load)}. ${loadLine(week.load)}. Opens History`}>
-            <span className="week-load-words">
-              <span>
-                Week load{' '}
-                <b className="t" data-testid="week-load-total">
-                  {loadTotal(week.load)}
-                </b>
-              </span>
-              <span className="muted t" data-testid="week-load-line">
-                {loadLine(week.load)}
-              </span>
-            </span>
-            <LoadBar ridden={week.load.ridden} toCome={week.load.toCome} missed={week.load.missedStress} />
-          </a>
-        )}
-        {!week.hasEntries && (
-          <section className="quiet-empty" aria-labelledby="empty-week">
-            <p>
-              <b id="empty-week">Nothing planned this week</b>
-              <span className="muted">Put a workout on a day, or add a week from a collection.</span>
-            </p>
-            <div className="empty-actions">
-              <button type="button" className="btn btn-primary btn-small" onClick={() => actions.add(firstAddDay(week.start, view.today))}>
-                <Icon name="plus" size={16} /> Add workout
-              </button>
-              <button type="button" className="btn btn-soft btn-small" onClick={actions.browseCollections}>
-                Browse collections
-              </button>
-              {canCopy && (
-                <button type="button" className="btn btn-ghost btn-small" onClick={() => actions.copyLastWeek(week.start)}>
-                  <Icon name="copy" size={16} /> Copy last week
-                </button>
-              )}
-            </div>
-          </section>
-        )}
-        <WeekBoard week={week} view={view} actions={actions} selected={selected} />
-        <DayLoadChart week={week} />
-      </>
-    )
-  }
   return (
     <>
       <section className="week-stepper" aria-label="Week">

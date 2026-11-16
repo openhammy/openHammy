@@ -9,34 +9,30 @@ import { AppContext } from './app-context'
 import { AccountStore } from './auth/accountStore'
 import { FakeBackend } from './auth/fakeBackend'
 import { FakeHistory } from './history/fakeHistory'
-import { HistoryPage } from './history/HistoryPage'
-import { addRide, profileId } from './history/testRides'
+import { profileId } from './history/testRides'
 import { FakeLibrary } from './library/fakeLibrary'
 import { LibraryPage } from './library/LibraryPage'
 import { LibraryProvider } from './library/LibraryProvider'
 import { selectionIn, stepInList, withSelection } from './nav/selection'
 import { FakePlan } from './plan/fakePlan'
-import { PlanPage } from './plan/PlanPage'
 import { PlanProvider } from './plan/PlanProvider'
 import { NoticeBar } from './plan/NoticeBar'
-import { entryId, seedEntry } from './plan/testPlan'
+import { seedEntry } from './plan/testPlan'
 import { PlanTestProviders } from './plan/testProviders'
 import { testProfileServices } from './profile/testServices'
 import { inMemoryRiderMemory } from './riders/memory'
 import { FakeStrava } from './strava/fakeStrava'
 import { asDesktop } from './ui/testDesktop'
 
-// The inspector: the desktop look's detail pane, and the selection it shows. A row, a block of the
-// week's board or a day of the month is picked with a click, named in the address so a reload and the
-// browser's Back work, moved with the arrow keys and let go with Escape or the pane's close button.
-// These check that, and what each screen's pane holds and does; what it looks like is the screenshot
-// pass's (apps/e2e).
+// The inspector: the desktop look's detail pane, and the selection it shows. A row of the Library is
+// picked with a click, named in the address so a reload and the browser's Back work, moved with the
+// arrow keys and let go with Escape or the pane's close button. These check that, and what the
+// Library's pane holds and does; what it looks like is the screenshot pass's (apps/e2e). The Plan and
+// History have a pane of their own beside their column (planWide.test.tsx, historyWide.test.tsx).
 
 const rider: Rider = { id: profileId, slot: 1, name: 'Anna' }
 // Wednesday 14 October 2026, 10:00.
 const now = new Date(2026, 9, 14, 10, 0)
-const th = plannedFromFixture('th')
-const end = plannedFromFixture('end')
 const rec = plannedFromFixture('rec')
 
 let restore: (() => void) | undefined
@@ -374,259 +370,6 @@ describe('the Library’s inspector', () => {
     expect(noPane('Workout')).toBe(true)
     await click(link)
     expect(window.location.pathname).toBe('/library/workout/th')
-  })
-})
-
-describe('the Plan’s inspector', () => {
-  const showPlan = (path = '/plan', mode: PlanViewMode = 'week') => mount(<PlanPage rider={rider} now={now} />, path, { mode })
-  const showMonth = async (path = '/plan') => {
-    showPlan(path, 'month')
-    await screen.findByTestId('month-still')
-  }
-  const days = () => screen.findByRole('region', { name: 'Days of the week' })
-  const blockOf = (number: number) => document.querySelector<HTMLElement>(`.board-block[data-entry="${entryId(number)}"]`)!
-  const openOf = (number: number) => blockOf(number).querySelector<HTMLElement>('a.board-open')!
-  const cellOf = (day: string) => document.querySelector(`.day[data-day="${day}"]`)!.closest('.day-cell') as HTMLElement
-  const dayButton = (day: string) => within(cellOf(day)).getByRole('button')
-
-  beforeEach(() => {
-    addRide(history, 'structured-intervals', { id: 'ride-1', startedAt: new Date(2026, 9, 12, 18, 0) })
-    seedEntry(plan, profileId, 1, '2026-10-12', plannedFromFixture('ss'), { rideId: 'ride-1' })
-    seedEntry(plan, profileId, 2, '2026-10-14', th)
-    seedEntry(plan, profileId, 3, '2026-10-16', rec)
-    seedEntry(plan, profileId, 4, '2026-10-21', end)
-  })
-
-  it('shows the workout clicked on the week’s board, with Details, Move and Remove', async () => {
-    showPlan()
-    await days()
-    await click(openOf(2))
-    expect(address()).toBe(`/plan?entry=${entryId(2)}`)
-    const workout = pane('Planned workout')
-    expect(within(workout).getByTestId('inspector-day').textContent).toBe('Wednesday 14 October · Today')
-    expect(within(workout).getByRole('heading', { level: 3 }).textContent).toBe('2×20 Threshold')
-    expect(figures(workout, 'Planned load')).toEqual(['Duration1:10:00', 'IF0.86', 'TSS87', 'Peak243 W'])
-    expect(within(workout).getByRole('region', { name: 'Structure' })).toBeTruthy()
-    expect(within(workout).getByRole('link', { name: 'Details' }).getAttribute('href')).toBe(`/plan/workout/${entryId(2)}`)
-    expect(within(workout).getAllByRole('button').map((button) => button.textContent)).toEqual(['', 'Move', 'Remove'])
-    expect(blockOf(2).hasAttribute('data-selected')).toBe(true)
-    expect(openOf(2).getAttribute('aria-current')).toBe('true')
-    // A second click on the block opens the workout's page.
-    await click(openOf(2))
-    expect(window.location.pathname).toBe(`/plan/workout/${entryId(2)}`)
-  })
-
-  it('shows a ridden workout with its ride to open, and nothing to move', async () => {
-    showPlan(`/plan?entry=${entryId(1)}`)
-    await days()
-    const workout = pane('Planned workout')
-    expect(within(workout).getByText('Done')).toBeTruthy()
-    expect(within(workout).getByRole('link', { name: 'Open the ride' }).getAttribute('href')).toBe('/history/ride-1')
-    expect(within(workout).queryByRole('button', { name: 'Move' })).toBeNull()
-    expect(within(workout).getByRole('button', { name: 'Remove' })).toBeTruthy()
-  })
-
-  it('moves along the board with the arrow keys, a workout at a time', async () => {
-    showPlan(`/plan?entry=${entryId(2)}`)
-    await days()
-    await press('ArrowRight', document.body)
-    expect(address()).toBe(`/plan?entry=${entryId(3)}`)
-    expect(document.activeElement).toBe(openOf(3))
-    await press('ArrowRight')
-    expect(address()).toBe(`/plan?entry=${entryId(3)}`)
-    await press('ArrowLeft')
-    await press('ArrowUp')
-    expect(address()).toBe(`/plan?entry=${entryId(1)}`)
-    expect(within(pane('Planned workout')).getByTestId('inspector-day').textContent).toBe('Monday 12 October')
-  })
-
-  it('opens Move from the pane, and closes with the workout it removes', async () => {
-    showPlan(`/plan?entry=${entryId(3)}`)
-    await days()
-    await click(within(pane('Planned workout')).getByRole('button', { name: 'Move' }))
-    const move = await screen.findByRole('dialog', { name: 'Move workout' })
-    // Escape closes what is on top: the sheet, not the inspector under it.
-    await press('Escape', move)
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Move workout' })).toBeNull())
-    expect(pane('Planned workout')).toBeTruthy()
-    await click(within(pane('Planned workout')).getByRole('button', { name: 'Remove' }))
-    await waitFor(() => expect(plan.row(profileId, entryId(3))?.deletedAt ?? null).not.toBeNull())
-    await waitFor(() => expect(noPane('Planned workout')).toBe(true))
-    expect(address()).toBe('/plan')
-    expect((await screen.findByTestId('undo-bar')).textContent).toContain('Recovery Spin 40 deleted')
-  })
-
-  it('lets the selection go with the week it belongs to, and with the view', async () => {
-    showPlan(`/plan?entry=${entryId(2)}`)
-    await days()
-    await click(screen.getByRole('button', { name: 'Next week' }))
-    expect(address()).toBe('/plan?day=2026-10-19')
-    expect(noPane('Planned workout')).toBe(true)
-    await click(openOf(4))
-    expect(address()).toBe(`/plan?day=2026-10-19&entry=${entryId(4)}`)
-    await click(screen.getByRole('radio', { name: 'Month' }))
-    expect(address()).toBe('/plan?day=2026-10-19')
-    expect(noPane('Planned workout')).toBe(true)
-  })
-
-  it('shows the day picked in the month: its workouts with Details, Move and Remove, and what is coming up', async () => {
-    await showMonth()
-    expect(noPane('Day')).toBe(true)
-    await click(dayButton('2026-10-14'))
-    expect(address()).toBe('/plan?sel=2026-10-14')
-    expect(cellOf('2026-10-14').className).toContain('selected')
-    expect(dayButton('2026-10-14').getAttribute('aria-pressed')).toBe('true')
-    const day = pane('Day')
-    expect(within(day).getByTestId('month-day-heading').textContent).toBe('Wednesday 14 October · Today')
-    const workouts = within(day).getByRole('region', { name: 'Wednesday 14 October · Today' })
-    expect(within(workouts).getByRole('heading', { level: 3 }).textContent).toBe('2×20 Threshold')
-    expect(within(workouts).getByRole('link', { name: 'Details' }).getAttribute('href')).toBe(`/plan/workout/${entryId(2)}`)
-    expect(within(workouts).getAllByRole('button').map((button) => button.textContent)).toEqual(['Move', 'Remove'])
-    const coming = within(within(day).getByRole('region', { name: 'Coming up' })).getAllByRole('link')
-    expect(coming.map((link) => link.textContent)).toEqual(['Fri 16Recovery Spin 4016 TSS', 'Wed 21Endurance 6044 TSS'])
-    // A line of Coming up picks its day.
-    await click(coming[0]!)
-    expect(address()).toBe('/plan?day=2026-10-16&sel=2026-10-16')
-    expect(within(pane('Day')).getByTestId('month-day-heading').textContent).toBe('Friday 16 October')
-  })
-
-  it('offers a workout on a rest day, and lets a day go when it is clicked again', async () => {
-    await showMonth('/plan?sel=2026-10-15')
-    const day = pane('Day')
-    expect(within(day).getByText('Rest day')).toBeTruthy()
-    await click(within(day).getByRole('button', { name: 'Add workout' }))
-    expect(await screen.findByRole('dialog', { name: 'Add a workout' })).toBeTruthy()
-    await press('Escape')
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    await click(dayButton('2026-10-15'))
-    await waitFor(() => expect(noPane('Day')).toBe(true))
-    expect(document.querySelector('.day-cell.selected')).toBeNull()
-  })
-
-  it('moves through the month’s grid with the arrow keys: a day to the side, a week up or down', async () => {
-    await showMonth('/plan?sel=2026-10-14')
-    await press('ArrowRight', document.body)
-    expect(address()).toBe('/plan?sel=2026-10-15')
-    expect(document.activeElement).toBe(dayButton('2026-10-15'))
-    await press('ArrowDown')
-    expect(address()).toBe('/plan?sel=2026-10-22')
-    await press('ArrowLeft')
-    await press('ArrowUp')
-    expect(address()).toBe('/plan?sel=2026-10-14')
-    // The grid ends where the days on show do: Monday 28 September is its first, Sunday 1 November its last.
-    await click(dayButton('2026-09-28'))
-    await press('ArrowUp')
-    await press('ArrowLeft')
-    expect(address()).toBe('/plan?sel=2026-09-28')
-    await press('Escape')
-    await waitFor(() => expect(noPane('Day')).toBe(true))
-  })
-
-  it('removes a workout from the day’s pane, which then offers the rest day a workout', async () => {
-    await showMonth('/plan?sel=2026-10-16')
-    await click(within(pane('Day')).getByRole('button', { name: 'Remove' }))
-    await waitFor(() => expect(within(pane('Day')).getByText('Rest day')).toBeTruthy())
-    expect(address()).toBe('/plan?sel=2026-10-16')
-  })
-})
-
-describe('History’s inspector', () => {
-  // Thursday 29 October 2026.
-  const then = new Date(2026, 9, 29, 12, 0)
-  let store: AccountStore
-
-  async function showHistory(path = '/history', options: { desktop?: boolean } = {}): Promise<void> {
-    if (options.desktop !== false) restore = asDesktop()
-    window.history.replaceState(null, '', path)
-    store = new AccountStore({ backend: new FakeBackend(), memory: inMemoryRiderMemory() })
-    await act(async () => {
-      render(
-        <AppContext.Provider value={{ store, history, profile: testProfileServices().services, strava: new FakeStrava() }}>
-          <HistoryPage rider={rider} now={then} />
-        </AppContext.Provider>,
-      )
-    })
-  }
-
-  beforeEach(() => {
-    addRide(history, 'structured-intervals', { id: 'r1', startedAt: new Date(2026, 9, 28, 18, 30) })
-    addRide(history, 'ended-early', { id: 'r2', startedAt: new Date(2026, 9, 26, 7, 0) })
-    addRide(history, 'ramp-without-ftp', { id: 'r3', startedAt: new Date(2026, 9, 24, 9, 0) })
-  })
-
-  afterEach(() => store.stop())
-
-  const lines = () => [...document.querySelectorAll<HTMLElement>('tr.ride-line')]
-
-  it('shows the ride whose row is clicked: when it was, how it ended, power against target and its figures', async () => {
-    await showHistory()
-    await screen.findByRole('table', { name: 'Rides' })
-    expect(noPane('Ride')).toBe(true)
-    await click(within(lines()[0]!).getAllByRole('cell')[1]!)
-    expect(address()).toBe('/history?ride=r1')
-    const ride = pane('Ride')
-    expect(within(ride).getByTestId('inspector-ride-date').textContent).toBe('Wednesday, 28 October · 18:30')
-    expect(within(ride).getByRole('heading', { level: 3 }).textContent).toBe('Sweet Spot 3×10')
-    expect(within(ride).getByText('Complete')).toBeTruthy()
-    expect(within(ride).getByText('· FTP 250 W at ride time')).toBeTruthy()
-    expect(figures(ride, 'Figures')).toEqual(['Time24:59', 'NP215 W', 'IF0.86'])
-    expect(figures(ride, 'More figures').slice(0, 1)).toEqual(['TSS31'])
-    expect(within(ride).getByRole('link', { name: 'Open ride' }).getAttribute('href')).toBe('/history/r1')
-    // The chart is drawn from the ride's stored samples.
-    expect(await within(ride).findByTestId('ride-chart')).toBeTruthy()
-    expect(within(ride).getByRole('group', { name: 'Power against target, in 20-second bins' })).toBeTruthy()
-    expect(lines()[0]!.hasAttribute('data-selected')).toBe(true)
-  })
-
-  it('says a figure the ride doesn’t have with a dash, and that it was simulated', async () => {
-    await showHistory('/history?ride=r3')
-    await screen.findByRole('table', { name: 'Rides' })
-    expect(figures(pane('Ride'), 'More figures')[0]).toBe('TSS–')
-    unmount()
-    store.stop()
-    await showHistory('/history?ride=r2')
-    await screen.findByRole('table', { name: 'Rides' })
-    expect(within(pane('Ride')).getByText('Ended early')).toBeTruthy()
-    expect(within(pane('Ride')).getByText('· Simulated')).toBeTruthy()
-  })
-
-  it('says so when the ride’s samples can’t be loaded, and tries again', async () => {
-    const samples = [...history.objects.entries()]
-    history.objects.clear()
-    await showHistory('/history?ride=r1')
-    const ride = pane('Ride')
-    expect(await within(ride).findByTestId('samples-failed')).toBeTruthy()
-    // The figures come from the stored summary: they are there whatever the samples do.
-    expect(figures(ride, 'Figures')[0]).toBe('Time24:59')
-    for (const [path, bytes] of samples) history.objects.set(path, bytes)
-    await click(within(ride).getByRole('button', { name: 'Try again' }))
-    expect(await within(ride).findByTestId('ride-chart')).toBeTruthy()
-  })
-
-  it('moves from ride to ride with Up and Down, across the weeks, and closes with Escape', async () => {
-    await showHistory('/history?ride=r1')
-    await screen.findByRole('table', { name: 'Rides' })
-    await press('ArrowDown', document.body)
-    expect(address()).toBe('/history?ride=r2')
-    await press('ArrowDown')
-    expect(address()).toBe('/history?ride=r3')
-    await press('ArrowDown')
-    expect(address()).toBe('/history?ride=r3')
-    expect(within(pane('Ride')).getByRole('heading', { level: 3 }).textContent).toBe('Ramp Test')
-    // The chart reads its bins with Left and Right: they stay the chart's.
-    const chart = await within(pane('Ride')).findByRole('group', { name: 'Power against target, in 20-second bins' })
-    chart.focus()
-    await press('ArrowUp', chart)
-    expect(address()).toBe('/history?ride=r3')
-    await press('Escape')
-    await waitFor(() => expect(noPane('Ride')).toBe(true))
-    expect(address()).toBe('/history')
-  })
-
-  it('has no inspector on an iPad or a phone', async () => {
-    await showHistory('/history?ride=r1', { desktop: false })
-    await screen.findByRole('heading', { name: 'Weekly TSS' })
-    expect(noPane('Ride')).toBe(true)
   })
 })
 

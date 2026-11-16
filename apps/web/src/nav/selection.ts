@@ -2,11 +2,11 @@ import { useCallback, useEffect, useRef } from 'react'
 import { goBack, navigate, useSearch } from '../router'
 import { appPathname } from './base'
 
-// The item the inspector shows (shell/Inspector.tsx) is named in the address, as a query parameter of
-// the list it was picked from: /library?workout=<id>, /plan?entry=<id>, /history?ride=<id>. So a reload
-// shows the same item, and the browser's Back closes the inspector. Opening it adds one step to the
-// browser's history; moving to another item while it is open replaces that step, so Back never walks
-// through every row that was looked at.
+// The item the inspector shows (shell/Inspector.tsx), or the pane of a wide screen's column and pane (the Plan's
+// and History's, ui/SplitView.tsx), is named in the address, as a query parameter of the list it was picked from:
+// /library?workout=<id>, /plan?entry=<id>, /history?ride=<id>. So a reload shows the same item, and the browser's
+// Back closes it. Opening it adds one step to the browser's history; moving to another item while it is open
+// replaces that step, so Back never walks through every row that was looked at.
 
 /** The item a query string names under `key`, or null. */
 export function selectionIn(search: string, key: string): string | null {

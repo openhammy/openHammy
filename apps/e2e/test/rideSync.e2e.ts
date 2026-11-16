@@ -32,8 +32,14 @@ async function goToHistory(page: Page): Promise<void> {
   await page.getByRole('heading', { level: 1, name: 'History' }).waitFor()
 }
 
-/** A ride in History: its row in the month's list on a phone, in the list on a tablet, in the rides' table on a computer. */
-const rideRow = 'a.ph-ride-row, a.ride-row, tr.ride-line'
+/** A ride in History: its row in the month's list on a phone and a wide screen, in the list on a tablet in portrait. */
+const rideRow = 'a.ph-ride-row, a.ride-row'
+
+/** The id of the ride an address names: `/history/<id>` on a phone, `/history?ride=<id>` where the ride is chosen beside the list. */
+function rideIdIn(address: string): string | null {
+  const url = new URL(address)
+  return url.searchParams.get('ride') ?? url.pathname.split('/')[2] ?? null
+}
 
 /** History's rides, once it has finished loading. */
 async function rideRows(page: Page) {
@@ -47,10 +53,9 @@ async function openTheRide(page: Page): Promise<void> {
   expect(await rows.count()).toBe(1)
   await shows(rows.first(), WORKOUT)
   await shows(rows.first(), 'Ended early')
-  // In the table a click picks the ride for the inspector, and a second one opens its page; a phone's row opens it.
-  if (await rows.first().evaluate((row) => row.tagName === 'TR')) await rows.first().dblclick()
-  else await rows.first().click()
-  await page.getByRole('heading', { level: 1, name: WORKOUT }).waitFor()
+  // A row opens the ride: its page, or, on a wide screen, the pane beside the list.
+  await rows.first().click()
+  await page.getByRole('heading', { level: page.viewportSize()!.width > 920 ? 2 : 1, name: WORKOUT }).waitFor()
   await shows(page.getByTestId('ride-ending'), 'Ended early')
   await page.getByTestId('ride-chart').waitFor()
   await shows(page.getByTestId('ride-zones'), 'Z2')
@@ -96,11 +101,12 @@ describe('rides save, sync and show in History', () => {
     expect(Number(stored?.['sample_count'])).toBeGreaterThan(3)
     await goToHistory(page)
     await openTheRide(page)
-    const ridePath = new URL(page.url()).pathname
+    const rideId = rideIdIn(page.url())
+    expect(rideId).not.toBeNull()
 
     // A reload loses nothing: it all comes from the server again.
     await page.reload()
-    await page.getByRole('heading', { level: 1, name: WORKOUT }).waitFor()
+    await page.getByRole('heading', { level: 2, name: WORKOUT }).waitFor()
     await page.getByTestId('ride-chart').waitFor()
     await page.goto('/')
     await goToHistory(page)
@@ -114,7 +120,7 @@ describe('rides save, sync and show in History', () => {
     await phonePage.getByRole('heading', { level: 1, name: 'History' }).waitFor()
     expect(await ridesWaitingToUpload(phonePage)).toBe(0)
     await openTheRide(phonePage)
-    expect(new URL(phonePage.url()).pathname).toBe(ridePath)
+    expect(rideIdIn(phonePage.url())).toBe(rideId)
 
     // Deleting it there deletes it on the server, so the first device loses it too.
     await phonePage.getByRole('button', { name: 'Delete ride' }).click()

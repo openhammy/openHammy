@@ -33,12 +33,15 @@ import { Alert } from '../ui/sheet/Alert'
 import { StravaRideRow } from './StravaRideRow'
 import { useLoad } from './useLoad'
 
-/** One ride: when and what, its figures from the stored summary, power against target, time in each zone, the intervals, and Delete. */
-export function RideDetailPage({ rider, rideId }: { rider: Rider; rideId: string }) {
+/**
+ * One ride: when and what, its figures from the stored summary, power against target, time in each zone, the intervals, and Delete.
+ * On a wide screen it is the pane beside History's list (`embedded`): no Back of its own, and a deleted ride is `onDeleted`'s to leave.
+ */
+export function RideDetailPage({ rider, rideId, embedded = false, onDeleted }: { rider: Rider; rideId: string; embedded?: boolean; onDeleted?: () => void }) {
   const { history } = useServices()
   const [state, retry] = useLoad(() => history.loadRide(rider.id, rideId), [history, rider.id, rideId])
 
-  const back = <BackButton to="/history">History</BackButton>
+  const back = embedded ? null : <BackButton to="/history">History</BackButton>
 
   if (state.status === 'loading') {
     return (
@@ -83,10 +86,10 @@ export function RideDetailPage({ rider, rideId }: { rider: Rider; rideId: string
       </>
     )
   }
-  return <Ride ride={state.value} rider={rider} back={back} />
+  return <Ride ride={state.value} rider={rider} back={back} embedded={embedded} onDeleted={onDeleted} />
 }
 
-function Ride({ ride, rider, back }: { ride: RideDetail; rider: Rider; back: React.ReactNode }) {
+function Ride({ ride, rider, back, embedded, onDeleted }: { ride: RideDetail; rider: Rider; back: React.ReactNode; embedded: boolean; onDeleted?: (() => void) | undefined }) {
   const { go } = usePage()
   const { history } = useServices()
   const [confirming, setConfirming] = useState(false)
@@ -99,7 +102,7 @@ function Ride({ ride, rider, back }: { ride: RideDetail; rider: Rider; back: Rea
         <p className="sub" data-testid="ride-date">
           {dateLine(ride.startedAt)}
         </p>
-        <h1>{rideTitle(ride)}</h1>
+        {embedded ? <h2 className="ride-title">{rideTitle(ride)}</h2> : <h1>{rideTitle(ride)}</h1>}
         <p className="ride-ending">
           <span className={`ending ${ride.ending}`}>
             <Glyph name={ride.ending === 'completed' ? 'complete' : ride.ending === 'ended_early' ? 'stopped' : 'recovered'} size={20} />
@@ -145,7 +148,8 @@ function Ride({ ride, rider, back }: { ride: RideDetail; rider: Rider; back: Rea
           onCancel={() => setConfirming(false)}
           onDelete={async () => {
             await history.deleteRide(rider.id, ride.id)
-            go('/history')
+            if (onDeleted === undefined) go('/history')
+            else onDeleted()
           }}
         />
       )}

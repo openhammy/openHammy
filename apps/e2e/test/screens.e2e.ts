@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { type Browser, type BrowserContext, type Page, chromium } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { type Device, devices, hitSize, isDesktop, isPhone, screenshots, waitForToday } from './devices'
+import { type Device, devices, hitSize, isDesktop, isPhone, isWide, screenshots, waitForToday } from './devices'
 import { type RunningServer, startBuiltServer } from './server'
 import { waitForWrites, watchForProblems } from './watch'
 
@@ -44,13 +44,13 @@ async function seedHousehold(): Promise<void> {
   await page.getByRole('heading', { level: 1, name: /, Anna$/u }).waitFor()
 
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Plan', exact: true }).click()
-  const today = page.locator('li', { has: page.locator('.plan-date.today') })
-  await today.getByRole('button', { name: /^Add a workout on/u }).click()
+  // The seeding window is a computer's: the Plan's heading adds a workout on the day shown, today.
+  await page.getByRole('button', { name: 'Add workout', exact: true }).first().click()
   // The seeding window is a computer's: the dialog's row is picked, then added from its foot.
   const picker = page.getByRole('dialog', { name: 'Add a workout' })
   await picker.getByRole('button', { name: /^2×20 Threshold/u }).click()
   await picker.getByRole('button', { name: 'Add 2×20 Threshold' }).click()
-  await page.getByRole('region', { name: 'Days of the week' }).getByText('2×20 Threshold').waitFor()
+  await page.getByTestId('plan-day-card').getByText('2×20 Threshold').waitFor()
   await waitForWrites(problems)
   session = await context.storageState()
   await context.close()
@@ -221,8 +221,8 @@ describe('Navigation and sheets in each look', () => {
 
         // A sheet: from the bottom with a grabber on a phone, a card in the middle otherwise (on a computer, the dialog of two panes).
         await page.getByRole('navigation', { name: 'Sections' }).getByRole('link', { name: 'Plan', exact: true }).click()
-        // On a phone the Plan's + adds a workout on the day shown; elsewhere a rest day's row does.
-        await (isPhone(device) ? page.getByRole('button', { name: 'Add workout', exact: true }) : page.getByRole('button', { name: /^Add a workout on/u }).first()).click()
+        // On a phone and a wide screen the Plan's + adds a workout on the day shown; on an iPad in portrait a rest day's row does.
+        await (isPhone(device) || isWide(device) ? page.getByRole('button', { name: 'Add workout', exact: true }).first() : page.getByRole('button', { name: /^Add a workout on/u }).first()).click()
         const sheet = page.getByRole('dialog', { name: 'Add a workout' })
         await sheet.waitFor()
         const panel = (await sheet.locator(isDesktop(device) ? '.picker-panel' : '[data-detent]').boundingBox())!

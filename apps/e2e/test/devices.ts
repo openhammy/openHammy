@@ -23,6 +23,12 @@ export interface Device {
 export const isDesktop = (device: Device): boolean => device.platform === 'web' && !device.compact
 
 /**
+ * The wide layout, a column beside a pane (the Plan's and History's): a computer and an iPad in landscape, the screens from 921 px
+ * up. An iPad in portrait keeps the compact layout.
+ */
+export const isWide = (device: Device): boolean => !device.compact
+
+/**
  * A phone: a compact screen as narrow as one, which Today, Plan and History draw their own layout for (the next ride in the
  * hero, the week as a strip of days, History's month). An iPad in portrait is compact too and keeps the layout it had.
  */

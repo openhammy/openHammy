@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { type PlanDay, type PlanEntry, dayHeading, entryCaption, findEntry, isDeleted, libraryWorkoutOf, statusOf } from '@openhammy/domain'
 import { followInApp } from '../history/links'
 import { WorkoutDetail } from '../library/WorkoutDetail'
@@ -6,22 +7,29 @@ import { BackButton } from '../nav/NavContext'
 import { planPath } from './planRoutes'
 import type { PlanView } from './usePlan'
 
-/** A planned workout's page: the workout as the plan holds it, under its day and where it stands, with Move to… and Delete while it is still to ride. */
+/**
+ * A planned workout's page: the workout as the plan holds it, under its day and where it stands, with Move to… and Delete while it is still to ride.
+ * On a wide screen it is the pane beside the Plan's column (`embedded`): it has no Back of its own, or the one it is given (over the month).
+ */
 export function PlannedWorkoutPage({
   view,
   entryId,
   backTo,
   onMove,
   onDelete,
+  embedded = false,
+  back: ownBack,
 }: {
   view: PlanView
   entryId: string
   backTo: (day: PlanDay) => string
   onMove: (entry: PlanEntry) => void
   onDelete: (entry: PlanEntry) => void
+  embedded?: boolean
+  back?: ReactNode
 }) {
   const entry = findEntry(view.state.plan, entryId)
-  const back = <BackButton to={entry === undefined ? planPath() : backTo(entry.day)}>Plan</BackButton>
+  const back = embedded ? ownBack : <BackButton to={entry === undefined ? planPath() : backTo(entry.day)}>Plan</BackButton>
   if (entry === undefined || isDeleted(entry)) {
     return (
       <>
@@ -47,6 +55,7 @@ export function PlannedWorkoutPage({
         readOnly
         planEntryId={entry.id}
         canRide={status.kind !== 'done'}
+        embedded={embedded}
         extraActions={
           <>
             {status.kind === 'done' && (

@@ -1278,9 +1278,8 @@
 }
 
 /*
- * The tables: the Library's workouts and collections, the Plan's week as a board and its month as a grid,
- * History's rides. Their markup is the desktop look's own (library/LibraryTables.tsx, plan/PlanDesktop.tsx,
- * history/HistoryPage.tsx), drawn where `useDesktop` says so.
+ * The tables: the Library's workouts and collections. Their markup is the desktop look's own
+ * (library/LibraryTables.tsx), drawn where `useDesktop` says so.
  */
 @media (min-width: 921px) {
   /* ---------- a table: column names over hairline rows, figures to the right ---------- */
@@ -1344,9 +1343,7 @@
     width: 170px;
   }
 
-  html[data-platform='web'] .data-table .profile-cell .chart-plot,
-  html[data-platform='web'] .board-open .chart-plot,
-  html[data-platform='web'] .day-chip .chart-plot {
+  html[data-platform='web'] .data-table .profile-cell .chart-plot {
     border-radius: 2px;
     background: none;
   }
@@ -1357,7 +1354,7 @@
   }
 
   /* A row's ⋯: there when the row is pointed at, or has the keyboard. */
-  html[data-platform='web'] :is(.data-table, .board-block) .row-more {
+  html[data-platform='web'] .data-table .row-more {
     width: 28px;
     height: 28px;
     border-radius: var(--radius-field);
@@ -1365,8 +1362,7 @@
   }
 
   html[data-platform='web'] .data-table tr:hover .row-more,
-  html[data-platform='web'] .board-block:hover .row-more,
-  html[data-platform='web'] :is(.data-table, .board-block) .row-more:is(:focus-visible, [aria-expanded='true']) {
+  html[data-platform='web'] .data-table .row-more:is(:focus-visible, [aria-expanded='true']) {
     opacity: 1;
   }
 
@@ -1425,7 +1421,7 @@
   }
 
   /* ---------- the Library: its sections as tabs in the bar, the search and the filters in one line ---------- */
-  html[data-platform='web'] .page-head:is(.library-head, .plan-bar) {
+  html[data-platform='web'] .page-head.library-head {
     justify-content: flex-start;
   }
 
@@ -1528,34 +1524,7 @@
     margin-top: 4px;
   }
 
-  html[data-platform='web'] .quiet-empty {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px 16px;
-    padding: 10px 0;
-    border-top: 1px solid var(--separator);
-    border-bottom: 1px solid var(--separator);
-  }
-
-  html[data-platform='web'] .quiet-empty p {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0 8px;
-  }
-
-  html[data-platform='web'] .quiet-empty b {
-    font-weight: 600;
-  }
-
-  /* ---------- the Plan's bar: Week or Month, ‹ what is on show ›, Today ---------- */
-  html[data-platform='web'] .plan-bar > [role='radiogroup'] {
-    align-self: center;
-    margin-left: 6px;
-  }
-
+  /* ---------- ‹ what is on show ›, Today: one week or month back and forth ---------- */
   html[data-platform='web'] .period-stepper {
     display: flex;
     align-items: center;
@@ -1600,450 +1569,8 @@
     white-space: nowrap;
   }
 
-  /* ---------- the week: its load in a line, then the board ---------- */
-  html[data-platform='web'] .week-load {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    color: inherit;
-    text-decoration: none;
-  }
-
-  html[data-platform='web'] .week-load-words {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 16px;
-    color: var(--label-2);
-  }
-
-  html[data-platform='web'] .week-load-words b {
-    font-weight: 650;
-    color: var(--label);
-  }
-
-  html[data-platform='web'] .week-load-words .muted {
-    font-size: 13px;
-    color: var(--label-3);
-  }
-
-  html[data-platform='web'] .week-load .load-bar {
-    height: 6px;
-    border-radius: 3px;
-  }
-
-  html[data-platform='web'] .week-board {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  html[data-platform='web'] .board-days {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    margin: 0;
-    padding: 0;
-    border: 1px solid var(--separator);
-    border-radius: var(--radius-group);
-    list-style: none;
-  }
-
-  html[data-platform='web'] .board-day {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 318px;
-    border-left: 1px solid var(--separator);
-  }
-
-  html[data-platform='web'] .board-day:first-child {
-    border-left: 0;
-    border-radius: var(--radius-group) 0 0 var(--radius-group);
-  }
-
-  html[data-platform='web'] .board-day:last-child {
-    border-radius: 0 var(--radius-group) var(--radius-group) 0;
-  }
-
-  html[data-platform='web'] .board-day.drop-target {
-    background: var(--accent-tint);
-    box-shadow: inset 0 0 0 2px var(--accent);
-  }
-
-  html[data-platform='web'] .board-head {
-    display: flex;
-    align-items: center;
-    height: 44px;
-    padding: 0 10px;
-    border-bottom: 1px solid var(--separator);
-  }
-
-  html[data-platform='web'] .board-day.today .board-head {
-    background: var(--accent-tint);
-  }
-
-  html[data-platform='web'] .board-day.today:first-child .board-head {
-    border-top-left-radius: var(--radius-group);
-  }
-
-  html[data-platform='web'] .board-day.today:last-child .board-head {
-    border-top-right-radius: var(--radius-group);
-  }
-
-  html[data-platform='web'] .board-head .plan-date {
-    display: flex;
-    flex-direction: row-reverse;
-    align-items: baseline;
-    gap: 6px;
-    width: auto;
-  }
-
-  html[data-platform='web'] .board-head .plan-date b {
-    font-size: 18px;
-    font-weight: 650;
-  }
-
-  html[data-platform='web'] .board-head .plan-date small {
-    font-size: 12px;
-    color: var(--label-3);
-  }
-
-  html[data-platform='web'] .board-head .plan-date.today :is(b, small) {
-    color: var(--accent-ink);
-  }
-
-  html[data-platform='web'] .board-body {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 8px;
-  }
-
-  html[data-platform='web'] .board-block {
-    position: relative;
-    border: 1px solid var(--separator);
-    border-radius: var(--radius-field);
-    background: var(--page);
-  }
-
-  html[data-platform='web'] .board-block:hover {
-    border-color: var(--fill-strong);
-  }
-
-  html[data-platform='web'] .board-block[draggable='true'] {
-    cursor: grab;
-  }
-
-  html[data-platform='web'] .board-block.lifted {
-    opacity: 0.5;
-  }
-
-  html[data-platform='web'] .board-open {
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-    padding: 8px 9px 9px;
-    border-radius: var(--radius-field);
-    color: inherit;
-    text-decoration: none;
-  }
-
-  html[data-platform='web'] .board-open:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
-  }
-
-  html[data-platform='web'] .board-open > b {
-    padding-right: 14px;
-    font-size: 13px;
-    font-weight: 600;
-    line-height: 1.25;
-    overflow-wrap: anywhere;
-  }
-
-  html[data-platform='web'] .board-figures {
-    display: flex;
-    flex-direction: column;
-    font-size: 12.5px;
-    color: var(--label-2);
-  }
-
-  html[data-platform='web'] .board-figures b {
-    font-weight: 650;
-    color: var(--label);
-  }
-
-  html[data-platform='web'] .board-block .state {
-    font-size: 12px;
-  }
-
-  html[data-platform='web'] .board-block .state svg {
-    width: 13px;
-    height: 13px;
-  }
-
-  html[data-platform='web'] .board-block .row-more {
-    position: absolute;
-    top: 3px;
-    right: 3px;
-    width: 24px;
-    height: 24px;
-  }
-
-  /* A rest day: its word, and a dashed + the size of a workout to add one. */
-  html[data-platform='web'] .board-body .plan-rest {
-    flex: none;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 6px;
-    min-height: 0;
-    padding: 0;
-    font-size: 12.5px;
-    color: var(--label-3);
-  }
-
-  html[data-platform='web'] .board-body .plan-rest .rest-add {
-    width: auto;
-    height: 54px;
-    border: 1px dashed var(--fill-strong);
-    border-radius: var(--radius-field);
-    background: none;
-    color: var(--label-3);
-  }
-
-  html[data-platform='web'] .board-body .plan-rest:hover .rest-add {
-    background: var(--row-hover);
-    color: var(--accent-ink);
-  }
-
-  html[data-platform='web'] .board-foot {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    margin: 0;
-    padding: 8px 10px;
-    border-top: 1px solid var(--separator);
-    font-size: 12.5px;
-    color: var(--label-3);
-  }
-
-  html[data-platform='web'] .board-foot b {
-    font-weight: 650;
-    color: var(--label);
-  }
-
-  html[data-platform='web'] .week-board .plan-hint {
-    font-size: 12.5px;
-    color: var(--label-3);
-  }
-
-  /* The week's load a day: bars under the board's columns. */
-  html[data-platform='web'] .day-load {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  html[data-platform='web'] .day-load-bars {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-    align-items: end;
-    margin: 0;
-    padding: 0 1px;
-    list-style: none;
-  }
-
-  html[data-platform='web'] .day-load-bars li {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-
-  html[data-platform='web'] .day-load-bars small {
-    padding: 0 12px;
-    font-size: 12px;
-    color: var(--label-3);
-  }
-
-  html[data-platform='web'] .day-load-bars i {
-    display: block;
-    margin: 0 12px;
-    border-radius: 2px 2px 0 0;
-    background: var(--accent);
-  }
-
-  html[data-platform='web'] .day-load-bars :is(.load-planned, .load-today) i {
-    background: color-mix(in srgb, var(--accent) 45%, transparent);
-  }
-
-  html[data-platform='web'] .day-load-bars .load-missed i {
-    background: var(--warning-tint);
-    box-shadow: inset 0 0 0 1px var(--warning-ink);
-  }
-
-  html[data-platform='web'] .day-load-bars .load-rest i {
-    background: var(--separator);
-  }
-
-  html[data-platform='web'] .day-load-bars span {
-    padding: 5px 12px 0;
-    border-top: 1px solid var(--separator);
-    font-size: 12px;
-    color: var(--label-3);
-  }
-
-  /* ---------- the month: a hairline grid, a cell a day, its workouts as one-line chips ---------- */
-  /* The grid has the page's width: the day that is picked is shown by the inspector. */
-  html[data-platform='web'] .month-layout.month-desktop {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  html[data-platform='web'] .month-main {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    min-width: 0;
-  }
-
-  html[data-platform='web'] .month-grid {
-    gap: 0;
-    border-top: 1px solid var(--separator);
-    border-left: 1px solid var(--separator);
-  }
-
-  html[data-platform='web'] .month-grid :is(.calendar-heads, .calendar-week) {
-    gap: 0;
-  }
-
-  html[data-platform='web'] .month-grid .calendar-heads span {
-    padding: 6px 8px;
-    border-right: 1px solid var(--separator);
-    border-bottom: 1px solid var(--separator);
-    font-size: 12px;
-    font-weight: 400;
-    text-align: left;
-    color: var(--label-3);
-  }
-
-  html[data-platform='web'] .day-cell {
-    position: relative;
-    min-width: 0;
-    min-height: 104px;
-    padding: 34px 6px 6px;
-    border-right: 1px solid var(--separator);
-    border-bottom: 1px solid var(--separator);
-  }
-
-  html[data-platform='web'] .day-cell.selected {
-    background: var(--accent-tint);
-  }
-
-  html[data-platform='web'] .day-cell .day {
-    position: absolute;
-    inset: 0;
-    align-items: flex-start;
-    width: 100%;
-    min-height: 0;
-    padding: 6px;
-    border-radius: 0;
-    background: none;
-    font-size: 13px;
-  }
-
-  html[data-platform='web'] .day-cell:not(.selected) .day:hover {
-    background: var(--row-hover);
-  }
-
-  html[data-platform='web'] .day-cell .day:focus-visible {
-    outline-offset: -2px;
-  }
-
-  html[data-platform='web'] .day-cell .day-number {
-    min-width: 22px;
-    height: 22px;
-    border-radius: 11px;
-    font-weight: 600;
-  }
-
-  html[data-platform='web'] .day-cell.outside .day-number {
-    font-weight: 400;
-    color: var(--label-3);
-  }
-
-  html[data-platform='web'] .day-cell.today .day-number {
-    background: var(--accent);
-    color: var(--on-accent);
-  }
-
-  /* The chips are drawn over the day's button, which takes the click. */
-  html[data-platform='web'] .day-chips {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    pointer-events: none;
-  }
-
-  html[data-platform='web'] .day-chip {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    padding: 4px 6px 5px;
-    border-radius: 5px;
-    background: var(--inset);
-  }
-
-  html[data-platform='web'] .day-cell.selected .day-chip {
-    background: var(--page);
-  }
-
-  html[data-platform='web'] .chip-name {
-    overflow: hidden;
-    font-size: 12.5px;
-    font-weight: 550;
-    line-height: 1.3;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  html[data-platform='web'] .day-chip[data-state='missed'] .chip-name {
-    color: var(--label-2);
-  }
-
-  html[data-platform='web'] .chip-mark {
-    display: inline-flex;
-    margin-right: 4px;
-    vertical-align: -1px;
-  }
-
-  html[data-platform='web'] .chip-more {
-    padding: 0 6px;
-    font-size: 11.5px;
-    color: var(--label-3);
-  }
-
-  html[data-platform='web'] .month-foot {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 6px 16px;
-    font-size: 12.5px;
-  }
-
-  html[data-platform='web'] .month-foot .legend {
-    justify-content: flex-start;
-    font-size: 12.5px;
-    color: var(--label-3);
-  }
-
-  html[data-platform='web'] .month-foot .muted {
-    color: var(--label-3);
-  }
-
-  /* ---------- History: how many weeks at the end of the bar, a flat chart, the rides as a table ---------- */
-  html[data-platform='web'] .history-bar > [role='radiogroup'] {
+  /* ---------- Training load: how many weeks at the end of the bar, a flat chart ---------- */
+  html[data-platform] .history-bar > [role='radiogroup'] {
     align-self: center;
     margin-left: auto;
   }
@@ -2098,26 +1625,6 @@
     font-size: 12px;
   }
 
-  html[data-platform='web'] .ride-table .ride-day {
-    width: 76px;
-    white-space: nowrap;
-  }
-
-  html[data-platform='web'] .ride-table .ride-day small {
-    font-size: 11px;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--label-3);
-  }
-
-  html[data-platform='web'] .ride-table .ride-day b {
-    font-size: 15px;
-    font-weight: 650;
-  }
-
-  html[data-platform='web'] .ride-table .warn {
-    color: var(--warning-ink);
-  }
 }
 
 /*
@@ -2125,7 +1632,7 @@
  * 332 px, the height of the window, a hairline at its left and no card; a bar the height of the page's
  * with what it shows and its close button, then its content, which scrolls on its own. The page makes
  * room for it, so it never lies over anything that can be used; in a narrower window (below) the tables
- * and the week board compress into the width that is left.
+ * compress into the width that is left.
  */
 @media (min-width: 921px) {
   html[data-platform='web'] .app[data-inspector] .main {
@@ -2545,11 +2052,6 @@
     box-shadow: inset 3px 0 0 var(--accent);
   }
 
-  html[data-platform='web'] .board-block[data-selected],
-  html[data-platform='web'] .board-block[data-selected]:hover {
-    border-color: var(--accent);
-    box-shadow: 0 0 0 2px var(--accent-tint);
-  }
 }
 
 @media (min-width: 921px) and (max-width: 1180px) {
@@ -2561,7 +2063,7 @@
     padding-block: 10px;
   }
 
-  html[data-platform='web'] .app[data-inspector] :is(.page-head .btn-primary > svg + span, .board-block .state-word) {
+  html[data-platform='web'] .app[data-inspector] .page-head .btn-primary > svg + span {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -2572,10 +2074,6 @@
 
   html[data-platform='web'] .app[data-inspector] .library-head [role='tablist'] {
     gap: 14px;
-    margin-left: 0;
-  }
-
-  html[data-platform='web'] .app[data-inspector] .plan-bar > [role='radiogroup'] {
     margin-left: 0;
   }
 
@@ -2619,10 +2117,6 @@
     width: 36px;
   }
 
-  html[data-platform='web'] .app[data-inspector] .ride-table thead th:first-child {
-    width: 64px;
-  }
-
   html[data-platform='web'] .app[data-inspector] .data-table tbody tr:not(.group-row, .hint-row) > :is(td, th) {
     padding: 0 6px;
     overflow: hidden;
@@ -2634,41 +2128,4 @@
     max-width: 100%;
   }
 
-  html[data-platform='web'] .app[data-inspector] .board-head {
-    padding: 0 6px;
-  }
-
-  html[data-platform='web'] .app[data-inspector] .board-head .plan-date {
-    flex-direction: column;
-    gap: 0;
-    line-height: 1.1;
-  }
-
-  html[data-platform='web'] .app[data-inspector] .board-head .plan-date b {
-    font-size: 15px;
-  }
-
-  html[data-platform='web'] .app[data-inspector] .board-head .plan-date small {
-    font-size: 11px;
-  }
-
-  html[data-platform='web'] .app[data-inspector] .board-body {
-    padding: 4px;
-    gap: 4px;
-  }
-
-  html[data-platform='web'] .app[data-inspector] .board-open {
-    padding: 6px;
-  }
-
-  html[data-platform='web'] .app[data-inspector] .board-open > b {
-    padding-right: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  html[data-platform='web'] .app[data-inspector] :is(.board-figures, .board-foot) {
-    display: none;
-  }
 }

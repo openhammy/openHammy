@@ -2,11 +2,12 @@ import { type ReactNode, useState } from 'react'
 import { type Rider, plannedZoneSeconds } from '@openhammy/domain'
 import type { RideListItem } from '@openhammy/domain/rideRows'
 import { loadText, partWord, rideTitle, rowSubtitle } from '@openhammy/domain/rideWording'
-import { type MonthRide, type RideMonthDay, addMonths, dominantZone, hoursAndMinutes, monthFirst, rideMonth, ridesCount } from '@openhammy/domain/monthRides'
+import { type MonthRide, type RideMonthDay, addMonths, dayKey, dominantZone, hoursAndMinutes, monthFirst, rideMonth, ridesCount } from '@openhammy/domain/monthRides'
 import { weekdayDayMonth } from '@openhammy/domain/shortDates'
 import { weeklyLoad } from '@openhammy/domain/weeklyLoad'
 import { ProfileChart, ZoneLegend } from '../library/ProfileChart'
 import { safeSegments } from '../library/WorkoutCard'
+import { stepInList, useSelectionKeys } from '../nav/selection'
 import { usePage, ridePath, trainingLoadPath } from '../router'
 import { Chev } from '../ui/PhoneParts'
 import { followInApp } from './links'
@@ -14,7 +15,18 @@ import { useRideWorkouts } from './useRideWorkouts'
 
 const weekdayHeads = ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as const
 
-function Day({ day }: { day: RideMonthDay }) {
+/**
+ * What the wide History adds to this column (HistoryWide.tsx): a ride opens in the pane beside it, the ride the pane shows is marked, and a
+ * day of the calendar that holds rides lists only those.
+ */
+export interface HistoryColumn {
+  /** The ride the pane shows. */
+  readonly shown: string | null
+  /** Shows a ride in the pane. */
+  readonly open: (rideId: string) => void
+}
+
+function Day({ day, chosen, onChoose }: { day: RideMonthDay; chosen?: boolean; onChoose?: (() => void) | undefined }) {
   const number = day.date.getDate()
   if (!day.inMonth) return <span className="ph-day outside" aria-hidden="true" />
   const classes = ['ph-day', day.isToday ? 'today' : '', day.rides > 0 ? 'rode' : ''].filter(Boolean).join(' ')
@@ -26,6 +38,13 @@ function Day({ day }: { day: RideMonthDay }) {
     )
   }
   const label = `${weekdayDayMonth(day.date)}, ${ridesCount(day.rides)}${day.zone === null ? '' : `, zone ${day.zone}`}`
+  if (onChoose !== undefined) {
+    return (
+      <button type="button" className={`${classes} choosable${chosen === true ? ' chosen' : ''}`} data-day={day.key} data-zone={day.zone ?? 'none'} aria-label={label} aria-pressed={chosen === true} onClick={onChoose}>
+        <span className="ph-day-number">{number}</span>
+      </button>
+    )
+  }
   return (
     <span className={classes} data-day={day.key} data-zone={day.zone ?? 'none'} role="img" aria-label={label}>
       <span className="ph-day-number">{number}</span>
@@ -33,13 +52,32 @@ function Day({ day }: { day: RideMonthDay }) {
   )
 }
 
-function RideRowPhone({ ride, workout, ftpWatts }: { ride: RideListItem; workout: ReturnType<ReturnType<typeof useRideWorkouts>['find']>; ftpWatts: number | null }) {
+function RideRowPhone({
+  ride,
+  workout,
+  ftpWatts,
+  column,
+}: {
+  ride: RideListItem
+  workout: ReturnType<ReturnType<typeof useRideWorkouts>['find']>
+  ftpWatts: number | null
+  column?: HistoryColumn | undefined
+}) {
   const { go } = usePage()
   const path = ridePath(ride.id)
   const stress = ride.summary.trainingStressScore
   const parts = rowSubtitle(ride)
+  const shown = column !== undefined && column.shown === ride.id
   return (
-    <a className="ph-ride-row" href={path} onClick={(event) => followInApp(event, path, go)} data-testid="history-ride-row">
+    <a
+      className="ph-ride-row"
+      href={path}
+      aria-current={shown ? 'true' : undefined}
+      data-selected={shown ? '' : undefined}
+      data-select-id={column === undefined ? undefined : ride.id}
+      onClick={(event) => followInApp(event, path, column === undefined ? go : () => column.open(ride.id))}
+      data-testid="history-ride-row"
+    >
       <span className="ph-thumb" aria-hidden="true">
         {workout === null ? <span className="ph-thumb-none" /> : <ProfileChart segments={safeSegments(workout, ftpWatts)} label="Workout profile" decorative height={30} gap={18} />}
       </span>
@@ -72,8 +110,11 @@ function RideRowPhone({ ride, workout, ftpWatts }: { ride: RideListItem; workout
  * History on a phone, Direction B: the month in three short totals (rides, time, load), a calendar with a
  * dot on each day that holds a ride in the zone the ride spent most time in, then the month's rides as rows
  * with a small profile, and a Training load row that opens the weekly TSS chart on its own page.
+ *
+ * The wide History's column is the same content (HistoryWide.tsx, with `column`): a ride opens in the pane beside it, and a day of
+ * the calendar that holds rides can be chosen to list only those.
  */
-export function HistoryPhone({ rider, rides, now }: { rider: Rider; rides: readonly RideListItem[]; now: Date }) {
+export function HistoryPhone({ rider, rides, now, column }: { rider: Rider; rides: readonly RideListItem[]; now: Date; column?: HistoryColumn | undefined }) {
   const workouts = useRideWorkouts(rider.id)
   // It opens on this month, or on the one the newest ride is in when this month has no ride yet (the first days of a month).
   const [month, setMonth] = useState(() => {
@@ -81,6 +122,8 @@ export function HistoryPhone({ rider, rides, now }: { rider: Rider; rides: reado
     return rides.some((ride) => monthFirst(ride.startedAt).getTime() === current.getTime()) ? current : monthFirst(rides[0]?.startedAt ?? now)
   })
   const { go } = usePage()
+  // A day of the calendar chosen to list only its rides (the wide History's).
+  const [chosenDay, setChosenDay] = useState<string | null>(null)
 
   const monthRides: MonthRide[] = rides.map((ride) => {
     const workout = workouts.find(ride.workoutId)
@@ -96,7 +139,19 @@ export function HistoryPhone({ rider, rides, now }: { rider: Rider; rides: reado
     now,
     1,
   )[0]
-  const move = (delta: number): void => setMonth(addMonths(view.start, delta))
+  const move = (delta: number): void => {
+    setMonth(addMonths(view.start, delta))
+    setChosenDay(null)
+  }
+  const chosen = chosenDay === null ? undefined : view.weeks.flat().find((day) => day.key === chosenDay && day.inMonth)
+  const listed = chosen === undefined ? inMonth : inMonth.filter((ride) => dayKey(ride.startedAt) === chosen.key)
+  // Up and Down step the pane through the rides listed.
+  useSelectionKeys({
+    enabled: column !== undefined,
+    selected: column?.shown ?? null,
+    step: (current, key) => stepInList(listed.map((ride) => ride.id), current, key),
+    onSelect: (id) => column?.open(id),
+  })
 
   return (
     <>
@@ -134,7 +189,7 @@ export function HistoryPhone({ rider, rides, now }: { rider: Rider; rides: reado
           {view.weeks.map((cells, row) => (
             <div key={row} className="ph-cal-week">
               {cells.map((day) => (
-                <Day key={day.key} day={day} />
+                <Day key={day.key} day={day} chosen={chosenDay === day.key} onChoose={column === undefined || !day.inMonth || day.rides === 0 ? undefined : () => setChosenDay(chosenDay === day.key ? null : day.key)} />
               ))}
             </div>
           ))}
@@ -144,16 +199,21 @@ export function HistoryPhone({ rider, rides, now }: { rider: Rider; rides: reado
 
       <section className="ph-section" aria-labelledby="rides-heading">
         <h2 id="rides-heading" className="ph-heading">
-          Rides
+          {chosen === undefined ? 'Rides' : weekdayDayMonth(chosen.date)}
         </h2>
+        {chosen !== undefined && (
+          <button type="button" className="ph-link ph-show-all" onClick={() => setChosenDay(null)} data-testid="history-show-all">
+            Show all rides
+          </button>
+        )}
         {inMonth.length === 0 ? (
           <p className="ph-footnote" data-testid="history-month-empty">
             No rides in {view.name}.
           </p>
         ) : (
           <div className="ph-group">
-            {inMonth.map((ride) => (
-              <RideRowPhone key={ride.id} ride={ride} workout={workouts.find(ride.workoutId)} ftpWatts={ride.ftpWatts ?? workouts.ftpWatts} />
+            {listed.map((ride) => (
+              <RideRowPhone key={ride.id} ride={ride} workout={workouts.find(ride.workoutId)} ftpWatts={ride.ftpWatts ?? workouts.ftpWatts} column={column} />
             ))}
           </div>
         )}

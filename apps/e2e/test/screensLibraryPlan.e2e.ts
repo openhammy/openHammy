@@ -2,16 +2,17 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { type Browser, type BrowserContext, type Locator, type Page, chromium } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { type Device, devices, hitSize, isDesktop, isPhone, screenshots } from './devices'
+import { type Device, devices, hitSize, isDesktop, isPhone, isWide, screenshots } from './devices'
 import { type RunningServer, startBuiltServer } from './server'
 import { waitForWrites, watchForProblems } from './watch'
 
 // The Library, a workout, the workout editor and the Plan in each look, light and dark: Hammy's iOS look
 // on an iPhone and an iPad, Material 3 on an Android phone, and on a computer the flat desktop look (the
-// Library as tables, the week as a board, the month as a grid, and the inspector at the right edge for
-// the row, the workout or the day that is picked; a workout's page under a bar with its add-to-day
-// inspector, the editor as a page with the step's details in the inspector, and Add a workout as a dialog
-// of two panes). Screenshots go to
+// Library as tables, and the inspector at the right edge for the row that is picked; a workout's page
+// under a bar with its add-to-day inspector, the editor as a page with the step's details in the
+// inspector, and Add a workout as a dialog of two panes). The Plan is a column beside a pane on every
+// wide screen, a computer and an iPad in landscape alike: the week's strip, the day's card and Coming
+// up beside the workout or the month's calendar. Screenshots go to
 // E2E_SCREENSHOT_DIR next to Today's; the test checks what a screenshot can't be trusted to show: where
 // the toolbar and the pinned actions sit, that the editor fills a phone's screen with Cancel and Save in
 // its top bar, that a step can be dragged into place with a finger, and that nothing is wider than the screen.
@@ -55,13 +56,13 @@ async function seedHousehold(): Promise<void> {
   await waitForWrites(problems)
 
   await sections.getByRole('link', { name: 'Plan', exact: true }).click()
-  const today = page.locator('li', { has: page.locator('.plan-date.today') })
-  await today.getByRole('button', { name: /^Add a workout on/u }).click()
+  // The seeding window is a computer's: the Plan's heading adds a workout on the day shown, today.
+  await page.getByRole('button', { name: 'Add workout', exact: true }).first().click()
   // The seeding window is a computer's: the dialog's row is picked, then added from its foot.
   const picker = page.getByRole('dialog', { name: 'Add a workout' })
   await picker.getByRole('button', { name: /^2×20 Threshold/u }).click()
   await picker.getByRole('button', { name: 'Add 2×20 Threshold' }).click()
-  await page.getByRole('region', { name: 'Days of the week' }).getByText('2×20 Threshold').waitFor()
+  await page.getByTestId('plan-day-card').getByText('2×20 Threshold').waitFor()
   await waitForWrites(problems)
   session = await context.storageState()
   await context.close()
@@ -570,9 +571,10 @@ describe('The Library, a workout, the editor and the Plan in each look', () => {
           expect(addWorkout.x + addWorkout.width).toBeGreaterThan(width - 70)
         }
         const days = page.getByRole('region', { name: 'Days of the week' })
-        /** Week or Month: the segmented control at the top of the Plan, on a phone as well. */
+        const wide = isWide(device)
+        /** Week or Month: the segmented control at the top of the Plan, on a phone and a wide screen as well. */
         const showMode = (mode: 'Week' | 'Month') => page.getByRole('radio', { name: mode }).click()
-        if (phone) {
+        if (phone || wide) {
           // A strip of seven days and the chosen day (today) as one card with its profile, and Ride, Move and Swap.
           const strip = page.getByRole('list', { name: 'Days of the week' })
           await strip.getByRole('button').first().waitFor()
@@ -589,53 +591,43 @@ describe('The Library, a workout, the editor and the Plan in each look', () => {
           // The week's load is in the header, and the day's own load in the card.
           expect(await page.getByTestId('week-load-total').textContent()).toMatch(/^0 of \d+ TSS$/u)
         } else {
-          // On a computer the bar names the week before the plan is in: wait for the days themselves.
+          // On an iPad in portrait the week is a list: wait for the days themselves.
           await days.locator('li[data-day]').first().waitFor()
           expect(await days.locator('li[data-day]').count()).toBe(7)
         }
-        if (isDesktop(device)) {
-          // A board: the seven days side by side, today's workout in its column with its load at the foot, and the bar stepping the weeks.
-          const columns = await Promise.all((await days.locator('li[data-day]').all()).map((day) => box(day)))
-          for (const [index, column] of columns.entries()) {
-            expect(column.y).toBe(columns[0]!.y)
-            if (index > 0) expect(column.x).toBeGreaterThan(columns[index - 1]!.x)
-          }
-          const todayColumn = days.locator('li.today')
-          await todayColumn.getByRole('link', { name: /2×20 Threshold/u }).waitFor()
-          expect(await todayColumn.getByTestId('day-load').textContent()).toBe('Planned87')
-          const bar = await box(page.locator('.page-head'))
-          for (const name of ['Previous week', 'Next week', 'Today']) {
-            const button = await box(page.getByRole('button', { name, exact: true }))
-            expect(button.y).toBeGreaterThanOrEqual(bar.y)
-            expect(button.y + button.height).toBeLessThanOrEqual(bar.y + bar.height)
-            expect(Math.min(button.width, button.height)).toBeGreaterThanOrEqual(hitSize(device))
-          }
+        let columnBefore: { x: number; y: number; width: number; height: number } | null = null
+        if (wide) {
+          // A column beside a pane: the week on the left, today's workout (the week's own) in the pane, each filling the screen's height.
+          const column = page.getByRole('region', { name: 'Plan', exact: true })
+          const pane = page.getByRole('region', { name: 'Workout', exact: true })
+          const columnBox = await box(column)
+          const paneBox = await box(pane)
+          columnBefore = columnBox
+          expect(paneBox.x).toBeGreaterThanOrEqual(columnBox.x + columnBox.width - 1)
+          expect(paneBox.y).toBe(columnBox.y)
+          expect(paneBox.height).toBe(columnBox.height)
+          expect(columnBox.width).toBeGreaterThanOrEqual(340)
+          expect(paneBox.width).toBeGreaterThanOrEqual(520)
+          await pane.getByRole('heading', { level: 2, name: '2×20 Threshold' }).waitFor()
+          expect(await page.getByTestId('plan-day-card').getAttribute('data-selected')).toBe('')
+          for (const name of ['Move to…', 'Delete']) expect((await box(pane.getByRole('button', { name, exact: true }))).height).toBeGreaterThanOrEqual(hitSize(device))
+          expect(await page.locator('.board-day, .week-board, .inspector-pane').count()).toBe(0)
         } else {
-          expect(await page.locator('.week-board').count()).toBe(0)
+          expect(await page.locator('.split').count()).toBe(0)
         }
         await shot('plan-week')
-        if (isDesktop(device)) {
-          // A workout's block, picked: the inspector has its day, its profile and load, and Details, Move and Remove.
-          const block = days.locator('li.today .board-block')
-          await block.getByRole('link', { name: /2×20 Threshold/u }).click()
-          await page.waitForURL((url) => url.searchParams.has('entry'))
-          const planned = page.getByRole('complementary', { name: 'Planned workout' })
-          await planned.getByTestId('inspector-day').getByText(/ · Today$/u).waitFor()
-          await planned.getByRole('heading', { level: 3, name: '2×20 Threshold' }).waitFor()
-          expect(await planned.getByRole('link', { name: 'Details' }).getAttribute('href')).toMatch(/^\/plan\/workout\//u)
-          for (const name of ['Move', 'Remove']) expect((await box(planned.getByRole('button', { name, exact: true }))).height).toBeGreaterThanOrEqual(hitSize(device))
-          expect(await block.getAttribute('data-selected')).toBe('')
-          await inspectorSitsBesideThePage(page, device, planned, page.locator('.week-board'))
-          // The board keeps its seven columns in the width that is left.
-          expect(await days.locator('li[data-day]').count()).toBe(7)
-          await shot('plan-week-inspector')
-          await page.keyboard.press('Escape')
-          await planned.waitFor({ state: 'detached' })
-          await page.waitForURL((url) => !url.searchParams.has('entry'))
+        if (wide) {
+          // Choosing another day in the strip: its card shows, and the pane follows to its workout.
+          const strip = page.getByRole('list', { name: 'Days of the week' })
+          await strip.getByRole('button', { name: /^Friday,/u }).click()
+          await page.waitForURL((url) => url.searchParams.has('entry') || url.searchParams.has('day'))
+          await page.getByTestId('plan-day-rest').or(page.getByTestId('plan-day-card')).first().waitFor()
+          await strip.locator('li[data-today] button').click()
+          await page.getByRole('region', { name: 'Workout', exact: true }).getByRole('heading', { level: 2, name: '2×20 Threshold' }).waitFor()
         }
 
         // A workout's row: its ⋯ menu.
-        await (phone ? page : days).getByRole('button', { name: 'Actions for 2×20 Threshold' }).evaluate((button: HTMLButtonElement) => button.click())
+        await (phone || wide ? page : days).getByRole('button', { name: 'Actions for 2×20 Threshold' }).evaluate((button: HTMLButtonElement) => button.click())
         await page.getByRole('menu', { name: '2×20 Threshold' }).waitFor()
         await shot('plan-row-menu')
         await page.keyboard.press('Escape')
@@ -649,43 +641,45 @@ describe('The Library, a workout, the editor and the Plan in each look', () => {
           expect(cell.width).toBeGreaterThanOrEqual(40)
           expect(cell.height).toBeGreaterThanOrEqual(40)
         }
-        if (isDesktop(device)) {
-          // A grid whose days name their workouts, the width of the page until a day is picked.
+        if (wide) {
+          // Month replaces only the pane: the column stays exactly where it was, minus its strip.
+          const column = page.getByRole('region', { name: 'Plan', exact: true })
+          await page.getByRole('region', { name: 'Month', exact: true }).waitFor()
+          const columnAfter = await box(column)
+          expect(columnAfter).toEqual(columnBefore)
+          expect(await column.getByRole('list', { name: 'Days of the week' }).count()).toBe(0)
+          expect(await page.getByTestId('plan-day-card').count()).toBe(1)
+          // A grid whose days name their workouts; the day the column shows is the one marked.
           const todayCell = page.locator('.day-cell.today')
           expect(await todayCell.locator('.day-chip').allTextContents()).toEqual(['Today: 2×20 Threshold'])
-          expect(await page.locator('.day-cell.selected').count()).toBe(0)
-          expect(await page.getByTestId('inspector').count()).toBe(0)
+          expect(await page.locator('.day-cell.selected').count()).toBe(1)
+          await noWiderThanTheScreen(page, device)
         }
         await shot('plan-month')
-        if (isDesktop(device)) {
-          // A day, picked: its workouts are in the inspector, with Details, Move and Remove.
-          const todayCell = page.locator('.day-cell.today')
-          await todayCell.getByRole('button').click()
-          await page.waitForURL((url) => url.searchParams.has('sel'))
-          const day = page.getByRole('complementary', { name: 'Day' })
-          const workouts = day.getByRole('region', { name: /Today$/u })
-          await workouts.getByRole('heading', { level: 3, name: '2×20 Threshold' }).waitFor()
-          expect(await workouts.getByRole('link', { name: 'Details' }).getAttribute('href')).toMatch(/^\/plan\/workout\//u)
-          expect(await todayCell.getAttribute('class')).toContain('selected')
-          await inspectorSitsBesideThePage(page, device, day, page.locator('.month-grid'))
-          await shot('plan-month-inspector')
-          // The arrow keys move through the grid: a rest day offers a workout.
-          await page.keyboard.press('ArrowRight')
-          await day.getByText('Rest day').waitFor()
-          await day.getByRole('button', { name: 'Add workout' }).waitFor()
-          await shot('plan-month-inspector-rest')
-          await page.keyboard.press('Escape')
-          await day.waitFor({ state: 'detached' })
+        if (wide) {
+          // A day chosen in the calendar moves the column to its week and shows the day's card; the calendar stays the pane.
+          const tomorrow = page.locator('.day-cell.today + .day-cell')
+          await tomorrow.getByRole('button').click()
+          await page.waitForURL((url) => url.searchParams.has('day'))
+          await page.getByTestId('plan-day-heading').waitFor()
+          expect(await tomorrow.getAttribute('class')).toContain('selected')
+          expect(await page.getByRole('region', { name: 'Month', exact: true }).count()).toBe(1)
+          // A workout opened from the day's card is a page over the month, with a way back to the calendar.
+          await page.locator('.day-cell.today').getByRole('button').click()
+          await page.getByTestId('plan-day-card').getByRole('link', { name: /2×20 Threshold/u }).click()
+          await page.getByRole('region', { name: 'Month', exact: true }).getByRole('heading', { level: 2 }).waitFor()
+          await page.getByRole('button', { name: 'Month', exact: true }).click()
+          await page.getByTestId('plan-month').waitFor()
         }
-        if (isDesktop(device)) {
-          // A week with nothing on it: the board stays, under one quiet line.
+        if (wide) {
+          // A week with nothing on it: the pane has its own card, the column its strip.
           await page.getByRole('radio', { name: 'Week' }).click()
           await page.getByRole('button', { name: 'Next week' }).click()
           await page.getByRole('region', { name: 'Nothing planned this week' }).waitFor()
-          expect(await days.locator('li[data-day]').count()).toBe(7)
+          expect(await page.getByRole('list', { name: 'Days of the week' }).getByRole('button').count()).toBe(7)
           await shot('plan-week-empty')
-          await page.getByRole('button', { name: 'Today', exact: true }).click()
-          await days.getByText('2×20 Threshold').waitFor()
+          await page.getByRole('button', { name: 'Back to today' }).click()
+          await page.getByTestId('plan-day-card').getByText('2×20 Threshold').waitFor()
           await page.getByRole('radio', { name: 'Month' }).click()
         }
         await showMode('Week')
@@ -694,7 +688,7 @@ describe('The Library, a workout, the editor and the Plan in each look', () => {
         // ---------- Add a workout, from the toolbar and from a day's +: each row is a chart, a name and details, and a small Add ----------
         for (const entry of ['toolbar', 'day'] as const) {
           if (entry === 'toolbar') await page.getByRole('button', { name: 'Add workout', exact: true }).click()
-          else if (phone) {
+          else if (phone || wide) {
             // A rest day chosen in the strip offers a workout on its card.
             await page.getByRole('list', { name: 'Days of the week' }).locator('li[data-kind="rest"] button').first().click()
             await page.getByTestId('plan-day-rest').getByRole('button', { name: /^Add a workout on/u }).click()

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { type PlanDay, type PlanWeekModel, dayBars, dayDate } from '@openhammy/domain'
 import { followInApp } from '../history/links'
 import { navigate } from '../router'
@@ -15,6 +16,7 @@ export function WeekStrip({
   label,
   onChoose,
   hrefFor,
+  onDropEntry,
 }: {
   week: PlanWeekModel
   /** The day drawn filled: Today's own, or the one the Plan shows. */
@@ -22,7 +24,10 @@ export function WeekStrip({
   label: string
   onChoose?: (day: PlanDay) => void
   hrefFor?: (day: PlanDay) => string
+  /** On a wide screen a workout can be dragged onto a day: it moves there (or swaps with the day's, as in the week list). */
+  onDropEntry?: ((entryId: string, day: PlanDay) => void) | undefined
 }) {
+  const [dropDay, setDropDay] = useState<PlanDay | null>(null)
   const bars = dayBars(week)
   return (
     <ul className="ph-strip" aria-label={label}>
@@ -42,7 +47,40 @@ export function WeekStrip({
         )
         const spoken = `${bar.label}${day.isToday ? ', today' : ''}`
         return (
-          <li key={day.day} className="ph-strip-day" data-kind={bar.kind} data-today={day.isToday ? '' : undefined} data-day={day.day}>
+          <li
+            key={day.day}
+            className="ph-strip-day"
+            data-kind={bar.kind}
+            data-today={day.isToday ? '' : undefined}
+            data-day={day.day}
+            data-drop={dropDay === day.day ? '' : undefined}
+            onDragOver={
+              onDropEntry === undefined
+                ? undefined
+                : (event) => {
+                    event.preventDefault()
+                    event.dataTransfer.dropEffect = 'move'
+                    if (dropDay !== day.day) setDropDay(day.day)
+                  }
+            }
+            onDragLeave={
+              onDropEntry === undefined
+                ? undefined
+                : (event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget as Node | null) && dropDay === day.day) setDropDay(null)
+                  }
+            }
+            onDrop={
+              onDropEntry === undefined
+                ? undefined
+                : (event) => {
+                    event.preventDefault()
+                    setDropDay(null)
+                    const id = event.dataTransfer.getData('text/plain')
+                    if (id !== '') onDropEntry(id, day.day)
+                  }
+            }
+          >
             {hrefFor !== undefined ? (
               <a href={hrefFor(day.day)} className="ph-strip-button" aria-current={on ? 'date' : undefined} aria-label={spoken} onClick={(event) => followInApp(event, hrefFor(day.day), navigate)}>
                 {content}

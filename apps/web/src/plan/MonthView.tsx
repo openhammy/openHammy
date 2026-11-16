@@ -16,8 +16,6 @@ import {
 } from '@openhammy/domain'
 import { followInApp } from '../history/links'
 import { navigate } from '../router'
-import { useDesktop } from '../ui/useMediaQuery'
-import { MonthGrid } from './PlanDesktop'
 import { Chevron, DateColumn, ItemText, RestButton, RowMenu, StateBadge, SwipeRow, entryActions, rowPath, spokenDay } from './PlanRows'
 import type { PlanView } from './usePlan'
 
@@ -92,34 +90,16 @@ function DayCard({ day, view, actions }: { day: PlanDayModel; view: PlanView; ac
 }
 
 /**
- * The Plan's month: a Monday-first calendar with Done, Missed and Planned days, the selected day's card, and what is coming up.
- * On a computer (styles/desktop.css) the calendar is a grid whose days name their workouts, and the page's bar steps between months;
- * the day that is picked there (none until one is) is shown by the Plan's inspector, not beside the grid.
+ * The Plan's month where it is one column and not a phone's (an iPad in portrait): the calendar, the selected day's card, and what is
+ * coming up. A wide screen has the calendar in the pane beside the Plan's column (PlanWide.tsx).
  */
 export function MonthView({ view, day, selected, actions }: { view: PlanView; day: PlanDay; selected: PlanDay | null; actions: MonthActions }) {
   const month = buildMonth(view.inputs, day)
-  const desktop = useDesktop()
-  if (desktop) {
-    const picked = selected === null ? undefined : month.weeks.flat().find((cell) => cell.date === selected)
-    const start = monthStartOf(day)
-    return (
-      <div className="month-layout month-desktop">
-        <section className="month-main" aria-label="Month">
-          <MonthGrid month={month} title={`${monthNames[Number(start.slice(5, 7)) - 1]} ${start.slice(0, 4)}`} shown={picked?.date} view={view} onSelect={actions.select} />
-          <div className="month-foot">
-            <Legend />
-            <span className="muted t" data-testid="month-still">
-              {stillToRideLine(month.stillToRide)}
-            </span>
-          </div>
-        </section>
-      </div>
-    )
-  }
   return <MonthCalendar view={view} day={day} selected={selected ?? month.defaultSelection} actions={actions} />
 }
 
-function Legend() {
+/** What the month's marks mean. */
+export function Legend() {
   return (
     <ul className="legend" aria-label="Legend">
       <li>

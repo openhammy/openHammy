@@ -408,6 +408,15 @@ export function shownEntry(selected: string | null, week: PlanWeekModel): string
   return first?.entry.id ?? null
 }
 
+/**
+ * The day the Plan's day card shows for `week`: the chosen day while the week holds it, otherwise today when the week holds today,
+ * else the week's first day with a workout, else its Monday.
+ */
+export function chosenDay(chosen: PlanDay | null, week: PlanWeekModel): PlanDayModel {
+  const held = chosen === null ? undefined : week.days.find((day) => day.day === chosen)
+  return held ?? week.days.find((day) => day.isToday) ?? week.days.find((day) => !day.isRest) ?? week.days[0]!
+}
+
 /** The workouts still to ride on the days after `day`, soonest first, at most `limit`: the month's "Coming up". */
 export function comingUp(after: PlanDay, inputs: PlanInputs, limit: number): PlanItem[] {
   const deletedRides = inputs.deletedRides ?? new Set<string>()

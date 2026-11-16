@@ -1,41 +1,33 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   type PlanDay,
   type PlanEntry,
   type PlanViewMode,
   type Rider,
-  addDays,
-  buildMonth,
-  buildWeek,
   defaultMonthSelection,
   deletedMessage,
+  findEntry,
   firstAddDay,
+  isDeleted,
   libraryWorkoutOf,
-  monthNames,
-  monthStartAdding,
-  monthStartOf,
-  movingWeeks,
-  parsePlanDay,
   planViewMode,
   planViewStorageKey,
-  weekRange,
   weekStartOf,
 } from '@openhammy/domain'
 import { useRideLauncher } from '../ride/RideProvider'
-import { type ArrowKey, stepInList, useSelection, useSelectionKeys, withSelection } from '../nav/selection'
+import { useSelection, withSelection } from '../nav/selection'
 import { goBack, navigate, previousEntry, replaceAddress, usePathname, useSearch } from '../router'
 import { SegmentedControl } from '../ui/controls/SegmentedControl'
 import { Toolbar, ToolbarButton } from '../nav/Toolbar'
-import { useDesktop, usePhone } from '../ui/useMediaQuery'
-import { PeriodStepper } from './PlanDesktop'
+import { usePhone, useWide } from '../ui/useMediaQuery'
 import { AddWorkoutDialog, MoveDialog } from './PlanPicker'
 import { MonthView } from './MonthView'
-import { DayInspector, EntryInspector } from './PlanInspector'
 import { PlannedWorkoutPage } from './PlannedWorkoutPage'
 import { useNotice } from './PlanProvider'
 import { parsePlanPath, phonePlanPath, planBackPath, planDayFromSearch, planListPath } from './planRoutes'
 import { type PlanView, usePlanView } from './usePlan'
 import { PlanPhoneWeek } from './PlanPhone'
+import { PlanWide, PlanWideFrame, PlanWideHead } from './PlanWide'
 import { WeekView } from './WeekView'
 
 function storedMode(): PlanViewMode {
@@ -91,9 +83,9 @@ function Loading({ view }: { view: PlanView }) {
  * (Monday to Sunday) with its load, or the month as a calendar. Workouts move between days by dragging,
  * by a swipe or the row's ⋯ (Move to…), are deleted with Undo, and are added to a rest day from the Library.
  *
- * On a computer a workout clicked on the week's board, or a day clicked in the month's grid, is picked
- * for the inspector (PlanInspector.tsx): it is named in the address (`?entry=`, `?sel=`), the arrow keys
- * move from one to the next, and Escape closes it.
+ * On a wide screen (a computer, an iPad in landscape) the Plan is a column beside a pane (PlanWide.tsx): the week's strip,
+ * the chosen day's card and Coming up on the left, the workout it has chosen on the right, or the month's calendar in
+ * Month. The chosen workout is named in the address (`?entry=`), so a reload shows it and the browser's Back closes it.
  */
 export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
   const view = usePlanView(rider, now)
@@ -103,16 +95,29 @@ export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
   const [mode, setMode] = useState<PlanViewMode>(storedMode)
   const [dialog, setDialog] = useState<Dialog>(null)
   const [picked, setPicked] = useState<PlanDay | null>(null)
-  const desktop = useDesktop()
+  const wide = useWide()
   // On a phone the week is a strip of days and Month is one tap away in the toolbar; the choice isn't kept, so the Plan opens on the week.
   const phone = usePhone()
   const [phoneMode, setPhoneMode] = useState<PlanViewMode>('week')
   const shownMode = phone ? phoneMode : mode
 
-  const shown = planDayFromSearch(search) ?? view.today
+  // The workout opened from the wide Plan's column is named in the address; a workout's own page address shows it in the pane too.
+  const entrySelection = useSelection('entry', wide)
+  const routed = wide && route.kind === 'workout' ? findEntry(view.state.plan, route.id) : undefined
+  const opened = route.kind === 'workout' ? (routed === undefined || isDeleted(routed) ? null : routed) : null
+  const selectedId = wide ? (route.kind === 'workout' ? (opened?.id ?? null) : entrySelection.id) : null
+  const shown = (wide && opened !== null ? opened.day : null) ?? planDayFromSearch(search) ?? view.today
+  const listPath = (day: PlanDay): string => (wide || (phone && shownMode === 'week') ? phonePlanPath(day, view.today) : planListPath(day, view.today, shownMode))
+  // On a wide screen a workout's own address opens the Plan on it: the address becomes the list's with the workout chosen.
+  const normalise = wide && route.kind === 'workout' && view.ready
+  const normalised = opened === null ? planListPath(view.today, view.today, 'week') : withSelection(phonePlanPath(opened.day, view.today), 'entry', opened.id)
+  useEffect(() => {
+    if (normalise) replaceAddress(normalised)
+  }, [normalise, normalised])
+
   const showDay = (day: PlanDay): void => {
     setPicked(null)
-    replaceAddress(phone && shownMode === 'week' ? phonePlanPath(day, view.today) : planListPath(day, view.today, shownMode))
+    replaceAddress(listPath(day))
   }
   const switchMode = (next: PlanViewMode): void => {
     if (phone) {
@@ -121,46 +126,20 @@ export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
     }
     setMode(next)
     storeMode(next)
-    // What was picked belongs to the view it was picked in.
-    if (window.location.search.includes('entry=') || window.location.search.includes('sel=')) replaceAddress(planListPath(shown, view.today, next))
+    // What was picked belongs to the view it was picked in: the wide Plan starts afresh, as Hammy's does.
+    if (wide) replaceAddress(listPath(shown))
+    else if (window.location.search.includes('entry=')) replaceAddress(planListPath(shown, view.today, next))
   }
   const backFrom = (day: PlanDay): string => planBackPath(day, previousEntry(), view.today, shownMode)
 
-  // What the inspector shows: a workout of the week on show, or a day of the month on show.
-  const listed = desktop && route.kind === 'list' && view.ready
-  const entrySelection = useSelection('entry', listed && mode === 'week')
-  const daySelection = useSelection('sel', listed && mode === 'month')
-  const week = listed && mode === 'week' ? buildWeek(view.inputs, shown) : null
-  const month = listed && mode === 'month' ? buildMonth(view.inputs, shown) : null
-  const weekRows = week === null ? [] : week.rows.filter((row) => row.item !== null)
-  const pickedRow = weekRows.find((row) => row.item?.entry.id === entrySelection.id)
-  const monthDays = month === null ? [] : month.weeks.flat()
-  const pickedDay = daySelection.id === null ? null : parsePlanDay(daySelection.id)
-  const pickedCell = pickedDay === null ? undefined : monthDays.find((cell) => cell.date === pickedDay)
-  const selected = desktop ? (pickedCell?.date ?? null) : picked !== null && picked.slice(0, 7) === shown.slice(0, 7) ? picked : defaultMonthSelection(shown, view.today)
-  useSelectionKeys({
-    enabled: listed,
-    selected: mode === 'week' ? (pickedRow?.item?.entry.id ?? null) : (pickedCell?.date ?? null),
-    step: (current: string, key: ArrowKey): string | null => {
-      if (mode === 'week') {
-        // The board reads left to right: Left and Up go to the workout before, Right and Down to the one after.
-        const order = weekRows.flatMap((row) => (row.item === null ? [] : [row.item.entry.id]))
-        return stepInList(order, current, key === 'ArrowLeft' ? 'ArrowUp' : key === 'ArrowRight' ? 'ArrowDown' : key)
-      }
-      // The grid: a day to the side, a week up or down, as far as the days on show go.
-      const day = parsePlanDay(current)
-      if (day === null) return null
-      const next = addDays(day, key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : key === 'ArrowUp' ? -7 : 7)
-      return monthDays.some((cell) => cell.date === next) ? next : null
-    },
-    onSelect: mode === 'week' ? entrySelection.select : daySelection.select,
-  })
+  // A workout of the column: its day shows in the column, the workout in the pane.
+  const openEntry = (id: string, day: PlanDay): void => navigate(withSelection(listPath(day), 'entry', id), { replace: entrySelection.id !== null })
 
   const remove = async (entry: PlanEntry): Promise<void> => {
     const outcome = await view.store.remove(entry.id)
     if (outcome.kind === 'failed') return
     if (route.kind === 'workout') goBack(backFrom(entry.day))
-    // The inspector closes with the workout it showed.
+    // The pane closes with the workout it showed.
     else if (entrySelection.id === entry.id) entrySelection.clear()
     showNotice(deletedMessage(entry), async () => void (await view.store.reinstate(outcome.value)))
   }
@@ -186,17 +165,19 @@ export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
     copyLastWeek: (monday: PlanDay) => void view.store.copyLastWeek(monday),
     browseCollections: () => navigate('/library/collections'),
     showDay,
-    // A day of the month: on a computer it is picked for the inspector, and a second click lets it go.
-    select: desktop ? (day: PlanDay) => (daySelection.id === day ? daySelection.clear() : daySelection.select(day)) : setPicked,
-    selectEntry: desktop ? entrySelection.select : undefined,
+    // A day of the month where it is one column: picked, and its card shows under the calendar.
+    select: setPicked,
   }
 
-  const addDay =
-    phone && shownMode === 'week' && route.kind === 'list'
+  // The month where it is one column picks a day for its card; the day is forgotten once another month shows.
+  const selected = picked !== null && picked.slice(0, 7) === shown.slice(0, 7) ? picked : defaultMonthSelection(shown, view.today)
+  const addDay = wide
+    ? shown
+    : phone && shownMode === 'week' && route.kind === 'list'
       ? shown
       : shownMode === 'week' || route.kind === 'workout'
         ? firstAddDay(weekStartOf(shown), view.today)
-        : (selected ?? defaultMonthSelection(shown, view.today))
+        : selected
 
   const viewSwitch = (
     <SegmentedControl
@@ -210,95 +191,23 @@ export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
       onChange={switchMode}
     />
   )
-  const monthStart = monthStartOf(shown)
 
-  return (
+  const notes = (
     <>
-      {route.kind !== 'list' ? (
-        // A planned workout's title is its name; the section's stays for the outline.
-        <h1 className="sr-only">Plan</h1>
-      ) : desktop ? (
-        // On a computer the bar holds it all: Week or Month, the weeks or months back and forth, and Add workout.
-        <header className="page-head plan-head plan-bar">
-          <h1>Plan</h1>
-          {viewSwitch}
-          {mode === 'week' ? (
-            <PeriodStepper
-              unit="week"
-              onPrevious={() => showDay(movingWeeks(weekStartOf(shown), -1))}
-              onNext={() => showDay(movingWeeks(weekStartOf(shown), 1))}
-              onToday={() => showDay(view.today)}
-            >
-              <span data-testid="week-range">{weekRange(weekStartOf(shown))}</span>
-            </PeriodStepper>
-          ) : (
-            <PeriodStepper unit="month" onPrevious={() => showDay(monthStartAdding(monthStart, -1))} onNext={() => showDay(monthStartAdding(monthStart, 1))} onToday={() => showDay(view.today)}>
-              <span data-testid="month-title">
-                {monthNames[Number(monthStart.slice(5, 7)) - 1]} {monthStart.slice(0, 4)}
-              </span>
-            </PeriodStepper>
-          )}
-          <Toolbar>
-            <ToolbarButton icon="plus" label="Add workout" onClick={() => actions.add(addDay)} />
-          </Toolbar>
-        </header>
-      ) : phone ? (
-        <>
-          <header className="page-head plan-head">
-            <h1>Plan</h1>
-            <Toolbar>
-              <ToolbarButton icon="plus" label="Add workout" onClick={() => actions.add(addDay)} />
-            </Toolbar>
-          </header>
-          <div className="plan-view-switch">{viewSwitch}</div>
-        </>
-      ) : (
-        <>
-          <header className="page-head plan-head">
-            <h1>Plan</h1>
-            <Toolbar>
-              <ToolbarButton icon="plus" label="Add workout" onClick={() => actions.add(addDay)} />
-            </Toolbar>
-          </header>
-          <div className="plan-view-switch">{viewSwitch}</div>
-        </>
-      )}
-
       {view.state.error !== null && view.state.status === 'ready' && (
         <p className="field-error" role="alert" data-testid="plan-error">
           {view.state.error}
         </p>
       )}
-      {!view.ready ? (
-        <Loading view={view} />
-      ) : route.kind === 'workout' ? (
-        <PlannedWorkoutPage view={view} entryId={route.id} backTo={backFrom} onMove={actions.move} onDelete={actions.remove} />
-      ) : (
-        <>
-          {shownMode === 'week' ? (
-            phone ? <PlanPhoneWeek view={view} day={shown} actions={actions} /> : <WeekView view={view} day={shown} actions={actions} selected={pickedRow?.item?.entry.id ?? null} />
-          ) : (
-            <MonthView view={view} day={shown} selected={selected} actions={actions} />
-          )}
-          {view.state.hidden > 0 && (
-            <p className="muted small">
-              {view.state.hidden === 1 ? '1 planned workout' : `${view.state.hidden} planned workouts`} can&apos;t be shown by this version of openHammy.
-            </p>
-          )}
-        </>
+      {view.ready && view.state.hidden > 0 && (
+        <p className="muted small">
+          {view.state.hidden === 1 ? '1 planned workout' : `${view.state.hidden} planned workouts`} can&apos;t be shown by this version of openHammy.
+        </p>
       )}
-
-      {pickedRow !== undefined && pickedRow.item !== null && <EntryInspector row={pickedRow} item={pickedRow.item} view={view} actions={actions} onClose={entrySelection.clear} />}
-      {pickedCell !== undefined && (
-        <DayInspector
-          day={pickedCell.day}
-          view={view}
-          actions={actions}
-          pathFor={(day) => withSelection(planListPath(day, view.today, mode), 'sel', day)}
-          onClose={daySelection.clear}
-        />
-      )}
-
+    </>
+  )
+  const dialogs = (
+    <>
       {dialog?.kind === 'add' && (
         <AddWorkoutDialog
           view={view}
@@ -324,6 +233,88 @@ export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
         />
       )}
       {dialog?.kind === 'move' && <MoveDialog view={view} entry={dialog.entry} onClose={() => setDialog(null)} onMoved={() => setDialog(null)} />}
+    </>
+  )
+
+  if (wide) {
+    // The column and the pane: the heading and Week | Month are the column's own.
+    return (
+      <>
+        {view.ready ? (
+          <PlanWide
+            view={view}
+            day={shown}
+            mode={mode}
+            selected={selectedId}
+            actions={actions}
+            viewSwitch={viewSwitch}
+            notes={notes}
+            onAdd={() => actions.add(addDay)}
+            onOpen={openEntry}
+            onCloseOpened={entrySelection.clear}
+            onMove={actions.move}
+            onDelete={actions.remove}
+          />
+        ) : (
+          <PlanWideFrame
+            mode={mode}
+            column={
+              <>
+                <PlanWideHead onAdd={() => actions.add(addDay)} viewSwitch={viewSwitch} />
+                {notes}
+                <Loading view={view} />
+              </>
+            }
+            pane={null}
+          />
+        )}
+        {dialogs}
+      </>
+    )
+  }
+
+  return (
+    <>
+      {route.kind !== 'list' ? (
+        // A planned workout's title is its name; the section's stays for the outline.
+        <h1 className="sr-only">Plan</h1>
+      ) : (
+        <>
+          <header className="page-head plan-head">
+            <h1>Plan</h1>
+            <Toolbar>
+              <ToolbarButton icon="plus" label="Add workout" onClick={() => actions.add(addDay)} />
+            </Toolbar>
+          </header>
+          <div className="plan-view-switch">{viewSwitch}</div>
+        </>
+      )}
+
+      {view.state.error !== null && view.state.status === 'ready' && (
+        <p className="field-error" role="alert" data-testid="plan-error">
+          {view.state.error}
+        </p>
+      )}
+      {!view.ready ? (
+        <Loading view={view} />
+      ) : route.kind === 'workout' ? (
+        <PlannedWorkoutPage view={view} entryId={route.id} backTo={backFrom} onMove={actions.move} onDelete={actions.remove} />
+      ) : (
+        <>
+          {shownMode === 'week' ? (
+            phone ? <PlanPhoneWeek view={view} day={shown} actions={actions} /> : <WeekView view={view} day={shown} actions={actions} />
+          ) : (
+            <MonthView view={view} day={shown} selected={selected} actions={actions} />
+          )}
+          {view.state.hidden > 0 && (
+            <p className="muted small">
+              {view.state.hidden === 1 ? '1 planned workout' : `${view.state.hidden} planned workouts`} can&apos;t be shown by this version of openHammy.
+            </p>
+          )}
+        </>
+      )}
+
+      {dialogs}
     </>
   )
 }

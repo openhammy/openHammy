@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { type Browser, type Locator, type Page, chromium } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { type DevServer, startDevServer } from './devServer'
-import { type Device, devices, hitSize, isDesktop, isPhone, screenshots } from './devices'
+import { type Device, devices, hitSize, isDesktop, isPhone, isWide, screenshots } from './devices'
 
 // History, a ride, Profile (and the screens it pushes), sign-in, who's riding, the rider switcher and the
 // splash in each look, light and dark: Hammy's iOS look on an iPhone and an iPad, Material 3 on an Android
@@ -63,34 +63,22 @@ describe('History, a ride, Profile and the account screens in each look', () => 
         await open(page, '/history')
         await page.getByRole('heading', { level: 1, name: 'History' }).waitFor()
         expect(await page.evaluate(() => document.documentElement.dataset['platform'])).toBe(device.platform)
-        if (isPhone(device)) {
-          // A phone shows a month at a time, and the seeded rides are days old: go back to the month the sweet spot ride is in.
+        const wide = isWide(device)
+        if (isPhone(device) || wide) {
+          // A phone and a wide screen show a month at a time, and the seeded rides are days old: go back to the month the sweet spot ride is in.
           await page.getByTestId('history-month-stats').waitFor()
           const sweetSpot = page.getByRole('link', { name: /Sweet Spot 3×10/u })
           for (let step = 0; step < 2 && (await sweetSpot.count()) === 0; step += 1) await page.getByRole('button', { name: 'Previous month' }).click()
         }
         await page.getByRole('link', { name: /Sweet Spot 3×10/u }).first().waitFor()
         await noWiderThanTheScreen(page, device)
-        // Rows of a list where a finger points; on a computer rows of a table, a group a week.
-        const rideRows = page.getByRole('main').locator(isDesktop(device) ? '.ride-line' : isPhone(device) ? '[data-testid="history-ride-row"]' : '.ride-row')
-        expect(await rideRows.count()).toBeGreaterThanOrEqual(isPhone(device) ? 1 : 3)
+        // Rows of a list: each ride with its profile at a phone's and a wide screen's, the weeks' list on an iPad in portrait.
+        const rideRows = page.getByRole('main').locator(isPhone(device) || wide ? '[data-testid="history-ride-row"]' : '.ride-row')
+        expect(await rideRows.count()).toBeGreaterThanOrEqual(isPhone(device) || wide ? 1 : 3)
         // Every ride is one row you can hit.
         for (const row of await rideRows.all()) expect((await box(row)).height).toBeGreaterThanOrEqual(isDesktop(device) ? 44 : 56)
-        if (isDesktop(device)) {
-          const table = page.getByRole('table', { name: 'Rides' })
-          expect(await table.getByRole('columnheader').allTextContents()).toEqual(['Day', 'Ride', 'Notes', 'Time', 'TSS'])
-          expect(await page.locator('.tss-card').evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
-          // The bar chooses how many weeks the chart shows.
-          expect(await page.getByRole('group', { name: 'Weekly TSS, oldest week first' }).getByRole('button').count()).toBe(8)
-          await page.getByRole('radio', { name: '26 weeks' }).click()
-          await expect.poll(() => page.getByRole('group', { name: 'Weekly TSS, oldest week first' }).getByRole('button').count()).toBe(26)
-          await noWiderThanTheScreen(page, device)
-          await shot('history-26-weeks')
-          await page.getByRole('radio', { name: '8 weeks' }).click()
-        } else {
-          expect(await page.getByRole('table').count()).toBe(0)
-        }
-        if (isPhone(device)) {
+        expect(await page.getByRole('table').count()).toBe(0)
+        if (isPhone(device) || wide) {
           // The month: three totals, a calendar with a dot on each day that has a ride, and each ride with a profile.
           const stats = page.getByTestId('history-month-stats')
           expect(await stats.locator('.ph-stat').count()).toBe(3)
@@ -102,70 +90,88 @@ describe('History, a ride, Profile and the account screens in each look', () => 
           // The weekly chart is not on History any more: a Training load row pushes it onto a page of its own.
           expect(await page.getByTestId('history-week-total').count()).toBe(0)
           await shot('history-month-full', true)
+        } else {
+          expect(await page.getByRole('heading', { name: 'Weekly TSS' }).count()).toBeGreaterThan(0)
+        }
+        if (wide) {
+          // A column beside a pane: the list on the left, the newest ride in the pane until one is chosen, each scrolling on its own.
+          const column = await box(page.getByRole('region', { name: 'History', exact: true }))
+          const ridePane = page.getByRole('region', { name: 'Ride', exact: true })
+          const paneBox = await box(ridePane)
+          expect(paneBox.x).toBeGreaterThanOrEqual(column.x + column.width - 1)
+          expect(paneBox.y).toBe(column.y)
+          expect(paneBox.height).toBe(column.height)
+          await ridePane.locator('.ride-title').waitFor()
+          expect(await page.locator('.inspector-pane').count()).toBe(0)
+          expect(await rideRows.first().getAttribute('aria-current')).toBe('true')
         }
         await shot('history')
-        if (isPhone(device)) {
+        if (isPhone(device) || wide) {
           await page.getByTestId('history-training-load').click()
           await page.getByRole('heading', { level: 1, name: 'Training load' }).waitFor()
           await page.getByTestId('history-week-total').waitFor()
           expect(await page.getByRole('group', { name: 'Weekly TSS, oldest week first' }).getByRole('button').count()).toBe(8)
+          if (wide) {
+            // A wide screen chooses how many weeks the chart shows from the page's bar.
+            await page.getByRole('radio', { name: '26 weeks' }).click()
+            await expect.poll(() => page.getByRole('group', { name: 'Weekly TSS, oldest week first' }).getByRole('button').count()).toBe(26)
+            await page.getByRole('radio', { name: '8 weeks' }).click()
+          }
           await noWiderThanTheScreen(page, device)
           await shot('history-training-load')
           await page.getByRole('main').getByRole('link', { name: 'History', exact: true }).click()
           await page.getByTestId('history-month-stats').waitFor()
+        } else {
+          // The chart is on the page, in eight weeks.
+          expect(await page.getByRole('group', { name: 'Weekly TSS, oldest week first' }).getByRole('button').count()).toBe(8)
         }
 
         // ---------- a ride: Back in the top bar on a phone, the figures, the chart in light or dark, Delete at the foot ----------
-        if (isDesktop(device)) {
-          // On a computer a click picks the ride first: the inspector shows it beside the table, with power against target.
-          const table = page.getByRole('table', { name: 'Rides' })
-          await table.getByRole('link', { name: /Sweet Spot 3×10/u }).first().click()
+        if (wide) {
+          // On a wide screen a click chooses the ride: its page is the pane beside the list, named in the address.
+          await page.getByRole('link', { name: /Sweet Spot 3×10/u }).first().click()
           await page.waitForURL((url) => url.searchParams.has('ride'))
-          const ride = page.getByRole('complementary', { name: 'Ride' })
-          await ride.getByRole('heading', { level: 3, name: 'Sweet Spot 3×10' }).waitFor()
-          await ride.getByTestId('ride-chart').waitFor()
-          expect((await ride.getByLabel('Figures', { exact: true }).locator('div').allTextContents())[0]).toBe('Time24:59')
-          const pane = await box(ride)
-          expect(pane.width).toBe(332)
-          expect(pane.x + pane.width).toBe(width)
-          expect(pane.y).toBe(0)
-          expect(pane.height).toBe(device.options.viewport!.height)
-          const rides = await box(table)
-          expect(rides.x + rides.width).toBeLessThanOrEqual(pane.x)
-          // The chart fits the pane.
-          const chart = await box(ride.getByTestId('ride-chart'))
-          expect(chart.x).toBeGreaterThanOrEqual(pane.x)
-          expect(chart.x + chart.width).toBeLessThanOrEqual(pane.x + pane.width)
+          const ridePane = page.getByRole('region', { name: 'Ride', exact: true })
+          await ridePane.getByRole('heading', { level: 2, name: 'Sweet Spot 3×10' }).waitFor()
+          await ridePane.locator('.chart-focus').first().waitFor()
+          await ridePane.getByTestId('ride-zones').getByTestId('zone-4').waitFor()
+          expect(await page.getByRole('link', { name: /Sweet Spot 3×10/u }).first().getAttribute('aria-current')).toBe('true')
+          // Nothing in the pane reaches past it, and the page doesn't scroll sideways.
+          const paneBox = await box(ridePane)
+          const chart = await box(ridePane.locator('.chart-focus').first())
+          expect(chart.x).toBeGreaterThanOrEqual(paneBox.x)
+          expect(chart.x + chart.width).toBeLessThanOrEqual(paneBox.x + paneBox.width)
           await noWiderThanTheScreen(page, device)
-          await shot('history-inspector')
-          // Down goes to the ride under it; Escape closes the inspector.
-          const picked = await page.evaluate(() => window.location.search)
-          await page.keyboard.press('ArrowDown')
-          await expect.poll(() => page.evaluate(() => window.location.search)).not.toBe(picked)
-          await page.keyboard.press('ArrowUp')
-          await expect.poll(() => page.evaluate(() => window.location.search)).toBe(picked)
-          await ride.getByRole('link', { name: 'Open ride' }).click()
+          await shot('ride')
+          const del = ridePane.getByRole('button', { name: 'Delete ride' })
+          await del.scrollIntoViewIfNeeded()
+          expect((await box(del)).height).toBeGreaterThanOrEqual(44)
+          await del.click()
+          await page.getByRole('alertdialog', { name: 'Delete this ride?' }).waitFor()
+          await shot('ride-delete')
+          await page.keyboard.press('Escape')
+          await page.getByRole('alertdialog').waitFor({ state: 'detached' })
         } else {
           await page.getByRole('link', { name: /Sweet Spot 3×10/u }).first().click()
+          await page.waitForURL(/\/history\/ride-/u)
+          await page.getByRole('heading', { level: 1, name: 'Sweet Spot 3×10' }).waitFor()
+          await page.locator('.chart-focus').first().waitFor()
+          await page.getByTestId('ride-zones').getByTestId('zone-4').waitFor()
+          await noWiderThanTheScreen(page, device)
+          const back = page.getByRole('main').getByRole('link', { name: 'History', exact: true })
+          const backBox = await box(back)
+          expect(Math.min(backBox.width, backBox.height)).toBeGreaterThanOrEqual(hitSize(device))
+          if (device.compact) expect(backBox.y).toBeLessThan(80)
+          const del = page.getByRole('button', { name: 'Delete ride' })
+          expect((await box(del)).height).toBeGreaterThanOrEqual(44)
+          await shot('ride')
+          await shot('ride-full', true)
+          await del.click()
+          await page.getByRole('alertdialog', { name: 'Delete this ride?' }).waitFor()
+          await shot('ride-delete')
+          await page.keyboard.press('Escape')
+          await page.getByRole('alertdialog').waitFor({ state: 'detached' })
         }
-        await page.waitForURL(/\/history\/ride-/u)
-        await page.getByRole('heading', { level: 1, name: 'Sweet Spot 3×10' }).waitFor()
-        await page.locator('.chart-focus').first().waitFor()
-        await page.getByTestId('ride-zones').getByTestId('zone-4').waitFor()
-        await noWiderThanTheScreen(page, device)
-        const back = page.getByRole('main').getByRole('link', { name: 'History', exact: true })
-        const backBox = await box(back)
-        expect(Math.min(backBox.width, backBox.height)).toBeGreaterThanOrEqual(hitSize(device))
-        if (device.compact) expect(backBox.y).toBeLessThan(80)
-        const del = page.getByRole('button', { name: 'Delete ride' })
-        expect((await box(del)).height).toBeGreaterThanOrEqual(44)
-        await shot('ride')
-        await shot('ride-full', true)
-        await del.click()
-        await page.getByRole('alertdialog', { name: 'Delete this ride?' }).waitFor()
-        await shot('ride-delete')
-        await page.keyboard.press('Escape')
-        await page.getByRole('alertdialog').waitFor({ state: 'detached' })
 
         // ---------- Profile ----------
         await open(page, '/profile')

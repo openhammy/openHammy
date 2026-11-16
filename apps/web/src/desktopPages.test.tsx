@@ -496,6 +496,9 @@ describe('Add a workout on a computer', () => {
   const show = (options?: { desktop?: boolean }) => mount(<PlanPage rider={rider} now={now} />, '/plan', options)
   const open = async (day = 'Thursday 15 October'): Promise<HTMLElement> => {
     await screen.findByTestId('week-range')
+    // Beside the pane the day card offers a workout on a rest day: the day is chosen in the strip first.
+    const strip = screen.queryByRole('list', { name: 'Days of the week' })
+    if (strip !== null) await click(within(strip).getByRole('button', { name: new RegExp(`^${day.split(' ')[0]},`, 'u') }))
     await click(await screen.findByRole('button', { name: new RegExp(`^Add a workout on ${day}`, 'u') }))
     return screen.getByRole('dialog', { name: 'Add a workout' })
   }
@@ -535,7 +538,7 @@ describe('Add a workout on a computer', () => {
     seedEntry(plan, profileId, 1, '2026-10-14', th)
     show()
     await screen.findByTestId('week-range')
-    // The toolbar's Add workout goes to today.
+    // The heading's Add workout goes to the day chosen, today until another is.
     await click(screen.getByRole('button', { name: 'Add workout' }))
     const dialog = screen.getByRole('dialog', { name: 'Add a workout' })
     expect(dialog.querySelector('.picker-target')?.textContent).toBe('Adds to Wed 14 Oct. Wed already has 2×20 Threshold.')
@@ -602,7 +605,8 @@ describe('Add a workout on a computer', () => {
     expect(live().find((row) => row.day === '2026-10-15')?.workoutId).toBe(slot.id)
     expect((await screen.findByTestId('undo-bar')).textContent).toContain('Added 1 workout to your Plan')
 
-    // Today holds a workout: the toolbar's Add workout goes there, and a collection's workout can't.
+    // Today holds a workout: with today chosen, the heading's Add workout goes there, and a collection's workout can't.
+    await click(within(screen.getByRole('list', { name: 'Days of the week' })).getByRole('button', { name: /^Wednesday,/u }))
     await click(screen.getByRole('button', { name: 'Add workout' }))
     const taken = screen.getByRole('dialog', { name: 'Add a workout' })
     await click(within(taken).getByRole('tab', { name: 'Collections' }))

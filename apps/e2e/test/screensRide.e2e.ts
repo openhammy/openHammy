@@ -263,7 +263,8 @@ describe('The ride and Completion on a computer, with something recorded', () =>
     // What is next opens its page, and Completion is out of the way.
     await next.click()
     await completion.waitFor({ state: 'detached' })
-    await page.waitForURL(/\/plan\/workout\//u)
+    // A wide screen opens the workout in the Plan's pane: its address is the Plan's, with the workout chosen.
+    await page.waitForURL(/\/plan\/workout\/|\/plan\?.*entry=/u)
     await page.getByText('Tomorrow Spin').first().waitFor()
 
     await context.close()

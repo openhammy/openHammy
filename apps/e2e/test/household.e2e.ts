@@ -75,10 +75,13 @@ describe('a household using the built server', () => {
 
     // Plan it for the last day of this week.
     await goTo(page, 'Plan')
-    await page.getByRole('button', { name: /^Add a workout on/u }).last().click()
+    // The column's strip chooses the last day; its card offers a workout.
+    await page.getByRole('list', { name: 'Days of the week' }).getByRole('button').last().click()
+    await page.getByTestId('plan-day-rest').getByRole('button', { name: /^Add a workout on/u }).click()
     await page.getByRole('dialog', { name: 'Add a workout' }).getByRole('tab', { name: 'My workouts' }).click()
     await page.getByRole('button', { name: 'Add Sunday Easy Spin' }).click()
-    await page.getByRole('region', { name: 'Days of the week' }).getByText('Sunday Easy Spin').waitFor()
+    // The pane follows the week by itself to its one workout.
+    await page.getByRole('region', { name: 'Workout', exact: true }).getByText('Sunday Easy Spin').first().waitFor()
 
     await waitForWrites(problems)
 
@@ -86,7 +89,7 @@ describe('a household using the built server', () => {
     await page.reload()
     await pickRiderIfAsked(page, 'Alex')
     await goTo(page, 'Plan')
-    await page.getByRole('region', { name: 'Days of the week' }).getByText('Sunday Easy Spin').waitFor()
+    await page.getByRole('region', { name: 'Workout', exact: true }).getByText('Sunday Easy Spin').first().waitFor()
     await goTo(page, 'Library')
     await page.getByRole('tab', { name: 'My workouts' }).click()
     await page.getByText('Sunday Easy Spin').first().waitFor()

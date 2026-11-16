@@ -49,3 +49,12 @@ export function useDesktop(): boolean {
 export function usePhone(): boolean {
   return useMediaQuery(phoneQuery)
 }
+
+/**
+ * The wide layout: the regular width, on a computer or an iPad in landscape. Plan and History are a column beside a pane here
+ * (plan/PlanWide.tsx, history/HistoryWide.tsx), as the iPad's and the Mac's Hammy has them. False where the browser can't tell
+ * (a test's jsdom), which then shows the single column an iPad in portrait has.
+ */
+export function useWide(): boolean {
+  return useMediaQuery(regularQuery)
+}

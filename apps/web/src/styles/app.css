@@ -2,6 +2,7 @@
 @import './library.css';
 @import './desktop.css';
 @import './desktopPages.css';
+@import './split.css';
 
 *,
 *::before,

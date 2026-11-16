@@ -15,6 +15,7 @@ import '../nav/transitions.css'
 import { currentPlatform } from '../platform'
 import { NoticeBar } from '../plan/NoticeBar'
 import { RideScope } from '../ride/RideProvider'
+import { useWide } from '../ui/useMediaQuery'
 import { ScreenBoundary } from '../ui/ScreenBoundary'
 import { preloadScreensWhenIdle } from '../ui/lazyScreen'
 import { HistoryPage, LibraryPage, PlanPage, ProfilePage, RideDetailPage, TrainingLoadPage } from './screens'
@@ -54,6 +55,8 @@ export function Shell() {
   const topBar = useRef<HTMLDivElement>(null)
   const main = useRef<HTMLElement>(null)
   useLargeTitle(topBar, appPathname(), page.title)
+  // On a wide screen a ride's address opens History on it, beside its list.
+  const wide = useWide()
 
   // Each section keeps its own stack of screens, so its tab brings back the screen it was left on.
   const [stacks] = useState(() => new TabStacks())
@@ -141,9 +144,9 @@ export function Shell() {
           {page.id === 'today' && <TodayPage rider={rider} />}
           {page.id === 'plan' && <PlanPage rider={rider} />}
           {page.id === 'library' && <LibraryPage rider={rider} />}
-          {page.id === 'history' && rideId === null && !isTrainingLoadPath(appPathname()) && <HistoryPage rider={rider} />}
+          {page.id === 'history' && (rideId === null || wide) && !isTrainingLoadPath(appPathname()) && <HistoryPage rider={rider} routedRide={wide ? rideId : null} />}
           {page.id === 'history' && isTrainingLoadPath(appPathname()) && <TrainingLoadPage rider={rider} />}
-          {page.id === 'history' && rideId !== null && <RideDetailPage key={rideId} rider={rider} rideId={rideId} />}
+          {page.id === 'history' && rideId !== null && !wide && <RideDetailPage key={rideId} rider={rider} rideId={rideId} />}
           {page.id === 'profile' && <ProfilePage rider={rider} />}
           </ScreenBoundary>
           </InspectorContext.Provider>

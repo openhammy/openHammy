@@ -319,7 +319,7 @@ html[data-platform='android'] .ride-list li + li::before {
   font-weight: 600;
 }
 
-.ride-head h1 {
+.ride-head :is(h1, .ride-title) {
   font-size: 40px;
   letter-spacing: -0.025em;
   line-height: 1.08;
@@ -743,13 +743,13 @@ ul.zones li:nth-child(7) { --zone: var(--z7); }
 
 @media (max-width: 920px) {
   /* iOS's large title; Material's headline (the same sizes as .page-head h1). */
-  .ride-head h1 {
+  .ride-head :is(h1, .ride-title) {
     font-size: 34px;
     letter-spacing: 0.01em;
     line-height: 1.15;
   }
 
-  html[data-platform='android'] .ride-head h1 {
+  html[data-platform='android'] .ride-head :is(h1, .ride-title) {
     font-size: 28px;
     font-weight: 400;
     letter-spacing: 0;

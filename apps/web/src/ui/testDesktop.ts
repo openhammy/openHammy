@@ -62,3 +62,24 @@ export function asTablet(): () => void {
     else document.documentElement.dataset['platform'] = before
   }
 }
+
+/**
+ * Test support: makes jsdom an iPad in landscape, which is the wide layout but not a computer (`useWide` is true, `useDesktop` is false, the
+ * platform is iOS): the `min-width` queries match and the `max-width` ones don't. Returns what puts jsdom back.
+ */
+export function asTabletLandscape(): () => void {
+  const matchMedia = window.matchMedia
+  const before = document.documentElement.dataset['platform']
+  window.matchMedia = ((query: string) => ({
+    matches: query.includes('min-width') && !query.includes('max-width'),
+    media: query,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  })) as unknown as typeof window.matchMedia
+  document.documentElement.dataset['platform'] = 'ios'
+  return () => {
+    window.matchMedia = matchMedia
+    if (before === undefined) delete document.documentElement.dataset['platform']
+    else document.documentElement.dataset['platform'] = before
+  }
+}

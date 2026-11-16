@@ -167,6 +167,16 @@ describe('Completion', () => {
     expect(downloads[0]!.bytes.length).toBeGreaterThan(200)
   })
 
+  it('names openHammy and its version as the source of the FIT file', () => {
+    mount(fullRide())
+    fireEvent.click(within(screenOf()).getByTestId('completion-fit'))
+    const bytes = downloads[0]!.bytes
+    expect(new TextDecoder().decode(bytes)).toContain('openHammy')
+    // The definition of a file_creator message (global 49): reserved, little-endian, 49, one field (0, two bytes, uint16).
+    const text = Array.from(bytes).join(',')
+    expect(text).toContain('0,0,49,0,1,0,2,132')
+  })
+
   it('has no FIT file to offer for a ride with no samples, and a ride without an FTP has no zones', () => {
     mount({ ...fullRide(), samples: [], events: [], ftpWatts: null })
     expect((within(screenOf()).getByTestId('completion-fit') as HTMLButtonElement).disabled).toBe(true)

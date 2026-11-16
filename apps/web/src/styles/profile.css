@@ -831,3 +831,57 @@ html .ai-apps .btn.btn-soft[aria-pressed='true'] {
   grid-column: 2;
   grid-row: 1 / span 2;
 }
+
+/* ---------- About openHammy: the licences of the libraries it is built with ---------- */
+.licences {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  margin-top: var(--space-s);
+}
+
+.licences ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-radius: var(--radius-group);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.licences li + li {
+  border-top: 0.5px solid var(--separator);
+}
+
+.licences summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-height: var(--hit);
+  padding: 10px var(--space-m);
+  cursor: pointer;
+}
+
+.licences details[open] summary {
+  padding-bottom: 4px;
+}
+
+.licences details > p {
+  margin: 0;
+  padding: 0 var(--space-m) 6px;
+  overflow-wrap: anywhere;
+}
+
+.licences pre {
+  margin: 0;
+  padding: 0 var(--space-m) var(--space-m);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--label-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  -webkit-user-select: text;
+  user-select: text;
+}

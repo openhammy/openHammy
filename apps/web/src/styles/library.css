@@ -1652,3 +1652,275 @@ html[data-platform='android'] .field-area {
 .new-collection-button {
   align-self: flex-start;
 }
+
+/* ---------- zone keys, length chips and what Add step and Add repeat open ---------- */
+.zone-keys {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  flex-basis: 100%;
+}
+
+.zone-key {
+  min-width: 0;
+  min-height: calc(var(--hit) + 8px);
+  padding: 4px 0;
+  border: 0;
+  border-radius: 10px;
+  /* Zone colours are fills; the words on them are always black, as on the ride's target tile. */
+  color: rgba(0, 0, 0, 0.85);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  line-height: 1.15;
+}
+
+.zone-key b {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.zone-key span {
+  font-size: 12px;
+}
+
+.zone-key .watts {
+  font-size: 11px;
+  opacity: 0.8;
+}
+
+.zone-key.on {
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4.5px var(--label);
+}
+
+@media (max-width: 380px) {
+  .zone-keys {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.duration-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  flex-basis: 100%;
+}
+
+.duration-chips .chip {
+  flex: 1 1 0;
+  min-width: 44px;
+  min-height: calc(var(--hit) - 4px);
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--fill);
+  color: var(--label);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.duration-chips .chip.on {
+  background: var(--label);
+  color: var(--surface);
+}
+
+.add-step {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: inherit;
+}
+
+.add-step-choices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-m);
+  padding: var(--space-s) var(--space-m);
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.add-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.add-row-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+}
+
+.section-label {
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--label-2);
+}
+
+.fine-tune {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-s);
+  min-height: var(--hit);
+  padding: 4px 6px 4px var(--space-m);
+  border-radius: var(--radius-group);
+  background: var(--inset, var(--fill));
+}
+
+.fine-tune-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.fine-tune-value {
+  min-width: 84px;
+  height: var(--hit);
+  padding: 0 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--label);
+  font: inherit;
+  font-size: 17px;
+  font-weight: 700;
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
+}
+
+.add-buttons {
+  display: flex;
+  gap: var(--space-xs);
+  padding: var(--space-xs) var(--space-m) var(--space-s);
+  background: inherit;
+}
+
+.add-buttons .btn {
+  flex: 1;
+}
+
+.add-step-body {
+  padding: 0;
+}
+
+.popover-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-s) var(--space-m) 0;
+}
+
+.popover-head h3 {
+  margin: 0;
+  font-size: 17px;
+}
+
+/* ---------- Select: several steps picked and set together ---------- */
+.select-toggle {
+  margin-right: 4px;
+}
+
+.step-row.picking .step-main {
+  gap: var(--space-s);
+}
+
+.pick-mark {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1.5px solid var(--label-3);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+}
+
+.pick-mark.on {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.pick-mark.none {
+  visibility: hidden;
+}
+
+.bulk-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  padding: var(--space-m);
+  border-radius: var(--radius-group);
+  background: var(--surface);
+}
+
+.bulk-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-s);
+}
+
+.bulk-head h3 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.bulk-fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-s);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.bulk-fields:disabled {
+  opacity: 0.45;
+}
+
+/* On a phone the panel sits at the foot of the editor while the steps above it are picked. */
+.bulk-dock {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin: 0 -20px;
+  padding: 0;
+  border-radius: 22px 22px 0 0;
+  background: var(--surface);
+  box-shadow: 0 -2px 16px rgba(0, 0, 0, 0.12);
+}
+
+.bulk-dock .bulk-panel {
+  border-radius: 22px 22px 0 0;
+  padding-bottom: calc(var(--space-s) + env(safe-area-inset-bottom, 0px));
+}
+
+/* On the sheet, Select is a text button in the line of Undo and Redo, as in Hammy's steps heading. */
+.history-buttons .select-toggle {
+  min-height: 36px;
+  padding: 0 10px;
+  background: transparent;
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .history-buttons .select-toggle:hover:not(:disabled) {
+    background: var(--fill);
+  }
+}

@@ -56,6 +56,11 @@ function mount(ui: React.ReactNode, path: string, options: { desktop?: boolean }
   )
 }
 
+/** Add step (or Add repeat) opens its card on the button; Add puts what it holds in the list. */
+const addFromCard = async (editor: HTMLElement, button: 'Add step' | 'Add repeat' = 'Add step') => {
+  await click(within(editor).getByRole('button', { name: button }))
+  await click(screen.getByTestId(button === 'Add step' ? 'add-step-add' : 'add-repeat-add'))
+}
 const click = async (element: Element) => {
   await act(async () => {
     fireEvent.click(element)
@@ -261,7 +266,7 @@ describe('the workout editor as a page', () => {
 
     await click(within(screen.getByTestId('pinned-actions')).getByRole('button', { name: 'Edit a copy' }))
     const again = screen.getByRole('region', { name: 'Edit a copy' })
-    await click(within(again).getByRole('button', { name: 'Add step' }))
+    await addFromCard(again)
     await click(within(again).getByRole('button', { name: 'Cancel' }))
     await click(within(discard()!).getByRole('button', { name: 'Keep editing' }))
     expect(closed()).toBe(false)
@@ -275,7 +280,7 @@ describe('the workout editor as a page', () => {
 
   it('holds the screen: going elsewhere with unsaved changes asks first, and goes on after Discard', async () => {
     const editor = await open()
-    await click(within(editor).getByRole('button', { name: 'Add step' }))
+    await addFromCard(editor)
     await act(async () => navigate('/library/collections'))
     expect(address()).toBe('/library/workout/th')
     await click(within(discard()!).getByRole('button', { name: 'Keep editing' }))
@@ -309,7 +314,7 @@ describe('the workout editor as a page', () => {
     await click(within(screen.getByTestId('pinned-actions')).getByRole('button', { name: 'Edit a copy' }))
     const again = screen.getByRole('region', { name: 'Edit a copy' })
     expect(again).not.toBe(editor)
-    await click(within(again).getByRole('button', { name: 'Add step' }))
+    await addFromCard(again)
     await act(async () => window.history.back())
     await settle()
     expect(closed()).toBe(false)
@@ -321,7 +326,7 @@ describe('the workout editor as a page', () => {
 
   it('saves the copy and opens its page, without asking about the changes it has just saved', async () => {
     const editor = await open()
-    await click(within(editor).getByRole('button', { name: 'Add step' }))
+    await addFromCard(editor)
     await click(within(editor).getByRole('button', { name: 'Save workout' }))
     await screen.findByRole('heading', { level: 2, name: '2×20 Threshold Copy' })
     expect(discard()).toBeNull()
@@ -347,7 +352,7 @@ describe('the workout editor as a page', () => {
 
       await click(within(screen.getByTestId('pinned-actions')).getByRole('button', { name: 'Edit a copy' }))
       const editor = screen.getByRole('region', { name: 'Edit a copy' })
-      await click(within(editor).getByRole('button', { name: 'Add step' }))
+      await addFromCard(editor)
       scrolls.mockClear()
       await click(within(editor).getByRole('button', { name: 'Save workout' }))
       await screen.findByRole('heading', { level: 2, name: '2×20 Threshold Copy' })
@@ -438,7 +443,7 @@ describe('the editor’s page in the shell', () => {
   it('keeps the sidebar live, and a section clicked with unsaved changes asks before it opens', async () => {
     const editor = await openEditor()
     expect(screen.getByRole('main').contains(editor)).toBe(true)
-    await click(within(editor).getByRole('button', { name: 'Add repeat' }))
+    await addFromCard(editor, 'Add repeat')
     await click(sections().getByRole('link', { name: 'Plan' }))
     expect(address()).toBe('/library/workout/th')
     await click(within(discard()!).getByRole('button', { name: 'Keep editing' }))

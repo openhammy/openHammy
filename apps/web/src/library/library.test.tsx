@@ -39,6 +39,13 @@ const click = async (element: HTMLElement) => {
     fireEvent.click(element)
   })
 }
+/** Add step (or Add repeat) opens its panel; Add puts what it holds in the list, and nothing is selected. */
+const addFromPanel = async (panel: ReturnType<typeof within>, button: 'Add step' | 'Add repeat' = 'Add step') => {
+  await click(panel.getByRole('button', { name: button }))
+  await click(screen.getByTestId(button === 'Add step' ? 'add-step-add' : 'add-repeat-add'))
+}
+/** The steps' rows, in order. */
+const stepRows = (panel: ReturnType<typeof within>) => within(panel.getByRole('list', { name: 'Steps' })).getAllByRole('button').filter((button) => button.classList.contains('step-main'))
 /** Opens a workout card's ⋯ menu and picks `item` from it. */
 const chooseAction = async (workout: string, item: string) => {
   await click(screen.getByRole('button', { name: `Actions for ${workout}` }))
@@ -248,9 +255,12 @@ describe('the editor', () => {
     const panel = within(await open())
     const summary = () => panel.getByRole('group', { name: /^Duration \d/u }).getAttribute('aria-label')
     expect(summary()).toBe('Duration 5:00, IF 0.50, TSS 2, Peak 131 W')
-    await click(panel.getByRole('button', { name: 'Add step' }))
+    await addFromPanel(panel)
     expect(summary()).toContain('Duration 10:00')
     expect(summary()).toContain('Peak 170 W')
+    // What was added is not selected: pick it to change it.
+    expect(panel.queryByRole('region', { name: 'Step details' })).toBeNull()
+    await click(stepRows(panel)[1]!)
     const inspector = within(panel.getByRole('region', { name: 'Step details' }))
     fireEvent.change(inspector.getByLabelText('Duration (mm:ss)'), { target: { value: '20:00' } })
     expect(summary()).toContain('Duration 25:00')
@@ -290,8 +300,8 @@ describe('the editor', () => {
 
   it('adds a repeat, changes its count within 1 to 20, and reorders by keyboard', async () => {
     const panel = within(await open())
-    await click(panel.getByRole('button', { name: 'Add step' }))
-    await click(panel.getByRole('button', { name: 'Add repeat' }))
+    await addFromPanel(panel)
+    await addFromPanel(panel, 'Add repeat')
     const steps = panel.getByRole('list', { name: 'Steps' })
     expect(steps.textContent).toContain('Repeat ×2')
     const more = panel.getAllByRole('button', { name: 'More repeats' })[0]!
@@ -311,7 +321,7 @@ describe('the editor', () => {
     await click(panel.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('dialog')).toBeNull()
     const again = within(await open())
-    await click(again.getByRole('button', { name: 'Add step' }))
+    await addFromPanel(again)
     await click(again.getByRole('button', { name: 'Cancel' }))
     expect(screen.getByRole('alertdialog', { name: 'Discard your changes?' })).toBeTruthy()
     await click(screen.getByRole('button', { name: 'Keep editing' }))
@@ -361,6 +371,214 @@ describe('the editor', () => {
       window.dispatchEvent(new Event('focus'))
     })
     expect(backend.calls.filter((call) => call.startsWith('fetchWorkouts'))).toHaveLength(loads)
+  })
+})
+
+describe('adding steps and setting several together', () => {
+  const open = async () => {
+    mount('/library/mine')
+    await click((await screen.findAllByRole('button', { name: 'New workout' }))[0]!)
+    return within(screen.getByRole('dialog', { name: 'New workout' }))
+  }
+  const addPanel = () => within(screen.getByTestId('add-step-panel'))
+  const targetsOf = (panel: ReturnType<typeof within>) => stepRows(panel).map((row) => row.querySelector('.step-text span')?.textContent)
+  const summary = (panel: ReturnType<typeof within>) => panel.getByRole('group', { name: /^Duration \d/u }).getAttribute('aria-label')!
+
+  it('asks for the length and zone first: Steady or Ramp, length chips, seven zone keys and a fine-tune value', async () => {
+    const panel = await open()
+    await click(panel.getByRole('button', { name: 'Add step' }))
+    const sheet = addPanel()
+    expect(sheet.getByRole('radio', { name: 'Steady' }).getAttribute('aria-checked')).toBe('true')
+    expect(sheet.getAllByRole('button', { name: /^\d+ minutes$/u }).map((chip) => chip.textContent)).toEqual(['1′', '3′', '5′', '8′', '10′', '20′'])
+    expect(sheet.getByRole('button', { name: '5 minutes' }).getAttribute('aria-pressed')).toBe('true')
+    const keys = within(sheet.getByRole('group', { name: 'Zone' })).getAllByRole('button')
+    expect(keys.map((key) => key.textContent)).toEqual(['Z150%131 W', 'Z265%170 W', 'Z385%223 W', 'Z4100%262 W', 'Z5115%301 W', 'Z6135%354 W', 'Z7160%419 W'])
+    expect(sheet.getByRole('button', { name: 'Zone 2, Endurance, 65%, 170 W' }).getAttribute('aria-pressed')).toBe('true')
+    expect(sheet.getByRole('button', { name: 'Target: 65%' })).toBeTruthy()
+    expect(sheet.getByTestId('add-step-another')).toBeTruthy()
+    // Nothing has been added yet.
+    expect(stepRows(panel)).toHaveLength(1)
+  })
+
+  it('adds the step with the length and zone that were keyed, and selects nothing', async () => {
+    const panel = await open()
+    await click(panel.getByRole('button', { name: 'Add step' }))
+    await click(addPanel().getByRole('button', { name: '10 minutes' }))
+    await click(addPanel().getByRole('button', { name: /^Zone 4, Threshold/u }))
+    await click(screen.getByTestId('add-step-add'))
+    expect(screen.queryByTestId('add-step-panel')).toBeNull()
+    expect(targetsOf(panel)).toEqual(['50% · 131 W', '100% · 262 W'])
+    expect(summary(panel)).toContain('Duration 15:00')
+    // No step is selected, so no details open over the list.
+    expect(panel.queryByRole('region', { name: 'Step details' })).toBeNull()
+    expect(stepRows(panel).some((row) => row.getAttribute('aria-current') === 'true')).toBe(false)
+  })
+
+  it('keeps the panel open for Add another, each step following the one before, and closing adds nothing', async () => {
+    const panel = await open()
+    await click(panel.getByRole('button', { name: 'Add step' }))
+    await click(addPanel().getByRole('button', { name: /^Zone 3, Tempo/u }))
+    await click(screen.getByTestId('add-step-another'))
+    await click(addPanel().getByRole('button', { name: /^Zone 5, VO₂ max/u }))
+    await click(screen.getByTestId('add-step-another'))
+    expect(screen.getByTestId('add-step-panel')).toBeTruthy()
+    expect(targetsOf(panel)).toEqual(['50% · 131 W', '85% · 223 W', '115% · 301 W'])
+    await act(async () => {
+      fireEvent.keyDown(window, { key: 'Escape' })
+    })
+    expect(screen.queryByTestId('add-step-panel')).toBeNull()
+    expect(stepRows(panel)).toHaveLength(3)
+    // The choices stay for the next time it opens.
+    await click(panel.getByRole('button', { name: 'Add step' }))
+    expect(addPanel().getByRole('button', { name: /^Zone 5, VO₂ max/u }).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('puts the new step after the selected one', async () => {
+    const panel = await open()
+    await addFromPanel(panel)
+    await addFromPanel(panel)
+    expect(stepRows(panel)).toHaveLength(3)
+    await click(stepRows(panel)[0]!)
+    await click(panel.getByRole('button', { name: 'Add step' }))
+    await click(addPanel().getByRole('button', { name: /^Zone 6/u }))
+    await click(screen.getByTestId('add-step-add'))
+    expect(targetsOf(panel)).toEqual(['50% · 131 W', '135% · 354 W', '65% · 170 W', '65% · 170 W'])
+  })
+
+  it('keeps a ramp ending in the keyed zone, and stores a value typed in watts as a share of FTP', async () => {
+    const panel = await open()
+    await click(panel.getByRole('button', { name: 'Add step' }))
+    await click(addPanel().getByRole('radio', { name: 'Ramp' }))
+    await click(addPanel().getByRole('button', { name: /^Zone 5/u }))
+    expect(addPanel().getByRole('button', { name: 'End: 95 → 115%' })).toBeTruthy()
+    await click(addPanel().getByRole('radio', { name: 'Steady' }))
+    await click(addPanel().getByRole('button', { name: 'Target: 115%' }))
+    fireEvent.change(addPanel().getByLabelText('Target (watts)'), { target: { value: '236' } })
+    expect(addPanel().getByRole('button', { name: 'Target: 90%' })).toBeTruthy()
+    await click(screen.getByTestId('add-step-add'))
+    expect(targetsOf(panel)).toEqual(['50% · 131 W', '90% · 236 W'])
+  })
+
+  it('has fine-tune − and + of 1% and a length typed as mm:ss for what no chip has', async () => {
+    const panel = await open()
+    await click(panel.getByRole('button', { name: 'Add step' }))
+    await click(addPanel().getByRole('button', { name: 'Raise the target by 1%' }))
+    await click(addPanel().getByRole('button', { name: 'Raise the target by 1%' }))
+    expect(addPanel().getByRole('button', { name: 'Target: 67%' })).toBeTruthy()
+    await click(addPanel().getByRole('button', { name: 'Other length' }))
+    fireEvent.change(addPanel().getByLabelText('Length (mm:ss)'), { target: { value: '7:30' } })
+    expect(addPanel().getByTestId('add-step-duration').textContent).toBe('7:30')
+    expect(addPanel().getAllByRole('button', { name: /minutes$/u }).some((chip) => chip.getAttribute('aria-pressed') === 'true')).toBe(false)
+    await click(screen.getByTestId('add-step-add'))
+    expect(summary(panel)).toContain('Duration 12:30')
+  })
+
+  it('asks how many times for Add repeat, with Add alone, and adds a repeat of a new step without selecting it', async () => {
+    const panel = await open()
+    await click(panel.getByRole('button', { name: 'Add repeat' }))
+    const sheet = within(screen.getByTestId('add-repeat-panel'))
+    expect(screen.queryByTestId('add-step-another')).toBeNull()
+    expect(sheet.queryByRole('radio', { name: 'Selected step' })).toBeNull()
+    await click(sheet.getByRole('button', { name: 'More repetitions' }))
+    await click(sheet.getByRole('button', { name: 'More repetitions' }))
+    expect(sheet.getByTestId('add-repeat-times-value').textContent).toBe('×4')
+    await click(sheet.getByRole('button', { name: /^Zone 4/u }))
+    await click(screen.getByTestId('add-repeat-add'))
+    const steps = panel.getByRole('list', { name: 'Steps' })
+    expect(steps.textContent).toContain('Repeat ×4')
+    expect(steps.textContent).toContain('100% · 262 W')
+    expect(panel.queryByRole('region', { name: 'Step details' })).toBeNull()
+  })
+
+  it('repeats the selected step instead, when asked to, and not from a repeat', async () => {
+    const panel = await open()
+    await click(stepRows(panel)[0]!)
+    await click(panel.getByRole('button', { name: 'Add repeat' }))
+    const sheet = within(screen.getByTestId('add-repeat-panel'))
+    // It opens on a new step every time, with the choice to repeat the selected one.
+    expect(sheet.getByRole('radio', { name: 'New step' }).getAttribute('aria-checked')).toBe('true')
+    await click(sheet.getByRole('radio', { name: 'Selected step' }))
+    expect(sheet.queryByRole('group', { name: 'Zone' })).toBeNull()
+    await click(screen.getByTestId('add-repeat-add'))
+    const steps = panel.getByRole('list', { name: 'Steps' })
+    expect(steps.textContent).toContain('Repeat ×2')
+    expect(stepRows(panel).filter((row) => row.textContent?.includes('50% · 131 W'))).toHaveLength(1)
+    expect(panel.queryByRole('region', { name: 'Step details' })).toBeNull()
+    // The repeat itself is selected: Add repeat has nothing to wrap, but it is no longer disabled.
+    await click(stepRows(panel)[0]!)
+    await click(panel.getByRole('button', { name: 'Add repeat' }))
+    expect(screen.queryByRole('radio', { name: 'Selected step' })).toBeNull()
+  })
+
+  it('has the zone keys in a step’s details too, and a deleted step takes its details with it', async () => {
+    const panel = await open()
+    await addFromPanel(panel)
+    await click(stepRows(panel)[1]!)
+    const inspector = within(panel.getByRole('region', { name: 'Step details' }))
+    await click(inspector.getByRole('button', { name: /^Zone 4, Threshold/u }))
+    expect(targetsOf(panel)).toEqual(['50% · 131 W', '100% · 262 W'])
+    expect(inspector.getByRole('button', { name: /^Zone 4, Threshold/u }).getAttribute('aria-pressed')).toBe('true')
+    await click(inspector.getByRole('button', { name: 'Delete' }))
+    expect(panel.queryByRole('region', { name: 'Step details' })).toBeNull()
+    expect(stepRows(panel)).toHaveLength(1)
+    expect(stepRows(panel).some((row) => row.getAttribute('aria-current') === 'true')).toBe(false)
+  })
+
+  it('sets several picked steps to a zone as one change that one Undo puts back', async () => {
+    const panel = await open()
+    await addFromPanel(panel)
+    await addFromPanel(panel)
+    await click(panel.getByTestId('editor-select'))
+    expect(screen.getByTestId('bulk-title').textContent).toBe('Tap steps to select them')
+    await click(stepRows(panel)[0]!)
+    await click(stepRows(panel)[2]!)
+    expect(screen.getByTestId('bulk-title').textContent).toBe('Set 2 steps to')
+    expect(stepRows(panel).map((row) => row.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'true'])
+    const bulk = within(screen.getByTestId('bulk-panel'))
+    await click(bulk.getByRole('button', { name: /^Zone 4, Threshold/u }))
+    expect(targetsOf(panel)).toEqual(['100% · 262 W', '65% · 170 W', '100% · 262 W'])
+    await click(bulk.getByRole('button', { name: '10 minutes' }))
+    expect(summary(panel)).toContain('Duration 25:00')
+    await click(panel.getByRole('button', { name: 'Undo' }))
+    expect(summary(panel)).toContain('Duration 15:00')
+    await click(panel.getByRole('button', { name: 'Undo' }))
+    expect(targetsOf(panel)).toEqual(['50% · 131 W', '65% · 170 W', '65% · 170 W'])
+    await click(screen.getByTestId('bulk-done'))
+    expect(screen.queryByTestId('bulk-panel')).toBeNull()
+    expect(panel.getByTestId('editor-select').textContent).toBe('Select')
+  })
+
+  it('shows Mixed when the picked steps differ, nudges them together and types one target for all', async () => {
+    const panel = await open()
+    await addFromPanel(panel)
+    await click(panel.getByTestId('editor-select'))
+    await click(stepRows(panel)[0]!)
+    await click(stepRows(panel)[1]!)
+    const bulk = within(screen.getByTestId('bulk-panel'))
+    expect(bulk.getByRole('button', { name: 'Target: Mixed' })).toBeTruthy()
+    await click(bulk.getByRole('button', { name: 'Raise the target by 1%' }))
+    expect(targetsOf(panel)).toEqual(['51% · 134 W', '66% · 173 W'])
+    await click(bulk.getByRole('button', { name: 'Target: Mixed' }))
+    fireEvent.change(bulk.getByLabelText('Target (watts)'), { target: { value: '200' } })
+    expect(targetsOf(panel)).toEqual(['76% · 200 W', '76% · 200 W'])
+    // Typing it, however many keystrokes, is one undo step.
+    await click(panel.getByRole('button', { name: 'Undo' }))
+    expect(targetsOf(panel)).toEqual(['51% · 134 W', '66% · 173 W'])
+  })
+
+  it('does not pick a repeat, and leaves Select when Add step is pressed', async () => {
+    const panel = await open()
+    await addFromPanel(panel, 'Add repeat')
+    // A selected repeat does not start the selection either.
+    await click(stepRows(panel).find((row) => row.textContent?.includes('Repeat'))!)
+    await click(panel.getByTestId('editor-select'))
+    expect(screen.getByTestId('bulk-title').textContent).toBe('Tap steps to select them')
+    const repeatRow = stepRows(panel).find((row) => row.textContent?.includes('Repeat'))!
+    expect((repeatRow as HTMLButtonElement).disabled).toBe(true)
+    expect(repeatRow.getAttribute('aria-pressed')).not.toBe('true')
+    await click(panel.getByRole('button', { name: 'Add step' }))
+    expect(screen.queryByTestId('bulk-panel')).toBeNull()
+    expect(screen.getByTestId('add-step-panel')).toBeTruthy()
   })
 })
 
@@ -415,6 +633,19 @@ describe('the editor on a phone', () => {
       .filter((button) => button.classList.contains('step-main'))
       .map((button) => button.querySelector('.step-text span')?.textContent)
 
+  it('opens Add step as a sheet from the bottom, and adds a step from it without opening the step’s details', async () => {
+    const panel = await open()
+    await click(panel.getByRole('button', { name: 'Add step' }))
+    const sheet = screen.getByRole('dialog', { name: 'Add step' })
+    expect(sheet.classList.contains('editor')).toBe(false)
+    expect(within(sheet).getByTestId('add-step-panel')).toBeTruthy()
+    await click(within(sheet).getByRole('button', { name: /^Zone 3/u }))
+    await click(within(sheet).getByTestId('add-step-add'))
+    expect(screen.queryByRole('dialog', { name: 'Add step' })).toBeNull()
+    expect(targets(panel)).toEqual(['50% · 131 W', '85% · 223 W'])
+    expect(screen.queryByRole('region', { name: 'Step details' })).toBeNull()
+  })
+
   it('opens a step’s details in a sheet instead of beside the steps, and closes it with Escape', async () => {
     const panel = await open()
     expect(screen.queryByRole('region', { name: 'Step details' })).toBeNull()
@@ -454,10 +685,30 @@ describe('the editor on a phone', () => {
     expect(details()).not.toBeNull()
   })
 
+  it('keeps a step’s details closed in Select, even when an Undo brings back a selection and a picked step is then changed', async () => {
+    const panel = await open()
+    await addFromPanel(panel)
+    const details = () => screen.queryByRole('region', { name: 'Step details' })
+    await click(stepRows(panel)[0]!)
+    await click(within(details()!).getByRole('button', { name: 'Longer by 15 seconds' }))
+    await click(panel.getByRole('button', { name: 'Close' }))
+    await click(panel.getByTestId('editor-select'))
+    await click(stepRows(panel)[1]!)
+    await click(panel.getByRole('button', { name: 'Undo' }))
+    await click(within(screen.getByTestId('bulk-panel')).getByRole('button', { name: /^Zone 4, Threshold/u }))
+    expect(targets(panel)).toEqual(['50% · 131 W', '100% · 262 W'])
+    expect(details()).toBeNull()
+    expect(screen.getByTestId('bulk-panel')).toBeTruthy()
+    // Done leaves nothing selected, so no step's details open for the step the Undo brought back.
+    await click(panel.getByTestId('editor-select'))
+    expect(screen.queryByTestId('bulk-panel')).toBeNull()
+    expect(details()).toBeNull()
+    expect(stepRows(panel).some((row) => row.getAttribute('aria-current') === 'true')).toBe(false)
+  })
+
   it('moves a step dragged by its handle with a finger, without opening its details', async () => {
     const panel = await open()
-    await click(panel.getByRole('button', { name: 'Add step' }))
-    await click(panel.getByRole('button', { name: 'Close' }))
+    await addFromPanel(panel)
     expect(targets(panel)).toEqual(['50% · 131 W', '65% · 170 W'])
     const steps = panel.getByRole('list', { name: 'Steps' })
     // Two rows of 60 px, one under the other.
@@ -484,8 +735,7 @@ describe('the editor on a phone', () => {
 
   it('keeps a step’s details closed after an Undo when another step is dragged with a finger', async () => {
     const panel = await open()
-    await click(panel.getByRole('button', { name: 'Add step' }))
-    await click(panel.getByRole('button', { name: 'Close' }))
+    await addFromPanel(panel)
     const details = () => screen.queryByRole('region', { name: 'Step details' })
     await click(panel.getAllByRole('button', { name: /Warm-up|Steady/u })[0]!)
     await click(within(details()!).getByRole('button', { name: 'Longer by 15 seconds' }))
@@ -511,8 +761,7 @@ describe('the editor on a phone', () => {
 
   it('leaves a mouse on the handle to the browser’s drag and drop', async () => {
     const panel = await open()
-    await click(panel.getByRole('button', { name: 'Add step' }))
-    await click(panel.getByRole('button', { name: 'Close' }))
+    await addFromPanel(panel)
     const steps = panel.getByRole('list', { name: 'Steps' })
     const handle = within(steps).getAllByTestId('drag-handle')[0]!
     await act(async () => {

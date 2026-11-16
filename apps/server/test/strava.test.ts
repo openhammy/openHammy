@@ -73,6 +73,35 @@ function fitHasHeartRate(bytes: Uint8Array): boolean {
   return found
 }
 
+/** The global message numbers of a FIT file in order, and the software version its file_creator message (49) carries. */
+function fitMessages(bytes: Uint8Array): { globals: number[]; creator: number | undefined } {
+  const definitions = new Map<number, { global: number; fields: { number: number; size: number }[] }>()
+  const globals: number[] = []
+  let creator: number | undefined
+  let at = bytes[0]!
+  const end = bytes.length - 2
+  while (at < end) {
+    const header = bytes[at]!
+    at += 1
+    const local = header & 0x0f
+    if ((header & 0x40) !== 0) {
+      at += 2
+      const global = bytes[at]! | (bytes[at + 1]! << 8)
+      at += 2
+      const count = bytes[at]!
+      at += 1
+      definitions.set(local, { global, fields: Array.from({ length: count }, (_, index) => ({ number: bytes[at + index * 3]!, size: bytes[at + index * 3 + 1]! })) })
+      at += count * 3
+    } else {
+      const definition = definitions.get(local)!
+      globals.push(definition.global)
+      if (definition.global === 49) creator = bytes[at]! | (bytes[at + 1]! << 8)
+      at += definition.fields.reduce((total, field) => total + field.size, 0)
+    }
+  }
+  return { globals, creator }
+}
+
 async function setup(options: { riders?: number } = {}) {
   const h = await signedInHarness()
   const rider = await h.rider('Anna')
@@ -337,6 +366,9 @@ describe('uploading a ride', () => {
     expect(posts[0]!.headers.get('authorization')).toBe(`Bearer ${(s.h.db.prepare('SELECT access_token FROM strava_connection').get() as { access_token: string }).access_token}`)
     const file = posts[0]!.file!
     expect(new TextDecoder().decode(file.slice(8, 12))).toBe('.FIT')
+    // The file names openHammy as its source: the product name and this build's version as the file's creator (0.0.0 here, so 0).
+    expect(new TextDecoder().decode(file)).toContain('openHammy')
+    expect(fitMessages(file)).toMatchObject({ globals: expect.arrayContaining([0, 23, 49]), creator: 0 })
     expect(await s.uploads()).toMatchObject([{ state: 'processing', activity_id: null }])
 
     // Not due yet: nothing is asked.

@@ -320,6 +320,15 @@
     cursor: pointer;
   }
 
+  /* In Select a pick mark leads each row: one more column ahead of the zone stripe. */
+  html[data-platform='web'] .editor-page .step-row.picking .step-main {
+    grid-template-columns: 22px 3px minmax(120px, 1fr) minmax(0, 1.5fr) 72px;
+  }
+
+  html[data-platform='web'] .editor-page .step-row.picking .step-time {
+    grid-column: 5;
+  }
+
   html[data-platform='web'] .editor-page .step-main .bar {
     align-self: center;
     width: 3px;
@@ -843,5 +852,14 @@
 
   html[data-platform='web'] .app[data-inspector] .editor-page .step-row {
     padding-right: 10px;
+  }
+
+  /* In Select the pick mark is one more column ahead of the zone stripe. */
+  html[data-platform='web'] .app[data-inspector] .editor-page .step-row.picking .step-main {
+    grid-template-columns: 22px 3px minmax(0, 1fr) 64px;
+  }
+
+  html[data-platform='web'] .app[data-inspector] .editor-page .step-row.picking .step-time {
+    grid-column: 4;
   }
 }

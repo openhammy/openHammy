@@ -121,6 +121,24 @@ describe('TabStacks', () => {
   })
 })
 
+describe('About’s Licences on a phone', () => {
+  it('is pushed on About, so it slides in, Back pops to About and the stack keeps About under it', () => {
+    expect(depthOf('/profile/licences')).toBe(2)
+    expect(depthOf('/profile/licences/')).toBe(2)
+    expect(parentOf('/profile/licences')).toBe('/profile/about')
+    expect(directionBetween('/profile/about', '/profile/licences')).toBe('push')
+    expect(directionBetween('/profile/licences', '/profile/about')).toBe('pop')
+    const stacks = new TabStacks()
+    stacks.show('/profile')
+    stacks.show('/profile/about')
+    stacks.show('/profile/licences')
+    expect(stacks.stack('profile')).toEqual(['/profile', '/profile/about', '/profile/licences'])
+    const opened = new TabStacks()
+    opened.show('/profile/licences')
+    expect(opened.stack('profile')).toEqual(['/profile', '/profile/about', '/profile/licences'])
+  })
+})
+
 describe('swipeGoesBack', () => {
   const width = 390
 

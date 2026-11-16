@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { profilePageFor, profilePages, profilePath, profileTabFor, settingsSectionFor, settingsSectionPath, settingsSections } from './routes'
+import { licencesShownAt, profilePageFor, profilePages, profilePath, profileTabFor, settingsLicencesPath, settingsSectionFor, settingsSectionPath, settingsSections } from './routes'
 
 describe('Profile’s pushed screens', () => {
   it('names a pushed screen by its path, with or without a trailing slash', () => {
@@ -50,9 +50,18 @@ describe('Profile’s tabs on a computer', () => {
     }
   })
 
-  it('lists every section once, each phone screen but Goals, FTP and zones and Weight (Profile’s own rows) among them', () => {
+  it('lists every section once, each phone screen but Goals, FTP and zones, Weight (Profile’s own rows) and Licences (About’s) among them', () => {
     expect(new Set(settingsSections.map((section) => section.id)).size).toBe(settingsSections.length)
     const pages = settingsSections.flatMap((section) => (section.page === null ? [] : [section.page]))
-    expect([...pages].sort()).toEqual(profilePages.filter((page) => page !== 'goals' && page !== 'ftp' && page !== 'weight').sort())
+    expect([...pages].sort()).toEqual(profilePages.filter((page) => page !== 'goals' && page !== 'ftp' && page !== 'weight' && page !== 'licences').sort())
+  })
+
+  it('opens the Licences under About from its own path and from the phone’s Licences screen', () => {
+    for (const path of [settingsLicencesPath, `${settingsLicencesPath}/`, profilePath('licences')]) {
+      expect(licencesShownAt(path)).toBe(true)
+      expect(settingsSectionFor(path)).toBe('about')
+      expect(profileTabFor(path)).toBe('settings')
+    }
+    for (const path of ['/profile/about', settingsSectionPath('about'), '/profile/settings/licences', '/profile/settings/about/licences/more']) expect(licencesShownAt(path)).toBe(false)
   })
 })

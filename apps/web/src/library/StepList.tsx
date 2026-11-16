@@ -26,11 +26,17 @@ export function StepList({
   content,
   onChange,
   onSelect,
+  onDelete,
+  picking = null,
 }: {
   draft: WorkoutDraft
   content: EditorContent
   onChange: Change
   onSelect: (path: readonly number[]) => void
+  /** Deletes the step or repeat at `path`; a selection it removes goes with it, so no neighbour is selected. */
+  onDelete: (path: readonly number[]) => void
+  /** Select mode: each step has a check, a press picks it, and nothing is dragged or selected. */
+  picking?: { readonly picked: ReadonlySet<string>; readonly onToggle: (path: readonly number[]) => void } | null
 }) {
   const rows = draft.identifiedRows
   const [dragging, setDragging] = useState<readonly number[] | null>(null)
@@ -51,6 +57,7 @@ export function StepList({
 
   const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, path: readonly number[], id: string): void => {
     const at = stepRows.findIndex((item) => samePath(item.row.path, path))
+    if (picking !== null) return
     if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
       event.preventDefault()
       const offset = event.key === 'ArrowUp' ? -1 : 1
@@ -72,7 +79,7 @@ export function StepList({
       event.preventDefault()
       const neighbour = stepRows[at + 1] ?? stepRows[at - 1]
       focusAfter.current = neighbour?.id ?? null
-      onChange((copy) => copy.deleteAt(path))
+      onDelete(path)
     }
   }
 
@@ -170,16 +177,17 @@ export function StepList({
         </li>
       )
     }
-    const selected = draft.selection !== null && samePath(draft.selection, row.path)
     const isRepeat = step.type === 'repeat'
+    const isPicked = picking?.picked.has(id) === true
+    const selected = picking === null ? draft.selection !== null && samePath(draft.selection, row.path) : isPicked
     const title = isRepeat ? `Repeat ×${step.times}` : (step.name ?? (outline === undefined ? 'Step' : roleTitle(outline)))
     const detail = isRepeat ? null : outline === undefined ? null : targetLine(outline)
     const zone = outline?.target?.endZone ?? null
     return (
       <li
         key={id}
-        className={`step-row${selected ? ' selected' : ''}${isRepeat ? ' repeat-row' : ''}${dragging !== null && samePath(dragging, row.path) ? ' dragging' : ''}`}
-        draggable
+        className={`step-row${selected ? ' selected' : ''}${isRepeat ? ' repeat-row' : ''}${picking !== null ? ' picking' : ''}${dragging !== null && samePath(dragging, row.path) ? ' dragging' : ''}`}
+        draggable={picking === null}
         onDragStart={(event) => {
           event.dataTransfer.setData('text/plain', row.path.join('.'))
           event.dataTransfer.effectAllowed = 'move'
@@ -191,11 +199,22 @@ export function StepList({
         <button
           type="button"
           className="step-main"
-          aria-current={selected ? 'true' : undefined}
-          aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Delete"
-          onClick={() => onSelect(row.path)}
+          aria-current={picking === null && selected ? 'true' : undefined}
+          aria-pressed={picking === null ? undefined : isPicked}
+          disabled={picking !== null && isRepeat}
+          aria-keyshortcuts={picking === null ? 'Alt+ArrowUp Alt+ArrowDown Delete' : undefined}
+          onClick={() => (picking === null ? onSelect(row.path) : picking.onToggle(row.path))}
           onKeyDown={(event) => onKeyDown(event, row.path, id)}
         >
+          {picking !== null && (
+            <span className={`pick-mark${isPicked ? ' on' : ''}${isRepeat ? ' none' : ''}`} aria-hidden="true">
+              {isPicked && (
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M5 12.5l4.5 4.5L19 7" />
+                </svg>
+              )}
+            </span>
+          )}
           <span className="bar" style={{ background: isRepeat ? 'var(--label-3)' : zoneFill(zone) }} aria-hidden="true" />
           <span className="step-text">
             <b>{title}</b>
@@ -203,7 +222,7 @@ export function StepList({
           </span>
           <span className="step-time t">{clock(outline?.seconds ?? 0)}</span>
         </button>
-        {isRepeat && (
+        {isRepeat && picking === null && (
           <span className="stepper small" role="group" aria-label={`Repeats of ${title}`}>
             <button
               type="button"
@@ -225,6 +244,7 @@ export function StepList({
             </button>
           </span>
         )}
+        {picking === null && (
         <span
           className="drag-handle"
           aria-hidden="true"
@@ -238,6 +258,7 @@ export function StepList({
             <path d="M5 8h14M5 12h14M5 16h14" />
           </svg>
         </span>
+        )}
       </li>
     )
   }

@@ -10,10 +10,10 @@
 // maximum, work, normalised power, TSS) are omitted when the recording cannot support them, exactly
 // as the ride summary does.
 //
-// The file holds, in time order: `file_id`, `device_info`, timer start/stop `event`s (stopping at
-// every pause), one `record` per ridden sample, one `lap` per recorded workout step, then the
-// `session` and `activity`. As in the ride summary, a sample that does not advance the workout
-// clock was taken while paused and is not a record.
+// The file holds, in time order: `file_id`, `device_info`, `file_creator` (when the app's version
+// is known), timer start/stop `event`s (stopping at every pause), one `record` per ridden sample,
+// one `lap` per recorded workout step, then the `session` and `activity`. As in the ride summary,
+// a sample that does not advance the workout clock was taken while paused and is not a record.
 
 import type { RideEventEntry, RideSampleEntry } from './recorder'
 import { type RideRecord, RideSummaryMetrics, figureValue } from './summary'
@@ -183,7 +183,11 @@ export function fitFailureText(kind: FitFailureKind): string {
   }
 }
 
-/** FIT's manufacturer id for products that are not registered with a manufacturer. */
+/**
+ * FIT's manufacturer id for products that are not registered with a manufacturer. openHammy has no id
+ * of its own and must never borrow another vendor's: the file names the app
+ * through the product name, `file_creator` and the software version instead.
+ */
 export const developmentManufacturer = 255
 export const productID = 1
 /** Seconds from the Unix epoch to the FIT epoch, 1989-12-31 00:00:00 UTC. */
@@ -211,17 +215,35 @@ export function fitFileName(ride: Pick<RideRecord, 'startedAt' | 'context'>, tim
   return `${date}-${name === '' ? 'Ride' : name}.fit`
 }
 
+/**
+ * A version such as "1.4.2" as FIT's `software_version` (scale 100: the major plus the minor as
+ * hundredths, so 1.04; the patch is dropped). Undefined when it is not `major.minor[.patch]` or does
+ * not fit.
+ */
+export function fitSoftwareVersion(marketingVersion: string | undefined | null): number | undefined {
+  if (marketingVersion === undefined || marketingVersion === null) return undefined
+  const parts = marketingVersion.split('.')
+  if (parts.length < 1 || parts.length > 3) return undefined
+  if (!parts.every((part) => /^[0-9]{1,4}$/u.test(part))) return undefined
+  const major = Number(parts[0])
+  const minor = parts.length > 1 ? Number(parts[1]) : 0
+  if (major > 654 || minor > 99) return undefined
+  return major * 100 + minor
+}
+
 export interface FitOptions {
   /** Shown by tools as the recording device; simulated rides get " (simulated)". */
   readonly productName?: string
   /** The rider's offset from UTC at the start, for the activity's local time; omitted from the file when undefined. */
   readonly utcOffsetSeconds?: number
+  /** The app's version in FIT's `software_version` form (`fitSoftwareVersion`), written to `file_creator` and `device_info`; omitted when undefined. */
+  readonly softwareVersion?: number | undefined
 }
 
 /** The FIT activity file of a saved ride. Throws a `FitFailure` for a ride that cannot be exported. */
 export function encodeFitActivity(ride: RideRecord, options: FitOptions = {}): Uint8Array {
   const productName = options.productName ?? 'openHammy'
-  return new Builder(ride, options.utcOffsetSeconds).data(ride.context?.source === 'simulated' ? `${productName} (simulated)` : productName)
+  return new Builder(ride, options.utcOffsetSeconds).data(ride.context?.source === 'simulated' ? `${productName} (simulated)` : productName, options.softwareVersion)
 }
 
 // MARK: Message layout
@@ -235,6 +257,7 @@ const message = {
   event: 21,
   deviceInfo: 23,
   activity: 34,
+  fileCreator: 49,
   timestamp: 253,
   messageIndex: 254,
   // Enum values.
@@ -438,7 +461,7 @@ class Builder {
     this.wallSeconds = Math.max(wall, this.timerSeconds)
   }
 
-  data(productName: string): Uint8Array {
+  data(productName: string, softwareVersion: number | undefined): Uint8Array {
     const writer = new FitWriter()
     const serialNumber = serial(this.ride.id)
 
@@ -456,8 +479,10 @@ class Builder {
       field.uint16(2, developmentManufacturer),
       field.uint32z(3, serialNumber),
       field.uint16(4, productID),
+      field.uint16(5, softwareVersion),
       field.string(27, productName),
     ])
+    if (softwareVersion !== undefined) writer.append(message.fileCreator, [field.uint16(0, softwareVersion)])
 
     const entries = this.timerEntries()
     for (const reading of this.readings) {

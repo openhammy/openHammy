@@ -74,7 +74,7 @@ describe('Profile on a phone', () => {
     expect(screen.queryByRole('region', { name: 'FTP and zones' })).toBeNull()
     expect(screen.queryByRole('region', { name: 'Weight' })).toBeNull()
     expect(screen.queryByRole('table', { name: 'Power zones' })).toBeNull()
-    for (const name of ['FTP and zones', 'Weight', 'Units', 'Goals', 'Strava', 'Riders', 'Household account', 'AI connection', 'Backups', 'Updates']) expect(screen.getByRole('link', { name: new RegExp(`^${name}`, 'u') })).toBeTruthy()
+    for (const name of ['FTP and zones', 'Weight', 'Units', 'Goals', 'Strava', 'Riders', 'Household account', 'AI connection', 'Backups', 'Updates', 'About openHammy']) expect(screen.getByRole('link', { name: new RegExp(`^${name}`, 'u') })).toBeTruthy()
     expect(screen.getByTestId('ftp-row-value').textContent).toBe('Not entered')
     expect(screen.getByTestId('weight-row-value').textContent).toBe('Not entered')
     expect(screen.getByTestId('goals-summary').textContent).toBe('Raise my FTP')
@@ -170,6 +170,34 @@ describe('Profile on a phone', () => {
     await press(await screen.findByRole('link', { name: /^Updates/u }))
     expect(window.location.pathname).toBe('/profile/updates')
     expect(await screen.findByRole('region', { name: 'Updates' })).toBeTruthy()
+  })
+
+  it('has This device with its Keep screen awake switch on the page, and About openHammy one tap away with the version', async () => {
+    localStorage.clear()
+    await mount()
+    await screen.findByTestId('figure-ftp')
+    const device = screen.getByRole('region', { name: 'This device' })
+    expect(within(device).getByRole('switch', { name: 'Keep screen awake' }).getAttribute('aria-checked')).toBe('true')
+    await waitFor(() => expect(screen.getByTestId('about-row-version').textContent).toBe('1.2.0'))
+    await press(screen.getByRole('link', { name: /^About openHammy/u }))
+    expect(window.location.pathname).toBe('/profile/about')
+    expect(await screen.findByRole('region', { name: 'Legal and support' })).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'This device' })).toBeNull()
+  })
+
+  it('pushes Licences from About as a screen of its own, with Back to About', async () => {
+    await mount({ path: '/profile/about' })
+    const legal = await screen.findByRole('region', { name: 'Legal and support' })
+    expect(screen.queryByTestId('licences')).toBeNull()
+    await press(within(legal).getByRole('link', { name: /^Licences/u }))
+    expect(window.location.pathname).toBe('/profile/licences')
+    const list = await screen.findByTestId('licences')
+    expect(within(list).getByText('react')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Legal and support' })).toBeNull()
+    await press(within(screen.getByRole('main')).getByRole('link', { name: 'About' }))
+    expect(await screen.findByRole('region', { name: 'Legal and support' })).toBeTruthy()
+    expect(window.location.pathname).toBe('/profile/about')
+    expect(screen.queryByTestId('licences')).toBeNull()
   })
 
   it('carries the paid-Hammy line at the foot of Profile', async () => {

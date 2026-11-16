@@ -45,6 +45,8 @@ function ride(prepare: (engine: FakeRideEngine, sensors: FakeSensors) => void = 
 }
 
 const screenOf = () => screen.getByTestId('ride-screen')
+/** The Heart rate tile's label: the profile's legend, once there is a strap, says the same two words. */
+const heartRateLabel = () => within(screenOf()).getAllByText('Heart rate').find((element) => element.closest('[data-testid="ride-heart-rate-legend"]') === null)
 const text = (id: string) => within(screenOf()).getByTestId(id).textContent
 
 // The app fetches its screens on demand; a test draws them as the app does a moment after it starts.
@@ -223,7 +225,7 @@ describe('the ride screen', () => {
       sensors.cadenceSource = 'trainer'
       sensors.changes.send()
     })
-    expect(within(screenOf()).getByText('Heart rate')).toBeTruthy()
+    expect(heartRateLabel()).toBeTruthy()
     expect(within(screenOf()).getByText('Cadence')).toBeTruthy()
     expect(screenOf().textContent).toContain('140')
     expect(screenOf().textContent).toContain('90')
@@ -260,7 +262,7 @@ describe('the ride screen', () => {
     })
     // The note is in the row's words for a screen reader.
     expect(screenOf().textContent).toContain('HR strap')
-    const row = within(screenOf()).getByText('Heart rate').closest('div')!
+    const row = heartRateLabel()!.closest('div')!
     fireEvent.click(row)
     expect(row.textContent).toContain('HR strap')
     expect(row.textContent).not.toContain('140')
@@ -269,6 +271,33 @@ describe('the ride screen', () => {
     })
     expect(row.textContent).toContain('140')
     restore()
+  })
+
+  it('draws no heart rate over the profile without a strap, and a line with its legend and badge once there is one', () => {
+    const { sensors, engine } = ride()
+    const line = () => within(screenOf()).queryByTestId('ride-heart-rate-line')
+    expect(line()).toBeNull()
+    expect(within(screenOf()).queryByTestId('ride-heart-rate-legend')).toBeNull()
+    expect(within(screenOf()).getByTestId('ride-timeline').getAttribute('aria-label')).not.toContain('Heart rate')
+    // A strap is connected but has not read yet: the legend says what the line will be.
+    act(() => {
+      sensors.connect('heartRate', 'Polar H10')
+      sensors.changes.send()
+    })
+    expect(within(screenOf()).getByTestId('ride-heart-rate-legend').textContent).toBe('Heart rate')
+    expect(within(screenOf()).queryByTestId('ride-heart-rate-badge')).toBeNull()
+    act(() => {
+      for (const bpm of [138, 140, 145]) {
+        engine.advance(1)
+        engine.heartRateTrace.add(bpm, engine.snapshot!.workout)
+      }
+      engine.changes.send()
+    })
+    expect(within(screenOf()).getByTestId('ride-heart-rate-legend').textContent).toBe('Heart rateavg 141 / max 145')
+    expect(within(screenOf()).getByTestId('ride-heart-rate-badge').textContent).toBe('145')
+    expect(line()!.querySelectorAll('polyline')).toHaveLength(2)
+    expect(line()!.querySelectorAll('[data-bpm]')).toHaveLength(2)
+    expect(within(screenOf()).getByTestId('ride-timeline').getAttribute('aria-label')).toContain('Heart rate 145 beats per minute, average 141, highest 145')
   })
 
   it('names the next interval, and says the workout is over when it is', () => {

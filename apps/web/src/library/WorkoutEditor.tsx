@@ -1,8 +1,11 @@
 import { type ReactNode, type RefObject, useEffect, useId, useMemo, useRef, useState } from 'react'
 import {
+  type AddStepForm,
   type EditMode,
   type LibraryWorkout,
+  type Step,
   WorkoutDraft,
+  addStepForm,
   contentDuration,
   contentIntensity,
   contentPeak,
@@ -10,7 +13,6 @@ import {
   edit,
   editorContent,
   initialEditorName,
-  newStep,
   pathKey,
   relativeSegments,
   roleTitle,
@@ -24,10 +26,13 @@ import { Alert } from '../ui/sheet/Alert'
 import { holdScreen } from '../nav/leaveGuard'
 import { Inspector } from '../shell/Inspector'
 import { useModalDialog, useOverlay, useSheetHistory } from '../ui/sheet/overlay'
+import { Popover, type PopoverAnchor, anchorOf } from '../ui/sheet/Popover'
 import { Sheet } from '../ui/sheet/Sheet'
 import { Icon } from '../ui/Icon'
 import { compactQuery, useDesktop, useMediaQuery } from '../ui/useMediaQuery'
 import type { SaveOutcome } from './libraryStore'
+import { type AddRepeatChoice, AddStepPanel } from './AddStep'
+import { BulkStepPanel } from './BulkStepPanel'
 import { ProfileChart } from './ProfileChart'
 import { StepInspector, stepTitle } from './StepInspector'
 import { StepList } from './StepList'
@@ -41,6 +46,7 @@ export interface EditorRequest {
 }
 
 const titles: Record<EditMode, string> = { new: 'New workout', copy: 'Edit a copy', edit: 'Edit workout' }
+const startsWith = (path: readonly number[], prefix: readonly number[]): boolean => prefix.length <= path.length && prefix.every((value, index) => value === path[index])
 const isTyping = (target: EventTarget | null): boolean =>
   target instanceof HTMLElement && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
 
@@ -83,18 +89,102 @@ function useEditorSession({ request, ftpWatts, save, onClose, onSaved }: EditorP
   // On a phone the step's details are a sheet over the editor. Undo and Redo bring back a selection
   // without opening it: the sheet stays as it was before, open or closed.
   const [sheetHeld, setSheetHeld] = useState(false)
-  const sheetOpen = compact && draft.selection !== null && !sheetHeld
+  // Select: several steps picked by their identity, so moves and edits keep them picked.
+  const [selecting, setSelecting] = useState(false)
+  const sheetOpen = compact && !selecting && draft.selection !== null && !sheetHeld
   const sheetWasOpen = useRef(sheetOpen)
   sheetWasOpen.current = sheetOpen
+  const selectingNow = useRef(selecting)
+  selectingNow.current = selecting
 
   const reshape = (apply: (copy: WorkoutDraft) => void): void => setDraft((current) => edit(current, apply))
   const change = (apply: (copy: WorkoutDraft) => void): void => {
     setSheetHeld(false)
     reshape(apply)
   }
+
+  // Add step and Add repeat: a sheet on a phone, a card on the pressed button wider. Their choices are kept for the
+  // next time they open while the editor is. What is added is not selected, so no panel opens over the list.
+  const [adding, setAdding] = useState<{ kind: 'step' | 'repeat'; anchor: PopoverAnchor | null } | null>(null)
+  const [addForm, setAddForm] = useState<AddStepForm>(() => addStepForm())
+  const [repeatForm, setRepeatForm] = useState<AddStepForm>(() => addStepForm())
+  const [repeatChoice, setRepeatChoice] = useState<AddRepeatChoice>({ times: 2, wrapsSelected: false })
+  /** Where Add puts the next step or repeat: after the selection when the panel opened, then after the one just added. */
+  const addAnchor = useRef<number[] | null>(null)
+  const canWrapSelected = draft.selectedStep !== null && draft.selectedStep.type !== 'repeat'
+  const openAdd = (kind: 'step' | 'repeat', button: Element | null): void => {
+    endSelecting()
+    if (kind === 'repeat') setRepeatChoice((choice) => ({ ...choice, wrapsSelected: false }))
+    addAnchor.current = draft.selection === null ? null : [...draft.selection]
+    setAdding({ kind, anchor: button === null ? null : anchorOf(button) })
+  }
+  const closeAdd = (): void => setAdding(null)
+  /** Inserts the step Add step holds after the last one added (or the selection), leaving nothing selected. */
+  const addStep = (another: boolean): void => {
+    let placed: number[] | null = null
+    setSheetHeld(false)
+    setDraft(edit(draft, (copy) => void (placed = copy.insert(addForm.step, { after: addAnchor.current, selecting: false }))))
+    addAnchor.current = placed
+    if (!another) closeAdd()
+  }
+  /** Adds a repeat where Add step adds a step, or repeats the selected step; either way nothing is left selected. */
+  const addRepeat = (): void => {
+    if (canWrapSelected && repeatChoice.wrapsSelected) {
+      change((copy) => {
+        copy.addRepeat(repeatChoice.times)
+        copy.deselect()
+      })
+    } else {
+      let placed: number[] | null = null
+      setSheetHeld(false)
+      setDraft(edit(draft, (copy) => void (placed = copy.insert({ type: 'repeat', times: repeatChoice.times, steps: [repeatForm.step] }, { after: addAnchor.current, selecting: false }))))
+      addAnchor.current = placed
+    }
+    closeAdd()
+  }
+
+  const [picked, setPicked] = useState<ReadonlySet<string>>(() => new Set())
+  const pickedPaths = (): number[][] => draft.identifiedRows.flatMap(({ id, row }) => (row.kind === 'step' && picked.has(id) ? [[...row.path]] : []))
+  function endSelecting(): void {
+    setSelecting(false)
+    setPicked(new Set())
+  }
+  const startSelecting = (): void => {
+    // The selected step, if any, starts the selection; a selected repeat doesn't, as a repeat isn't picked.
+    const first = draft.selection === null || draft.step(draft.selection)?.type === 'repeat' ? null : draft.id(draft.selection)
+    reshape((copy) => copy.deselect())
+    setPicked(first === null ? new Set() : new Set([`s${first}`]))
+    setSelecting(true)
+  }
+  /** Picks or unpicks the step at `path`; a repeat isn't picked, as it has no target of its own. */
+  const togglePick = (path: readonly number[]): void => {
+    const step = draft.step(path)
+    const id = draft.id(path)
+    if (step === null || step.type === 'repeat' || id === null) return
+    setPicked((current) => {
+      const next = new Set(current)
+      if (!next.delete(`s${id}`)) next.add(`s${id}`)
+      return next
+    })
+  }
+  /** Changes every picked step with `apply`, as one change. */
+  const editPicked = (apply: (step: Step) => Step, key?: string): void => change((copy) => void copy.editSteps(pickedPaths(), apply, key))
+  /** Deletes the step or repeat at `path`: a selection it removes goes with it, so no neighbour is selected and no panel opens. */
+  const deleteRow = (path: readonly number[]): void =>
+    change((copy) => {
+      const removesSelection = copy.selection !== null && startsWith(copy.selection, path)
+      copy.deleteAt(path)
+      if (removesSelection) copy.deselect()
+    })
   const travel = (to: 'undo' | 'redo'): void => {
     setSheetHeld(!sheetWasOpen.current)
-    setDraft((current) => edit(current, (copy) => (to === 'undo' ? copy.undo() : copy.redo())))
+    setDraft((current) =>
+      edit(current, (copy) => {
+        if (to === 'undo') copy.undo()
+        else copy.redo()
+        if (selectingNow.current) copy.deselect()
+      }),
+    )
   }
 
   const close = (): void => {
@@ -213,6 +303,26 @@ function useEditorSession({ request, ftpWatts, save, onClose, onSaved }: EditorP
     sheetOpen,
     change,
     reshape,
+    adding,
+    openAdd,
+    closeAdd,
+    addStep,
+    addRepeat,
+    addForm,
+    setAddForm,
+    repeatForm,
+    setRepeatForm,
+    repeatChoice,
+    setRepeatChoice,
+    canWrapSelected,
+    selecting,
+    picked,
+    pickedPaths,
+    startSelecting,
+    endSelecting,
+    togglePick,
+    editPicked,
+    deleteRow,
     travel,
     requestClose,
     submit,
@@ -257,8 +367,17 @@ function EditorContent({ session, page }: { session: Session; page: boolean }) {
   const intensity = contentIntensity(content)
   const stress = contentStress(content)
   const peak = contentPeak(content)
-  const addStep = (): void => change((copy) => copy.insert(newStep))
-  const addRepeat = (): void => change((copy) => copy.addRepeat())
+  const { selecting } = session
+  // On a phone the picked steps' panel docks at the foot of the editor: the steps come up to the top of it so they stay in reach above.
+  const stepsHeading = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (selecting && compact && !page) stepsHeading.current?.scrollIntoView?.({ block: 'start', behavior: 'smooth' })
+  }, [selecting, compact, page])
+  const selectButton = (draft.stepPaths.length > 0 || selecting) && (
+    <button type="button" className="btn btn-soft btn-small select-toggle" data-testid="editor-select" aria-pressed={selecting} onClick={selecting ? session.endSelecting : session.startSelecting}>
+      {selecting ? 'Done' : 'Select'}
+    </button>
+  )
   return (
     <>
       {session.error !== null && (
@@ -329,51 +448,116 @@ function EditorContent({ session, page }: { session: Session; page: boolean }) {
       </section>
       {ftpWatts === null && <p className="muted ftp-note">No FTP set: watts and the FTP line appear once you enter one on Profile.</p>}
 
-      {!page && !compact && <StepInspector draft={draft} content={content} ftpWatts={ftpWatts} onChange={change} />}
+      {!page && !compact && !selecting && <StepInspector draft={draft} content={content} ftpWatts={ftpWatts} onChange={change} />}
+      {!page && !compact && selecting && <SessionBulkPanel session={session} />}
 
       <section className="grouped" aria-labelledby={`${titleId}-steps`}>
-        <div className="steps-head">
+        <div className="steps-head" ref={stepsHeading}>
           <h3 id={`${titleId}-steps`} className="grouped-header">
             Steps · drag to reorder
           </h3>
           {page ? (
             <div className="steps-add">
-              <button type="button" className="btn btn-soft btn-small" aria-label="Add step" onClick={addStep}>
+              {selectButton}
+              <button type="button" className="btn btn-soft btn-small" aria-label="Add step" aria-haspopup="dialog" onClick={(event) => session.openAdd('step', event.currentTarget)}>
                 <Icon name="plus" size={14} /> Step
               </button>
-              <button type="button" className="btn btn-soft btn-small" aria-label="Add repeat" onClick={addRepeat}>
+              <button type="button" className="btn btn-soft btn-small" aria-label="Add repeat" aria-haspopup="dialog" onClick={(event) => session.openAdd('repeat', event.currentTarget)}>
                 <Icon name="plus" size={14} /> Repeat
               </button>
             </div>
           ) : (
             <div className="history-buttons">
+              {selectButton}
               <HistoryButtons session={session} className="round-button" size={20} />
             </div>
           )}
         </div>
-        {draft.steps.length > 0 && <StepList draft={draft} content={content} onChange={session.reshape} onSelect={(path) => change((copy) => copy.select(path))} />}
+        {draft.steps.length > 0 && (
+          <StepList
+            draft={draft}
+            content={content}
+            onChange={session.reshape}
+            onSelect={(path) => change((copy) => copy.select(path))}
+            onDelete={session.deleteRow}
+            picking={selecting ? { picked: session.picked, onToggle: session.togglePick } : null}
+          />
+        )}
         {content.flat === null && draft.steps.length === 0 && <p className="muted grouped-footer">Add a step to start.</p>}
         {draft.steps.length > 0 && !draft.canSave && (
           <p className="field-error grouped-footer" role="alert">
             These steps can&apos;t be saved. Check the durations and targets.
           </p>
         )}
-        {draft.selection === null && draft.steps.length > 0 && (
+        {selecting && <p className="muted grouped-footer">Tap steps to pick them, then set their zone, length or target together.</p>}
+        {!selecting && draft.selection === null && draft.steps.length > 0 && (
           <p className="muted grouped-footer">{compact ? 'Tap a step to change its name, duration and target.' : 'Select a step to change its name, duration and target. Drag a step to move it, or select it and press Alt + ↑ or ↓.'}</p>
         )}
       </section>
 
       {!page && (
         <div className="add-row">
-          <button type="button" className="btn btn-soft" onClick={addStep}>
+          <button type="button" className="btn btn-soft" aria-haspopup="dialog" onClick={(event) => session.openAdd('step', event.currentTarget)}>
             Add step
           </button>
-          <button type="button" className="btn btn-gray" onClick={addRepeat}>
+          <button type="button" className="btn btn-gray" aria-haspopup="dialog" onClick={(event) => session.openAdd('repeat', event.currentTarget)}>
             Add repeat
           </button>
         </div>
       )}
+
+      {/* Several steps picked: their panel sits at the foot of the editor, where a thumb reaches it, with the steps still in reach above. */}
+      {!page && compact && selecting && (
+        <div className="bulk-dock">
+          <SessionBulkPanel session={session} />
+        </div>
+      )}
+
+      <AddPanels session={session} />
     </>
+  )
+}
+
+/** The panel for the picked steps, drawn from the session. */
+function SessionBulkPanel({ session }: { session: Session }) {
+  const steps = session.pickedPaths().flatMap((path) => session.draft.step(path) ?? [])
+  return <BulkStepPanel steps={steps} ftpWatts={session.ftpWatts} onEdit={session.editPicked} onDone={session.endSelecting} />
+}
+
+/** What Add step and Add repeat open: a sheet from the bottom on a phone, a card on the button that was pressed wider. */
+function AddPanels({ session }: { session: Session }) {
+  const { adding, compact, ftpWatts } = session
+  if (adding === null) return null
+  const repeat = adding.kind === 'repeat'
+  const title = repeat ? 'Add repeat' : 'Add step'
+  const panel = (
+    <AddStepPanel
+      form={repeat ? session.repeatForm : session.addForm}
+      onForm={repeat ? session.setRepeatForm : session.setAddForm}
+      repeat={repeat ? session.repeatChoice : undefined}
+      onRepeat={repeat ? session.setRepeatChoice : undefined}
+      canWrap={session.canWrapSelected}
+      ftpWatts={ftpWatts}
+      onAdd={repeat ? session.addRepeat : session.addStep}
+    />
+  )
+  if (compact || adding.anchor === null) {
+    return (
+      <Sheet title={title} detents={['large']} onClose={session.closeAdd} initialFocus="panel" bodyClassName="add-step-body">
+        {panel}
+      </Sheet>
+    )
+  }
+  return (
+    <Popover label={title} anchor={adding.anchor} onClose={session.closeAdd}>
+      <header className="popover-head">
+        <h3>{title}</h3>
+        <button type="button" className="bar-button" onClick={session.closeAdd}>
+          Cancel
+        </button>
+      </header>
+      {panel}
+    </Popover>
   )
 }
 
@@ -490,7 +674,12 @@ function EditorPage({ session }: { session: Session }) {
 
       <EditorContent session={session} page />
 
-      {selectedPath !== null && draft.selectedStep !== null && (
+      {session.selecting && (
+        <Inspector label="Selected steps" title="Selected steps" onClose={session.endSelecting}>
+          <SessionBulkPanel session={session} />
+        </Inspector>
+      )}
+      {!session.selecting && selectedPath !== null && draft.selectedStep !== null && (
         <Inspector label="Step" title={`Step · ${stepTitle(draft, content)}`} onClose={() => change((copy) => copy.deselect())}>
           <p className="pane-note">{draft.placeText(selectedPath)}</p>
           <StepInspector draft={draft} content={content} ftpWatts={session.ftpWatts} onChange={change} inSheet />

@@ -93,8 +93,12 @@ function demoIndex(): Plugin {
   }
 }
 
+/** This build's version: `version` in apps/web/package.json, which a release build stamps with the tag's number (see docker/Dockerfile) and a local build keeps as it is. */
+const appVersion = (JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string }).version
+
 export default defineConfig(({ mode }) => {
   const shared: ViteUserConfig = {
+    define: { __APP_VERSION__: JSON.stringify(appVersion) },
     // The ride fixtures' sample files (.gz) are imported as assets by the development-only screens page.
     assetsInclude: ['**/*.gz'],
     test: {

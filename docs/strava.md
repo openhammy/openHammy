@@ -77,6 +77,20 @@ one rider only.
 - The activity's local time comes from your browser's time zone, noted when you connect and each time
   you press Upload to Strava.
 
+## Which app the ride comes from
+
+Every ride that leaves openHammy (to Strava, or as a FIT file from the ride's page and the backup zip) is
+the same kind of file, and it names openHammy as its source: `file_id` and `device_info` carry the product
+name "openHammy" ("openHammy (simulated)" for a simulated ride), and `device_info` and a `file_creator`
+message carry the version of the openHammy that made the file (1.4.2 is written as 1.04, the major and the
+minor in hundredths; left out when the version is not a number like that). The manufacturer stays FIT's
+development id 255: openHammy has no id of its own and never borrows another vendor's, so the file does not
+pose as someone else's device.
+
+What openHammy cannot set: the name Strava shows next to an upload comes from your own Strava app's
+name (the one you made in step 1), and a device name comes from a registered manufacturer id, which
+openHammy has not got, so Strava may show only the product name.
+
 ## How uploads are run
 
 The server does the uploading, not your phone, so it carries on after you close the app.

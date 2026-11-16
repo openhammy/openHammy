@@ -1,8 +1,9 @@
 import { RideSyncCodec, RowFormatError, RideSyncError, parseRemoteRide } from '@openhammy/ride/codec'
-import { FitFailure, encodeFitActivity } from '@openhammy/ride/fit'
+import { FitFailure, encodeFitActivity, fitSoftwareVersion } from '@openhammy/ride/fit'
 import { rideRecord } from '@openhammy/ride/journal'
 import type { Db } from '../db'
 import type { RideDb } from '../sync/rows'
+import { VERSION } from '../version'
 
 /** Why a ride has no file to send: `gone` (deleted, or never here), `noSamples`, or `unreadable` (a row or samples this build can't turn into a file). */
 export class RideFileError extends Error {
@@ -73,7 +74,7 @@ export async function rideFile(db: Db, profileId: string, rideId: string, timeZo
     const stored = await RideSyncCodec.decode(remote, new Uint8Array(samples.data))
     const ride = consent ? stored : { ...stored, samples: stored.samples.map((sample) => ({ ...sample, heartRate: null })) }
     const record = rideRecord(ride)
-    const bytes = encodeFitActivity(record, { ...utcOffset(timeZone, record.startedAt) })
+    const bytes = encodeFitActivity(record, { ...utcOffset(timeZone, record.startedAt), softwareVersion: fitSoftwareVersion(VERSION) })
     return { bytes, name: row.workout_name === null || row.workout_name.trim() === '' ? 'Ride' : row.workout_name }
   } catch (error) {
     if (error instanceof FitFailure) throw new RideFileError(error.kind === 'noSamples' ? 'noSamples' : 'unreadable')

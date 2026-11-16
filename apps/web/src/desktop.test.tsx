@@ -128,7 +128,7 @@ describe('Profile on a computer', () => {
     await press(within(tabs()).getByRole('link', { name: 'Settings' }))
     expect(window.location.pathname).toBe('/profile/settings')
     expect(within(tabs()).getByRole('link', { name: 'Settings' }).getAttribute('aria-current')).toBe('page')
-    for (const name of ['Riders', 'Units', 'Heart rate', 'Strava', 'AI connection', 'Backups', 'Updates', 'Household']) {
+    for (const name of ['Riders', 'Units', 'Heart rate', 'Strava', 'AI connection', 'Backups', 'Updates', 'This device', 'About openHammy', 'Household']) {
       expect(await screen.findByRole('region', { name })).toBeTruthy()
       expect(within(sections()).getByRole('link', { name })).toBeTruthy()
     }
@@ -137,7 +137,7 @@ describe('Profile on a computer', () => {
     // The list beside the sections has each one's tile, as its card and a phone's row do, and the sections follow one another in it.
     for (const link of within(sections()).getAllByRole('link')) expect(link.querySelector('.tile-icon')).toBeTruthy()
     const column = screen.getByRole('region', { name: 'Riders' }).closest('.settings-column')!
-    for (const name of ['Units', 'Heart rate', 'Strava', 'AI connection', 'Backups', 'Updates', 'Household']) expect(column.contains(screen.getByRole('region', { name }))).toBe(true)
+    for (const name of ['Units', 'Heart rate', 'Strava', 'AI connection', 'Backups', 'Updates', 'This device', 'About openHammy', 'Household']) expect(column.contains(screen.getByRole('region', { name }))).toBe(true)
     // Units is a row there: what it sets, and the control.
     const units = screen.getByRole('region', { name: 'Units' })
     expect(within(units).getByText('Weight and watts per kilo')).toBeTruthy()
@@ -162,6 +162,24 @@ describe('Profile on a computer', () => {
     // Choosing a section is not a step Back has to undo.
     expect(window.history.length).toBe(entries)
     expect(document.getElementById('settings-backups')?.contains(screen.getByRole('region', { name: 'Backups' }))).toBe(true)
+  })
+
+  it('opens the Licences under About from its row, at an address of their own, and a phone’s Licences path there too', async () => {
+    await mount('/profile/settings/about')
+    const about = document.getElementById('settings-about')!
+    expect(screen.queryByTestId('licences')).toBeNull()
+    await press(within(screen.getByRole('region', { name: 'Legal and support' })).getByRole('link', { name: /^Licences/u }))
+    expect(window.location.pathname).toBe('/profile/settings/about/licences')
+    expect(within(sections()).getByRole('link', { name: 'About openHammy' }).getAttribute('aria-current')).toBe('true')
+    expect(about.contains(await screen.findByTestId('licences'))).toBe(true)
+    await press(within(screen.getByRole('region', { name: 'Legal and support' })).getByRole('link', { name: /^Licences/u }))
+    expect(window.location.pathname).toBe('/profile/settings/about')
+    expect(screen.queryByTestId('licences')).toBeNull()
+    cleanup()
+    restore()
+    await mount('/profile/licences')
+    expect(within(tabs()).getByRole('link', { name: 'Settings' }).getAttribute('aria-current')).toBe('page')
+    expect(document.getElementById('settings-about')!.contains(await screen.findByTestId('licences'))).toBe(true)
   })
 
   it('opens the section a path names, a phone’s path for it included', async () => {
@@ -242,7 +260,7 @@ describe('Profile on a computer', () => {
   it('lists every section in one column on an iPad in landscape, the settings in the order the desktop lists them', async () => {
     await mount('/profile', { desktop: false })
     await screen.findByRole('region', { name: 'FTP and zones' })
-    const names = ['FTP and zones', 'Weight', 'What are you training for?', 'Riders', 'Units', 'Heart rate', 'Strava', 'AI connection', 'Backups', 'Updates', 'Household']
+    const names = ['FTP and zones', 'Weight', 'What are you training for?', 'Riders', 'Units', 'Heart rate', 'Strava', 'AI connection', 'Backups', 'Updates', 'This device', 'About openHammy', 'Household']
     const regions = names.map((name) => screen.getByRole('region', { name }))
     // One list: the sections are siblings in one column (the AI, Backups and Updates lists sit in the same one), in this order.
     const column = regions[0]!.parentElement!

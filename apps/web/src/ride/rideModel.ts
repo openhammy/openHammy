@@ -5,6 +5,7 @@
 
 import type { WeightEntry } from '@openhammy/domain/details'
 import type { UnitSystem } from '@openhammy/domain/weight'
+import type { HeartRateTrace } from '@openhammy/ride/heartRateTrace'
 import type { RuntimeState } from '@openhammy/ride/runtime'
 import { RideBoard, type RideBoardMessage, type Shown, type TopClock, rideBoardMessages } from './rideBoard'
 import { isControlAvailable } from './rideControls'
@@ -60,6 +61,9 @@ export interface RideModel {
   readonly playhead: number
   readonly totalText: string
   readonly timelineLabel: string
+  /** The heart rate read so far, and whether a strap is connected: with one the profile carries the line; without, it is as it always was. */
+  readonly heartRateTrace: HeartRateTrace
+  readonly strapConnected: boolean
   readonly waitingForPedalling: boolean
   readonly completed: boolean
 }
@@ -132,6 +136,8 @@ export function rideModelOf(engine: RideEngineView, sensors: RideSensorsView, fi
       error: engine.error,
       recordingFailure: engine.recorder?.failure ?? null,
     }),
+    heartRateTrace: engine.heartRateTrace,
+    strapConnected: engine.source === 'trainer' && sensors.isConnected('heartRate'),
     waitingForPedalling: waiting,
     completed: state?.completed === true,
   }

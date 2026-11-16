@@ -16,6 +16,7 @@ import { type MonotonicTimeSource, PedallingStartGate, RideSampleSchedule, syste
 import { ErgRideControl, FreeEffortRelease } from './erg'
 import { type Capabilities, type FreeRideRelease, controllable, freeRideRelease } from './ftms'
 import { RideEnergy } from './energy'
+import { HeartRateTrace } from './heartRateTrace'
 import { type RideHapticMoment, ergEventMoment, stepChangeMoment } from './haptics'
 import {
   type RideEventKind,
@@ -186,6 +187,8 @@ export class RideEngine {
   freeEffortRelease = new FreeEffortRelease()
   /** The energy spent so far, from the power on each 1 Hz sample. Not recorded with the ride. */
   energy = new RideEnergy()
+  /** The heart rate read so far, for the line over the ride's profile. Live only: kept whether or not the rider saves heart rate, and not recorded with the ride. */
+  heartRateTrace = new HeartRateTrace()
 
   private readonly savesHeartRate: () => boolean
   private readonly clock: MonotonicTimeSource
@@ -546,6 +549,7 @@ export class RideEngine {
     this.updateErg(readings)
     this.recorder?.sample(state, recordedReadings(readings, this.savesHeartRate()))
     this.energy.add(readings.power, state.elapsedSeconds)
+    this.heartRateTrace.add(readings.heartRate, state)
   }
 
   private updateErg(readings?: SensorReadings): void {

@@ -382,6 +382,77 @@ describe('The Library, a workout, the editor and the Plan in each look', () => {
           await noWiderThanTheScreen(page, device)
           await shot('editor')
 
+          // Add step opens its card on the button that was pressed: right under it when the window has room, otherwise at its side, never far away; and inside the window.
+          for (const name of ['Add step', 'Add repeat']) {
+            const pressed = editor.getByRole('button', { name, exact: true })
+            const pressedBox = await box(pressed)
+            await pressed.click()
+            const card = page.getByRole('dialog', { name })
+            await card.waitFor()
+            const cardBox = await box(card)
+            const overlapsAcross = cardBox.x <= pressedBox.x + pressedBox.width && cardBox.x + cardBox.width >= pressedBox.x
+            const overlapsDown = cardBox.y <= pressedBox.y + pressedBox.height && cardBox.y + cardBox.height >= pressedBox.y
+            const under = overlapsAcross && cardBox.y >= pressedBox.y + pressedBox.height && cardBox.y - (pressedBox.y + pressedBox.height) < 24
+            const above = overlapsAcross && cardBox.y + cardBox.height <= pressedBox.y && pressedBox.y - (cardBox.y + cardBox.height) < 24
+            const beside = overlapsDown && (Math.abs(cardBox.x - (pressedBox.x + pressedBox.width)) < 24 || Math.abs(cardBox.x + cardBox.width - pressedBox.x) < 24)
+            expect(under || above || beside, `${name}: the card is on its button (${JSON.stringify({ pressedBox, cardBox })})`).toBe(true)
+            expect(cardBox.x).toBeGreaterThanOrEqual(0)
+            expect(cardBox.y).toBeGreaterThanOrEqual(0)
+            expect(cardBox.x + cardBox.width).toBeLessThanOrEqual(width)
+            expect(cardBox.y + cardBox.height).toBeLessThanOrEqual(height)
+            if (name === 'Add step') {
+              await shot('editor-add-step')
+              // Typing an exact figure makes the card taller: it is placed again, so Add and Add another stay inside the window.
+              await card.locator('.fine-tune-value').first().click()
+              await card.locator('.fine-tune-value[aria-expanded="true"]').waitFor()
+              await page.waitForFunction(() => {
+                const element = document.querySelector('[data-testid="popover"]')
+                return element !== null && element.getBoundingClientRect().bottom <= window.innerHeight
+              })
+              const grown = await box(card)
+              expect(grown.height).toBeGreaterThan(cardBox.height)
+              expect(grown.y).toBeGreaterThanOrEqual(0)
+              expect(grown.y + grown.height).toBeLessThanOrEqual(height)
+              for (const action of ['Add', 'Add another']) {
+                const button = await box(card.getByRole('button', { name: action, exact: true }))
+                expect(button.y).toBeGreaterThanOrEqual(0)
+                expect(button.y + button.height, `${action} is inside the window`).toBeLessThanOrEqual(height)
+              }
+            }
+            // Closing it adds nothing.
+            await page.keyboard.press('Escape')
+            await card.waitFor({ state: 'detached' })
+          }
+          expect(await editor.getByRole('list', { name: 'Steps' }).locator('.step-main').count()).toBe(6)
+
+          // Select puts a pick mark ahead of each row and keeps the row as it was: zone stripe, name to the left, target and time on one line.
+          await editor.getByTestId('editor-select').click()
+          const pickRows = editor.getByRole('list', { name: 'Steps' }).locator('.step-row.picking:not(.repeat-row) .step-main')
+          await pickRows.first().waitFor()
+          const pickLayout = await pickRows.evaluateAll((rows) =>
+            rows.map((row) => {
+              const mark = row.querySelector('.pick-mark')!.getBoundingClientRect()
+              const bar = row.querySelector('.bar')!.getBoundingClientRect()
+              const name = row.querySelector('.step-text b')!.getBoundingClientRect()
+              const time = row.querySelector('.step-time')!
+              const timeBox = time.getBoundingClientRect()
+              return { mark, bar, name, timeHeight: timeBox.height, timeTop: timeBox.top, timeRight: timeBox.right, rowRight: row.getBoundingClientRect().right, clipped: [...row.querySelectorAll('.step-text span, .step-time')].some((cell) => cell.scrollWidth > cell.clientWidth + 1) }
+            }),
+          )
+          for (const row of pickLayout) {
+            expect(row.mark.right).toBeLessThanOrEqual(row.bar.left)
+            expect(row.bar.width).toBeLessThanOrEqual(4)
+            expect(row.name.left - row.bar.right).toBeLessThan(24)
+            expect(row.timeHeight).toBeLessThan(row.name.height * 1.5)
+            // The time stays on the name's line, at the row's right end, not dropped to a line of its own.
+            expect(row.timeTop, JSON.stringify(row)).toBeLessThan(row.name.bottom)
+            expect(row.rowRight - row.timeRight, JSON.stringify(row)).toBeLessThan(24)
+            expect(row.clipped, JSON.stringify(row)).toBe(false)
+          }
+          await shot('editor-select')
+          await editor.getByTestId('editor-select').click()
+          await editor.getByRole('list', { name: 'Steps' }).locator('.step-row.picking').first().waitFor({ state: 'detached' })
+
           // A step, picked: its details are in the inspector, and its row and its block in the chart are marked.
           const steps = editor.getByRole('list', { name: 'Steps' })
           await steps.locator('.step-main').nth(3).click()

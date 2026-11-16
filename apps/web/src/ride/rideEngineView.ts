@@ -5,6 +5,7 @@
 import type { LibraryWorkout } from '@openhammy/domain/libraryWorkout'
 import type { RideEnergy } from '@openhammy/ride/energy'
 import type { FreeEffortRelease, ErgRideControl } from '@openhammy/ride/erg'
+import type { HeartRateTrace } from '@openhammy/ride/heartRateTrace'
 import type { Signal, RideFtp } from '@openhammy/ride/engine'
 import type { Capabilities } from '@openhammy/ride/ftms'
 import type { RideRecorder, RideSource } from '@openhammy/ride/recorder'
@@ -38,6 +39,8 @@ export interface RideEngineView {
   readonly erg: ErgRideControl | null
   readonly freeEffortRelease: FreeEffortRelease
   readonly energy: Pick<RideEnergy, 'kilocalories'>
+  /** The heart rate read so far, for the line over the profile. */
+  readonly heartRateTrace: HeartRateTrace
   readonly controlsResistance: boolean
   readonly waitingForPedalling: boolean
   readonly inFreeEffort: boolean

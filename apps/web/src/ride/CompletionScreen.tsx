@@ -5,7 +5,7 @@ import { zoneShares } from '@openhammy/domain/rideChart'
 import type { SpanResult as ChartSpan } from '@openhammy/domain/rideRows'
 import { clock, percentText, roundedWhole } from '@openhammy/domain/rideWording'
 import { weekdayDayMonth } from '@openhammy/domain/shortDates'
-import { FitFailure, encodeFitActivity, fitBlocker, fitFailureText, fitFileName } from '@openhammy/ride/fit'
+import { FitFailure, encodeFitActivity, fitBlocker, fitFailureText, fitFileName, fitSoftwareVersion } from '@openhammy/ride/fit'
 import { evaluateFtpTest } from '@openhammy/ride/ftpTest'
 import { rideRecord } from '@openhammy/ride/journal'
 import {
@@ -104,7 +104,7 @@ export function CompletionScreen({ host, completion, riderId }: { host: RideHost
   const download = (): void => {
     try {
       const offset = -record.startedAt.getTimezoneOffset() * 60
-      const bytes = encodeFitActivity(record, { utcOffsetSeconds: offset })
+      const bytes = encodeFitActivity(record, { utcOffsetSeconds: offset, softwareVersion: fitSoftwareVersion(__APP_VERSION__) })
       downloadBytes(bytes, fitFileName(record, Intl.DateTimeFormat().resolvedOptions().timeZone))
       setFitError(null)
     } catch (error) {

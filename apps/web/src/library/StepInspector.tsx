@@ -3,6 +3,8 @@ import {
   type Step,
   type TargetField,
   type WorkoutDraft,
+  aimTarget,
+  aiming,
   durationRange,
   durationText,
   nudgedDuration,
@@ -16,11 +18,14 @@ import {
   settingTarget,
   stepSeconds,
   switchingKind,
+  zoneForRatio,
+  zoneKeyTarget,
   zoneLine,
   roleTitle,
 } from '@openhammy/domain'
 import { SegmentedControl } from '../ui/controls/SegmentedControl'
 import { Icon } from '../ui/Icon'
+import { ZoneKeys } from './AddStep'
 import { CommitField } from './fields'
 
 type Change = (change: (draft: WorkoutDraft) => void) => void
@@ -28,7 +33,7 @@ type Change = (change: (draft: WorkoutDraft) => void) => void
 const percentOf = (target: number): string => String(roundHalfAway(target * 100))
 
 /** One target (a steady step's, or a ramp's start or end) as a percent of FTP and, with an FTP, as watts. */
-function TargetFields({
+export function TargetFields({
   step,
   field,
   title,
@@ -249,6 +254,7 @@ export function StepInspector({
               +1%
             </button>
           </div>
+          <ZoneKeys selected={zoneForRatio(aimTarget(step) ?? 0)} ftpWatts={ftpWatts} onChoose={(zone) => onChange((copy) => void copy.replaceSelected(aiming(step, zoneKeyTarget(zone))))} />
           <p className="zone-line">{zoneLine(content, path)}</p>
         </>
       )}
@@ -263,7 +269,14 @@ export function StepInspector({
         <button type="button" className="btn btn-soft btn-small" onClick={() => onChange((copy) => copy.duplicate())}>
           <Icon name="copy" size={18} /> Duplicate
         </button>
-        <button type="button" className="btn btn-soft btn-small danger" onClick={() => onChange((copy) => copy.delete())}>
+        <button type="button" className="btn btn-soft btn-small danger" onClick={() =>
+            onChange((copy) => {
+              // The panel closes with its step rather than moving on to a neighbour.
+              copy.delete()
+              copy.deselect()
+            })
+          }
+        >
           <Icon name="trash" size={18} /> Delete
         </button>
       </div>

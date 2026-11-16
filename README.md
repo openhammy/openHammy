@@ -63,12 +63,17 @@ serves the web client, which syncs with it):
 - **Household login.** One household password, created on the first visit and entered once per
   device (sessions last a year); there is no setting that turns it off.
 - **Library and editor.** The curated workouts and collections, and an editor for your own workouts
-  with a profile chart. Any workout can be exported as a FIT workout file, and a FIT workout file can
+  with a profile chart. Add step asks for the length and the zone (seven zone keys, a fine-tune value
+  you can type in % of FTP or watts); Select picks several steps to set together, and one Undo puts
+  them back. Any workout can be exported as a FIT workout file, and a FIT workout file can
   be imported as one of your own.
 - **Your own collections.** Put workouts together for a goal (Add to collection on any workout), reorder
   and edit them, and add the whole collection to your Plan.
 - **Plan.** Week and month views, adding workouts and collections (curated or your own) to days, planned load.
-- **History.** Rides with a power chart, details and weekly training load.
+- **History.** Rides with a power chart, details and weekly training load. A ride exported as a FIT file
+  names openHammy and its version as its source.
+- **The ride screen.** Keeps the screen on, and with a heart rate strap draws the live heart rate as a line
+  over the workout's profile, with its average and highest reading.
 - **Profiles.** "Who's riding?", with up to eight riders, each with FTP and power zones, weight, goals, units
   and heart rate consent.
 - **Strava, with an app of your own.** Connect each rider to Strava through an app you create on
@@ -86,6 +91,9 @@ serves the web client, which syncs with it):
 - **An update notice.** Once a day the server asks GitHub whether a newer release exists, and Profile
   says so. You can turn the check off there; it is the only call openHammy makes besides the Strava
   app you set up yourself.
+- **Settings of this device and About.** *Keep screen awake* is on unless you turn it off, and asks the
+  browser's Screen Wake Lock for the screen while openHammy is open; *About openHammy* shows the
+  version, the licence and support links, and the licences of the libraries openHammy is built with.
 - **Installable.** A web app manifest and a service worker keep the app shell available offline.
 - **One command to run.** `./start.sh` (or `docker compose up -d`) starts the server and, if you want
   access from other devices, a Tailscale container that provides the HTTPS address. The script prints

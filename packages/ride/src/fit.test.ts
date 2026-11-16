@@ -1,4 +1,4 @@
-// Ported one to one from the Swift suite FITActivityEncoderTests (23 of its 27 cases). Each case
+// Ported one to one from the Swift suite FITActivityEncoderTests (26 of its 30 cases). Each case
 // keeps its Swift name, its fixture ride and its figures. What is left out is the share file (three
 // cases: `writeShareFile` and the heart rate consent are the app's, and the web has neither) and the
 // writer of fixtures for the independent decoders, which is `fitRoundTrip.test.ts` here.
@@ -7,7 +7,7 @@
 // data messages, CRC) so the encoder is not only checked against itself. The round trip in CI also
 // decodes the same files with three independent third-party decoders.
 import { describe, expect, it } from 'vitest'
-import { FitFailure, type FitOptions, encodeFitActivity, fitBlocker, fitChecksum, fitFailureText, fitFileName, productID } from './fit'
+import { FitFailure, type FitOptions, encodeFitActivity, fitBlocker, fitChecksum, fitFailureText, fitFileName, fitSoftwareVersion, productID } from './fit'
 import type { RideEventEntry } from './recorder'
 import { fitRide, fitSample, fixtureStart, intervalRide } from './fitFixtures'
 import { at, rideEvent, rideOf } from './rideFixtures'
@@ -381,6 +381,34 @@ describe('FITActivityEncoderTests', () => {
     expect(activity.uint(3) === 26 && activity.uint(4) === 1).toBe(true)
     expect(activity.fields.has(5)).toBe(false) // no local time unless a UTC offset is supplied
     expect(decode(intervalRide(), { utcOffsetSeconds: 3_600 }).messagesOf(34)[0]?.uint(5)).toBe((activity.uint(253) as number) + 3_600)
+  })
+
+  it('theFileNamesHammyAsItsSourceWithoutBorrowingAVendorsID', () => {
+    const file = decode(intervalRide(), { productName: 'Hammy' })
+    const fileID = file.messagesOf(0)[0] as Message
+    const device = file.messagesOf(23)[0] as Message
+    // FIT's development id: never another vendor's registered id.
+    expect(fileID.uint(1) === 255 && device.uint(2) === 255).toBe(true)
+    expect(fileID.string(8) === 'Hammy' && device.string(27) === 'Hammy').toBe(true)
+    // Without a known app version there is no creator message and no version on the device.
+    expect(file.messagesOf(49)).toEqual([])
+    expect(device.fields.has(5)).toBe(false)
+  })
+
+  it('theAppVersionIsWrittenAsTheFileCreatorAndOnTheDevice', () => {
+    const file = decode(intervalRide(), { productName: 'Hammy', softwareVersion: fitSoftwareVersion('1.4.2') })
+    const creator = file.messagesOf(49)[0] as Message
+    expect(file.messagesOf(49).length === 1 && creator.uint(0) === 104).toBe(true) // 1.04, scale 100
+    expect((file.messagesOf(23)[0] as Message).uint(5)).toBe(104)
+    // file_id first, then device_info and file_creator, before the timer starts.
+    expect(file.messages.slice(0, 3).map((message) => message.global)).toEqual([0, 23, 49])
+  })
+
+  it('marketingVersionsBecomeScaledSoftwareVersions', () => {
+    const version = (text: string | undefined): number | undefined => fitSoftwareVersion(text)
+    expect(version('1.0') === 100 && version('2') === 200 && version('1.12.3') === 112).toBe(true)
+    expect(version('654.99')).toBe(65_499)
+    for (const bad of [undefined, '', 'x', '1.', '.1', '1.2.3.4', '1.100', '655.0', '-1.0', '+1.0', '1.0-beta']) expect(version(bad), `${bad ?? 'nil'}`).toBeUndefined()
   })
 
   it('simulatedRidesAreNamedAsSuch', () => {

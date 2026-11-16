@@ -1,7 +1,7 @@
 // The screens Profile pushes on a phone: each of the household's settings rows opens one. At regular
 // widths the same sections sit on Profile itself, in two columns, and these paths show Profile whole.
 
-export const profilePages = ['ftp', 'weight', 'riders', 'units', 'goals', 'strava', 'account', 'backups', 'updates', 'ai'] as const
+export const profilePages = ['ftp', 'weight', 'riders', 'units', 'goals', 'strava', 'account', 'backups', 'updates', 'ai', 'about', 'licences'] as const
 export type ProfilePageId = (typeof profilePages)[number]
 
 export function profilePath(page: ProfilePageId): string {
@@ -30,6 +30,8 @@ export const settingsSections = [
   { id: 'ai', title: 'AI connection', page: 'ai' },
   { id: 'backups', title: 'Backups', page: 'backups' },
   { id: 'updates', title: 'Updates', page: 'updates' },
+  { id: 'device', title: 'This device', page: null },
+  { id: 'about', title: 'About openHammy', page: 'about' },
   { id: 'household', title: 'Household', page: 'account' },
 ] as const satisfies readonly { id: string; title: string; page: ProfilePageId | null }[]
 
@@ -45,10 +47,22 @@ export function settingsSectionPath(id: SettingsSectionId): string {
  * Null for Settings itself and for every other path.
  */
 export function settingsSectionFor(path: string): SettingsSectionId | null {
+  if (licencesShownAt(path)) return 'about'
   const own = /^\/profile\/settings\/([^/]+)\/?$/u.exec(path)
   if (own !== null) return settingsSections.find((section) => section.id === own[1])?.id ?? null
   const pushed = profilePageFor(path)
   return settingsSections.find((section) => section.page !== null && section.page === pushed)?.id ?? null
+}
+
+/** Where About's Licences open on a computer: under About in Settings. */
+export const settingsLicencesPath = `${settingsPath}/about/licences`
+
+/**
+ * Whether a path opens the Licences: the screen a phone pushes from About (`/profile/licences`), or its
+ * place under About in a computer's Settings. At regular widths either shows the list under About.
+ */
+export function licencesShownAt(path: string): boolean {
+  return profilePageFor(path) === 'licences' || /^\/profile\/settings\/about\/licences\/?$/u.test(path)
 }
 
 /** The tab a path shows on a computer: Settings for its own paths and its sections', Training for everything else. */

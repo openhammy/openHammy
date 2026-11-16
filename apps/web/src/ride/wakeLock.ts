@@ -36,7 +36,15 @@ export class ScreenWakeLock {
     if (this.environment.document.visibilityState === 'visible' && this.wanted) void this.hold()
   }
 
-  constructor(private readonly environment: WakeLockEnvironment = { navigator, document }) {
+  /**
+   * `fallbackVideo` is whether a browser without the Wake Lock API gets the looping video instead. The
+   * ride wants it; the app's own setting (Keep screen awake) leaves it out, so a page that only reads
+   * never plays a video.
+   */
+  constructor(
+    private readonly environment: WakeLockEnvironment = { navigator, document },
+    private readonly fallbackVideo = true,
+  ) {
     environment.document.addEventListener('visibilitychange', this.onVisible)
   }
 
@@ -77,7 +85,7 @@ export class ScreenWakeLock {
     if (this.sentinel !== null && !this.sentinel.released) return
     const wakeLock = this.environment.navigator.wakeLock
     if (wakeLock === undefined || typeof wakeLock.request !== 'function') {
-      this.startVideo()
+      if (this.fallbackVideo) this.startVideo()
       return
     }
     this.requesting = true
@@ -99,7 +107,7 @@ export class ScreenWakeLock {
       })
     } catch {
       // Refused (low battery, a policy, no gesture): the video keeps the screen on instead.
-      this.startVideo()
+      if (this.fallbackVideo) this.startVideo()
     } finally {
       this.requesting = false
     }

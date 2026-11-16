@@ -19,6 +19,7 @@ import { ScreenBoundary } from '../ui/ScreenBoundary'
 import { preloadScreensWhenIdle } from '../ui/lazyScreen'
 import { HistoryPage, LibraryPage, PlanPage, ProfilePage, RideDetailPage, TrainingLoadPage } from './screens'
 import { InspectorContext } from './Inspector'
+import { AppWakeLock } from './AppWakeLock'
 import { TodayPage } from './TodayPage'
 import { useLargeTitle } from './useLargeTitle'
 
@@ -89,6 +90,7 @@ export function Shell() {
 
   return (
     <RideScope rider={rider}>
+    <AppWakeLock />
     <div className="app" data-has-back={back === null ? undefined : ''} data-inspector={inspectors > 0 ? '' : undefined}>
       <aside className="sidebar">
         <a className="wordmark" href="/" onClick={(event) => navigateTo(event, () => go('/'))}>

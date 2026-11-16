@@ -452,6 +452,30 @@ describe('RideEngineTests', () => {
     expect(ride.averagePower).toBe(180)
   })
 
+  it('theHeartRateLineIsKeptLiveWhetherOrNotTheRiderSavesHeartRate', () => {
+    for (const savesHeartRate of [false, true]) {
+      const rig = new Rig()
+      const engine = rig.engine(undefined, { savesHeartRate })
+      engine.start()
+      rig.trainer.trainerPowerObservations.send(180)
+      rig.ride(3, 180, undefined, 140)
+      // The line over the profile is read from the live readings, so it is there either way ...
+      expect(engine.heartRateTrace.hasReadings).toBe(true)
+      expect(engine.heartRateTrace.average).toBe(140)
+      engine.savePartialRide()
+      // ... and the saved ride has the heart rate only with the consent.
+      expect(rig.savedRide().averageHeartRate === undefined).toBe(!savesHeartRate)
+    }
+  })
+
+  it('aSimulatedRideHasNoHeartRateLine', () => {
+    const rig = new Rig()
+    const engine = rig.engine(undefined, { source: 'simulated' })
+    engine.start()
+    rig.ride(3, undefined, undefined, 140)
+    expect(engine.heartRateTrace.hasReadings).toBe(false)
+  })
+
   /** A pause and its resume are recorded with the ride, which survives as a partial ride. */
   it('aPausedRideKeepsItsPauseAndResume', () => {
     const rig = new Rig()

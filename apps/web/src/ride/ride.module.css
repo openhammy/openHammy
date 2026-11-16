@@ -542,6 +542,114 @@
   font-size: 13px;
 }
 
+/* ---------- the heart rate over the profile ---------- */
+/* Inset a little top and bottom so the line and its halo are never cut by the strip. */
+.hrLine {
+  position: absolute;
+  inset: 4px 0;
+  pointer-events: none;
+}
+
+.hrLine svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.hrHalo,
+.hrCore {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.hrHalo {
+  stroke: color-mix(in srgb, var(--bg, var(--surface)) 90%, transparent);
+  stroke-width: 5px;
+}
+
+.hrCore {
+  stroke: var(--tint-pink);
+  stroke-width: 2.5px;
+}
+
+.hrGuide {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 0.5px dashed color-mix(in srgb, var(--label) 30%, transparent);
+}
+
+.hrGuide span {
+  display: none;
+  position: absolute;
+  left: 4px;
+  bottom: 1px;
+  padding: 0 2px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--bg, var(--surface)) 70%, transparent);
+  color: var(--label-2);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+/* The numbers need height to sit in: a strip drawn tight has the guide lines alone. */
+.root[data-desktop] .hrGuide span {
+  display: block;
+}
+
+.hrDot {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px 0 0 -3.5px;
+  border-radius: 50%;
+  background: var(--tint-pink);
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--bg, var(--surface)) 90%, transparent);
+}
+
+.hrBadge {
+  position: absolute;
+  transform: translate(-50%, calc(-100% - 6px));
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--tint-pink);
+  /* Dark on the pink: white would fall short of 4.5:1. */
+  color: #000;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--bg, var(--surface)) 90%, transparent);
+}
+
+/* At the strip's top the badge goes under the line's end instead. */
+.hrBadge[data-below] {
+  transform: translate(-50%, 6px);
+}
+
+.hrLegend {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.hrLegend i {
+  flex: none;
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--tint-pink);
+  box-shadow: 0 0 0 1.5px var(--bg, var(--surface));
+}
+
 /* ---------- the controls, in the bottom reach zone ---------- */
 .controls {
   flex: none;
@@ -983,6 +1091,11 @@ html[data-platform='android'] .intensity {
   height: 120px;
   border-radius: 6px 6px 0 0;
   background: var(--inset);
+}
+
+/* With a heart-rate strap the profile grows to carry the line (the compact one keeps its height: a phone's board has none to spare). */
+.root[data-desktop] .timeline[data-heart-rate] .timelinePlot {
+  height: 140px;
 }
 
 .root[data-desktop] .playhead::before {

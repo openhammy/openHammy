@@ -1,3 +1,4 @@
+import { profilePageFor, profilePath } from '../profile/routes'
 import { type PageId, pageForPath, pages } from '../router'
 
 // The navigation stack, as plain rules: how deep a path sits in its section, the screen one level up,
@@ -22,7 +23,7 @@ function segments(path: string): string[] {
 /**
  * How deep a path sits in its section: 0 for a section's own screens (the Plan, the Library's three
  * lists, History), 1 for a screen pushed on top of one (a workout, a collection, a ride), 2 for one
- * pushed on that (a collection's workout).
+ * pushed on that (a collection's workout, About's Licences).
  */
 export function depthOf(path: string): number {
   const parts = segments(path)
@@ -35,6 +36,8 @@ export function depthOf(path: string): number {
   if (section === 'plan') return kind === 'workout' && parts.length > 2 ? 1 : 0
   // Profile's Settings tab on a computer, and the section of it a path names: Profile's own screen, not a pushed one.
   if (section === 'profile' && kind === 'settings') return 0
+  // Licences is pushed on About.
+  if (profilePageFor(pathOnly(path)) === 'licences') return 2
   return Math.max(0, parts.length - 1)
 }
 
@@ -50,7 +53,7 @@ export function rootOf(tab: PageId): string {
 
 /**
  * The screen one level up when nothing better is known (the app was opened on a pushed screen): a
- * collection's workout goes back to the collection, a collection to Collections, every other pushed
+ * collection's workout goes back to the collection, a collection to Collections, Licences to About, every other pushed
  * screen to its section's root. Null on a section's own screens.
  */
 export function parentOf(path: string): string | null {
@@ -59,6 +62,7 @@ export function parentOf(path: string): string | null {
   if (parts[0] === 'library' && parts[1] === 'collection') {
     return parts.length > 3 ? `/library/collection/${parts[2]!}` : '/library/collections'
   }
+  if (profilePageFor(pathOnly(path)) === 'licences') return profilePath('about')
   return rootOf(tabOf(path))
 }
 

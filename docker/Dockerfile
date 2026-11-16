@@ -50,10 +50,11 @@ RUN npm ci --ignore-scripts --no-audit --no-fund
 
 COPY . .
 # A release build (the release workflow passes the tag's number) is stamped with its version, so the
-# server reports the tag in `openhammy --version` and in its log, not the placeholder in package.json.
-# A local build keeps whatever package.json says.
+# server reports the tag in `openhammy --version` and in its log, not the placeholder in package.json,
+# and the web app names it as the source of the FIT files it exports. A local build keeps whatever
+# package.json says.
 ARG VERSION=dev
-RUN if [ "$VERSION" != dev ]; then npm pkg set version="$VERSION" --workspace @openhammy/server; fi
+RUN if [ "$VERSION" != dev ]; then npm pkg set version="$VERSION" --workspace @openhammy/server --workspace @openhammy/web; fi
 # Type-checks, then builds apps/web/dist and bundles apps/server/dist/openhammy.mjs.
 RUN npm run build
 

@@ -67,7 +67,10 @@ npm run e2e          # after npm run build: Chrome walks through the built app (
 ## Guidelines
 
 - **Keep it dependency-light.** A new dependency needs a reason, and for anything but a tiny fix it
-  is a discussion first. The browser should ship little code and the server should stay small.
+  is a discussion first. The browser should ship little code and the server should stay small. When a
+  dependency that runs (not a development tool) is added, removed or updated, run
+  `node scripts/generate-licences.mjs` and commit `apps/web/src/profile/licences.json`, the list on
+  Settings › About openHammy › Licences; `npm test` fails until you do.
 - **Click through what you touched.** Run the app and use the change, in the browser you changed it
   for. Tests do not replace looking. Say in the pull request where you tried it.
 - **Ride and ERG logic gets a test.** Trainer control, the ride clock, ERG targets, recording and

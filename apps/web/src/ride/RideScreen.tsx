@@ -10,6 +10,8 @@ import { useDesktop, useMediaQuery, usePhone } from '../ui/useMediaQuery'
 import { RideIcon } from './glyphs'
 import { HoldButton } from './HoldButton'
 import { RideBoard, RideEndSummary, targetQualifierLabel } from './rideBoard'
+import { HeartRateLine } from './HeartRateLine'
+import { heartRateLegend, showsHeartRate, spokenHeartRate } from './heartRateStrip'
 import { type RideBoardFit, powerScale, timelineScale } from './rideBoardFit'
 import { applyControl, type RideControlCommand } from './rideControls'
 import { type RideModel, rideModelOf } from './rideModel'
@@ -669,6 +671,9 @@ function Timeline({ model, axis = false, ftpWatts = null }: { model: RideModel; 
   const total = segments.reduce((end, segment) => Math.max(end, segment.start + segment.duration), 0)
   const ceiling = Math.max(1.25, ...segments.map((segment) => Math.max(segment.startIntensity, segment.endIntensity)))
   const state = model.state
+  const heartRate = showsHeartRate(model.heartRateTrace, model.strapConnected)
+  const legend = heartRate ? heartRateLegend(model.heartRateTrace) : null
+  const label = model.timelineLabel === '' ? 'Workout profile' : model.timelineLabel
   const onTap = (event: PointerEvent<HTMLDivElement>): void => {
     if (state === null) return
     const box = event.currentTarget.getBoundingClientRect()
@@ -676,11 +681,11 @@ function Timeline({ model, axis = false, ftpWatts = null }: { model: RideModel; 
     if (index !== null) setPeek(model.board.peekText(index, state.intensityBias))
   }
   return (
-    <div className={styles.timeline}>
+    <div className={styles.timeline} data-heart-rate={heartRate ? '' : undefined}>
       <div
         className={styles.timelinePlot}
         role="img"
-        aria-label={model.timelineLabel === '' ? 'Workout profile' : model.timelineLabel}
+        aria-label={heartRate && state !== null ? `${label}; ${spokenHeartRate(model.heartRateTrace, state.elapsedSeconds)}` : label}
         onPointerUp={onTap}
         data-testid="ride-timeline"
       >
@@ -693,6 +698,7 @@ function Timeline({ model, axis = false, ftpWatts = null }: { model: RideModel; 
             return <path key={segment.start} d={`M${x} 100 L${x} ${from} L${x + width} ${to} L${x + width} 100 Z`} fill={zoneFill(segment.zone)} opacity={0.9} />
           })}
         </svg>
+        {heartRate && <HeartRateLine trace={model.heartRateTrace} shown={model.shown} total={total} elapsed={state?.elapsedSeconds ?? 0} />}
         {axis && <span className={styles.ahead} style={{ left: `${model.playhead * 100}%` }} aria-hidden="true" />}
         {axis && ftpWatts !== null && (
           <span className={styles.ftpLine} style={{ top: `${100 - 100 / ceiling}%` }} aria-hidden="true">
@@ -713,6 +719,13 @@ function Timeline({ model, axis = false, ftpWatts = null }: { model: RideModel; 
       )}
       <p className={styles.timelineCaption} data-testid="ride-timeline-caption">
         <span>{peek ?? model.board.workout.name}</span>
+        {legend !== null && (
+          <span className={styles.hrLegend} data-testid="ride-heart-rate-legend">
+            <i aria-hidden="true" />
+            {legend.title}
+            {legend.figures !== null && <span>{legend.figures}</span>}
+          </span>
+        )}
         <span>{model.totalText}</span>
       </p>
     </div>

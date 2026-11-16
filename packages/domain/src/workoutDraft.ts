@@ -190,22 +190,54 @@ export class WorkoutDraft {
     return step === null ? false : this.replaceSelected(named(step, name), session)
   }
 
-  /** Inserts `step` right after the selected step, or at the end, and selects it. */
-  insert(step: Step): void {
-    const path = this.selection
+  /**
+   * Changes every step at `paths` with `edit` as one change, so one Undo puts them all back: what
+   * setting several selected steps to a zone or a length does. Repeats and paths with no step are left
+   * alone, and the selection stays where it is. Changes made with the same `session` key one after the
+   * other (typing a value one digit at a time) share one undo step, as in `replaceSelected`. False when
+   * nothing changed.
+   */
+  editSteps(paths: readonly (readonly number[])[], edit: (step: Step) => Step, session?: string): boolean {
+    const edits = paths.flatMap((path): [readonly number[], Step][] => {
+      const step = path.length === 0 ? null : this.step(path)
+      return step === null || step.type === 'repeat' ? [] : [[path, edit(step)]]
+    })
+    if (edits.length === 0) return false
+    return this.change((list) => {
+      for (const [path, step] of edits) {
+        editList(list, path.slice(0, -1), (siblings) => {
+          siblings[path[path.length - 1]!] = step
+        })
+      }
+    }, session)
+  }
+
+  /**
+   * Inserts `step` right after the selected step, or at the end, and selects it. With `options`, it goes
+   * right after the step or repeat at `options.after` (in its repeat, if it sits in one; at the end for
+   * null or a path with nothing at it), and ends with nothing selected unless `options.selecting`, as the
+   * editor's Add step and Add repeat do. Returns where it went, for the next to follow it.
+   */
+  insert(step: Step, options?: { readonly after: readonly number[] | null; readonly selecting: boolean }): number[] | null {
+    const after = options === undefined ? this.selection : options.after
+    const path = after !== null && this.step(after) !== null ? after : null
+    const selecting = options === undefined || options.selecting
     const node = this.freshNode(step)
+    let placed: number[] | null = null
     this.change((list, state, ids) => {
       if (path !== null && path.length > 0) {
         const index = path[path.length - 1]!
         editList(list, path.slice(0, -1), (siblings) => siblings.splice(index + 1, 0, step))
         editIDs(ids, path.slice(0, -1), (siblings) => siblings.splice(index + 1, 0, node))
-        state.selection = [...path.slice(0, -1), index + 1]
+        placed = [...path.slice(0, -1), index + 1]
       } else {
         list.push(step)
         ids.push(node)
-        state.selection = [list.length - 1]
+        placed = [list.length - 1]
       }
+      state.selection = selecting ? placed : null
     })
+    return placed
   }
 
   /** Inserts a copy right after the selected step (a repeat with its steps) and selects the copy. */
@@ -275,8 +307,9 @@ export class WorkoutDraft {
 
   // MARK: Repeats
 
-  /** Add Repeat: wraps the selected step in a Repeat ×2 and keeps it selected; with nothing selected, appends a Repeat ×2 of one new step and selects that step. */
-  addRepeat(): void {
+  /** Add Repeat: wraps the selected step in a Repeat ×`times` (2 unless given, kept within 1 to 20) and keeps it selected; with nothing selected, appends a repeat of one new step and selects that step. */
+  addRepeat(times = 2): void {
+    const count = Number.isFinite(times) ? Math.min(repeatTimesRange.max, Math.max(repeatTimesRange.min, Math.trunc(times))) : 2
     const path = this.selection
     const step = this.selectedStep
     if (path !== null && path.length > 0 && step !== null) {
@@ -285,7 +318,7 @@ export class WorkoutDraft {
       const group = this.freshID()
       this.change((list, state, ids) => {
         editList(list, path.slice(0, -1), (siblings) => {
-          siblings[index] = { type: 'repeat', times: 2, steps: [step] }
+          siblings[index] = { type: 'repeat', times: count, steps: [step] }
         })
         // The step keeps its identity inside the new repeat.
         editIDs(ids, path.slice(0, -1), (siblings) => {
@@ -294,7 +327,7 @@ export class WorkoutDraft {
         state.selection = [...path, 0]
       })
     } else {
-      const repeated: Step = { type: 'repeat', times: 2, steps: [newStep] }
+      const repeated: Step = { type: 'repeat', times: count, steps: [newStep] }
       const group = this.freshNode(repeated)
       this.change((list, state, ids) => {
         list.push(repeated)

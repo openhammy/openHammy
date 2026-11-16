@@ -2,6 +2,7 @@
 // no journal. Nothing in the app imports it.
 import { type LibraryWorkout, makeWorkout, profileOf, steady } from '@openhammy/domain'
 import { Signal } from '@openhammy/ride/engine'
+import { HeartRateTrace } from '@openhammy/ride/heartRateTrace'
 import { ErgRideControl, FreeEffortRelease } from '@openhammy/ride/erg'
 import type { Capabilities, FreeRideRelease } from '@openhammy/ride/ftms'
 import type { RideEventKind, RideSource } from '@openhammy/ride/recorder'
@@ -120,6 +121,7 @@ export class FakeRideEngine implements RideEngineView {
   erg: ErgRideControl | null = null
   freeEffortRelease = new FreeEffortRelease()
   energy: { kilocalories: number | undefined } = { kilocalories: undefined }
+  heartRateTrace = new HeartRateTrace()
   controlsResistance = true
   waitingForPedalling = false
   inFreeEffort = false

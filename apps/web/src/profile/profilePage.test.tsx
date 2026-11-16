@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { App } from '../App'
 import { AppContext } from '../app-context'
 import { AccountStore } from '../auth/accountStore'
@@ -781,6 +781,104 @@ describe('updates', () => {
   it('says what the check sends, and that the browser itself never asks', async () => {
     await mount()
     expect(within(updates()).getByText(/Nothing about you or your rides is sent/u)).toBeTruthy()
+  })
+})
+
+describe('this device', () => {
+  const device = (): HTMLElement => screen.getByRole('region', { name: 'This device' })
+  const awake = () => within(device()).getByRole('switch', { name: 'Keep screen awake' })
+
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  it('keeps the screen awake unless it is turned off, and says the ride always does', async () => {
+    await mount()
+    expect(awake().getAttribute('aria-checked')).toBe('true')
+    expect(within(device()).getByText('The ride screen always stays awake.')).toBeTruthy()
+    await pressSwitch('Keep screen awake')
+    expect(awake().getAttribute('aria-checked')).toBe('false')
+    expect(localStorage.getItem('openhammy.keepScreenAwake')).toBe('off')
+    await pressSwitch('Keep screen awake')
+    expect(awake().getAttribute('aria-checked')).toBe('true')
+    expect(localStorage.getItem('openhammy.keepScreenAwake')).toBe('on')
+  })
+
+  it('remembers the choice on this device, and asks the browser for the screen only while it is on', async () => {
+    const requests: string[] = []
+    const releases: string[] = []
+    Object.defineProperty(navigator, 'wakeLock', {
+      configurable: true,
+      value: {
+        request: async (type: string) => {
+          requests.push(type)
+          return { released: false, release: async () => void releases.push(type), addEventListener: () => undefined }
+        },
+      },
+    })
+    try {
+      await mount()
+      await waitFor(() => expect(requests).toEqual(['screen']))
+      await pressSwitch('Keep screen awake')
+      await waitFor(() => expect(releases).toEqual(['screen']))
+      expect(requests).toHaveLength(1)
+      cleanup()
+      await mount()
+      expect(awake().getAttribute('aria-checked')).toBe('false')
+      expect(requests).toHaveLength(1)
+    } finally {
+      Reflect.deleteProperty(navigator, 'wakeLock')
+    }
+  })
+})
+
+describe('about openHammy', () => {
+  const about = (): HTMLElement => screen.getByRole('region', { name: 'About openHammy' })
+  const legal = (): HTMLElement => screen.getByRole('region', { name: 'Legal and support' })
+
+  it('says the version it runs, and has only the legal and support links: no privacy text, no open-source section', async () => {
+    await mount()
+    await waitFor(() => expect(within(about()).getByTestId('about-version').textContent).toBe('1.2.0'))
+    for (const name of ['Licence', 'Source code', 'Support', 'Trademark']) expect(within(legal()).getByText(name)).toBeTruthy()
+    expect(within(legal()).getByRole('link', { name: /GNU Affero General Public License/u }).getAttribute('href')).toBe('https://github.com/openhammy/openHammy/blob/main/LICENSE')
+    for (const link of within(legal()).getAllByRole('link').filter((link) => !/^Licences/u.test(link.textContent ?? ''))) {
+      expect(link.getAttribute('target')).toBe('_blank')
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+    }
+    expect(screen.queryByRole('region', { name: /privacy/iu })).toBeNull()
+    expect(screen.queryByRole('region', { name: /open.?source software/iu })).toBeNull()
+    expect(screen.queryByTestId('licences')).toBeNull()
+  })
+
+  it('opens the licences of the libraries it is built with under About, each with its licence text, and hides them again, in place', async () => {
+    await mount()
+    // Down at About, opening and hiding the list keeps the page where it is.
+    Object.defineProperty(window, 'scrollY', { value: 900, configurable: true })
+    const scrolls = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    try {
+      await press(/^Licences/u, legal(), 'link')
+      expect(window.location.pathname).toBe('/profile/settings/about/licences')
+      await screen.findByTestId('licences')
+      await press(/^Licences/u, legal(), 'link')
+      expect(window.location.pathname).toBe('/profile/settings/about')
+      expect(scrolls).not.toHaveBeenCalled()
+    } finally {
+      scrolls.mockRestore()
+      Reflect.deleteProperty(window, 'scrollY')
+    }
+    await press(/^Licences/u, legal(), 'link')
+    expect(screen.getByRole('region', { name: 'FTP and zones' })).toBeTruthy()
+    const list = await screen.findByTestId('licences')
+    expect(screen.getByRole('region', { name: 'Licences' }).contains(list)).toBe(true)
+    for (const name of ['react', 'react-dom', 'hono', 'better-sqlite3']) expect(within(list).getByText(name)).toBeTruthy()
+    // Development tools are not what runs.
+    expect(within(list).queryByText('vite')).toBeNull()
+    expect(within(list).getAllByText(/^[\d.]+ · MIT$/u).length).toBeGreaterThan(3)
+    const react = within(list).getByText('react').closest('details')!
+    expect(react.querySelector('pre')?.textContent).toContain('Permission is hereby granted')
+    await press(/^Licences/u, legal(), 'link')
+    expect(window.location.pathname).toBe('/profile/settings/about')
+    expect(screen.queryByTestId('licences')).toBeNull()
   })
 })
 

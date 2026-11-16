@@ -12,6 +12,8 @@ import { HammyLine } from '../profile/HammyLine'
 import { HeartRateSection } from '../profile/HeartRateSection'
 import { RidersSection } from '../profile/RidersSection'
 import { StravaSection } from '../profile/StravaSection'
+import { AboutSection, LicencesSection } from '../profile/AboutSection'
+import { DeviceSection } from '../profile/DeviceSection'
 import { UnitsSection } from '../profile/UnitsSection'
 import { UpdatesSection } from '../profile/UpdatesSection'
 import { WeightSection } from '../profile/WeightSection'
@@ -22,6 +24,7 @@ import {
   profilePageFor,
   profilePath,
   profileTabFor,
+  settingsLicencesPath,
   settingsPath,
   settingsSectionFor,
   settingsSectionPath,
@@ -97,6 +100,8 @@ const sectionTiles: Record<SettingsSectionId, { glyph: TileGlyph; color: string 
   ai: { glyph: 'bolt', color: rowTint.pro },
   backups: { glyph: 'shield', color: rowTint.privacy },
   updates: { glyph: 'bolt', color: rowTint.pro },
+  device: { glyph: 'gauge', color: rowTint.power },
+  about: { glyph: 'star', color: rowTint.units },
   household: { glyph: 'person', color: rowTint.account },
 }
 
@@ -289,6 +294,12 @@ function DesktopProfile({ rider }: { rider: Rider }) {
             <Part id="updates">
               <UpdatesSection />
             </Part>
+            <Part id="device">
+              <DeviceSection />
+            </Part>
+            <Part id="about">
+              <AboutSection licencesHref={settingsLicencesPath} closeHref={settingsSectionPath('about')} />
+            </Part>
             <Part id="household">
               <AccountSection />
             </Part>
@@ -332,6 +343,8 @@ function WideProfile({ rider }: { rider: Rider }) {
           <AiSection />
           <BackupsSection />
           <UpdatesSection />
+          <DeviceSection />
+          <AboutSection licencesHref={settingsLicencesPath} closeHref={settingsSectionPath('about')} />
           <AccountSection />
         </div>
       )}
@@ -483,6 +496,16 @@ function PhoneProfile({ rider }: { rider: Rider }) {
           onSelect={open('updates')}
         />
       </InsetSection>
+      <DeviceSection />
+      <InsetSection>
+        <Row
+          title="About openHammy"
+          detail={system === null ? undefined : <span data-testid="about-row-version">{system.version}</span>}
+          leading={<TileIcon glyph="star" color={rowTint.units} />}
+          href={profilePath('about')}
+          onSelect={open('about')}
+        />
+      </InsetSection>
       <InsetSection>
         <Row title="Sign out" destructive onSelect={() => void store.signOut()} />
       </InsetSection>
@@ -491,14 +514,14 @@ function PhoneProfile({ rider }: { rider: Rider }) {
   )
 }
 
-/** One pushed screen: Back to Profile in the top bar, and the section it opens. */
+/** One pushed screen: Back to Profile in the top bar (to About from Licences), and the section it opens. */
 function PushedScreen({ page, rider }: { page: ProfilePageId; rider: Rider }) {
   const { status } = useProfileState()
   const notice = useDetailsNotice(rider)
   const needsDetails = page === 'units' || page === 'goals' || page === 'ftp' || page === 'weight'
   return (
     <>
-      <BackButton to="/profile">Profile</BackButton>
+      {page === 'licences' ? <BackButton to={profilePath('about')}>About</BackButton> : <BackButton to="/profile">Profile</BackButton>}
       {/* The section's own title is the heading of the screen; the page's stays for the outline. */}
       <h1 className="sr-only">Profile</h1>
       {page === 'riders' && <RidersSection />}
@@ -506,6 +529,8 @@ function PushedScreen({ page, rider }: { page: ProfilePageId; rider: Rider }) {
       {page === 'ai' && <AiSection />}
       {page === 'backups' && <BackupsSection />}
       {page === 'updates' && <UpdatesSection />}
+      {page === 'about' && <AboutSection licencesHref={profilePath('licences')} />}
+      {page === 'licences' && <LicencesSection />}
       {page === 'strava' && <StravaSection rider={rider} />}
       {needsDetails && status !== 'loaded' && notice}
       {page === 'units' && status === 'loaded' && <UnitsSection riderName={rider.name} />}

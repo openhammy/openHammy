@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="280" height="56" viewBox="0 0 280 56" role="img" aria-label="Try the demo">
+  <title>Try the demo</title>
+  <rect width="280" height="56" rx="12" fill="#1fa35c"/>
+  <text x="140" y="35" text-anchor="middle" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="19" font-weight="600" fill="#ffffff">Try the demo</text>
+</svg>

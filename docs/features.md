@@ -1,0 +1,77 @@
+# Features
+
+What exists in openHammy today, in full. The [README](../README.md#a-look-around) shows most of it in
+pictures; [the demo](demo.md) lets you click through it.
+
+The server keeps the household's data in one SQLite file in its data folder and serves the web client,
+which syncs with it.
+
+## Library and workouts
+
+- **Library.** The curated workouts and collections, and an editor for your own workouts with a profile
+  chart.
+- **Add step** asks for the length and the zone (seven zone keys, a fine-tune value you can type in % of FTP
+  or watts). **Select** picks several steps to set together, and one **Undo** puts them back.
+- **FIT files.** Any workout can be exported as a FIT workout file, and a FIT workout file can be imported
+  as one of your own.
+- **Your own collections.** Put workouts together for a goal (*Add to collection* on any workout), reorder
+  and edit them, and add the whole collection to your Plan.
+
+## Plan and History
+
+- **Plan.** Week and month views, adding workouts and collections (curated or your own) to days, planned
+  load.
+- **History.** Rides with a power chart, details and weekly training load. A ride exported as a FIT file
+  names openHammy and its version as its source.
+
+## The ride screen
+
+- It keeps the screen on, and with a heart rate strap draws the live heart rate as a line over the
+  workout's profile, with its average and highest reading.
+- **Riding** (Phase 2, in progress): a smart trainer in ERG mode, heart rate and cadence over Web
+  Bluetooth. The ride screens are in. A finished ride is saved in the browser, uploaded to your server as
+  soon as it answers (a ride finished while the server is out of reach waits, and survives a reload), and
+  shows in History on every device; deleting it there deletes it on the server.
+- The built-in FTP tests can be ridden from the Library (the Ramp Test even before you know your FTP):
+  afterwards Completion suggests an FTP, and you accept or dismiss it. Accepting adds a dated FTP entry;
+  your answer is kept in your account, so the suggestion is not offered again on another device.
+- Riding is new and has not been tried on real trainers yet. See [devices.md](devices.md) for which
+  browsers can ride, and [bluetooth.md](bluetooth.md) if a trainer does not connect.
+
+## The household
+
+- **Household login.** One household password, created on the first visit and entered once per device
+  (sessions last a year); there is no setting that turns it off.
+- **Profiles.** "Who's riding?", with up to eight riders, each with FTP and power zones, weight, goals,
+  units and heart rate consent.
+
+## Connections
+
+- **Strava, with an app of your own.** Connect each rider to Strava through an app you create on your own
+  Strava account (a Strava subscription is needed to create one). Rides upload from the server, with a
+  note of what is waiting; see [strava.md](strava.md).
+- **Connect your own AI.** *Profile › Settings › AI connection* makes access tokens for AI apps on your own
+  computer (Claude Code, Codex, Cursor, VS Code, Kimi Code, LM Studio and others), which can then read your
+  rides (down to their samples), plan and workouts through an MCP server, add workouts, plan entries and
+  collections (marked AI), change or remove only what it added itself (each change can be undone), and
+  suggest an FTP that changes only if you accept it. Your own subscription pays for the AI; openHammy never
+  calls one. See [ai.md](ai.md).
+
+## Your data and the app itself
+
+- **Your data is yours.** *Profile › Backups* has *Download everything*: one zip with your rides as FIT
+  files, your own workouts as FIT workout files and a JSON file with the rest. An optional nightly copy of
+  the database (off until you turn it on) keeps the last 14 in the data folder, and a copy is made before
+  any update changes the database. To put one back, see [backup-and-restore.md](backup-and-restore.md).
+- **An update notice.** Once a day the server asks GitHub whether a newer release exists, and Profile says
+  so. You can turn the check off there; it is the only call openHammy makes besides the Strava app you set
+  up yourself.
+- **Settings of this device, and About.** *Keep screen awake* is on unless you turn it off, and asks the
+  browser's Screen Wake Lock for the screen while openHammy is open. *About openHammy* shows the version,
+  the licence and support links, and the licences of the libraries openHammy is built with.
+- **Installable.** A web app manifest and a service worker keep the app shell available offline.
+- **One command to run.** `./start.sh` (or `docker compose up -d`) starts the server and, if you want
+  access from other devices, a Tailscale container that provides the HTTPS address. The script prints that
+  address and a QR code of it.
+
+The order things are being built in is the [roadmap](../README.md#roadmap).

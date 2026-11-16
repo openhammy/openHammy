@@ -3,8 +3,10 @@
 | Page | What |
 |---|---|
 | [demo.md](demo.md) | The live demo: the app in the browser on sample data, with a simulated trainer to ride. Run it from the repository, build it for a static host, and where to publish it. |
+| [features.md](features.md) | Everything openHammy does today, in full: library and editor, Plan, History, riding, profiles, Strava, your own AI, your data. |
 | [install.md](install.md) | Install openHammy with Docker, use it on this computer, optionally open it on phones and other computers with Tailscale, reset the password. Includes a section for the Mac. Start here. |
 | [update.md](update.md) | Update to a new release, stay on one, go back, and what to do when the compose files change. |
+| [devices.md](devices.md) | Which browsers and devices can use openHammy, and which can ride (Web Bluetooth), and why HTTPS matters. |
 | [hosts.md](hosts.md) | Which computers can run it, what it needs in memory, disk and network, and what it talks to. |
 | [https.md](https.md) | Advanced: HTTPS on your home network with your own certificate (`TLS_CERT`, `TLS_KEY`), without Tailscale. |
 | [ios.md](ios.md) | iPhone and iPad: the home-screen icon cannot ride; riding works in Bluefy. |

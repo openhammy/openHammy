@@ -77,3 +77,26 @@ be enabled for the repository first (Settings, Pages, Source: GitHub Actions), w
 then the workflow cannot publish. It builds for `/<repository name>/` unless you give it another base (`/`
 for a custom domain) and copies `index.html` to `404.html`. CI (`ci.yml`) only checks that the demo builds,
 at the root and under a sub-path.
+
+## The screenshots
+
+The pictures in the [README](../README.md#a-look-around) and the [overview](../README.md) at the top of it are
+taken from this demo, by a script, so they show the app as it is and can be made again whenever a screen
+changes:
+
+```sh
+npm run docs:screenshots                  # builds the demo, serves it, writes docs/assets/screens/
+npm run docs:screenshots -- --no-build    # reuse apps/web/dist-demo as it is
+npm run docs:screenshots -- --only phone-ride,wide-plan
+```
+
+It drives Google Chrome (Chromium also works: set `SCREENSHOT_BROWSER_CHANNEL=chromium`, or
+`SCREENSHOT_BROWSER_PATH` to an executable) through the screens listed in `scripts/capture-screenshots.mjs`,
+each one on a phone (393 x 852) and a computer (1440 x 900), in light and in dark, and saves them as
+`docs/assets/screens/<device>-<screen>-<light|dark>.jpg`. The page's clock, locale and time zone are fixed
+(a Monday morning in November), so the dates and figures are the same each time; the pixels are not always, so
+a run rewrites most files, and a change in the pictures is one to look at, not to read as a diff. For the
+ride screen and Completion the page's clock is run ahead 14 minutes, so they show a ride in progress. The
+demo's own marker is hidden in these pictures. The overview picture is composed from three of them. To
+show a new screen, add it to the list in the script and to the README's gallery; `npm test` fails if the
+README or the docs point at a picture that is not there.

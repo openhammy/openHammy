@@ -69,7 +69,8 @@ const MAXIMUM_TARGET = 3
 const MAXIMUM_OWN_WORKOUTS = 500
 const MAXIMUM_OWN_COLLECTIONS = 100
 export const MAXIMUM_ENTRIES_PER_DAY = 10
-const MAXIMUM_WEEK_ENTRIES = 14
+/** The most plan entries one plan_week call adds: enough for a whole plan put back in one call. */
+const MAXIMUM_WEEK_ENTRIES = 100
 const DAYS_BACK = 7
 const DAYS_AHEAD = 366
 
@@ -101,6 +102,9 @@ function idArgument(args: Record<string, unknown>): string {
 }
 
 export const quoted = (value: string): string => `“${clean(value, 80)}”`
+
+/** The first few of a list in words, for the log, which keeps a few hundred characters: “A” on a day, “B” on a day and 47 more. */
+export const firstFew = (lines: readonly string[]): string => (lines.length > 3 ? `${lines.slice(0, 3).join(', ')} and ${lines.length - 3} more` : lines.join(', '))
 
 // MARK: A workout from steps
 
@@ -332,7 +336,8 @@ const scheduleWorkout = tool({
   title: 'Put a workout on the plan',
   description:
     'Adds a workout to a rider’s training plan on a day, marked in the app as made by an AI. The workout is a library workout or one of the rider’s own, including one just made with create_workout. ' +
-    'It only adds; to move or remove an entry the AI added, there are move_plan_entry and remove_plan_entry. Asking again for the same workout on the same day returns the entry already there; an "id" of your own choosing makes a retry safe too.',
+    'It only adds; to move or remove an entry the AI added, there are move_plan_entry and remove_plan_entry. Asking again for the same workout on the same day returns the entry already there; an "id" of your own choosing makes a retry safe too. ' +
+    'To add more than a couple of entries, use plan_week: one call for all of them.',
   creates: true,
   inputSchema: {
     type: 'object',
@@ -359,10 +364,11 @@ const scheduleWorkout = tool({
 
 const planWeek = tool({
   name: 'plan_week',
-  title: 'Plan several days',
+  title: 'Put many workouts on the plan',
   description:
-    `Adds up to ${MAXIMUM_WEEK_ENTRIES} workouts to a rider’s plan in one call, each as schedule_workout would, marked in the app as made by an AI. Either all of them are added or none is. ` +
-    'It only adds. The answer lists each entry and whether it was added now or was already there.',
+    `Adds up to ${MAXIMUM_WEEK_ENTRIES} workouts to a rider’s plan in one call, each as schedule_workout would, marked in the app as made by an AI. Despite its name it is not only for one week: the days can be any days from a week back to a year ahead, ` +
+    'so a whole plan of many weeks goes in one call. Use this instead of many schedule_workout calls. Either all of them are added or none is: if one entry is refused, the answer says which and nothing was added. ' +
+    'It only adds. The answer lists each entry and whether it was added now or was already there; an "id" of your own choosing on an entry makes a retry safe.',
   creates: true,
   inputSchema: {
     type: 'object',
@@ -410,7 +416,7 @@ const planWeek = tool({
     return {
       data: { rider: { id: profile.id, name: clean(profile.name, 80) }, added: fresh, entries: added.map(({ created, row }) => ({ ...planAnswer(row), created })) },
       riderId: profile.id,
-      detail: `${fresh} plan ${fresh === 1 ? 'entry' : 'entries'}: ${added.map(({ row }) => `${quoted(row.name)} on ${row.day}`).join(', ')}`,
+      detail: `${fresh} plan ${fresh === 1 ? 'entry' : 'entries'}: ${firstFew(added.map(({ row }) => `${quoted(row.name)} on ${row.day}`))}`,
     }
   },
 })

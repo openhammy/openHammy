@@ -328,6 +328,132 @@ describe('move_plan_entry and remove_plan_entry', () => {
   })
 })
 
+describe('move_plan_entries and remove_plan_entries: many entries in one call', () => {
+  /** The day `index` days after 2026-11-10. */
+  const dayAt = (index: number): string => new Date(Date.UTC(2026, 10, 10 + index)).toISOString().slice(0, 10)
+  const fifty = (prefix: string) => Array.from({ length: 50 }, (_, index) => ({ day: dayAt(index), workout_id: 'ai-w1', id: `${prefix}-${index}` }))
+  const liveAiEntries = (s: Setup): number => (s.h.db.prepare("SELECT COUNT(*) AS n FROM plan_entries WHERE profile_id = ? AND made_by = 'ai' AND deleted_at IS NULL").get(s.anna) as { n: number }).n
+
+  it('reworks a plan of 50 entries in four calls: read, remove, add', async () => {
+    const s = await setup()
+    const { ai, id } = await connected(s)
+    await makeWorkout(ai)
+    const added = await ai.tool('plan_week', { rider: 'Anna', entries: fifty('a') })
+    expect(added.isError, JSON.stringify(added.content)).toBe(false)
+    expect(added.structuredContent.added).toBe(50)
+
+    const plan = (await ai.tool('get_plan', { rider: 'Anna', from: dayAt(0), to: dayAt(49) })).structuredContent
+    expect(plan.more_entries_exist).toBe(false)
+    const mine = plan.entries.filter((entry: any) => entry.made_by === 'ai')
+    expect(mine).toHaveLength(50)
+    expect(mine[0]).toMatchObject({ id: 'a-0', day: dayAt(0), revision: 1, workout_id: 'ai-w1', workout_source: 'mine' })
+
+    const removed = await ai.tool('remove_plan_entries', { rider: 'Anna', entries: mine.map((entry: any) => ({ entry_id: entry.id, base_revision: entry.revision })) })
+    expect(removed.isError, JSON.stringify(removed.content)).toBe(false)
+    expect(removed.structuredContent).toMatchObject({ removed: 50 })
+    expect(removed.structuredContent.entries).toHaveLength(50)
+    expect(removed.structuredContent.entries.every((entry: any) => entry.removed === true)).toBe(true)
+    expect(liveAiEntries(s)).toBe(0)
+    // Each removal is logged on its own, so the rider can undo any of them.
+    const logged = await changes(s, id)
+    expect(logged).toHaveLength(50)
+    expect(logged.every((change) => change.tool === 'remove_plan_entries' && change.action === 'remove' && change.state === 'available')).toBe(true)
+    const calls = await s.h.as('GET', `/api/access-tokens/${id}/calls`)
+    expect(calls.body.calls.find((call: any) => call.tool === 'remove_plan_entries').detail).toBe(
+      `Removed 50 plan entries: “Tempo blocks” on ${dayAt(0)}, “Tempo blocks” on ${dayAt(1)}, “Tempo blocks” on ${dayAt(2)} and 47 more`,
+    )
+    // The same call again finds them removed and changes nothing.
+    const again = await ai.tool('remove_plan_entries', { rider: 'Anna', entries: mine.map((entry: any) => ({ entry_id: entry.id, base_revision: entry.revision })) })
+    expect(again.structuredContent).toMatchObject({ removed: 0 })
+    expect(await changes(s, id)).toHaveLength(50)
+
+    const back = await ai.tool('plan_week', { rider: 'Anna', entries: fifty('b') })
+    expect(back.isError, JSON.stringify(back.content)).toBe(false)
+    expect(back.structuredContent.added).toBe(50)
+    expect(liveAiEntries(s)).toBe(50)
+    expect(entryRow(s, s.anna, 'b-49')).toMatchObject({ day: dayAt(49), made_by: 'ai', revision: 1, deleted_at: null })
+  })
+
+  it('removes all or none: one entry that is not the AI’s to remove, and nothing is removed', async () => {
+    const s = await setup()
+    const { ai, id } = await connected(s)
+    await makeWorkout(ai)
+    await ai.tool('plan_week', { rider: 'Anna', entries: fifty('a').slice(0, 3) })
+    const good = [0, 1, 2].map((index) => ({ entry_id: `a-${index}`, base_revision: 1 }))
+    const snapshot = () => JSON.stringify(s.h.db.prepare('SELECT * FROM plan_entries ORDER BY id').all())
+    const before = snapshot()
+    const head = seq(s)
+    for (const [bad, message] of [
+      [{ entry_id: 'p1', base_revision: 1 }, /entries\[3\]: This plan entry is not one an AI made.*Nothing was removed\./u],
+      [{ entry_id: 'p2', base_revision: 1 }, /entries\[3\]: This plan entry is not one an AI made.*Nothing was removed\./u],
+      [{ entry_id: 'missing', base_revision: 1 }, /entries\[3\]: No such plan entry.*Nothing was removed\./u],
+      [{ entry_id: 'a-0', base_revision: 1 }, /entries\[3\]: this entry_id is in the list twice\. Nothing was removed\./u],
+      [{ entry_id: 'a-3' }, /entries\[3\]: No such plan entry.*Nothing was removed\./u],
+      [5, /entries\[3\]: it must be an object.*Nothing was removed\./u],
+    ] as const) {
+      const refused = await ai.tool('remove_plan_entries', { rider: 'Anna', entries: [...good, bad] })
+      expect(refused.isError).toBe(true)
+      expect(refused.content[0]!.text).toMatch(message)
+    }
+    // A revision that is not the one the entry has, in the middle of the list.
+    const stale = await ai.tool('remove_plan_entries', { rider: 'Anna', entries: [good[0], { entry_id: 'a-1', base_revision: 4 }, good[2]] })
+    expect(stale.content[0]!.text).toMatch(/entries\[1\]: The plan entry is at revision 1 now, not 4.*Nothing was removed\./u)
+    // Another rider's token-wide reach does not help: the entries are Anna's.
+    expect((await ai.tool('remove_plan_entries', { rider: 'Ben', entries: good })).isError).toBe(true)
+    expect((await ai.tool('remove_plan_entries', { rider: 'Anna', entries: [] })).isError).toBe(true)
+    expect((await ai.tool('remove_plan_entries', { rider: 'Anna', entries: Array.from({ length: 51 }, (_, index) => ({ entry_id: `x-${index}`, base_revision: 1 })) })).content[0]!.text).toMatch(/at most 50/u)
+    expect(snapshot()).toBe(before)
+    expect(seq(s)).toBe(head)
+    expect(await changes(s, id)).toEqual([])
+  })
+
+  it('moves all or none, under the rules of move_plan_entry, and each move can be undone', async () => {
+    const s = await setup()
+    const { ai, id } = await connected(s)
+    await makeWorkout(ai)
+    await ai.tool('plan_week', { rider: 'Anna', entries: fifty('a').slice(0, 3) })
+    const snapshot = () => JSON.stringify(s.h.db.prepare('SELECT * FROM plan_entries ORDER BY id').all())
+    const before = snapshot()
+    const head = seq(s)
+    const first = { entry_id: 'a-0', base_revision: 1, day: dayAt(20) }
+    for (const [bad, message] of [
+      [{ entry_id: 'p1', base_revision: 1, day: dayAt(21) }, /entries\[1\]: This plan entry is not one an AI made.*Nothing was moved\./u],
+      [{ entry_id: 'p2', base_revision: 1, day: dayAt(21) }, /entries\[1\]: This plan entry is not one an AI made.*Nothing was moved\./u],
+      [{ entry_id: 'a-1', base_revision: 2, day: dayAt(21) }, /entries\[1\]: The plan entry is at revision 1 now, not 2.*Nothing was moved\./u],
+      [{ entry_id: 'a-1', base_revision: 1, day: '2028-01-01' }, /entries\[1\]: day must be from.*Nothing was moved\./u],
+      [{ entry_id: 'a-0', base_revision: 2, day: dayAt(21) }, /entries\[1\]: this entry_id is in the list twice\. Nothing was moved\./u],
+    ] as const) {
+      const refused = await ai.tool('move_plan_entries', { rider: 'Anna', entries: [first, bad] })
+      expect(refused.isError).toBe(true)
+      expect(refused.content[0]!.text).toMatch(message)
+    }
+    expect(snapshot()).toBe(before)
+    expect(seq(s)).toBe(head)
+    expect(await changes(s, id)).toEqual([])
+
+    // An entry that is on its day already is listed and left alone.
+    const moved = await ai.tool('move_plan_entries', { rider: 'Anna', entries: [first, { entry_id: 'a-1', base_revision: 1, day: dayAt(21) }, { entry_id: 'a-2', base_revision: 1, day: dayAt(2) }] })
+    expect(moved.isError, JSON.stringify(moved.content)).toBe(false)
+    expect(moved.structuredContent).toMatchObject({
+      moved: 2,
+      entries: [
+        { id: 'a-0', day: dayAt(20), revision: 2, made_by: 'ai', moved: true },
+        { id: 'a-1', day: dayAt(21), revision: 2, made_by: 'ai', moved: true },
+        { id: 'a-2', day: dayAt(2), revision: 1, made_by: 'ai', moved: false },
+      ],
+    })
+    expect(entryRow(s, s.anna, 'a-0')).toMatchObject({ day: dayAt(20), revision: 2, made_by: 'ai' })
+    const logged = await changes(s, id)
+    expect(logged.map((change) => [change.tool, change.action, change.state])).toEqual([
+      ['move_plan_entries', 'move', 'available'],
+      ['move_plan_entries', 'move', 'available'],
+    ])
+    const undone = await s.h.as('POST', `/api/access-tokens/${id}/changes/${logged[1]!.id}/undo`)
+    expect(undone.status, JSON.stringify(undone.body)).toBe(200)
+    expect(entryRow(s, s.anna, 'a-0')).toMatchObject({ day: dayAt(0), revision: 3 })
+  })
+})
+
 describe('update_collection and delete_collection', () => {
   async function makeCollection(ai: Awaited<ReturnType<typeof connected>>['ai']) {
     await makeWorkout(ai)

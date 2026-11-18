@@ -61,7 +61,7 @@ curl -s http://127.0.0.1:8080/mcp \
 ```
 
 `401` means the token is wrong or was revoked; `403` means the request carried an `Origin` header openHammy
-does not know (AI apps send none); `429` means more than 60 calls a minute.
+does not know (AI apps send none); `429` means more than 600 calls a minute.
 
 In the steps below, `http://127.0.0.1:8080/mcp` stands for your address, and `ohm_YOUR_TOKEN` for your token.
 
@@ -200,7 +200,7 @@ For the Tailscale address use `https://openhammy.<your-tailnet>.ts.net/mcp`.
 | `list_rides` | Finished rides, newest first, by day: workout, duration, power figures, TSS. |
 | `get_ride` | One ride, with how each step of the workout went. |
 | `get_training_load` | Week by week: rides, time, ridden TSS and the TSS the plan holds. |
-| `get_plan` | Plan entries between two days, and whether each was ridden, missed or is to come. |
+| `get_plan` | Plan entries between two days, and whether each was ridden, missed or is to come. Any range comes in one call (up to 400 entries), and each entry carries its id, revision and workout, so nothing more has to be read for each entry. |
 | `list_workouts` | The curated library and the rider's own workouts. |
 | `get_workout` | One workout with its steps. |
 | `list_collections` | The rider's own collections (their workouts in order, and whether an AI made them) and the premade ones of the library. |
@@ -223,7 +223,7 @@ Five more tools add things. They only add.
 |---|---|
 | `create_workout` | A new workout under the rider's own workouts: a name, a focus, a few words about it and the steps (steady, ramp and repeat, with targets as a share of FTP). openHammy checks the steps the way its own editor does and refuses ones it could not ride, saying what to fix. |
 | `schedule_workout` | A plan entry for a rider on a day (from a week back to a year ahead), for a curated workout or one of the rider's own, one just made included. |
-| `plan_week` | Up to 14 plan entries in one call, all or none. |
+| `plan_week` | Up to 100 plan entries in one call, on any days (not only one week), all or none. |
 | `create_collection` | A new custom collection under the rider's own collections: a name, an optional description and goal, and up to 100 workouts in order, each a library workout or one of the rider's own, one just made with `create_workout` included. openHammy checks it the way its own collection editor does. A collection is a list, not weeks: when you put it on your plan in the app, it is split into weeks to fit the days you train. |
 | `suggest_ftp` | A suggestion of a new FTP for a rider, with a reason of up to 300 characters. It changes no FTP: see [FTP suggestions](#ftp-suggestions). |
 
@@ -236,14 +236,16 @@ adds to your plan, and most do; do not set it to approve every tool call.
 
 ### Tidying up what the AI added
 
-Six tools change or remove what the AI itself made, and nothing else.
+Eight tools change or remove what the AI itself made, and nothing else.
 
 | Tool | Does |
 |---|---|
 | `update_workout` | Changes the name, focus, notes or steps of a workout the AI made. Plan entries already made from it keep their own copy. |
 | `delete_workout` | Deletes a workout the AI made. |
 | `move_plan_entry` | Moves a plan entry the AI added to another day (from a week back to a year ahead, at most 10 on a day). |
+| `move_plan_entries` | Moves up to 50 plan entries the AI added in one call, all or none, under the same rules. |
 | `remove_plan_entry` | Takes a plan entry the AI added off the plan. |
+| `remove_plan_entries` | Takes up to 50 plan entries the AI added off the plan in one call, all or none, under the same rules. |
 | `update_collection` | Changes the name, description, goal or workouts of a collection the AI made. |
 | `delete_collection` | Deletes a collection the AI made. |
 
@@ -253,6 +255,10 @@ Six tools change or remove what the AI itself made, and nothing else.
   creates something and stays if you later edit it by hand; the AI still cannot overwrite your edit, because
   every call names the revision it read (`base_revision`) and is refused if the item has changed since.
   `get_workout`, `list_workouts`, `get_plan` and `list_collections` show each item's `revision` and `made_by`.
+- **Many at once.** `plan_week`, `move_plan_entries` and `remove_plan_entries` take a list and do all of it or
+  nothing: if one entry is refused, the answer says which one and the plan is as it was. Reworking a plan of 50
+  entries is one `get_plan`, one `remove_plan_entries` and one `plan_week`, not a call for each entry. Each entry
+  moved or removed this way is logged on its own, so you can undo any one of them.
 - **Logged.** Each change is in the token's **Activity** with what it did and the revision before and after, such as
   "Moved “Sweet spot” from 2026-11-12 to 2026-11-14 (revision 1 → 2)".
 - **Undo in one tap.** **Changes by AI**, at the top of Activity, lists the changes with an **Undo** button. Undoing
@@ -321,7 +327,7 @@ openHammy does not offer it.
 |---|---|
 | `401` or "unauthorized" | The token is mistyped, was revoked, or the password was changed since. Make a new one. |
 | `403` | The request had an `Origin` header openHammy does not know: it came from a web page, not an AI app. |
-| `429` | More than 60 calls a minute with one token, or 20 tries a minute with no valid token. Wait a minute. |
+| `429` | More than 600 calls a minute with one token, or 20 tries a minute with no valid token. Wait a minute. The limit for a token stops an AI app caught in a loop; real work does not come near it. |
 | "No such rider" | No rider has that name or id. The AI can call `list_riders` to see them. |
 | Cannot connect at all | The address is wrong, openHammy is not running, or (another computer) Tailscale is off. Try the `curl` line above. |
 | The AI app wants to sign in with a browser | It is looking for OAuth, which openHammy does not have. Give it the token as a header, as above. |

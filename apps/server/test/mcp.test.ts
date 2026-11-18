@@ -36,14 +36,19 @@ describe('/mcp: who may call', () => {
     expect((await h.call('POST', '/api/auth/sign-in', { body: { password: 'wrong password' } })).status).toBe(401)
   })
 
-  it('limits a token to 60 calls a minute', async () => {
+  it('limits a token to 600 calls a minute, far above what a real piece of work needs', async () => {
     const { h } = await setup()
     const { secret } = await makeToken(h)
     const ai = client(h, secret)
-    for (let index = 0; index < 60; index += 1) expect((await ai.send('ping')).status).toBe(200)
+    for (let index = 0; index < 600; index += 1) expect((await ai.send('ping')).status).toBe(200)
     const blocked = await ai.send('ping')
     expect(blocked.status).toBe(429)
     expect(blocked.body.error.code).toBe(-32029)
+    expect(Number(blocked.headers.get('retry-after'))).toBeGreaterThan(0)
+    // The limit for tries with no valid token is its own, and still 20.
+    const guesser = client(h, 'ohm_wrong')
+    for (let index = 0; index < 20; index += 1) expect((await guesser.send('ping')).status).toBe(401)
+    expect((await guesser.send('ping')).status).toBe(429)
     h.clock.advance(61_000)
     expect((await ai.send('ping')).status).toBe(200)
   })
@@ -158,7 +163,9 @@ describe('/mcp: the protocol', () => {
       'update_workout',
       'delete_workout',
       'move_plan_entry',
+      'move_plan_entries',
       'remove_plan_entry',
+      'remove_plan_entries',
       'update_collection',
       'delete_collection',
     ])
@@ -249,8 +256,8 @@ describe('/mcp: the protocol', () => {
   it('has only the tools it names: the ones that read, the ones that create and the ones that change what an AI made', () => {
     for (const tool of TOOLS) expect(tool.name).toMatch(/^(list|get)_/u)
     expect(ALL_TOOLS.filter((tool) => tool.creates === true).map((tool) => tool.name)).toEqual(['create_workout', 'schedule_workout', 'plan_week', 'create_collection', 'suggest_ftp'])
-    // The whole of what can change or remove anything: six tools, each only for an item an AI made.
-    expect(ALL_TOOLS.filter((tool) => tool.edits === true).map((tool) => tool.name)).toEqual(['update_workout', 'delete_workout', 'move_plan_entry', 'remove_plan_entry', 'update_collection', 'delete_collection'])
+    // The whole of what can change or remove anything: eight tools, each only for an item an AI made.
+    expect(ALL_TOOLS.filter((tool) => tool.edits === true).map((tool) => tool.name)).toEqual(['update_workout', 'delete_workout', 'move_plan_entry', 'move_plan_entries', 'remove_plan_entry', 'remove_plan_entries', 'update_collection', 'delete_collection'])
     // Nothing reaches a ride, an FTP, a weight, heart-rate sharing, Strava, the password or a setting.
     for (const tool of ALL_TOOLS) expect(tool.name).not.toMatch(/ride_(delete|remove|start)|start_|control|set_ftp|weight|consent|strava|password|setting|trainer|erg/u)
   })
@@ -461,7 +468,8 @@ describe('/mcp: heart rate', () => {
     expect(refused.heart_rate_included).toBe(false)
     expect(hasHeartRate(refused)).toBe(false)
     const text = (await ai.tool('get_ride', { rider: 'Ben', ride_id: BEN_RIDE })).content[0]!.text
-    expect(text).not.toMatch(/heart_rate_bpm|averageHeartRate|141|168/u)
+    // Only the ride is searched: the rider's id is random and can hold these digits by chance.
+    expect(JSON.stringify(JSON.parse(text).ride)).not.toMatch(/heart_rate_bpm|averageHeartRate|141|168/u)
   })
 
   it('leaves it out for rides from before the rider had it deleted, and for a rider who never answered', async () => {
@@ -843,7 +851,7 @@ describe('/mcp: the tools that create', () => {
     expect((s.h.db.prepare('SELECT COUNT(*) AS n FROM plan_entries').get() as { n: number }).n).toBe(before)
     expect((await ai.tool('plan_week', { rider: 'Anna', entries: [] })).isError).toBe(true)
     expect((await ai.tool('plan_week', { rider: 'Anna', entries: [5] })).content[0]!.text).toMatch(/must be an object/u)
-    expect((await ai.tool('plan_week', { rider: 'Anna', entries: Array.from({ length: 15 }, () => ({ day: '2026-11-10', workout_id: 'own-1' })) })).content[0]!.text).toMatch(/at most 14/u)
+    expect((await ai.tool('plan_week', { rider: 'Anna', entries: Array.from({ length: 101 }, () => ({ day: '2026-11-10', workout_id: 'own-1' })) })).content[0]!.text).toMatch(/at most 100/u)
   })
 
   it('resolves the rider by name or id, and needs one when the household has several', async () => {

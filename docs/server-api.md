@@ -99,7 +99,7 @@ cross-site check: its only credential is an access token, `Authorization: Bearer
 - An `Origin` header that is not the server's own address or one in `OPENHAMMY_ORIGIN` is `403`: AI apps send
   none. The address can be `http://127.0.0.1:<port>` or the Tailscale one.
 - `401` with `WWW-Authenticate: Bearer` for no token, an unknown token or a revoked one; 20 such tries a
-  minute for an address, then `429`. 60 calls a minute for a token, then `429`. `/.well-known/*` is `404`:
+  minute for an address, then `429`. 600 calls a minute for a token, then `429` (both with `Retry-After`). `/.well-known/*` is `404`:
   there is no OAuth.
 - Prompts: `prompts/list` and `prompts/get` (`explain_last_ride`, `review_week`, `plan_next_week`, `check_ftp`;
   `capabilities: { prompts: {} }`; `Mcp-Name` is checked for `prompts/get` as for `tools/call`). A prompt is one `user`
@@ -110,8 +110,8 @@ cross-site check: its only credential is an access token, `Authorization: Bearer
   `list_workouts`, `get_workout`, `list_collections`, and the three that look into a ride, `get_ride_samples`,
   `get_power_curve` and `get_time_in_zones` (`readOnlyHint`); the five that add, `create_workout`,
   `schedule_workout`, `plan_week`, `create_collection` and `suggest_ftp` (`readOnlyHint: false`,
-  `destructiveHint: false`); and the six that change or remove what an AI made, `update_workout`,
-  `delete_workout`, `move_plan_entry`, `remove_plan_entry`, `update_collection` and `delete_collection`
+  `destructiveHint: false`); and the eight that change or remove what an AI made, `update_workout`,
+  `delete_workout`, `move_plan_entry`, `move_plan_entries`, `remove_plan_entry`, `remove_plan_entries`, `update_collection` and `delete_collection`
   (`readOnlyHint: false`, `destructiveHint: true`, `idempotentHint: true`).
   `schedule_workout`, `plan_week` and `suggest_ftp` are `idempotentHint: true`: they skip a day and workout already planned, and the same watts again returns the waiting suggestion.
   `create_workout` and `create_collection` are `idempotentHint: false`: without an `id` they make a new one each time.
@@ -127,12 +127,14 @@ cross-site check: its only credential is an access token, `Authorization: Bearer
   characters, a description of up to 500, a goal key or none, 1 to 100 workouts that are library workouts or the
   rider's own, each item's id derived from the collection's id and its place so a retry builds the same
   collection), then pushes it as above; a retry is the same when the name, description, goal and workouts match.
-  Limits: 500 workouts and 100 collections for a rider, 10 plan entries on a day, 14 in `plan_week`, steps of 100
+  Limits: 500 workouts and 100 collections for a rider, 10 plan entries on a day, 100 in `plan_week`, 50 in `move_plan_entries` and `remove_plan_entries`, 400 in an answer of `get_plan` (`more_entries_exist` says there are more), steps of 100
   at the top, 8 hours, targets up to 3 × FTP. A ride is never written.
 - The tools that change write through the same push as the app (`pushWorkout`, `pushPlanEntry`, `pushCollection`) with
   the `base_revision` the AI names, in one transaction with the log row, and only on a row whose `made_by` is `'ai'`
   (otherwise a tool error); a stale `base_revision`, a row the rider deleted and a plan entry that has a ride are
-  tool errors too. A plan entry with a `ride_id` is never moved or removed. Each change adds a row to `ai_changes`
+  tool errors too. A plan entry with a `ride_id` is never moved or removed. `move_plan_entries` and
+  `remove_plan_entries` apply the same checks to each entry of a list in one transaction: a tool error for any entry
+  rolls all of them back, and each entry moved or removed has its own `ai_changes` row. Each change adds a row to `ai_changes`
   (migration `0007`: token, time, tool, rider, kind, action, item id, summary, the content before as JSON, the
   revision before and after, `undone_at`, `restored_id`), and the call's `ai_audit.detail` names the revisions
   ("Changed workout “X” (revision 1 → 2)"). Undo is the same push with the old content at the current revision, and

@@ -12,8 +12,10 @@ import {
   workoutToJSON,
 } from '@openhammy/domain'
 import { recordChange } from '../ai/changes'
+import { AUDIT_SHOWN } from '../ai/tokens'
 import { pushCollection, pushPlanEntry, pushWorkout } from '../sync/documents'
 import type { CollectionDb, PlanEntryDb, ProfileDb, WorkoutDb } from '../sync/rows'
+import { isRecord } from '../validate'
 import {
   GOAL_KEYS,
   MAXIMUM_DETAIL,
@@ -27,6 +29,7 @@ import {
   createWorkout,
   dayWithin,
   durationOfSteps,
+  firstFew,
   planAnswer,
   quoted,
   refused,
@@ -236,12 +239,97 @@ const entryProperties = {
   base_revision: baseRevision,
 }
 
+/** The most plan entries one call can move or remove: as many as the token's Activity lists, so every change of a call can be undone from there. */
+const MAXIMUM_BATCH = AUDIT_SHOWN
+
+type EntryTool = 'move_plan_entry' | 'move_plan_entries' | 'remove_plan_entry' | 'remove_plan_entries'
+
+/** Moves one plan entry the AI added, with its row in the log. `args` names the entry, the revision read and the day. Call it inside a transaction. */
+function moveEntry(context: ToolContext, profile: ProfileDb, args: Record<string, unknown>, toolName: EntryTool): { moved: boolean; row: PlanEntryDb; before: PlanEntryDb } {
+  const { row, base } = livingEntry(context, profile, args)
+  const day = dayWithin(context, args)
+  if (day === row.day) return { moved: false, row, before: row }
+  const onDay = (context.db.prepare('SELECT COUNT(*) AS n FROM plan_entries WHERE profile_id = ? AND deleted_at IS NULL AND day = ?').get(profile.id, day) as { n: number }).n
+  if (onDay >= MAXIMUM_ENTRIES_PER_DAY) throw new ToolError(`${day} already has ${MAXIMUM_ENTRIES_PER_DAY} workouts planned.`)
+  try {
+    const outcome = pushPlanEntry(context.db, context.now, profile.id, row.id, { ...entryBody(row), day, base_revision: base, deleted: false })
+    if (outcome.status === 'conflict') throw new ToolError('The plan entry changed while you were moving it. Read the plan again and decide again.')
+    recordChange(context.db, context.now, {
+      tokenId: context.tokenId,
+      tool: toolName,
+      profileId: profile.id,
+      kind: 'plan_entry',
+      action: 'move',
+      itemId: row.id,
+      summary: `Moved ${quoted(row.name)} from ${row.day} to ${day}`,
+      previous: entryBody(row),
+      revisionBefore: row.revision,
+      revisionAfter: outcome.revision,
+    })
+  } catch (error) {
+    refused(error)
+  }
+  return { moved: true, row: context.db.prepare('SELECT * FROM plan_entries WHERE profile_id = ? AND id = ?').get(profile.id, row.id) as PlanEntryDb, before: row }
+}
+
+/** Removes one plan entry the AI added, with its row in the log; one removed already is left as it is. Call it inside a transaction. */
+function removeEntry(context: ToolContext, profile: ProfileDb, args: Record<string, unknown>, toolName: EntryTool): { removed: boolean; row: PlanEntryDb } {
+  const early = aiEntryRow(context, profile, required(args, 'entry_id'))
+  if (early.deleted_at !== null) return { removed: false, row: early }
+  const { row, base } = livingEntry(context, profile, args)
+  try {
+    const outcome = pushPlanEntry(context.db, context.now, profile.id, row.id, { ...entryBody(row), base_revision: base, deleted: true })
+    if (outcome.status === 'conflict') throw new ToolError('The plan entry changed while you were removing it. Read the plan again and decide again.')
+    recordChange(context.db, context.now, {
+      tokenId: context.tokenId,
+      tool: toolName,
+      profileId: profile.id,
+      kind: 'plan_entry',
+      action: 'remove',
+      itemId: row.id,
+      summary: `Removed ${quoted(row.name)} on ${row.day}`,
+      previous: entryBody(row),
+      revisionBefore: row.revision,
+      revisionAfter: outcome.revision,
+    })
+  } catch (error) {
+    refused(error)
+  }
+  return { removed: true, row }
+}
+
+/**
+ * Runs one step for each entry of a call that takes many, in one transaction: a refusal of any entry undoes them all
+ * and says which entry it was. The same entry twice in a call is refused, since the second would work on a revision the call itself made.
+ */
+function eachEntry<Done>(context: ToolContext, args: Record<string, unknown>, nothing: string, step: (entry: Record<string, unknown>) => Done): Done[] {
+  const entries = args['entries']
+  if (!Array.isArray(entries) || entries.length === 0) throw new ToolError('entries is required: a list of at least one entry.')
+  if (entries.length > MAXIMUM_BATCH) throw new ToolError(`entries can hold at most ${MAXIMUM_BATCH} entries: send the rest in another call.`)
+  const seen = new Set<unknown>()
+  return context.db
+    .transaction(() =>
+      entries.map((entry: unknown, index) => {
+        try {
+          if (!isRecord(entry)) throw new ToolError('it must be an object with entry_id and base_revision.')
+          if (seen.has(entry['entry_id'])) throw new ToolError('this entry_id is in the list twice.')
+          seen.add(entry['entry_id'])
+          return step(entry)
+        } catch (error) {
+          if (error instanceof ToolError) throw new ToolError(`entries[${index}]: ${error.message} ${nothing}`)
+          throw error
+        }
+      }),
+    )
+    .immediate()
+}
+
 const movePlanEntry = tool({
   name: 'move_plan_entry',
   title: 'Move a plan entry you added',
   description:
     'Moves a plan entry that an AI added (marked "ai" in made_by) to another day. An entry the rider added, or one they have ridden, cannot be moved. Send base_revision, the revision you read. ' +
-    'The day is from a week back to a year ahead. The change is logged with the day it was on, and the rider can undo it in one tap.',
+    'The day is from a week back to a year ahead. The change is logged with the day it was on, and the rider can undo it in one tap. To move more than a couple of entries, use move_plan_entries: one call for all of them.',
   edits: true,
   inputSchema: {
     type: 'object',
@@ -251,36 +339,55 @@ const movePlanEntry = tool({
   },
   run: (context, args) => {
     const profile = riderOf(context, args)
-    const { row, base } = livingEntry(context, profile, args)
-    const day = dayWithin(context, args)
-    const answer = (moved: boolean, current: PlanEntryDb, note: string) => ({ rider: { id: profile.id, name: clean(profile.name, 80) }, moved, entry: planAnswer(current), note })
-    if (day === row.day) return { data: answer(false, row, `It is on ${day} already.`), riderId: profile.id }
-    const onDay = (context.db.prepare('SELECT COUNT(*) AS n FROM plan_entries WHERE profile_id = ? AND deleted_at IS NULL AND day = ?').get(profile.id, day) as { n: number }).n
-    if (onDay >= MAXIMUM_ENTRIES_PER_DAY) throw new ToolError(`${day} already has ${MAXIMUM_ENTRIES_PER_DAY} workouts planned.`)
-    context.db
-      .transaction(() => {
-        try {
-          const outcome = pushPlanEntry(context.db, context.now, profile.id, row.id, { ...entryBody(row), day, base_revision: base, deleted: false })
-          if (outcome.status === 'conflict') throw new ToolError('The plan entry changed while you were moving it. Read the plan again and decide again.')
-          recordChange(context.db, context.now, {
-            tokenId: context.tokenId,
-            tool: 'move_plan_entry',
-            profileId: profile.id,
-            kind: 'plan_entry',
-            action: 'move',
-            itemId: row.id,
-            summary: `Moved ${quoted(row.name)} from ${row.day} to ${day}`,
-            previous: entryBody(row),
-            revisionBefore: row.revision,
-            revisionAfter: outcome.revision,
-          })
-        } catch (error) {
-          refused(error)
-        }
-      })
-      .immediate()
-    const moved = context.db.prepare('SELECT * FROM plan_entries WHERE profile_id = ? AND id = ?').get(profile.id, row.id) as PlanEntryDb
-    return { data: answer(true, moved, WHERE_TO_UNDO), riderId: profile.id, detail: `Moved ${quoted(row.name)} from ${row.day} to ${day} (revision ${row.revision} → ${moved.revision})` }
+    const { moved, row, before } = context.db.transaction(() => moveEntry(context, profile, args, 'move_plan_entry')).immediate()
+    const answer = (note: string) => ({ rider: { id: profile.id, name: clean(profile.name, 80) }, moved, entry: planAnswer(row), note })
+    if (!moved) return { data: answer(`It is on ${row.day} already.`), riderId: profile.id }
+    return { data: answer(WHERE_TO_UNDO), riderId: profile.id, detail: `Moved ${quoted(before.name)} from ${before.day} to ${row.day} (revision ${before.revision} → ${row.revision})` }
+  },
+})
+
+const movePlanEntries = tool({
+  name: 'move_plan_entries',
+  title: 'Move several plan entries you added',
+  description:
+    `Moves up to ${MAXIMUM_BATCH} plan entries that an AI added to other days in one call, each as move_plan_entry would: the same rules, and each move logged on its own so the rider can undo any of them. ` +
+    'Either all of them are moved or none is: if one entry is refused (the rider’s own, ridden, removed, changed since you read it, a day that is full), the answer says which and nothing has changed. ' +
+    'get_plan gives each entry’s id and revision. The entries are moved in the order sent. Use this instead of many move_plan_entry calls.',
+  edits: true,
+  inputSchema: {
+    type: 'object',
+    properties: {
+      rider,
+      entries: {
+        type: 'array',
+        minItems: 1,
+        maxItems: MAXIMUM_BATCH,
+        description: 'The entries to move, each with the revision you read and its new day.',
+        items: {
+          type: 'object',
+          properties: { entry_id: entryProperties.entry_id, base_revision: baseRevision, day: optionalDay('The new day, YYYY-MM-DD, from a week back to a year ahead.') },
+          required: ['entry_id', 'base_revision', 'day'],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ['entries'],
+    additionalProperties: false,
+  },
+  run: (context, args) => {
+    const profile = riderOf(context, args)
+    const done = eachEntry(context, args, 'Nothing was moved.', (entry) => moveEntry(context, profile, entry, 'move_plan_entries'))
+    const moves = done.filter((entry) => entry.moved)
+    return {
+      data: {
+        rider: { id: profile.id, name: clean(profile.name, 80) },
+        moved: moves.length,
+        entries: done.map(({ moved, row }) => ({ ...planAnswer(row), moved })),
+        note: moves.length === 0 ? 'Every entry was on its day already, so nothing was changed.' : WHERE_TO_UNDO,
+      },
+      riderId: profile.id,
+      ...(moves.length === 0 ? {} : { detail: `Moved ${moves.length} plan ${moves.length === 1 ? 'entry' : 'entries'}: ${firstFew(moves.map(({ row, before }) => `${quoted(row.name)} from ${before.day} to ${row.day}`))}` }),
+    }
   },
 })
 
@@ -289,43 +396,59 @@ const removePlanEntry = tool({
   title: 'Remove a plan entry you added',
   description:
     'Removes a plan entry that an AI added (marked "ai" in made_by) from the plan. An entry the rider added, or one they have ridden, cannot be removed. Send base_revision, the revision you read. ' +
-    'The rider can undo it in one tap, and it then comes back as a new entry on the same day.',
+    'The rider can undo it in one tap, and it then comes back as a new entry on the same day. To remove more than a couple of entries, use remove_plan_entries: one call for all of them.',
   edits: true,
   inputSchema: { type: 'object', properties: entryProperties, required: ['entry_id', 'base_revision'], additionalProperties: false },
   run: (context, args) => {
     const profile = riderOf(context, args)
-    const entryId = required(args, 'entry_id')
-    const early = aiEntryRow(context, profile, entryId)
-    if (early.deleted_at !== null) {
-      return { data: { rider: { id: profile.id, name: clean(profile.name, 80) }, removed: false, entry_id: entryId, note: 'It is removed already.' }, riderId: profile.id }
-    }
-    const { row, base } = livingEntry(context, profile, args)
-    context.db
-      .transaction(() => {
-        try {
-          const outcome = pushPlanEntry(context.db, context.now, profile.id, row.id, { ...entryBody(row), base_revision: base, deleted: true })
-          if (outcome.status === 'conflict') throw new ToolError('The plan entry changed while you were removing it. Read the plan again and decide again.')
-          recordChange(context.db, context.now, {
-            tokenId: context.tokenId,
-            tool: 'remove_plan_entry',
-            profileId: profile.id,
-            kind: 'plan_entry',
-            action: 'remove',
-            itemId: row.id,
-            summary: `Removed ${quoted(row.name)} on ${row.day}`,
-            previous: entryBody(row),
-            revisionBefore: row.revision,
-            revisionAfter: outcome.revision,
-          })
-        } catch (error) {
-          refused(error)
-        }
-      })
-      .immediate()
+    const { removed, row } = context.db.transaction(() => removeEntry(context, profile, args, 'remove_plan_entry')).immediate()
+    const answer = (note: string) => ({ rider: { id: profile.id, name: clean(profile.name, 80) }, removed, entry_id: row.id, note })
+    if (!removed) return { data: answer('It is removed already.'), riderId: profile.id }
+    return { data: answer(WHERE_TO_UNDO), riderId: profile.id, detail: `Removed ${quoted(row.name)} on ${row.day} (was revision ${row.revision})` }
+  },
+})
+
+const removePlanEntries = tool({
+  name: 'remove_plan_entries',
+  title: 'Remove several plan entries you added',
+  description:
+    `Removes up to ${MAXIMUM_BATCH} plan entries that an AI added from the plan in one call, each as remove_plan_entry would: the same rules, and each removal logged on its own so the rider can undo any of them. ` +
+    'Either all of them are removed or none is: if one entry is refused (the rider’s own, ridden, changed since you read it), the answer says which and nothing has changed. ' +
+    'get_plan gives each entry’s id and revision. An entry removed already is left as it is and listed as not removed now, so a retry is safe. Use this instead of many remove_plan_entry calls.',
+  edits: true,
+  inputSchema: {
+    type: 'object',
+    properties: {
+      rider,
+      entries: {
+        type: 'array',
+        minItems: 1,
+        maxItems: MAXIMUM_BATCH,
+        description: 'The entries to remove, each with the revision you read.',
+        items: {
+          type: 'object',
+          properties: { entry_id: entryProperties.entry_id, base_revision: baseRevision },
+          required: ['entry_id', 'base_revision'],
+          additionalProperties: false,
+        },
+      },
+    },
+    required: ['entries'],
+    additionalProperties: false,
+  },
+  run: (context, args) => {
+    const profile = riderOf(context, args)
+    const done = eachEntry(context, args, 'Nothing was removed.', (entry) => removeEntry(context, profile, entry, 'remove_plan_entries'))
+    const gone = done.filter((entry) => entry.removed)
     return {
-      data: { rider: { id: profile.id, name: clean(profile.name, 80) }, removed: true, entry_id: row.id, note: WHERE_TO_UNDO },
+      data: {
+        rider: { id: profile.id, name: clean(profile.name, 80) },
+        removed: gone.length,
+        entries: done.map(({ removed, row }) => ({ entry_id: row.id, removed })),
+        note: gone.length === 0 ? 'Every entry was removed already, so nothing was changed.' : WHERE_TO_UNDO,
+      },
       riderId: profile.id,
-      detail: `Removed ${quoted(row.name)} on ${row.day} (was revision ${row.revision})`,
+      ...(gone.length === 0 ? {} : { detail: `Removed ${gone.length} plan ${gone.length === 1 ? 'entry' : 'entries'}: ${firstFew(gone.map(({ row }) => `${quoted(row.name)} on ${row.day}`))}` }),
     }
   },
 })
@@ -476,4 +599,4 @@ const deleteCollection = tool({
 })
 
 /** The tools that change or remove what the AI itself made. */
-export const EDIT_TOOLS: readonly Tool[] = [updateWorkout, deleteWorkout, movePlanEntry, removePlanEntry, updateCollection, deleteCollection]
+export const EDIT_TOOLS: readonly Tool[] = [updateWorkout, deleteWorkout, movePlanEntry, movePlanEntries, removePlanEntry, removePlanEntries, updateCollection, deleteCollection]

@@ -44,7 +44,7 @@ export interface Services {
   readonly backups: BackupService
   /** The once-a-day look for a newer release. */
   readonly updates: UpdateChecker
-  /** What an AI app may ask through /mcp: 60 calls a minute for each access token. */
+  /** What an AI app may ask through /mcp: 600 calls a minute for each access token, which stops a loop that has run away and not a real piece of work. */
   readonly aiLimiter: RateLimiter
   /** The tries at /mcp with no valid token: 20 a minute for each address, apart from the sign-in limit. */
   readonly badTokenLimiter: RateLimiter
@@ -83,7 +83,7 @@ export function createApp(options: AppOptions): Hono<AppEnv> {
     strava: options.strava ?? new StravaService({ db: options.db, clock, url: options.config.stravaUrl }),
     backups: options.backups ?? new BackupService({ db: options.db, dataDir: options.config.dataDir, clock }),
     updates: options.updates ?? new UpdateChecker({ db: options.db, clock, current: VERSION }),
-    aiLimiter: new RateLimiter(60, 60_000, () => clock().getTime()),
+    aiLimiter: new RateLimiter(600, 60_000, () => clock().getTime()),
     badTokenLimiter: new RateLimiter(20, 60_000, () => clock().getTime()),
   }
   const hasWebApp = existsSync(join(options.config.webDir, 'index.html'))

@@ -299,6 +299,9 @@ export const optionalDay = (description: string) => ({ type: 'string', descripti
 
 export const tool = (value: Tool): Tool => value
 
+/** The most plan entries get_plan answers with. */
+const MAXIMUM_PLAN_ENTRIES = 400
+
 /** The tools that only read. `registry.ts` adds the ones that create, and is what `/mcp` serves. */
 export const TOOLS: readonly Tool[] = [
   tool({
@@ -432,21 +435,23 @@ export const TOOLS: readonly Tool[] = [
   tool({
     name: 'get_plan',
     title: 'Get the plan',
-    description: 'The workouts on a rider’s training plan between two days, with whether each was ridden, missed or is still to come. Default: the last week and the next four.',
+    description:
+      'The workouts on a rider’s training plan between two days, with whether each was ridden, missed or is still to come. Default: the last week and the next four; any range, a whole year too, comes in one call (the first 400 entries; more_entries_exist says when to ask again from a later day). ' +
+      'Each entry carries all that the other tools ask for, so no call per entry is needed: its id and revision (for move_plan_entries and remove_plan_entries), who made it, and its workout_id and workout_source (for plan_week and create_collection).',
     inputSchema: { type: 'object', properties: { rider, from: optionalDay('First day, YYYY-MM-DD.'), to: optionalDay('Last day, YYYY-MM-DD.') }, additionalProperties: false },
     run: (context, args) => {
       const profile = riderOf(context, args)
       const today = planDayOf(context.now)
       const from = dayArgument(args, 'from') ?? addDays(today, -7)
       const to = dayArgument(args, 'to') ?? addDays(today, 28)
-      const entries = context.db.prepare('SELECT * FROM plan_entries WHERE profile_id = ? AND deleted_at IS NULL AND day >= ? AND day <= ? ORDER BY day, created_at, id LIMIT 400').all(profile.id, from, to) as PlanEntryDb[]
+      const entries = context.db.prepare('SELECT * FROM plan_entries WHERE profile_id = ? AND deleted_at IS NULL AND day >= ? AND day <= ? ORDER BY day, created_at, id LIMIT ?').all(profile.id, from, to, MAXIMUM_PLAN_ENTRIES + 1) as PlanEntryDb[]
       const deleted = new Set((context.db.prepare('SELECT id FROM rides WHERE profile_id = ? AND deleted_at IS NOT NULL').all(profile.id) as { id: string }[]).map((row) => row.id))
       const ftp = currentFtpWatts(context, profile.id)
       return {
         data: {
           rider: { id: profile.id, name: clean(profile.name, 80) },
           today,
-          entries: entries.map((entry) => {
+          entries: entries.slice(0, MAXIMUM_PLAN_ENTRIES).map((entry) => {
             const metrics = plannedMetricsOf(entry, ftp)
             const status = statusOf(planEntryOf(entry), today, deleted)
             return {
@@ -464,6 +469,7 @@ export const TOOLS: readonly Tool[] = [
               planned_training_stress: metrics?.trainingStressScore == null ? null : Math.round(metrics.trainingStressScore),
             }
           }),
+          more_entries_exist: entries.length > MAXIMUM_PLAN_ENTRIES,
         },
         riderId: profile.id,
       }

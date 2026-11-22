@@ -41,32 +41,57 @@ below), and a Tailscale, Docker or browser problem that is not caused by openHam
 
 ## Security model
 
-> **Draft.** This describes what the server is built to do. The server exists since Phase 1B; this
-> section will be checked against its code, with the handlers named, before the first release.
+This describes what the server does. It was checked against the server's code on 22 November 2026; the
+files that do each thing are named in brackets so you can read them yourself.
 
 openHammy is meant for **one household on a private network**: your own computer, used on that
 computer or reached over Tailscale. It is not meant to be put on the open internet.
 
 ### What it does
 
-- **One required household password.** The first visit asks for a password and nothing else is
-  reachable until it is set. There is no way to turn the password off. It is stored only as a salted
-  scrypt hash (from Node's `node:crypto`).
-- **Sessions.** A successful sign-in sets a cookie that is `HttpOnly`, `Secure` and
-  `SameSite=Lax`. A session lasts one year and is renewed when used. "Sign out everywhere" on the
-  Profile page revokes all sessions at once. There is no way to revoke one.
-- **Login attempts are limited**, to 5 a minute per IP address. In the Docker compose setup the
-  server believes no `X-Forwarded-For`, so the whole household, behind Tailscale's HTTPS, shares one
-  limit: a wrong guess from any device counts for all of them.
+- **One required household password.** Until it is set, every call that reads or changes data answers
+  `401 household_required`. Only the health check (`{"ok":true}`), the call that says whether a password
+  exists, and the sign-in calls answer without a sign-in (`apps/server/src/app.ts`); the web app's own files are
+  public too. That is also why the first person to open a new openHammy chooses the password: do it before you
+  share any address. There is no way to turn the password off. It is stored only as a salted scrypt
+  hash (from Node's `node:crypto`; `auth/password.ts`).
+- **Sessions.** A successful sign-in sets a cookie named `__Host-openhammy-session` that is `HttpOnly`,
+  `Secure` and `SameSite=Lax` (the `__Host-` prefix makes a browser refuse it unless it is `Secure` and
+  not shared with a parent domain; `auth/context.ts`). The database keeps only a SHA-256 of its random
+  value, not the value (`auth/sessions.ts`). A session lasts one year and is renewed when used (at most
+  every six hours). "Sign out everywhere" on the Profile page revokes all sessions at once, and so does
+  changing the password (the one you changed it in stays) or resetting it. There is no way to revoke one
+  other session.
+- **Login attempts are limited**, to 5 a minute per address, counted together over signing in, choosing the
+  first password and the password check of a change, and every attempt counts, right or wrong
+  (`auth/rateLimit.ts`, `auth/routes.ts`). In the Docker compose setup the server believes no
+  `X-Forwarded-For`, so the whole household, behind Tailscale's HTTPS, shares one limit: a wrong guess from
+  any device counts for all of them. (Run on its own, without that setting, the server believes a proxy on
+  the same machine and reads the address it adds; `security/clientIp.ts`.)
 - **Cross-site write protection.** `SameSite=Lax` is not enough on its own: `ts.net` is on the Public
   Suffix List, so every service on your tailnet (`something.<tailnet>.ts.net`) counts as the *same
-  site* as openHammy. So every request that changes anything must also either carry
-  `Sec-Fetch-Site: same-origin` or have an `Origin` header that matches openHammy's own address. A
-  write with neither is refused.
+  site* as openHammy. So every request under `/api` that changes anything must also either carry
+  `Sec-Fetch-Site: same-origin` or have an `Origin` header that matches openHammy's own address (or one
+  listed in `OPENHAMMY_ORIGIN`). A write with neither is refused with `403 cross_site_request`
+  (`security/csrf.ts`).
 - **The browser talks to its own server and nothing else.** The page's Content-Security-Policy has
-  `connect-src 'self'`.
+  `connect-src 'self'` and `default-src 'self'`, with no framing (`frame-ancestors 'none'`). The server
+  adds it to every response, with HSTS, `nosniff` and a strict referrer policy
+  (`apps/web/headers/security-headers.txt`, `security/headers.ts`).
+- **AI apps get their own key, which you can revoke.** The connection point for an AI app (`/mcp`) takes an
+  access token you make in the app (`ohm_` and a random value; only its hash is kept; at most 20), not the
+  household password and not a cookie. A token reads every rider's data and can add workouts, plan entries and
+  collections, and tidy up only what an AI added itself: it cannot touch rides, FTP or settings
+  ([docs/ai.md](docs/ai.md)). Each token is limited to 600 calls a minute, and wrong tokens to 20 tries a
+  minute per address (`app.ts`). Changing or resetting the household password revokes every token
+  (`ai/tokens.ts`). The calls an AI made are logged for 180 days.
+- **openHammy's container has little to work with.** In the compose files it runs as an ordinary user with all Linux
+  capabilities dropped, `no-new-privileges`, a read-only filesystem apart from the data folder and a scratch
+  space in memory, and the port is published on `127.0.0.1` only. The exception is `compose.tls.yaml`
+  (your own certificate), which listens on your network on purpose ([docs/https.md](docs/https.md)).
 - **No analytics, no tracking, no accounts elsewhere.** The only outbound calls are an optional
-  once-a-day check for a new release on GitHub (it can be turned off) and, once a rider connects, the
+  once-a-day check for a new release on GitHub (on by default, and it can be turned off; it sends nothing
+  about the household) and, once a rider connects, the
   server's calls to the Strava app you create yourself (connecting, uploading rides, disconnecting).
   The browser never talks to Strava and is never sent a token or the client secret.
 - **Forgotten password.** It is reset by a command run on the host computer. There is no email and no
@@ -85,7 +110,8 @@ computer or reached over Tailscale. It is not meant to be put on the open intern
   so a tailnet device can open `http://openhammy:8080` directly, without HTTPS. It meets the same
   password and the same shared sign-in limit, and cannot fake its address to get around it, because
   the server believes no forwarded headers there. Browsers do not send the `Secure` session cookie
-  over plain HTTP, so a session cannot be used that way.
+  over plain HTTP (except to `127.0.0.1` on the computer itself), so a session cannot be used that way
+  from another device.
 - **Anyone on your tailnet can reach the login page.** Tailscale decides who is on the tailnet, not
   openHammy. They cannot get past it without the household password, but they can try it (within the
   rate limit). Share the tailnet, and the node, with people you trust.

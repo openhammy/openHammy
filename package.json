@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "openHammy: a self-hosted copy of Hammy that a household runs on its own computer.",
-  "license": "AGPL-3.0-only",
+  "license": "AGPL-3.0-or-later",
   "type": "module",
   "engines": {
     "node": ">=22"
@@ -13,7 +13,9 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "npm run dev --workspace @openhammy/web",
+    "dev": "node scripts/dev.mjs",
+    "dev:web": "npm run dev --workspace @openhammy/web",
+    "dev:server": "npm run dev --workspace @openhammy/server",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "node --test \"scripts/*.test.mjs\" && npm run test --workspaces --if-present",
     "build": "npm run build --workspaces --if-present",

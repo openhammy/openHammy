@@ -3,7 +3,7 @@
 The openHammy web client: a single-page app in TypeScript, React and Vite.
 
 ```sh
-npm run dev          # http://127.0.0.1:5173, from the repository root or this folder
+npm run dev          # this client alone at http://127.0.0.1:5173 (from the repository root, `npm run dev` also starts the server)
 npm test             # the Vitest suites (screens run in jsdom)
 npm run typecheck
 npm run build        # type-checks, then writes dist/ (including sw.js)
@@ -51,7 +51,9 @@ then removes this browser's copy.
 The household password screen is real: on a server's first run it asks to create the password, and after
 that everyone in the household signs in with it before the "Who's riding?" picker.
 
-`npm run dev` forwards `/api` to a server on `127.0.0.1:8080` (`npm run dev` in `apps/server`).
+`npm run dev` at the repository root starts this client (port 5173) and the server it forwards `/api` to
+(`127.0.0.1:8080`); `npm run dev:web` starts only the client, and then needs `npm run dev:server`
+running in another terminal.
 
 ## Installable app
 

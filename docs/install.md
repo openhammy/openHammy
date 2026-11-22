@@ -13,6 +13,9 @@ two equal ways to use it, and you can start with the first and add the second an
 
 It takes about half an hour the first time, most of it waiting for downloads.
 
+Other ways in: an AI agent doing it for you ([Install with an AI agent](#install-with-an-ai-agent)), a
+Windows PC ([On Windows](#on-windows)), and the phone steps in order on one page ([phone.md](phone.md)).
+
 What you need:
 
 - **A computer that stays on** while anyone rides or plans: a Mac, a Linux box, a Raspberry Pi 4 or 5,
@@ -31,8 +34,9 @@ On a Mac, read [On a Mac](#on-a-mac) first.
 > image and the npm packages, so allow a good connection. (Without the script, the
 > command is `docker compose -f compose.yaml -f compose.build.yaml up -d --build`.) Building needs Docker's
 > BuildKit (the `buildx` plugin): Docker Desktop and OrbStack have it; with Colima, or on Linux, see
-> [Building from source needs buildx](#building-from-source-needs-buildx). This note disappears with the
-> first release.
+> [Building from source needs buildx](#building-from-source-needs-buildx). To update, the same way:
+> `git pull`, then `./start.sh --build`; skip `docker compose pull` (see [Update](#update)). These notes
+> disappear with the first release.
 
 ## 1. Get the files
 
@@ -88,6 +92,38 @@ the network for the app, and its log (`docker compose logs tailscale`) says so. 
 no account, and only this computer can reach openHammy, because the port is published on
 `127.0.0.1` and nowhere else. Apart from an optional once-a-day check for a new release on GitHub (Profile › Updates turns it off), nothing in openHammy contacts anyone.
 
+### Only openHammy, no Tailscale container
+
+The setup above also starts a Tailscale container, which does nothing without a key: it only holds the
+network for the app. If you want just openHammy on this computer, one container and nothing from Tailscale
+(no second image to download, nothing but `openhammy` in `docker compose ps`), use `compose.local.yaml`.
+If the setup above is running, stop it first with `docker compose down`. Then put this line in `.env` (it
+is in `.env.example`, commented out) and start it as before:
+
+```
+COMPOSE_FILE=compose.local.yaml
+```
+
+```sh
+./start.sh          # until the first release: ./start.sh --build
+```
+
+Everything else in this guide stays the same: the address is `http://127.0.0.1:8080`, `docker compose ps`,
+`docker compose exec openhammy openhammy reset-password`, the update and the backup work as written,
+because Docker Compose reads `COMPOSE_FILE` from `.env` too. Without `./start.sh`, make the data folder
+yourself first, as you, so the app can write to it, then start it:
+
+```sh
+mkdir -p openhammy-data
+docker compose -f compose.local.yaml -f compose.build.yaml up -d --build   # until the first release
+docker compose -f compose.local.yaml up -d                                 # once there is one
+```
+
+On Linux, if `id -u` prints a number other than 1000, set `OPENHAMMY_UID` and `OPENHAMMY_GID` in `.env`
+to what `id -u` and `id -g` print (a Mac needs nothing). This setup is for this computer only: for a
+phone, run `docker compose down`, take the line out of `.env`, and go on to step 3. Your data folder is
+the same in both, so nothing is lost by switching.
+
 ### Port 8080 is already in use
 
 If port 8080 is already in use on this computer, add `OPENHAMMY_PORT=8081` to `.env` and run `./start.sh`
@@ -95,6 +131,13 @@ again; open `http://127.0.0.1:8081` instead. (Do not edit the `ports` line in `c
 refuses to update a file you changed. `.env` is yours and is never touched by an update.)
 
 ## 3. Optional: other devices (Tailscale)
+
+> **Last checked: 22 November 2026**, against Tailscale's own pages
+> ([enabling HTTPS](https://tailscale.com/kb/1153/enabling-https),
+> [auth keys](https://tailscale.com/kb/1085/auth-keys),
+> [key expiry](https://tailscale.com/kb/1028/key-expiry)). The admin console itself was not opened for that
+> check. Tailscale renames buttons now and then; if one below is not where it says, those pages show the
+> current names, and a pull request that fixes this page is welcome.
 
 Only do this if you want to open openHammy on phones, tablets or other computers. Skip it to use
 openHammy on this computer alone. Another device cannot reach `127.0.0.1` on the computer, and a plain
@@ -115,14 +158,16 @@ Leave it switched on.
 - make sure **MagicDNS** is on;
 - under **HTTPS Certificates**, press **Enable HTTPS**.
 
-Tailscale's own page about this is <https://tailscale.com/kb/1153/enabling-https>. Know what it means: the
+Tailscale's own page about this is <https://tailscale.com/kb/1153/enabling-https>, which also has you
+acknowledge what comes next. Know what it means: the
 full name of a machine with an HTTPS certificate, here `openhammy.<your-tailnet>.ts.net`, is written to
 the public certificate-transparency logs, so that name becomes publicly visible. Only the name does:
 the address can still be opened only from devices on your tailnet, and nothing is exposed to the internet.
 
-**c. Make a key.** In the admin console, go to **Settings > Keys** and press **Generate auth key**. Leave
-**Reusable** and **Ephemeral** off (an ephemeral machine is deleted when it goes offline), keep the
-default expiry, and copy the key. Put it in `.env`, in the `docker` folder:
+**c. Make a key.** In the admin console, open the **Keys** page (under Settings) and press **Generate auth
+key**. Leave **Reusable** and **Ephemeral** off (an ephemeral machine is deleted when it goes offline),
+keep the default expiry, and copy the key. (If your tailnet asks for device approval, switch
+**Pre-approved** on too, or approve the machine yourself on the Machines page afterwards.) Put it in `.env`, in the `docker` folder:
 
 ```
 TS_AUTHKEY=tskey-auth-...
@@ -140,8 +185,10 @@ sent again.
 
 This time the script waits for Tailscale to sign in, then prints the address and a QR code of it (see e).
 After a minute a machine called **openhammy** appears on the **Machines** page of the admin console.
-Open its menu (**...**) and choose **Disable key expiry**. Without this, the machine signs itself out
+Open its menu (**...**) and choose **Disable Key Expiry**. Without this, the machine signs itself out
 after the key's expiry date, usually 180 days, and the address stops working until you sign it in again.
+
+**On a phone,** [phone.md](phone.md) has the rest in order for an iPhone and for Android.
 
 **e. Open the address.** The script printed it as `openHammy is running at https://openhammy.<your-tailnet>.ts.net`,
 with a QR code under it: scan the code with the phone's camera (Tailscale switched on in the phone) to open it. The
@@ -181,7 +228,8 @@ the others wait a minute too.
 
 If you already run Tailscale on this computer and do not want a second machine, see
 [If Tailscale is already on this computer](#if-tailscale-is-already-on-this-computer). The script
-notices it too: with no key in `.env` it prints the `tailscale serve` command and the address you would get.
+can print the command for you: `./start.sh --tailscale` prints the `tailscale serve` command for your computer
+and the address you would get (and `./start.sh` alone tells you only when it already serves openHammy).
 
 ## 4. Put it on the home screen
 
@@ -197,9 +245,29 @@ The app opens full screen. It keeps the app itself available offline; your data 
 computer at home. Everyone signs in once on each device.
 
 A note for iPhone and iPad: a home-screen shortcut cannot use Bluetooth. To ride, open the same address
-in the Bluefy browser. [ios.md](ios.md) has the steps.
+in the Bluefy browser. [ios.md](ios.md) has the steps, and [phone.md](phone.md) puts the whole phone way
+in order.
 
 ## Update
+
+Which command you use depends on how you run the image.
+
+**You built it yourself** (you started it with `./start.sh --build`, which is everyone until the first
+release):
+
+```sh
+cd openHammy
+git pull
+cd docker
+./start.sh --build
+```
+
+**Do not run `docker compose pull`** there. It asks GitHub for an image that has not been published yet
+(and that you do not use), and stops with `denied`. If you have seen that word, this is why: skip the
+command. (If you also run Tailscale's container and want its newest image, `docker compose pull
+--ignore-buildable` pulls it and leaves your own build alone.)
+
+**You run the released image** (plain `./start.sh`; possible once the first release is out):
 
 ```sh
 cd openHammy
@@ -212,7 +280,7 @@ docker compose pull
 `git pull` brings the newest `start.sh`, `compose.yaml` and documentation (`docker compose pull` only
 updates the image, not these files). `docker compose pull` downloads the newest release, and `./start.sh`
 restarts openHammy with it and prints the address again (`docker compose up -d` alone does the same
-without the address). If you built the image yourself, run `git pull` and then `./start.sh --build`. Your data stays in its folder, and the
+without the address). Your data stays in its folder, and the
 database is brought up to date on start (if that changes it, a copy is kept in `backups/` first).
 Profile tells you when a new release is out. Read the release notes first (they say if anything needs
 doing by hand). [update.md](update.md) covers following one release, going back, and a change to the
@@ -269,11 +337,101 @@ docker run -d --name openhammy --restart unless-stopped \
 tailscale serve --bg 8080
 ```
 
+**On a Mac with the Tailscale app, `tailscale` is not a command you can type**: the app keeps it inside
+itself, and the shell answers "command not found". Write the whole path instead:
+
+```sh
+/Applications/Tailscale.app/Contents/MacOS/Tailscale serve --bg 8080
+/Applications/Tailscale.app/Contents/MacOS/Tailscale serve status
+```
+
+or give it a short name once, in the terminal you use (add the line to `~/.zshrc` to keep it):
+
+```sh
+alias tailscale=/Applications/Tailscale.app/Contents/MacOS/Tailscale
+```
+
+(That is the command line of the app that is already on your Mac. Homebrew's separate `tailscale` package is
+a different program that would run a second Tailscale: do not install it for this.) `./start.sh --tailscale`
+prints the right `serve` command for your computer, with the whole path where it is needed.
+
 `OPENHAMMY_ORIGIN` is the HTTPS address the browsers use. Without it the server does not know its own
 address and refuses changes from browsers that do not send `Sec-Fetch-Site` (see step 3f).
 `OPENHAMMY_TRUSTED_PROXIES=` (empty) makes it believe no
 forwarded headers, as in the compose setup, so here too the household shares one sign-in limit.
-Update with `docker pull ghcr.io/openhammy/openhammy:1`, then remove the container (`docker rm -f openhammy`) and run the same command again ([update.md](update.md)). Run `tailscale serve status` to see the address.
+Update with `docker pull ghcr.io/openhammy/openhammy:1`, then remove the container (`docker rm -f openhammy`) and run the same command again ([update.md](update.md)). Run `tailscale serve status` (on a Mac: with the whole path, as above) to see the address.
+
+Until the first release there is no `ghcr.io/openhammy/openhammy:1` to pull: build the image from the clone
+instead (`docker build -f docker/Dockerfile -t ghcr.io/openhammy/openhammy:1 .` from the repository folder,
+which needs buildx, see [Building from source needs buildx](#building-from-source-needs-buildx)), and then
+run the same `docker run` command.
+
+## Install with an AI agent
+
+For an AI coding agent (Claude Code, Codex, Cursor and others) that has been told "install openHammy for
+me", and for the person who told it. [AGENTS.md](../AGENTS.md) is for agents that change the code; this is for
+agents that set it up. ([ai.md](ai.md) is something else: it connects your AI to a running openHammy.)
+
+**Ask before you start.** Two setups are possible and only the person can choose:
+
+1. **On this computer only.** Docker, nothing else, no account anywhere. Ride in Chrome or Edge on the
+   computer that hosts it.
+2. **Also on phones and other computers.** Adds Tailscale: a free account, two clicks in its admin
+   console, a key. Only do this if the person says so; every part of it that needs an account is theirs.
+
+If they do not say, do the first (it can be extended to the second later) and say so. Also ask where to
+put it (the clone and its `openhammy-data` folder; on a Mac, inside the home folder, see
+[On a Mac](#on-a-mac)), and look first at what Docker already runs (`docker ps -a`): do not stop, change or
+rebuild anything that is not openHammy's own new containers, and if an openHammy is there already, ask.
+
+**What only a person can do.** Stop and hand over at each of these, and wait:
+
+- Installing Docker on a Mac or a Windows PC (it is a download and an installer), and starting it. On Linux,
+  `docker` and `git` come from the system's package manager and may need `sudo`.
+- Creating the **Tailscale account**, installing the Tailscale app on their devices, and in the admin
+  console turning on MagicDNS and **Enable HTTPS** and making the key (step 3 below). The key is a secret:
+  do not ask for it in the chat. Have them put it in `docker/.env` as `TS_AUTHKEY=` themselves, then go on.
+  They also press **Disable Key Expiry** on the Machines page afterwards.
+- **Choosing the household password.** The first person to open a new openHammy sets it, in the browser.
+  Do not set it for them (the API can do it, and that is exactly why you should not), do not invent one,
+  and do not run `reset-password`. Give them the address as soon as it runs, and tell them to open it first.
+
+**The commands** (Linux or Mac; on Windows see [On Windows](#on-windows)):
+
+```sh
+git clone https://github.com/openhammy/openHammy.git
+cd openHammy/docker
+cp .env.example .env
+# Only if they chose "this computer only" and want the one-container setup (see "Only openHammy"):
+echo 'COMPOSE_FILE=compose.local.yaml' >> .env
+./start.sh --build --quiet     # until the first release. Afterwards: ./start.sh --quiet
+```
+
+`--quiet` hides Docker's progress (it is printed if something fails) so the output is the one line you
+need. It runs for a few minutes the first time, while it builds the image. Run `./start.sh --help` for the
+options. If port 8080 is taken, add `OPENHAMMY_PORT=8081` (or another free port) to `.env` and run it again.
+Never edit `compose.yaml`; settings go in `.env`.
+
+**Check that it works.** All three should hold:
+
+```sh
+# 1. The script exits with 0 and its last line is the address:
+#      openHammy is running at http://127.0.0.1:8080
+# 2. The server answers:
+curl -s http://127.0.0.1:8080/api/health        # {"ok":true}
+# 3. Docker agrees (it can take up to a minute to say healthy):
+docker compose ps                                # openhammy ... healthy
+```
+
+Use the port the script printed, if it is not 8080. A non-zero exit and a message on standard error say what
+went wrong, with the fix; the usual ones are Docker not running, Docker's `buildx` plugin missing on a Mac with
+Colima, and a clone outside the home folder with Colima (both in [On a Mac](#on-a-mac)).
+
+**Then tell the person** the address, that they should open it in Chrome or Edge on this computer and
+choose the household password, add the first rider, and that everything they own is in the
+`openhammy-data` folder next to `docker/` (back it up, [Back up your data](#back-up-your-data)). Mention
+how to stop it (`docker compose stop`, in the `docker` folder) and to update it ([Update](#update)). Do not
+expose it to the internet (no port forwarding, no Tailscale Funnel).
 
 ## On a Mac
 
@@ -339,6 +497,49 @@ Three things are specific to a Mac:
   laptop is fine for trying it out; a Mac mini or a Raspberry Pi is better for good.
 - **Chrome on this Mac needs no Tailscale** for step 2: `127.0.0.1` counts as a secure address.
 
+## On Windows
+
+> **Not yet confirmed on Windows.** These steps are written from how the pieces work, and nobody has
+> followed them on a Windows PC yet. They are kept simple on purpose. If one fails, or you find what is
+> missing, please say so in [Discussions](https://github.com/openhammy/openHammy/discussions/categories/q-a).
+
+openHammy runs in Docker, which on Windows is **Docker Desktop**. `./start.sh` is a script for a Unix shell
+and does not run in PowerShell or the Command Prompt, so pick one of these:
+
+**a. WSL2 (the most reliable).** Windows' built-in Linux.
+
+1. In PowerShell as administrator: `wsl --install`, restart, and finish setting up Ubuntu.
+2. Install [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/) with its WSL 2
+   engine, and in its settings (Resources, WSL integration) switch it on for Ubuntu.
+3. In the Ubuntu terminal, work inside the Linux home folder (`cd ~`), not under `/mnt/c`, and follow the
+   normal steps: `git clone ...`, `cd openHammy/docker`, `cp .env.example .env`, `./start.sh --build`.
+4. Open `http://127.0.0.1:8080` in Chrome or Edge on Windows. `127.0.0.1` counts as secure, so Bluetooth
+   works there, and Windows reaches what Docker Desktop publishes.
+
+**b. Git Bash** (comes with [Git for Windows](https://git-scm.com/download/win)), with Docker Desktop running.
+Open Git Bash, and type the same four commands as above (`./start.sh --build` included). It works only if
+`docker` runs inside Git Bash too (`docker compose version` prints a version).
+
+**c. Type the Docker commands yourself in PowerShell**, without `start.sh` (this skips its checks and its
+messages, and you open the address yourself):
+
+```powershell
+git clone https://github.com/openhammy/openHammy.git
+cd openHammy\docker
+copy .env.example .env
+docker compose -f compose.yaml -f compose.build.yaml up -d --build
+docker compose ps
+```
+
+(Until the first release the build file is needed; afterwards `docker compose up -d` is all.) For the
+one-container setup, use `compose.local.yaml` in place of `compose.yaml`, after `mkdir openhammy-data`. Open
+`http://127.0.0.1:8080` when `docker compose ps` says `healthy`. To update: `git pull`, then the same
+`docker compose ... up -d --build` line.
+
+Keep Docker Desktop running, and the PC awake, while anyone uses openHammy. Windows Defender Firewall asks
+about Docker's network the first time: openHammy needs nothing from it, since the port is only open on
+this computer.
+
 ## Building from source needs buildx
 
 `./start.sh --build` builds the image from the files you cloned, and the Dockerfile needs Docker's
@@ -382,6 +583,8 @@ Running the release image needs none of this; it is only for building.
 - **`./start.sh` says Tailscale is not signed in, or that the Tailscale container keeps restarting.** The key in
   `.env` has expired, was used up, or has a typo. Make a new one (step 3c), put it in `.env`, and run
   `./start.sh` again. The end of the container's log is printed with the message.
+- **`docker compose pull` says `denied`.** You run an image you built yourself, and there is no released
+  image yet to pull. Skip the command: update with `git pull` and `./start.sh --build` ([Update](#update)).
 - **`unknown shorthand flag: 'd' in -d` (or `docker: unknown command: docker compose`).** Docker cannot find
   the Compose plugin. See [On a Mac](#on-a-mac): add `cliPluginsExtraDirs` to `~/.docker/config.json`, or
   use `docker-compose` instead of `docker compose`.

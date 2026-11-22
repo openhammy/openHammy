@@ -4,7 +4,8 @@
 |---|---|
 | [demo.md](demo.md) | The live demo: the app in the browser on sample data, with a simulated trainer to ride. Run it from the repository, build it for a static host, and where to publish it. |
 | [features.md](features.md) | Everything openHammy does today, in full: library and editor, Plan, History, riding, profiles, Strava, your own AI, your data. |
-| [install.md](install.md) | Install openHammy with Docker, use it on this computer, optionally open it on phones and other computers with Tailscale, reset the password. Includes a section for the Mac. Start here. |
+| [install.md](install.md) | Install openHammy with Docker, use it on this computer, optionally open it on phones and other computers with Tailscale, reset the password. Includes a section for the Mac, one for Windows, and one for an AI agent that installs it for you. Start here. |
+| [phone.md](phone.md) | The phone quick path: openHammy on an iPhone or iPad and on Android, each in order, from the Tailscale app to the first ride. |
 | [update.md](update.md) | Update to a new release, stay on one, go back, and what to do when the compose files change. |
 | [devices.md](devices.md) | Which browsers and devices can use openHammy, and which can ride (Web Bluetooth), and why HTTPS matters. |
 | [hosts.md](hosts.md) | Which computers can run it, what it needs in memory, disk and network, and what it talks to. |
@@ -18,5 +19,6 @@
 
 For the people who publish releases: [release.md](release.md).
 
-Elsewhere in the repository: [CONTRIBUTING.md](../CONTRIBUTING.md), [SECURITY.md](../SECURITY.md),
-[AGENTS.md](../AGENTS.md), [TRADEMARK.md](../TRADEMARK.md), [NOTICE](../NOTICE).
+Elsewhere in the repository: [CONTRIBUTING.md](../CONTRIBUTING.md), [SUPPORT.md](../SUPPORT.md),
+[CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md), [SECURITY.md](../SECURITY.md), [AGENTS.md](../AGENTS.md),
+[TRADEMARK.md](../TRADEMARK.md), [NOTICE](../NOTICE).

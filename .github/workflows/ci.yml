@@ -90,6 +90,8 @@ jobs:
           docker compose --file docker/compose.yaml config --quiet
           docker compose --file docker/compose.yaml --file docker/compose.build.yaml config --quiet
           docker compose --file docker/compose.tls.yaml config --quiet
+          docker compose --file docker/compose.local.yaml config --quiet
+          docker compose --file docker/compose.local.yaml --file docker/compose.build.yaml config --quiet
 
       # amd64 only, which is what the runner is. The Dockerfile builds the same on arm64: nothing in it
       # depends on the architecture, and better-sqlite3 ships a binary for both.

@@ -2,7 +2,7 @@
   "name": "@openhammy/domain",
   "version": "0.0.0",
   "private": true,
-  "license": "AGPL-3.0-only",
+  "license": "AGPL-3.0-or-later",
   "type": "module",
   "description": "The shared rules: workout model, outline, metrics, plan, details merge, validation. Runs in the browser and, from Phase 1B, on the server.",
   "exports": {

@@ -21,7 +21,7 @@ Store. Nothing else changes: it opens the same openHammy address and shows the s
 
 ## Set it up
 
-Do this once.
+Do this once. ([phone.md](phone.md) has the whole way in one page, for an iPhone and for Android.)
 
 1. **Install openHammy on the home screen** as in [install.md](install.md#4-put-it-on-the-home-screen).
    Use it for everything but riding. It needs the Tailscale app on the phone, switched on.

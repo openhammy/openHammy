@@ -8,14 +8,15 @@ Node 24 LTS, TypeScript, [Hono](https://hono.dev) and `better-sqlite3`. The shar
 
 ```sh
 npm run build --workspace @openhammy/web     # the web app the server serves (once, and after client changes)
-npm run dev --workspace @openhammy/server    # tsx watch: http://127.0.0.1:8080, data in ./data
+npm run dev:server                           # tsx watch: http://127.0.0.1:8080, data in ./data
+npm run dev                                  # the same server and the web client together (see below)
 npm test --workspace @openhammy/server
 npm run build --workspace @openhammy/server  # type-checks, then bundles dist/openhammy.mjs
 node apps/server/dist/openhammy.mjs          # run the bundle (the `openhammy` command)
 ```
 
-`npm run dev` in `apps/web` (port 5173) forwards `/api` to this server, so the client can be worked on
-with hot reload against real data.
+The web client's dev server (port 5173) forwards `/api` to this server, so the client can be worked on
+with hot reload against real data. `npm run dev` at the repository root starts both.
 
 ## Settings
 

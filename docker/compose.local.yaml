@@ -1,0 +1,54 @@
+# openHammy on its own, on this computer only: one container, no Tailscale, no helper container, and
+# nothing to download but openHammy's own image. This is the plainest setup there is.
+#
+# Use this file INSTEAD of compose.yaml, not with it: both keep their data in the same folder, and only one
+# of them should run. The simplest way to use it is to put this line in .env (next to this file):
+#
+#   COMPOSE_FILE=compose.local.yaml
+#
+# after which "./start.sh" and every "docker compose ..." command in docs/install.md use it. Or name it
+# each time: "docker compose -f compose.local.yaml up -d". Switching from the Tailscale setup, run
+# "docker compose down" before you add the line; going back, run it before you take the line out.
+#
+# Reached on this computer only (http://127.0.0.1:8080), in Chrome or Edge. Other devices cannot open it:
+# for those, add Tailscale (compose.yaml, step 3 of docs/install.md) or use your own HTTPS (compose.tls.yaml).
+name: openhammy
+
+services:
+  openhammy:
+    # The release image from GitHub's container registry, for amd64 and arm64. See compose.yaml for what
+    # ":1" follows and how OPENHAMMY_VERSION pins a release. To build the image from this repository
+    # instead, add compose.build.yaml ("./start.sh --build" does).
+    image: ghcr.io/openhammy/openhammy:${OPENHAMMY_VERSION:-1}
+    # Runs as this user id. The data folder is yours, made by you (docs/install.md) or by ./start.sh, and
+    # with no helper container to hand it over, the app has to be the one who owns it. 1000 is the first
+    # user of most Linux systems; on a Mac any number works. If "id -u" prints another number on a Linux
+    # computer, set OPENHAMMY_UID and OPENHAMMY_GID in .env to what "id -u" and "id -g" print.
+    user: "${OPENHAMMY_UID:-1000}:${OPENHAMMY_GID:-1000}"
+    environment:
+      # Nothing sits in front of the server, so it believes no forwarded header.
+      OPENHAMMY_TRUSTED_PROXIES: ""
+      # The port published below. Only so Settings can show an AI app on this computer the right address,
+      # http://127.0.0.1:<port>/mcp.
+      OPENHAMMY_PORT: ${OPENHAMMY_PORT:-8080}
+    volumes:
+      # EVERYTHING the household owns is in this one folder: back it up. The database is the file
+      # openhammy.sqlite in it. Do not delete it unless you mean to start again from nothing.
+      - ${OPENHAMMY_DATA:-./openhammy-data}:/data
+    # Published on 127.0.0.1 only: this computer can open http://127.0.0.1:8080, nothing else on your
+    # network can. Browsers treat 127.0.0.1 as a safe address, so even the service worker works there.
+    # If something else on this computer already uses port 8080, set OPENHAMMY_PORT in .env (for example
+    # OPENHAMMY_PORT=8081) instead of editing this file: "git pull" would then refuse to update it.
+    ports:
+      - "127.0.0.1:${OPENHAMMY_PORT:-8080}:8080"
+    # Nothing in the app needs more than reading its own files and writing to /data, so everything
+    # else is taken away: no Linux privileges, no gaining new ones, and a read-only system, with a
+    # scratch space in memory.
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    restart: unless-stopped

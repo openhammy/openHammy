@@ -26,7 +26,7 @@ Run from the repository root. Node 22 or newer; CI uses Node 24 (`.nvmrc`).
 
 ```sh
 npm install
-npm run dev          # web client at http://127.0.0.1:5173
+npm run dev          # server (8080) and web client together; open http://127.0.0.1:5173
 npm test             # tests for every workspace (Vitest)
 npm run typecheck
 npm run build

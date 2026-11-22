@@ -2,6 +2,7 @@
 #
 # Run it from this folder:   docker compose up -d
 # The steps are in docs/install.md. Every line below says why it is there.
+# (For the app alone, with no Tailscale container, see compose.local.yaml.)
 
 # Fixes the project name, so the containers are always called openhammy-... wherever you run compose from.
 name: openhammy

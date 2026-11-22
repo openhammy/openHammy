@@ -4,7 +4,9 @@
 #
 #   docker compose -f compose.yaml -f compose.build.yaml up -d --build
 #
-# The first build takes a few minutes. To update, "git pull" and run the same command again.
+# The first build takes a few minutes. To update, "git pull" and run the same command again (not
+# "docker compose pull": there is nothing to pull for an image you build). It combines the same way with
+# compose.local.yaml, the app alone with no Tailscale container.
 services:
   openhammy:
     build:

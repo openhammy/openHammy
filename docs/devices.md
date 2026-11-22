@@ -15,7 +15,7 @@ it.
 | iPhone or iPad, **in Bluefy** | Yes | Yes: open the same openHammy address in Bluefy |
 
 On an iPhone or iPad, add openHammy to the home screen for everyday use. To ride, open the same address in
-Bluefy ([ios.md](ios.md)). Or ride from a laptop or an Android device. If a trainer does not connect, see
+Bluefy ([ios.md](ios.md); the steps in order: [phone.md](phone.md)). Or ride from a laptop or an Android device. If a trainer does not connect, see
 [bluetooth.md](bluetooth.md).
 
 HTTPS is required for the service worker, the home-screen install and Web Bluetooth, except on the

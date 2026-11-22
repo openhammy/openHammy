@@ -25,13 +25,27 @@ case $1 in
   version) exit 0 ;;
   up)
     if [ -e "$FAKE_DIR/up_fails" ]; then echo "Bind for 127.0.0.1:8080 failed: port is already allocated" >&2; exit 1; fi
+    # The app, once it runs, opens its database in the data folder (as seen from here, unless the folder is not shared).
+    if [ ! -e "$FAKE_DIR/data_unseen" ]; then
+      dir=$(cat "$FAKE_DIR/data_dir" 2>/dev/null || echo openhammy-data)
+      mkdir -p "$dir"; : > "$dir/openhammy.sqlite"
+    fi
     echo " Container openhammy-openhammy-1  Started"
     exit 0 ;;
   ps)
     if [ "$2" = -q ]; then echo "id-$3"; else echo "NAME  STATUS"; fi
     exit 0 ;;
-  port) echo "127.0.0.1:8080"; exit 0 ;;
-  config) if [ -e "$FAKE_DIR/no_tailscale_service" ]; then echo openhammy; else printf 'tailscale\\nopenhammy\\n'; fi; exit 0 ;;
+  port)
+    # The Tailscale container publishes the port in the default setup; the app itself does in compose.local.yaml.
+    if [ "$2" = tailscale ] && [ ! -e "$FAKE_DIR/no_tailscale_service" ]; then echo "127.0.0.1:8080"; exit 0; fi
+    if [ "$2" = openhammy ] && [ -e "$FAKE_DIR/local_shape" ]; then echo "127.0.0.1:8080"; exit 0; fi
+    exit 1 ;;
+  config)
+    # compose.local.yaml has the app alone; compose.tls.yaml has the helper that hands over the data folder too.
+    if [ -e "$FAKE_DIR/local_shape" ]; then echo openhammy
+    elif [ -e "$FAKE_DIR/no_tailscale_service" ]; then printf 'data-owner\\nopenhammy\\n'
+    else printf 'data-owner\\ntailscale\\nopenhammy\\n'; fi
+    exit 0 ;;
   logs)
     for last; do :; done
     cat "$FAKE_DIR/log_$last" 2>/dev/null
@@ -54,6 +68,17 @@ case $1 in
     exit 1 ;;
 esac
 exit 1
+`
+
+/** The stand-ins for uname, id and chown: Darwin, the test's own user, and a chown that only writes itself down. */
+const FAKE_UNAME = `#!/bin/sh
+cat "$FAKE_DIR/uname" 2>/dev/null || echo Darwin
+`
+const FAKE_ID = `#!/bin/sh
+cat "$FAKE_DIR/uid" 2>/dev/null || /usr/bin/id "$@"
+`
+const FAKE_CHOWN = `#!/bin/sh
+echo "chown $*" >> "$FAKE_DIR/calls"
 `
 
 /** The stand-in for the tailscale command of the computer itself. */
@@ -98,8 +123,10 @@ class World {
 
   constructor() {
     for (const folder of [this.fake, this.folder, this.bin]) mkdirSync(folder)
-    writeFileSync(join(this.bin, 'docker'), FAKE_DOCKER)
-    chmodSync(join(this.bin, 'docker'), 0o755)
+    for (const [name, content] of [['docker', FAKE_DOCKER], ['uname', FAKE_UNAME], ['id', FAKE_ID], ['chown', FAKE_CHOWN]] as const) {
+      writeFileSync(join(this.bin, name), content)
+      chmodSync(join(this.bin, name), 0o755)
+    }
     copyFileSync(SCRIPT, join(this.folder, 'start.sh'))
     writeFileSync(join(this.folder, 'compose.yaml'), 'name: openhammy\n')
     writeFileSync(join(this.folder, 'serve.json'), '{}\n')
@@ -113,8 +140,8 @@ class World {
   }
 
   /** Gives the computer its own Tailscale, signed in as `name`, serving openHammy or not. */
-  withHostTailscale(name: string, serving: boolean): string {
-    const command = join(this.bin, 'host-tailscale')
+  withHostTailscale(name: string, serving: boolean, file = 'host-tailscale'): string {
+    const command = join(this.bin, file)
     writeFileSync(command, FAKE_HOST_TAILSCALE)
     chmodSync(command, 0o755)
     this.set('host_status.json', status({ name }))
@@ -245,14 +272,42 @@ describe('docker/start.sh', () => {
   })
 
   describe('when Tailscale already runs on this computer', () => {
-    it('shows the command that makes it serve openHammy, and the address it will have', () => {
+    it('says nothing about it to someone who set no key and did not ask', () => {
       world.set('key', 'nokey')
       const host = world.withHostTailscale('studio.tail1234.ts.net.', false)
       const result = world.run([], { OPENHAMMY_HOST_TAILSCALE: host })
       expect(result.code).toBe(0)
-      expect(result.out).toContain('tailscale serve --bg 8080')
+      expect(result.out).toContain('openHammy is running at http://127.0.0.1:8080')
+      expect(result.out).not.toContain('serve --bg')
+      expect(result.out).not.toContain('studio.tail1234')
+    })
+
+    it('with --tailscale, shows the command that makes it serve openHammy and the address it will have', () => {
+      world.set('key', 'nokey')
+      const host = world.withHostTailscale('studio.tail1234.ts.net.', false)
+      const result = world.run(['--tailscale'], { OPENHAMMY_HOST_TAILSCALE: host })
+      expect(result.code).toBe(0)
+      expect(result.out).toContain(`${host} serve --bg 8080`)
       expect(result.out).toContain('https://studio.tail1234.ts.net')
       expect(result.out).not.toContain('openHammy is running at https://')
+    })
+
+    it('writes the command as the bare word when it is on the PATH, and the whole path of the Mac app otherwise', () => {
+      world.set('key', 'nokey')
+      world.withHostTailscale('studio.tail1234.ts.net.', false, 'tailscale')
+      expect(world.run(['--tailscale'], { OPENHAMMY_HOST_TAILSCALE: 'tailscale' }).out).toContain('\n  tailscale serve --bg 8080\n')
+      const mac = world.withHostTailscale('studio.tail1234.ts.net.', false, 'Tailscale App')
+      const result = world.run(['--tailscale'], { OPENHAMMY_HOST_TAILSCALE: mac })
+      expect(result.out).toContain(`  '${mac}' serve --bg 8080\n`)
+      expect(result.out).toContain('keeps its command inside the app')
+    })
+
+    it('offers the way without being asked when a key was set and Tailscale did not come up', () => {
+      world.set('status.json', status({ state: 'NeedsLogin' }))
+      const host = world.withHostTailscale('studio.tail1234.ts.net.', false)
+      const result = world.run([], { OPENHAMMY_HOST_TAILSCALE: host })
+      expect(result.code).toBe(1)
+      expect(result.out).toContain(`${host} serve --bg 8080`)
     })
 
     it('shows the address and a QR code once it serves openHammy', () => {
@@ -387,6 +442,155 @@ describe('docker/start.sh', () => {
     expect(result.out).not.toContain('other.example')
   })
 
+  describe('on this computer only, without the Tailscale container (compose.local.yaml)', () => {
+    beforeEach(() => {
+      world.set('no_tailscale_service')
+      world.set('local_shape')
+    })
+
+    it('prints this computer\'s address, draws no QR code, and makes the data folder first', () => {
+      const result = world.run()
+      expect(result.code).toBe(0)
+      expect(result.out).toContain('openHammy is running at http://127.0.0.1:8080\n')
+      expect(result.out).not.toContain('[QR')
+      expect(result.out).not.toContain('TS_AUTHKEY')
+      expect(result.calls).toContain('compose up -d')
+      expect(existsSync(join(world.folder, 'openhammy-data'))).toBe(true)
+    })
+
+    it('makes the data folder OPENHAMMY_DATA names, in .env or the environment', () => {
+      writeFileSync(join(world.folder, '.env'), 'OPENHAMMY_DATA=./from-env-file\n')
+      world.set('data_dir', './from-env-file')
+      expect(world.run().code).toBe(0)
+      expect(existsSync(join(world.folder, 'from-env-file'))).toBe(true)
+      const other = new World()
+      other.set('no_tailscale_service')
+      other.set('local_shape')
+      other.set('data_dir', join(other.root, 'elsewhere'))
+      expect(other.run([], { OPENHAMMY_DATA: join(other.root, 'elsewhere') }).code).toBe(0)
+      expect(existsSync(join(other.root, 'elsewhere'))).toBe(true)
+    })
+
+    it('on Linux, starts when the data folder belongs to the user the app runs as (OPENHAMMY_UID, from .env or the environment)', () => {
+      world.set('uname', 'Linux\n')
+      const own = String(process.getuid?.())
+      writeFileSync(join(world.folder, '.env'), `OPENHAMMY_UID=${own}\n`)
+      const result = world.run()
+      expect(result.code).toBe(0)
+      expect(result.out).toContain('openHammy is running at http://127.0.0.1:8080\n')
+      expect(result.calls).not.toContain('chown')
+      const other = new World()
+      other.set('no_tailscale_service')
+      other.set('local_shape')
+      other.set('uname', 'Linux\n')
+      expect(other.run([], { OPENHAMMY_UID: own }).code).toBe(0)
+    })
+
+    it('on Linux, stops before starting when the data folder belongs to someone else, and says what to set or chown', () => {
+      world.set('uname', 'Linux\n')
+      const own = String(process.getuid?.())
+      const group = String(process.getgid?.())
+      const result = world.run([], { OPENHAMMY_UID: '4242', OPENHAMMY_GID: '4343' })
+      expect(result.code).toBe(1)
+      expect(result.err).toContain(`openHammy runs as user 4242, but its data folder ./openhammy-data belongs to user ${own}`)
+      expect(result.err).toContain(`  OPENHAMMY_UID=${own}\n  OPENHAMMY_GID=${group}\n`)
+      expect(result.err).toContain("  sudo chown -R 4242:4343 './openhammy-data'")
+      expect(result.calls).not.toContain('compose up')
+      expect(result.calls).not.toContain('chown')
+    })
+
+    it('on Linux, run as root, hands a data folder it has just made to the app\'s user, but never one that was there', () => {
+      world.set('uname', 'Linux\n')
+      world.set('uid', '0\n')
+      const made = world.run()
+      expect(made.code).toBe(0)
+      expect(made.calls).toContain('chown -- 1000:1000 ./openhammy-data')
+      expect(made.calls).toContain('compose up -d')
+      const there = new World()
+      there.set('no_tailscale_service')
+      there.set('local_shape')
+      there.set('uname', 'Linux\n')
+      there.set('uid', '0\n')
+      mkdirSync(join(there.folder, 'openhammy-data'))
+      const result = there.run()
+      expect(result.code).toBe(1)
+      expect(result.err).toContain('openHammy runs as user 1000, but its data folder ./openhammy-data belongs to user')
+      expect(result.calls).not.toContain('chown')
+      expect(result.calls).not.toContain('compose up')
+    })
+
+    it('does not look at the owner on a Mac, or in the setups whose helper hands the folder over', () => {
+      expect(world.run([], { OPENHAMMY_UID: '4242' }).code).toBe(0)
+      const tls = new World()
+      tls.set('no_tailscale_service')
+      tls.set('uname', 'Linux\n')
+      tls.set('origin', 'https://openhammy.home.example')
+      expect(tls.run([], { OPENHAMMY_UID: '4242' }).code).toBe(0)
+    })
+
+    it('keeps the setup with --build, and adds the build file', () => {
+      const result = world.run(['--build'], { COMPOSE_FILE: 'compose.local.yaml' })
+      expect(result.calls).toContain('COMPOSE_FILE=compose.local.yaml:compose.build.yaml compose up -d --build')
+    })
+
+    it('says the data is going into Docker\'s machine when the folder on this computer gets no database', () => {
+      world.set('data_unseen')
+      const result = world.run()
+      expect(result.code).toBe(1)
+      expect(result.err).toContain('is not saving to ./openhammy-data on this computer')
+      expect(result.err).toContain('colima start --mount $HOME:w --mount')
+      expect(result.out).not.toContain('openHammy is running')
+    })
+
+    it('mentions Tailscale on this computer only when it already serves openHammy, or when asked', () => {
+      const idle = world.withHostTailscale('studio.tail1234.ts.net.', false)
+      expect(world.run([], { OPENHAMMY_HOST_TAILSCALE: idle }).out).not.toContain('studio.tail1234')
+      expect(world.run(['--tailscale'], { OPENHAMMY_HOST_TAILSCALE: idle }).out).toContain(`${idle} serve --bg 8080`)
+      const serving = world.withHostTailscale('studio.tail1234.ts.net.', true)
+      expect(world.run([], { OPENHAMMY_HOST_TAILSCALE: serving }).out).toContain('openHammy is running at https://studio.tail1234.ts.net\n')
+    })
+  })
+
+  describe('with --quiet', () => {
+    it('prints only the address when Tailscale is set up, and nothing from Docker', () => {
+      world.set('origin', 'https://openhammy.tail1234.ts.net')
+      const result = world.run(['--quiet'])
+      expect(result.code).toBe(0)
+      expect(result.out).toBe('openHammy is running at https://openhammy.tail1234.ts.net\n')
+      expect(result.err).toBe('')
+    })
+
+    it('prints only the address with no Tailscale key, and works as -q', () => {
+      world.set('key', 'nokey')
+      const result = world.run(['-q'])
+      expect(result.code).toBe(0)
+      expect(result.out).toBe('openHammy is running at http://127.0.0.1:8080\n')
+    })
+
+    it('still says what needs doing: the address to put in .env', () => {
+      const result = world.run(['--quiet'])
+      expect(result.out).toContain('openHammy is running at https://openhammy.tail1234.ts.net\n')
+      expect(result.out).toContain('OPENHAMMY_ORIGIN=https://openhammy.tail1234.ts.net')
+      expect(result.out).not.toContain('[QR')
+      expect(result.out).not.toContain('Scan the code')
+    })
+
+    it('shows what Docker said when the start fails, and the usual reasons', () => {
+      world.set('up_fails')
+      const result = world.run(['--quiet'])
+      expect(result.code).toBe(1)
+      expect(result.err).toContain('Bind for 127.0.0.1:8080 failed')
+      expect(result.err).toContain('could not start openHammy')
+    })
+
+    it('keeps the progress lines in the normal output', () => {
+      world.set('key', 'nokey')
+      const result = world.run()
+      expect(result.out).toContain('Starting openHammy')
+      expect(result.out).toContain('Container openhammy-openhammy-1  Started')
+    })
+  })
+
   it('stops before starting anything when serve.json is an empty folder left by an earlier try', () => {
     const folder = join(world.folder, 'serve.json')
     spawnSync('rm', [folder])
@@ -415,7 +619,7 @@ describe('docker/start.sh', () => {
   it('knows --help and refuses an option it does not know', () => {
     const help = world.run(['--help'])
     expect(help.code).toBe(0)
-    expect(help.out).toContain('Usage: ./start.sh [--build]')
+    expect(help.out).toContain('Usage: ./start.sh [--build] [--quiet] [--tailscale]')
     expect(help.calls).toBe('')
     const unknown = world.run(['--frobnicate'])
     expect(unknown.code).toBe(2)

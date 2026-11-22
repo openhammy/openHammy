@@ -1,7 +1,8 @@
 # The live demo
 
 The demo is the openHammy web app running entirely in your browser, on sample data. There is no server to
-set up, no account, no trainer and no AI connection to bring: open it and click around. It has a household
+set up, no account, no trainer and no AI connection to bring: **open <https://openhammy.github.io/openHammy/>**
+and click around. (Below: building and running it yourself, and how it is published.) It has a household
 with two riders (Alex and Sam), a Plan around today, a Library with two collections of its own, a ride
 history with charts and interval results, and a Profile with an FTP history.
 
@@ -16,10 +17,10 @@ reload it, or press **Reset demo** in the marker at the bottom of every screen, 
 as it was. A small **Demo** marker with a link to the repository stays on every screen (over a ride it
 shrinks to a badge in the corner).
 
-<!-- DEMO-URL: add the public link here and in README.md once the demo is hosted. Until then there is no
-     public demo; run it from the repository as below. -->
-
 ## Run it from the repository
+
+If the link above does not open (the demo is only reachable once the repository is public and Pages is
+switched on, see [Publishing it](#publishing-it)), or you want to try a change to it, build it yourself:
 
 ```sh
 npm install
@@ -71,10 +72,13 @@ Firefox, which have no Web Bluetooth of their own.
 root of the host (`npm run build:demo`) or for the sub-path it will live under (`DEMO_BASE=/path/ npm run
 build:demo`), and have the host answer an unknown path with `index.html`.
 
-`.github/workflows/demo.yml` publishes the demo to GitHub Pages. It runs **only when started by hand**
-(Actions, Demo, Run workflow); it does nothing on a push, a pull request or a schedule. GitHub Pages has to
-be enabled for the repository first (Settings, Pages, Source: GitHub Actions), which the owner does; until
-then the workflow cannot publish. It builds for `/<repository name>/` unless you give it another base (`/`
+`.github/workflows/demo.yml` publishes the demo to GitHub Pages, at
+`https://openhammy.github.io/openHammy/` (the owner's name in lower case, then the repository's name: the
+workflow builds for the sub-path `/openHammy/`, which is what the links in the README point at). It runs
+**only when started by hand** (Actions, Demo, Run workflow); it does nothing on a push, a pull request or a
+schedule. To make the link work, once the repository is public: enable GitHub Pages (Settings, Pages,
+Source: GitHub Actions), then start the Demo workflow once. Until both are done the link answers 404 and
+the workflow cannot publish. It builds for `/<repository name>/` unless you give it another base (`/`
 for a custom domain) and copies `index.html` to `404.html`. CI (`ci.yml`) only checks that the demo builds,
 at the root and under a sub-path.
 

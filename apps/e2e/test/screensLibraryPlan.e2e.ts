@@ -658,11 +658,13 @@ describe('The Library, a workout, the editor and the Plan in each look', () => {
         await shot('plan-month')
         if (wide) {
           // A day chosen in the calendar moves the column to its week and shows the day's card; the calendar stays the pane.
-          const tomorrow = page.locator('.day-cell.today + .day-cell')
-          await tomorrow.getByRole('button').click()
+          // Another day of this month: today's next sibling is missing when today ends a week row (a Sunday).
+          const otherDay = await page.locator('.day-cell:not(.today):not(.outside) .day').first().getAttribute('data-day')
+          const other = page.locator('.day-cell').filter({ has: page.locator(`.day[data-day="${otherDay}"]`) })
+          await other.getByRole('button').click()
           await page.waitForURL((url) => url.searchParams.has('day'))
           await page.getByTestId('plan-day-heading').waitFor()
-          expect(await tomorrow.getAttribute('class')).toContain('selected')
+          expect(await other.getAttribute('class')).toContain('selected')
           expect(await page.getByRole('region', { name: 'Month', exact: true }).count()).toBe(1)
           // A workout opened from the day's card is a page over the month, with a way back to the calendar.
           await page.locator('.day-cell.today').getByRole('button').click()

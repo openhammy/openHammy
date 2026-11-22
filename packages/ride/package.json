@@ -2,7 +2,7 @@
   "name": "@openhammy/ride",
   "version": "0.0.0",
   "private": true,
-  "license": "AGPL-3.0-only",
+  "license": "AGPL-3.0-or-later",
   "type": "module",
   "description": "The ride engine: Bluetooth measurement parsing, sensor policy, trainer (FTMS) control, the workout runtime and ride clock, ERG control, a simulated trainer, and the Web Bluetooth adapter with a fake navigator.bluetooth. No DOM.",
   "exports": {

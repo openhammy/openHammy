@@ -55,9 +55,31 @@ A tag that already produced a published image is not reused for a different buil
   organisation's Packages, then Package settings › Change visibility › Public. Until then, nobody else can
   pull it. Also confirm that the package is linked to this repository, so the release workflow's token may
   write to it on later releases.
-- **Take out the "until the first release" notes** that tell people to build from source:
-  the status box at the top of [README.md](../README.md) and the note in its Quick start, and the matching
-  note in [install.md](install.md). `compose.build.yaml` stays, for people who want to build.
+- **Rewrite the "until the first release" notes.** Until there is an image, everything tells people to
+  build from source and not to run `docker compose pull`. This is the whole list of places; after the
+  release, each says the opposite (plain `./start.sh`, and `docker compose pull` to update), and the build
+  way stays only as the choice for people who want to build. `compose.build.yaml` stays.
+
+  | Where | What to change |
+  |---|---|
+  | [README.md](../README.md) | The "Status: pre-release" box at the top; the Quick start (`./start.sh --build`, and the note under it); the update sentence under "Quick start" (`git pull`, `./start.sh --build`). |
+  | [docs/install.md](install.md) | The "Until the first release" note at the top; "(Until the first release: `./start.sh --build`.)" in step 2; `./start.sh --build` in the commands of "Only openHammy, no Tailscale container", "Install with an AI agent" and "On Windows"; the build-it-yourself `docker build` paragraph under "If Tailscale is already on this computer"; "Update" (make the released image the first block); the "`docker compose pull` says `denied`" item under "When something does not work". |
+  | [docs/update.md](update.md) | The top of the page (the two blocks, "You built the image yourself" first, and the warning about `docker compose pull`). |
+  | [docs/https.md](https.md) | The two "until the first release" sentences about `-f compose.build.yaml` and `./start.sh --build`. |
+  | [docker/start.sh](../docker/start.sh) | The comment on `--build` at the top, and the message after a failed plain start ("there is no release image to download"), which names `--build`. |
+  | [docker/compose.build.yaml](../docker/compose.build.yaml) | Its opening comment ("before the first release exists"). |
+  | [SECURITY.md](../SECURITY.md) | "Until the first release, only the `main` branch is supported". |
+
+  Then check the plain way from a computer that never built the image: `./start.sh` and, a release later,
+  `docker compose pull` then `./start.sh`, with and without `COMPOSE_FILE=compose.local.yaml` in `.env`.
+
+## When the repository goes public
+
+- **The demo link.** The README button and [demo.md](demo.md) point at `https://openhammy.github.io/openHammy/`.
+  It answers 404 until Pages is on: Settings › Pages › Source: GitHub Actions, then Actions › Demo › Run
+  workflow once. Run it again after a change to the demo that should show up.
+- **The repository's own settings** (not in the repository): topics, the homepage (the demo address) and
+  the description. The documentation link on the community profile follows the default branch (`main`).
 
 ## Keeping the pipeline healthy
 

@@ -1,8 +1,10 @@
 openHammy
 Copyright (C) 2026 openHammy contributors
 
-openHammy is free software, licensed under the GNU Affero General Public License, version 3. See the
-LICENSE file. It comes with no warranty.
+openHammy is free software, licensed under the GNU Affero General Public License, version 3 or (at your
+option) any later version. See the LICENSE file. It comes with no warranty.
+
+SPDX-License-Identifier: AGPL-3.0-or-later
 
 Not covered by that licence
 ---------------------------

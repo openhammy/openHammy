@@ -2,7 +2,7 @@
   "name": "@openhammy/server",
   "version": "0.0.0",
   "private": true,
-  "license": "AGPL-3.0-only",
+  "license": "AGPL-3.0-or-later",
   "type": "module",
   "description": "The openHammy server: one Node process that serves the API and the built web app, with the household's data in one SQLite file.",
   "bin": {

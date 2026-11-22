@@ -1,7 +1,23 @@
 # Update openHammy
 
 You update openHammy in three steps: get the newest files, get the newest image, start it again. Your
-data stays in its folder.
+data stays in its folder. Which command gets the newest image depends on how you run it:
+
+**You built the image yourself** (you started it with `./start.sh --build`: everyone, until the first
+release). The build is the update, so there is nothing to pull:
+
+```sh
+cd openHammy
+git pull
+cd docker
+./start.sh --build
+```
+
+**Do not run `docker compose pull` for this.** It asks GitHub for an image that has not been published yet,
+and stops with `denied`. If you have seen that, skip the command. (`docker compose pull --ignore-buildable`
+leaves the image you build alone and pulls only what is not built, such as Tailscale's container.)
+
+**You run the released image** (plain `./start.sh`; possible once the first release is out):
 
 ```sh
 cd openHammy
@@ -15,7 +31,7 @@ docker compose pull
   the documentation. `docker compose pull` does not touch them, because they are not in the image, so a
   new release that needs a change there only works after `git pull`.
 - `docker compose pull` downloads the newest release of the image, and also the newest Tailscale
-  container.
+  container (not in the one-container setup).
 - `./start.sh` runs `docker compose up -d`, which replaces the running containers with the new ones, and
   prints the address again. (`docker compose up -d` alone does the same without the address.) It takes a
   few seconds, and nobody can use openHammy while it restarts. A ride in progress on a phone keeps going,
@@ -26,8 +42,10 @@ prints the `git pull` command if it is. It only tells you: it never updates anyt
 nothing when you are offline or when the folder is not a clone, and it gives up on the check after a few
 seconds.
 
-If you run the image you built yourself (see [Build it yourself instead](#build-it-yourself-instead)),
-skip `docker compose pull` and use `./start.sh --build` for the last step.
+More about building it yourself: [Build it yourself instead](#build-it-yourself-instead).
+
+With the one-container setup (`COMPOSE_FILE=compose.local.yaml` in `.env`, [install.md](install.md#only-openhammy-no-tailscale-container)),
+the same commands apply, and `docker compose pull` fetches only openHammy's image.
 
 To see which version is running:
 

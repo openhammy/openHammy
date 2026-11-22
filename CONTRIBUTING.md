@@ -10,6 +10,26 @@ manageable.
 
 Open a pull request. Say what changed and why in a few lines.
 
+## Your first contribution
+
+New here? A small change is the best way in, and the review of it is how you learn what we care about.
+Good first changes:
+
+- a step in the docs that did not work for you or was unclear (the Windows steps in
+  [docs/install.md](docs/install.md#on-windows) especially, which nobody has confirmed yet);
+- a wrong or awkward word on a screen, a broken link, a typo;
+- a missing test for something that already works.
+
+Issues that suit a beginner carry the
+[`good first issue`](https://github.com/openhammy/openHammy/labels/good%20first%20issue) label. There may be
+none open right now: then pick one of the above, or ask in
+[Discussions › Q&A](https://github.com/openhammy/openHammy/discussions/categories/q-a).
+
+The way: fork the repository, clone your fork, `npm install`, `npm run dev` and look at what you will
+change ([Develop](#develop)), make the change, run `npm run check`, and open a pull request that says
+what changed and why in a few lines. The first time, CI waits for a maintainer to approve it
+([What CI does](#what-ci-does)). Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
+
 ## Discuss it first
 
 For anything bigger, such as a new feature, a new screen, a change to how data is stored or synced,
@@ -33,6 +53,8 @@ Issues are for work that is already agreed: bugs, and features that were discuss
 | Ask for a small improvement (one area, no discussion needed) | [New issue › Small improvement](https://github.com/openhammy/openHammy/issues/new/choose) |
 | Work on an agreed feature | The issue that was opened for it |
 | Report a security problem | [SECURITY.md](SECURITY.md), privately. Never a public issue. |
+| Report behaviour that broke the code of conduct | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), privately |
+| Find the right place, or get help installing | [SUPPORT.md](SUPPORT.md) |
 | Fix something small | Open a pull request |
 
 ## Layout
@@ -57,12 +79,18 @@ You need Node 22 or newer (CI uses Node 24).
 
 ```sh
 npm install
-npm run dev          # the web client at http://127.0.0.1:5173
+npm run dev          # the server and the web client together: open http://127.0.0.1:5173
 npm test             # the tests for the repo scripts and every workspace
 npm run typecheck
 npm run check        # forbidden-text check, typecheck, tests, build and bundle size, as CI runs them
 npm run e2e          # after npm run build: Chrome walks through the built app (CI runs this too)
 ```
+
+`npm run dev` starts the server (port 8080, its data in `apps/server/data`) and the web client (port
+5173, which forwards `/api` to the server) in one terminal; Ctrl+C stops both. The first time you open
+the client it asks you to create a household password: that is your own local one, nothing to look up.
+To run one of them alone, use `npm run dev:server` or `npm run dev:web`. To try the Docker image you
+changed, `./start.sh --build` in `docker/` ([docker/README.md](docker/README.md)).
 
 ## Guidelines
 
@@ -114,8 +142,8 @@ and approval is quick.
 
 There is no contributor licence agreement, no copyright assignment and no `Signed-off-by` line to
 add. You keep your copyright. By sending a contribution you agree it may be distributed under the
-project's licence, the GNU Affero General Public License, version 3 (see [LICENSE](LICENSE)). Nothing
-more.
+project's licence, the GNU Affero General Public License, version 3 or (at your option) any later
+version (`AGPL-3.0-or-later`; see [LICENSE](LICENSE)). Nothing more.
 
 ## Security problems
 

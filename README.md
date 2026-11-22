@@ -7,12 +7,11 @@
 
 <p align="center">
   <a href="https://github.com/openhammy/openHammy/actions/workflows/ci.yml"><img src="https://github.com/openhammy/openHammy/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-AGPL--3.0-blue" alt="Licence: AGPL-3.0"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-AGPL--3.0--or--later-blue" alt="Licence: AGPL-3.0-or-later"></a>
 </p>
 
-<!-- DEMO-URL: once the demo is hosted (docs/demo.md, "Publishing it"), point the first button's href at its address. Until then it opens docs/demo.md, which says how to run it. -->
 <p align="center">
-  <a href="docs/demo.md"><img src="docs/assets/button-demo.svg" alt="Try the demo" height="48"></a>
+  <a href="https://openhammy.github.io/openHammy/"><img src="docs/assets/button-demo.svg" alt="Try the demo" height="48"></a>
   &nbsp;
   <a href="docs/install.md"><img src="docs/assets/button-self-host.svg" alt="Self-host with Docker" height="48"></a>
   &nbsp;
@@ -47,7 +46,10 @@ analytics, no tracking. Everything in it is free, and nothing is switched off to
 ## Try the demo
 
 The demo is this web app running entirely in your browser, on sample data: no server, no account, no
-trainer. Click around, or start a ride on the made-up trainer. Nothing you do is sent anywhere.
+trainer. **[Open the demo](https://openhammy.github.io/openHammy/)** and click around, or start a ride on the
+made-up trainer. Nothing you do is sent anywhere.
+
+Or build and run it yourself, from a clone of this repository:
 
 ```sh
 npm install
@@ -140,6 +142,9 @@ and a QR code of it, so a phone can open it by scanning the screen.
 > There is no release image to download yet, which is why the command says `--build`. Once there is one,
 > plain `./start.sh` downloads it (about 65 MB).
 
+Other ways in: [on Windows](docs/install.md#on-windows), [with an AI agent doing it for you](docs/install.md#install-with-an-ai-agent),
+and [openHammy alone, with no Tailscale container](docs/install.md#only-openhammy-no-tailscale-container).
+
 There are two equal ways to use it, and you can start with the first and add the second whenever you
 want other devices:
 
@@ -147,11 +152,13 @@ want other devices:
   the computer that hosts it, ride there with a Bluetooth trainer, and add it as an app from the browser.
 - **Also on phones, tablets and other computers.** Add Tailscale: a free account, one key in `.env` and
   two settings in its admin console give the app an HTTPS address that only your devices can reach. Or
-  use your own HTTPS ([docs/https.md](docs/https.md)).
+  use your own HTTPS ([docs/https.md](docs/https.md)). The phone steps, for an iPhone and for Android, each
+  in order: [docs/phone.md](docs/phone.md).
 
 [docs/install.md](docs/install.md) has every step, running Compose yourself, a busy port 8080, the
-home-screen install and resetting the password. To update later: `git pull`, `docker compose pull`, then
-`./start.sh` ([docs/update.md](docs/update.md)). To work on the code instead, see
+home-screen install and resetting the password. To update later: `git pull`, then `./start.sh --build` (once
+there is a release image, `docker compose pull` comes between them; do not run it before: it stops with
+`denied`) ([docs/update.md](docs/update.md)). To work on the code instead, see
 [Develop](CONTRIBUTING.md#develop); [apps/server/README.md](apps/server/README.md) covers running the
 server.
 
@@ -182,6 +189,9 @@ release on GitHub and, if you turn it on, uploads to the Strava app you set up y
 | Click around without installing anything | [docs/demo.md](docs/demo.md) |
 | See everything it does | [docs/features.md](docs/features.md) |
 | Install it | [docs/install.md](docs/install.md) |
+| Install it on Windows | [docs/install.md#on-windows](docs/install.md#on-windows) |
+| Have an AI agent install it for me | [docs/install.md#install-with-an-ai-agent](docs/install.md#install-with-an-ai-agent) |
+| Use it on my iPhone or Android phone, in order | [docs/phone.md](docs/phone.md) |
 | Update it, or go back a release | [docs/update.md](docs/update.md) |
 | Know what computer it needs | [docs/hosts.md](docs/hosts.md) |
 | Know which browsers and devices can ride | [docs/devices.md](docs/devices.md) |
@@ -192,10 +202,12 @@ release on GitHub and, if you turn it on, uploads to the Strava app you set up y
 | Connect my own AI (Claude Code, Codex, Cursor…) | [docs/ai.md](docs/ai.md) |
 | Back up and restore my data | [docs/backup-and-restore.md](docs/backup-and-restore.md) |
 | See all the docs | [docs/README.md](docs/README.md) |
+| Get help | [SUPPORT.md](SUPPORT.md) |
 | Report a security problem | [SECURITY.md](SECURITY.md) |
 | Fix something or add something | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Work on the code with an AI tool | [AGENTS.md](AGENTS.md) |
 | Know what the name and icon rules are | [TRADEMARK.md](TRADEMARK.md) |
+| Know how we treat each other | [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) |
 | See what is bundled and under which licence | [NOTICE](NOTICE) |
 | Read what changed in a release | [CHANGELOG.md](CHANGELOG.md) |
 
@@ -222,7 +234,8 @@ to your own openHammy through MCP. The order is the plan.
 - **Bugs and agreed work:** [Issues](https://github.com/openhammy/openHammy/issues). Issues are for
   work that is already agreed.
 
-[CONTRIBUTING.md](CONTRIBUTING.md) says what is welcome and how.
+[CONTRIBUTING.md](CONTRIBUTING.md) says what is welcome and how, and [SUPPORT.md](SUPPORT.md) where to get help.
+Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
 
 ## How openHammy is built
 
@@ -237,7 +250,8 @@ If you work on openHammy with an AI tool, that is fine. See "Using AI tools" in
 
 ## Licence
 
-openHammy is licensed under the [GNU Affero General Public License, version 3](LICENSE).
+openHammy is licensed under the [GNU Affero General Public License, version 3](LICENSE) or (at your
+option) any later version (SPDX: `AGPL-3.0-or-later`).
 
 > [!IMPORTANT]
 > Some things are not covered by the AGPL:

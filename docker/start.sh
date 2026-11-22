@@ -4,7 +4,12 @@
 #   ./start.sh            start (or update) the containers, wait until openHammy answers, then print its
 #                         address and a QR code of it, so a phone can scan it
 #   ./start.sh --build    the same, building the image from this repository (before the first release). It keeps
-#                         a COMPOSE_FILE set in the environment or in .env (compose.tls.yaml, for example) and adds the build file
+#                         a COMPOSE_FILE set in the environment or in .env (compose.local.yaml or compose.tls.yaml, for
+#                         example) and adds the build file
+#   ./start.sh --quiet    the same with Docker's progress hidden (shown only if something fails), and only the address
+#                         and what you have to act on printed: no QR code, no explanations. For scripts and agents
+#   ./start.sh --tailscale  also say how Tailscale on this computer (outside Docker) could serve openHammy to phones.
+#                         Without it, that is only mentioned when it already does
 #
 # It runs "docker compose up -d" and nothing else that changes anything. When this folder is a git clone, it
 # also asks the clone's own remote (git fetch, a few seconds at most, silent when offline) whether the clone
@@ -15,6 +20,10 @@
 # downloaded. "docker compose up -d" stays the manual way; this only adds the message at the end.
 #
 # POSIX sh: works with the sh of macOS and of Linux (dash, busybox).
+#
+# Three setups, chosen by COMPOSE_FILE (in .env, or the environment): compose.yaml (the default: the app and a
+# Tailscale container), compose.local.yaml (the app alone, on this computer only) and compose.tls.yaml (the app
+# alone, with a certificate of your own).
 #
 # Settings for tests and slow machines (environment):
 #   OPENHAMMY_START_WAIT   seconds to wait for openHammy, and again for Tailscale (default 120 and 60)
@@ -34,6 +43,8 @@ SOCKET=/tmp/tailscaled.sock
 # ---- Printing ----
 
 say() { printf '%s\n' "$@"; }
+# Explanations and encouragement: left out with --quiet. Problems and the address itself are not.
+info() { [ "$quiet" = 1 ] || printf '%s\n' "$@"; }
 # Every message below is a few lines on standard error, set apart from Docker's own output.
 problem() {
   printf '\n' >&2
@@ -44,18 +55,24 @@ problem() {
 quote() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
 
 usage() {
-  say 'Usage: ./start.sh [--build]' \
+  say 'Usage: ./start.sh [--build] [--quiet] [--tailscale]' \
     '' \
     'Starts openHammy with Docker Compose, waits until it answers, and prints the address to open it at' \
     'and a QR code of that address. Run it from this folder.' \
     '' \
-    '  --build   build the image from this repository instead of pulling the release image'
+    '  --build      build the image from this repository instead of pulling the release image' \
+    '  --quiet, -q  hide Docker'"'"'s progress and print only the address (and anything that needs your action)' \
+    '  --tailscale  say how Tailscale on this computer, outside Docker, could serve openHammy to your phone'
 }
 
 build=0
+quiet=0
+ask_tailscale=0
 for argument in "$@"; do
   case $argument in
     --build) build=1 ;;
+    -q | --quiet) quiet=1 ;;
+    --tailscale) ask_tailscale=1 ;;
     -h | --help)
       usage
       exit 0
@@ -128,14 +145,19 @@ compose() {
   if [ "$compose_v1" = 1 ]; then docker-compose "$@"; else docker compose "$@"; fi
 }
 
+# The value of a setting in .env (Docker Compose reads that file itself, this shell does not): the last
+# line that sets it, without quotes. Empty when the file or the setting is missing.
+dotenv_value() {
+  [ -f .env ] || return 0
+  sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//p" .env | tail -n 1 | tr -d '\r' | sed "s/[[:space:]]*\$//; s/^\"\(.*\)\"\$/\1/; s/^'\(.*\)'\$/\1/"
+}
+
 # --build adds compose.build.yaml to the compose files in use. Those are COMPOSE_FILE from the environment, else
-# from .env (Docker Compose reads it there itself, this shell does not), else compose.yaml. So a setup that sets
-# COMPOSE_FILE=compose.tls.yaml keeps it with --build.
+# from .env, else compose.yaml. So a setup that sets COMPOSE_FILE=compose.local.yaml or compose.tls.yaml keeps it
+# with --build.
 if [ "$build" = 1 ]; then
   files=${COMPOSE_FILE:-}
-  if [ -z "$files" ] && [ -f .env ]; then
-    files=$(sed -n 's/^[[:space:]]*COMPOSE_FILE[[:space:]]*=[[:space:]]*//p' .env | tail -n 1 | tr -d '\r' | sed "s/[[:space:]]*\$//; s/^\"\(.*\)\"\$/\1/; s/^'\(.*\)'\$/\1/")
-  fi
+  [ -n "$files" ] || files=$(dotenv_value COMPOSE_FILE)
   case ":${files:-compose.yaml}:" in
     *:compose.build.yaml:*) COMPOSE_FILE=${files:-compose.yaml} ;;
     *) COMPOSE_FILE=${files:-compose.yaml}:compose.build.yaml ;;
@@ -251,8 +273,73 @@ warn_if_clone_is_behind
 
 # ---- Start ----
 
-say 'Starting openHammy ...'
+# Which setup is in use: the one with a Tailscale container (compose.yaml), or the app alone (compose.local.yaml, compose.tls.yaml).
+services=$(compose config --services 2>/dev/null)
+has_tailscale_service=1
+printf '%s\n' "$services" | grep -Fx tailscale >/dev/null 2>&1 || has_tailscale_service=0
+has_data_owner=1
+printf '%s\n' "$services" | grep -Fx data-owner >/dev/null 2>&1 || has_data_owner=0
+
+# The data folder on this computer, when .env or the environment names it plainly (or the default, ./openhammy-data).
+# Empty when it is written some other way (a ~ or a variable), which this does not try to expand.
+data_folder=${OPENHAMMY_DATA:-}
+[ -n "$data_folder" ] || data_folder=$(dotenv_value OPENHAMMY_DATA)
+[ -n "$data_folder" ] || data_folder=./openhammy-data
+case $data_folder in
+  *'$'* | '~'*) data_folder= ;;
+esac
+
+# Without the Tailscale container there is no helper to hand the data folder to the app, which runs as an ordinary
+# user: the folder has to be there, and be yours, before Docker is asked to mount it. (Docker would make a missing
+# one, owned by root on Linux, and the app could not write to it.)
+made_data_folder=0
+if [ "$has_tailscale_service" = 0 ] && [ -n "$data_folder" ] && [ ! -e "$data_folder" ]; then
+  mkdir -p -- "$data_folder" 2>/dev/null && made_data_folder=1
+fi
+# With no helper at all (compose.local.yaml), the app runs as OPENHAMMY_UID (1000 if unset), and on Linux that user
+# has to own the folder. A folder this script has just made as root (sudo ./start.sh) is handed over; any other
+# owner is for you to settle, so it stops and says how.
+if [ "$has_tailscale_service" = 0 ] && [ "$has_data_owner" = 0 ] && [ -n "$data_folder" ] && [ -d "$data_folder" ] &&
+  [ "$(uname -s 2>/dev/null)" = Linux ]; then
+  app_uid=${OPENHAMMY_UID:-}
+  [ -n "$app_uid" ] || app_uid=$(dotenv_value OPENHAMMY_UID)
+  [ -n "$app_uid" ] || app_uid=1000
+  app_gid=${OPENHAMMY_GID:-}
+  [ -n "$app_gid" ] || app_gid=$(dotenv_value OPENHAMMY_GID)
+  [ -n "$app_gid" ] || app_gid=1000
+  # shellcheck disable=SC2012
+  owner=$(ls -nd -- "$data_folder" | awk '{ print $3 ":" $4 }')
+  if [ "${owner%%:*}" != "$app_uid" ] &&
+    ! { [ "$made_data_folder" = 1 ] && [ "$(id -u)" = 0 ] && chown -- "$app_uid:$app_gid" "$data_folder" 2>/dev/null; }; then
+    problem "openHammy runs as user $app_uid, but its data folder $data_folder belongs to user ${owner%%:*}, so it could not save anything." \
+      "If that folder is yours (\"id -u\" prints ${owner%%:*}), put these two lines in .env:" \
+      "" \
+      "  OPENHAMMY_UID=${owner%%:*}" \
+      "  OPENHAMMY_GID=${owner#*:}" \
+      "" \
+      "Or give the folder to the user the app runs as:" \
+      "" \
+      "  sudo chown -R $app_uid:$app_gid $(quote "$data_folder")" \
+      "" \
+      "Then run ./start.sh again."
+    exit 1
+  fi
+fi
+
+info 'Starting openHammy ...'
+# What Docker prints while it works (pulling, building, starting) is kept back with --quiet and shown only when it fails.
+quiet_log=
+if [ "$quiet" = 1 ]; then
+  quiet_log=$(mktemp "${TMPDIR:-/tmp}/openhammy-start.XXXXXX" 2>/dev/null) || quiet_log=
+  [ -z "$quiet_log" ] || trap 'rm -f "$quiet_log"' EXIT
+fi
 start_containers() {
+  if [ -n "$quiet_log" ]; then
+    if [ "$build" = 1 ]; then compose up -d --build >"$quiet_log" 2>&1; else compose up -d >"$quiet_log" 2>&1; fi
+    sc_status=$?
+    [ "$sc_status" = 0 ] || cat "$quiet_log" >&2
+    return "$sc_status"
+  fi
   if [ "$build" = 1 ]; then compose up -d --build; else compose up -d; fi
 }
 if ! start_containers; then
@@ -331,7 +418,7 @@ explain_serve_json() {
 
 # ---- Wait for openHammy ----
 
-say 'Waiting for openHammy to answer ...'
+info 'Waiting for openHammy to answer ...'
 waited=0
 healthy=0
 while :; do
@@ -339,7 +426,7 @@ while :; do
     healthy=1
     break
   fi
-  if serve_json_is_a_folder; then
+  if [ "$has_tailscale_service" = 1 ] && serve_json_is_a_folder; then
     explain_serve_json
     exit 1
   fi
@@ -354,7 +441,7 @@ if [ "$healthy" != 1 ]; then
   printf '\nThe end of its log:\n' >&2
   compose logs --no-color --tail 20 openhammy >&2
   state=$(container_state tailscale)
-  if [ -z "$state" ] || [ "$state" != running ]; then
+  if [ "$has_tailscale_service" = 1 ] && { [ -z "$state" ] || [ "$state" != running ]; }; then
     problem "The Tailscale container is \"${state:-missing}\". openHammy shares its network and cannot run without it." \
       "Its log (docker compose logs tailscale) says why. The usual reason is a Tailscale key in .env that has" \
       "expired or was already used: make a new one (step 3c in docs/install.md) and run ./start.sh again."
@@ -366,10 +453,17 @@ fi
 
 # ---- The address ----
 
+# Prints the line a person (or a program) looks for. With --quiet it is the whole output, without the blank lines.
+running_at() {
+  if [ "$quiet" = 1 ]; then say "openHammy is running at $1"; else say '' "openHammy is running at $1" ''; fi
+}
+
 # Where this computer reaches openHammy itself: the port compose publishes on 127.0.0.1.
-local_address=$(compose port tailscale 8080 2>/dev/null | head -n 1)
-[ -n "$local_address" ] || local_address=127.0.0.1:8080
-local_url="http://$local_address"
+published_address() {
+  pa=$(compose port "$1" 8080 2>/dev/null | head -n 1)
+  [ -n "$pa" ] || pa=127.0.0.1:8080
+  printf '%s\n' "$pa"
+}
 
 # Tailscale on this computer itself, outside Docker: the command to run it, or empty when there is none.
 # The Mac app keeps its command inside the app. OPENHAMMY_HOST_TAILSCALE (a command, or empty for "none")
@@ -384,10 +478,11 @@ elif [ -x /Applications/Tailscale.app/Contents/MacOS/Tailscale ]; then
 fi
 
 # The QR code of an address, drawn by the openHammy container. An image from before the code existed
-# cannot draw it; the address above is then all there is.
+# cannot draw it; the address above is then all there is. Not drawn with --quiet.
 show_qr() {
+  [ "$quiet" = 1 ] && return 0
   if ! compose exec -T openhammy openhammy qr "$1" 2>/dev/null; then
-    say '(No QR code: this version of openHammy cannot draw one. "docker compose pull" and run this again for the next release.)'
+    say '(No QR code: this version of openHammy cannot draw one. Update the image and run this again.)'
   fi
 }
 
@@ -403,42 +498,88 @@ check_origin() {
     say '' \
       "One more step: tell openHammy its own address. Put this line in .env (in this folder), then run ./start.sh again:" \
       "" \
-      "  OPENHAMMY_ORIGIN=$1" \
-      "" \
+      "  OPENHAMMY_ORIGIN=$1"
+    info "" \
       "Current browsers work without it; older ones (before 2023) cannot sign in, and Strava needs it." \
       "More in step 3f of docs/install.md."
   fi
 }
 
-# Tailscale is already running on this computer (outside Docker): it can serve openHammy itself.
+# A command as it is typed: a path with a space or other odd character in it is quoted, a plain word is not.
+typed() {
+  case $1 in
+    *[!A-Za-z0-9_./-]*) quote "$1" ;;
+    *) printf '%s\n' "$1" ;;
+  esac
+}
+
+# Tailscale is already running on this computer (outside Docker): it can serve openHammy itself. When it already
+# serves it, this says the address (that is where the app is, whoever asks). How to set it up is said only when
+# asked for: with --tailscale, or by the caller ($1 is "ask") when a Tailscale key was set and did not work.
+# $2 is the compose service that publishes the port.
 suggest_host_tailscale() {
   [ -n "$host_tailscale" ] || return 0
   sh_json=$("$host_tailscale" status --json 2>/dev/null)
   [ "$(printf '%s\n' "$sh_json" | json_string BackendState)" = Running ] || return 0
   sh_name=$(printf '%s\n' "$sh_json" | self_name)
   [ -n "$sh_name" ] || return 0
-  sh_port=${local_address##*:}
+  sh_port=$(published_address "$2")
+  sh_port=${sh_port##*:}
   sh_serving=$("$host_tailscale" serve status 2>/dev/null)
   if printf '%s\n' "$sh_serving" | grep -F ":$sh_port" >/dev/null 2>&1; then
-    say '' "Tailscale on this computer already serves openHammy. Open it on your phone at:" "" "  openHammy is running at https://$sh_name" ""
-    show_qr "https://$sh_name"
+    if [ "$quiet" = 1 ]; then
+      say "openHammy is also at https://$sh_name (Tailscale on this computer)"
+    else
+      say '' "Tailscale on this computer already serves openHammy. Open it on your phone at:" "" "  openHammy is running at https://$sh_name" ""
+      show_qr "https://$sh_name"
+    fi
     check_origin "https://$sh_name"
-  else
+  elif [ "${1:-}" = ask ] || [ "$ask_tailscale" = 1 ]; then
+    sh_command=$(typed "$host_tailscale")
     say '' \
       "Tailscale is already on this computer, so it can serve openHammy without the Tailscale container:" \
       "" \
-      "  tailscale serve --bg $sh_port" \
+      "  $sh_command serve --bg $sh_port" \
       "" \
       "Then open https://$sh_name on your phone (HTTPS certificates must be enabled: step 3b in docs/install.md)," \
       "and run ./start.sh again for a QR code. More in \"If Tailscale is already on this computer\" in docs/install.md."
+    case $host_tailscale in
+      /*) info "(On a Mac the Tailscale app keeps its command inside the app, which is why the whole path is written out.)" ;;
+    esac
   fi
 }
 
-# Without a Tailscale container (compose.tls.yaml): the address is whatever OPENHAMMY_ORIGIN says.
-if ! compose config --services 2>/dev/null | grep -Fx tailscale >/dev/null 2>&1; then
+# Without a Tailscale container: the app alone, either on this computer only (compose.local.yaml, which publishes
+# port 8080) or with a certificate of your own (compose.tls.yaml, whose address is whatever OPENHAMMY_ORIGIN says).
+if [ "$has_tailscale_service" = 0 ]; then
+  # The app answers, so it has written its database. If the folder on this computer has none, Docker's Linux machine
+  # cannot see this folder and the data is going into the machine, not onto this disk (Colima, outside the home folder).
+  if [ -n "$data_folder" ] && [ ! -e "$data_folder/openhammy.sqlite" ]; then
+    problem "openHammy is running, but it is not saving to $data_folder on this computer: the database is not there." \
+      "Docker's Linux machine cannot see this folder, so the data is going into the machine instead. This happens with" \
+      "Colima when the openHammy folder is outside your home folder. Stop it, then either move the clone under your" \
+      "home folder, or share its folder with Colima:" \
+      "" \
+      "  docker compose down" \
+      "  colima stop; colima start --mount \$HOME:w --mount $(quote "$(dirname "$folder")"):w" \
+      "" \
+      "Keep --mount \$HOME:w in it: --mount replaces Colima's list of shared folders. Then run ./start.sh again." \
+      "(If you use Docker Desktop or OrbStack, share this folder in their settings instead.)" \
+      "More in \"On a Mac\" in docs/install.md."
+    exit 1
+  fi
+  if compose port openhammy 8080 >/dev/null 2>&1; then
+    local_url="http://$(published_address openhammy)"
+    running_at "$local_url"
+    info "That address works on this computer only, which is all you need to use it here (Chrome or Edge, for riding)." \
+      "Using it on other devices too? Add Tailscale: run \"docker compose down\", then remove COMPOSE_FILE from .env and" \
+      "see step 3 of docs/install.md."
+    suggest_host_tailscale '' openhammy
+    exit 0
+  fi
   origin=$(origins | head -n 1)
   if [ -n "$origin" ]; then
-    say '' "openHammy is running at $origin" ''
+    running_at "$origin"
     show_qr "$origin"
   else
     say '' "openHammy is running. This setup has no Tailscale container, so there is no address to look up." \
@@ -446,6 +587,8 @@ if ! compose config --services 2>/dev/null | grep -Fx tailscale >/dev/null 2>&1;
   fi
   exit 0
 fi
+
+local_url="http://$(published_address tailscale)"
 
 # Without a Tailscale key the container only holds the network: openHammy answers on this computer alone.
 # The variable is read by the shell inside the container, not by this one.
@@ -457,11 +600,11 @@ if [ "$key" = nokey ]; then
     explain_serve_json
     exit 1
   fi
-  say '' "openHammy is running at $local_url" '' \
-    "That is all you need to use it on this computer (Chrome or Edge, for riding). Nothing else to set up." \
+  running_at "$local_url"
+  info "That address works on this computer only, which is all you need to use it here (Chrome or Edge, for riding)." \
     "Using it on other devices too? Add a Tailscale key: put it in .env (TS_AUTHKEY, step 3c in docs/install.md)" \
     "and run ./start.sh again."
-  suggest_host_tailscale
+  suggest_host_tailscale '' tailscale
   exit 0
 fi
 
@@ -498,7 +641,7 @@ if [ "$state" != Running ]; then
     printf '\nThe end of the Tailscale log:\n' >&2
     compose logs --no-color --tail 15 tailscale >&2
   fi
-  suggest_host_tailscale
+  suggest_host_tailscale ask tailscale
   exit 1
 fi
 
@@ -511,9 +654,9 @@ if [ -z "$name" ]; then
 fi
 url="https://$name"
 
-say '' "openHammy is running at $url" ''
+running_at "$url"
 show_qr "$url"
-say '' 'Scan the code with the phone camera, with Tailscale switched on in the phone.' \
+info '' 'Scan the code with the phone camera, with Tailscale switched on in the phone.' \
   'The first visit can take up to half a minute while Tailscale gets the HTTPS certificate.'
 
 if printf '%s\n' "$status_json" | grep -E '"CertDomains":[[:space:]]*null' >/dev/null 2>&1; then

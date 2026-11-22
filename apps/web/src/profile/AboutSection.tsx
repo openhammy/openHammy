@@ -109,7 +109,7 @@ export function AboutSection({ licencesHref, closeHref }: { licencesHref: string
         <Row title="Release notes" subtitle={<a href={RELEASES_URL} {...external}>What changed in each version</a>} leading={<TileIcon glyph="star" color={rowTint.pro} />} />
       </InsetSection>
       <InsetSection header="Legal and support" footer="openHammy is free software. The Hammy name and artwork are not part of that licence: see Trademark.">
-        <Row title="Licence" subtitle={<a href={LICENCE_URL} {...external}>GNU Affero General Public License, version 3</a>} leading={<TileIcon glyph="shield" color={rowTint.privacy} />} />
+        <Row title="Licence" subtitle={<a href={LICENCE_URL} {...external}>GNU Affero General Public License, v3 or later</a>} leading={<TileIcon glyph="shield" color={rowTint.privacy} />} />
         <Row title="Source code" subtitle={<a href={REPOSITORY_URL} {...external}>github.com/openhammy/openHammy</a>} leading={<TileIcon glyph="link" color={rowTint.strava} />} />
         <Row title="Support" subtitle={<a href={ISSUES_URL} {...external}>Report a problem or ask for help</a>} leading={<TileIcon glyph="mail" color={rowTint.riders} />} />
         <Row title="Trademark" subtitle={<a href={TRADEMARK_URL} {...external}>The name and artwork</a>} leading={<TileIcon glyph="person" color={rowTint.account} />} />

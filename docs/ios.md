@@ -55,8 +55,8 @@ server.
 
 ## What is and is not known
 
-Riding in openHammy is new. Bluefy is made by someone else, publishes little about what it supports, and
-the project has not yet confirmed riding in it against real trainers. If something fails, the other places
+Riding from an iPhone or iPad in Bluefy is untested: the project has not yet ridden it on a real trainer.
+Bluefy is made by someone else and publishes little about what it supports. If something fails, the other places
 that definitely work are Chrome or Edge on a computer, and Chrome on an Android phone or tablet. Tell us what
 you saw, with your iPhone or iPad model, the iOS version, the Bluefy version and the trainer, in
 [Discussions](https://github.com/openhammy/openHammy/discussions/categories/q-a).

@@ -16,8 +16,8 @@ import { useRideState } from './RideProvider'
 import { FakeRideEngine, FakeSensors, FakeWakeLock, shortWorkout, trainerCapabilities } from './testRide'
 
 // The ride and Completion as a computer draws them (the desktop look): the same figures, controls, roles and
-// test ids as on a phone, laid out for the width, plus what only the width has room for: the power recorded
-// so far while riding, the intervals as a table, and what is next on the plan.
+// test ids as on a phone, laid out for the width as Hammy's iPad board is (no power-so-far chart while riding), plus
+// what only the width has room for in Completion: the intervals as a table, and what is next on the plan.
 
 vi.mock('../library/download', () => ({ downloadBytes: () => undefined }))
 
@@ -127,11 +127,11 @@ describe('the ride on a computer', () => {
     expect(screen.getByRole('dialog', { name: 'Short Spin' })).toBe(rideScreen())
     expect(rideScreen().hasAttribute('data-desktop')).toBe(true)
     expect(text('ride-interval')).toBe('Interval 1 of 3')
-    expect(text('ride-target')).toContain('125 W')
+    expect(text('ride-target')).toContain('125')
     expect(text('ride-power')).toBe('180')
     expect(text('ride-left-in-step')).toBe('0:20')
-    expect(text('ride-clock')).toBe('Remaining1:10')
-    expect(text('ride-elapsed')).toBe('0:00')
+    expect(text('ride-clock')).toBe('1:10 left')
+    expect(text('ride-elapsed')).toBe('0:00 elapsed')
     expect(text('ride-chip')).not.toBe('')
     expect(within(rideScreen()).getByText('Z1 · 50%')).toBeTruthy()
     expect(within(rideScreen()).getByRole('progressbar', { name: 'Step progress' })).toBeTruthy()
@@ -140,33 +140,34 @@ describe('the ride on a computer', () => {
     expect(within(rideScreen()).queryByTestId('ride-grabber')).toBeNull()
   })
 
-  it('draws cadence and heart rate large, and says why when there is no reading', () => {
+  it('shows cadence and heart rate as sensor rows once they have a source, with the connections in the bar', () => {
     const { sensors } = ride()
-    const now = within(rideScreen()).getByRole('region', { name: 'Now' })
-    expect(now.textContent).toContain('Cadence')
-    expect(now.textContent).toContain('Heart rate')
-    expect(now.textContent).not.toContain('bpm')
+    const status = within(rideScreen()).getByRole('region', { name: 'Status' })
+    expect(status.textContent).not.toContain('Heart rate')
     act(() => {
       sensors.connect('heartRate', 'Strap')
       sensors.readings = { power: 180, cadence: 89, heartRate: 158 }
       sensors.changes.send()
     })
-    expect(now.textContent).toContain('89rpm')
-    expect(now.textContent).toContain('158bpm')
+    expect(status.textContent).toContain('Cadence')
+    expect(status.textContent).toContain('89rpm')
+    expect(status.textContent).toContain('158bpm')
     expect(text('ride-connections')).toBe('Trainer connectedStrap connected')
   })
 
-  it('has every control of the phone’s ride in its rail, and they act the same', () => {
+  it('has every control of the phone’s ride, and they act the same', () => {
     const { engine } = ride()
-    const rail = within(rideScreen()).getByRole('complementary', { name: 'Step and controls' })
+    const rail = rideScreen()
     for (const id of ['ride-intensity-down', 'ride-intensity-up', 'ride-extend', 'ride-pause', 'ride-skip', 'ride-end']) {
       expect(within(rail).getByTestId(id), id).toBeTruthy()
     }
     expect(within(rail).getByTestId('ride-state')).toBeTruthy()
+    // End is in the top bar, not among the bottom row's controls.
+    expect(within(rideScreen()).getByRole('banner').contains(within(rail).getByTestId('ride-end'))).toBe(true)
 
     fireEvent.click(within(rail).getByRole('button', { name: 'Increase intensity' }))
     expect(text('ride-intensity')).toBe('101%')
-    expect(text('ride-target')).toContain('126 W')
+    expect(text('ride-target')).toContain('126')
     fireEvent.click(within(rail).getByRole('button', { name: 'Decrease intensity' }))
     expect(text('ride-intensity')).toBe('100%')
 
@@ -194,7 +195,7 @@ describe('the ride on a computer', () => {
     expect(screen.getByTestId('ride-strip')).toBeTruthy()
   })
 
-  it('asks before it ends the ride, from End in the rail', () => {
+  it('asks before it ends the ride, from End in the top bar', () => {
     const { engine } = ride((each) => {
       each.recorder = recorder(() => undefined)
     })
@@ -205,32 +206,21 @@ describe('the ride on a computer', () => {
     expect(engine.ended).toBe(false)
   })
 
-  it('charts the power recorded so far against its target, and the stress so far', () => {
-    let stored: StoredRide | undefined
+  it('draws no power-so-far chart and no training stress while riding', () => {
     const { engine } = ride((each) => {
-      each.recorder = recorder(() => stored)
+      each.recorder = recorder(() => recorded(65))
     })
-    const soFar = within(rideScreen()).getByTestId('ride-so-far')
-    // Nothing readable yet: a line, never an empty chart.
-    expect(soFar.textContent).toContain('Nothing is recorded yet.')
-    expect(text('ride-tss')).toBe('TSS so far—')
-    // Past the first twenty seconds the recorder is read again every ten seconds of the ride clock, not on every tick.
-    act(() => engine.advance(20))
-    stored = recorded(65)
-    act(() => engine.advance(5))
-    expect(within(soFar).queryByTestId('ride-chart')).toBeNull()
-    act(() => engine.advance(5))
-    const chart = within(soFar).getByTestId('ride-chart')
-    expect(chart.querySelectorAll('path.line.power').length).toBeGreaterThan(0)
-    expect(chart.querySelectorAll('path.target').length).toBeGreaterThan(0)
-    expect(text('ride-tss')).toMatch(/^TSS so far\d+$/u)
+    act(() => engine.advance(30))
+    expect(within(rideScreen()).queryByTestId('ride-so-far')).toBeNull()
+    expect(within(rideScreen()).queryByTestId('ride-tss')).toBeNull()
+    expect(within(rideScreen()).queryByTestId('ride-chart')).toBeNull()
+    expect(rideScreen().textContent).not.toContain('TSS')
   })
 
-  it('says the chart starts with the first pedal stroke while it waits for one', () => {
+  it('still disables Pause while it waits for the first pedal stroke', () => {
     ride((engine) => {
       engine.waitingForPedalling = true
     })
-    expect(text('ride-so-far')).toContain('The chart starts with the first pedal stroke.')
     expect((within(rideScreen()).getByTestId('ride-pause') as HTMLButtonElement).disabled).toBe(true)
   })
 

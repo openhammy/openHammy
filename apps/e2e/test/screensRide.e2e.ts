@@ -193,7 +193,7 @@ describe('Preflight, the ride and Completion in each look', () => {
 })
 
 describe('The ride and Completion on a computer, with something recorded', () => {
-  it('charts the power so far beside a rail of controls, pauses, and names what is next on the plan', async () => {
+  it('draws the wide board with every control in one row, pauses, and names what is next on the plan', async () => {
     const device = devices.find((each) => each.name === 'desktop')!
     const { width, height } = device.options.viewport!
     const context = await newRidingContext(browser, server, session, { ...device.options, colorScheme: 'light', reducedMotion: 'reduce' })
@@ -217,28 +217,34 @@ describe('The ride and Completion on a computer, with something recorded', () =>
     await shows(preflight.getByTestId('preflight-trainer'), 'ERG ready')
     await preflight.getByRole('button', { name: 'Start workout' }).click()
 
-    // Into the second interval, so the chart has a first bin behind it and the target has stepped.
+    // Into the second interval, so the target has stepped.
     const ride = page.getByTestId('ride-screen')
     await ride.waitFor()
     await pedal(page, 'pedal')
     await shows(ride.getByTestId('ride-interval'), 'Interval 2 of 3', 40_000)
     await shows(ride.getByTestId('ride-elapsed'), /0:4[2-9]/u, 40_000)
-    const chart = ride.getByTestId('ride-so-far').getByTestId('ride-chart')
-    await chart.waitFor()
-    expect(await chart.locator('path.line.power').count()).toBeGreaterThan(0)
+    // Hammy's board has no power-so-far chart, and no training stress while riding.
+    expect(await ride.getByTestId('ride-so-far').count()).toBe(0)
+    expect(await ride.getByTestId('ride-tss').count()).toBe(0)
     await shows(ride.getByTestId('ride-connections'), 'Trainer connected')
-    // The page doesn't scroll sideways, the main column is to the left, and the rail holds every control at the right.
+    // The page doesn't scroll sideways, and everything, the profile and the one row of controls included, fits the window.
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
     const power = (await ride.getByTestId('ride-power').boundingBox())!
     expect(power.height).toBeGreaterThanOrEqual(72)
-    for (const id of ['ride-intensity-down', 'ride-intensity-up', 'ride-extend', 'ride-pause', 'ride-skip', 'ride-end', 'ride-left-in-step']) {
+    const controls = ['ride-intensity-down', 'ride-intensity-up', 'ride-extend', 'ride-pause', 'ride-skip']
+    const rows = new Set<number>()
+    for (const id of [...controls, 'ride-end', 'ride-left-in-step']) {
       const box = (await ride.getByTestId(id).boundingBox())!
-      expect(box.x, id).toBeGreaterThan(width - 360)
       expect(box.y + box.height, id).toBeLessThanOrEqual(height)
+      if (controls.includes(id)) rows.add(Math.round(box.y / 10))
     }
-    // Everything fits a 900 px window without scrolling the main column.
-    const strip = (await ride.getByTestId('ride-clock').boundingBox())!
-    expect(strip.y + strip.height).toBeLessThanOrEqual(height)
+    expect(rows.size, 'the controls sit in one row').toBe(1)
+    // End is in the top bar, at least 44 px.
+    const end = (await ride.getByTestId('ride-end').boundingBox())!
+    expect(end.y).toBeLessThan(60)
+    expect(Math.min(end.width, end.height)).toBeGreaterThanOrEqual(44)
+    const clock = (await ride.getByTestId('ride-clock').boundingBox())!
+    expect(clock.y + clock.height).toBeLessThanOrEqual(height)
     await shoot('ride-chart')
 
     await ride.getByTestId('ride-pause').click()

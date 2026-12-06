@@ -46,8 +46,11 @@ cd openHammy/docker
 cp .env.example .env
 ```
 
+Until openHammy is public, `git clone` asks for a GitHub sign-in and fails with "could not read Username"
+without one; sign in to GitHub first (for example with `gh auth login`).
+
 Run every `docker compose` command below, and `./start.sh`, from this `docker` folder. Your data will
-live in `docker/openhammy-data`, next to the clone. To keep it somewhere else, set `OPENHAMMY_DATA` in
+live in `docker/openhammy-data`, inside the clone. To keep it somewhere else, set `OPENHAMMY_DATA` in
 `.env`.
 
 ## 2. Use it on this computer
@@ -84,8 +87,9 @@ What this way cannot do: no other device can reach it (the port is open on this 
 has no Web Bluetooth, and the computer has to be awake while you use it. For other devices, go on to
 step 3.
 
-To check that everything is running, `docker compose ps` should list `openhammy` as `healthy`, and
-`curl http://127.0.0.1:8080/api/health` should print `{"ok":true}`.
+To check that everything is running, `docker compose ps` should list `openhammy` as `healthy` (it can take
+about 30 seconds to say so), and `curl http://127.0.0.1:8080/api/health` should print `{"ok":true}`. Use the
+port the script printed if it is not 8080.
 
 While you have no Tailscale key, the Tailscale container does not start Tailscale at all: it only holds
 the network for the app, and its log (`docker compose logs tailscale`) says so. This is why this step needs
@@ -127,7 +131,10 @@ the same in both, so nothing is lost by switching.
 ### Port 8080 is already in use
 
 If port 8080 is already in use on this computer, add `OPENHAMMY_PORT=8081` to `.env` and run `./start.sh`
-again; open `http://127.0.0.1:8081` instead. (Do not edit the `ports` line in `compose.yaml`: `git pull`
+again; open `http://127.0.0.1:8081` instead. Docker does not always report the clash (with Colima it
+prints nothing and the port just answers as the other program); `./start.sh` checks that openHammy answers at
+the address and stops with this advice if it does not. Without the script, `curl` the health address from
+step 2 to check. (Do not edit the `ports` line in `compose.yaml`: `git pull`
 refuses to update a file you changed. `.env` is yours and is never touched by an update.)
 
 ## 3. Optional: other devices (Tailscale)
@@ -212,7 +219,7 @@ Strava needs the line too: it is the address Strava sends a rider's browser back
 It is safe to set: only requests that name exactly this address are added, nothing else is let in.
 Write the address as it is in the address bar, with `https://` and without a path.
 
-To check it, this prints `401` (wrong password, as it should be) and not `403`:
+To check it, this prints `401` (wrong password, as it should be) and not `403` (change `8080` to your port if you set `OPENHAMMY_PORT`):
 
 ```sh
 curl -s -o /dev/null -w '%{http_code}\n' -X POST http://127.0.0.1:8080/api/auth/sign-in \
@@ -265,7 +272,7 @@ cd docker
 **Do not run `docker compose pull`** there. It asks GitHub for an image that has not been published yet
 (and that you do not use), and stops with `denied`. If you have seen that word, this is why: skip the
 command. (If you also run Tailscale's container and want its newest image, `docker compose pull
---ignore-buildable` pulls it and leaves your own build alone.)
+tailscale` pulls only that one and leaves your own build alone.)
 
 **You run the released image** (plain `./start.sh`; possible once the first release is out):
 
@@ -300,7 +307,8 @@ password. The server can keep running.
 ## Back up your data
 
 Everything the household owns is in the data folder (`docker/openhammy-data`, or wherever
-`OPENHAMMY_DATA` points): the database, and the Tailscale machine's identity. It includes every
+`OPENHAMMY_DATA` points; `openhammy-data` in the repository folder if you used the `docker run` command
+under [If Tailscale is already on this computer](#if-tailscale-is-already-on-this-computer)): the database, and the Tailscale machine's identity. It includes every
 rider's rides and heart rate, and it is not encrypted, so keep copies somewhere private.
 
 Do not copy the folder while openHammy is running: a database that is being written can give you a
@@ -308,11 +316,11 @@ broken copy. Stop it, copy the folder, start it again:
 
 ```sh
 docker compose stop
-sudo cp -a openhammy-data /somewhere/safe/openhammy-data-copy
+sudo cp -a openhammy-data /somewhere/safe/openhammy-data-copy   # on a Mac, plain cp -a is enough
 docker compose start
 ```
 
-On Linux the copy needs `sudo`: the Tailscale identity belongs to root and the rest to user 1000, and
+On Linux the copy needs `sudo` (on a Mac it does not): the Tailscale identity belongs to root and the rest to user 1000, and
 some of it only they can read. `cp -a` also keeps those owners, so the copy works when you put it back.
 
 To restore, stop openHammy, put the copy back in place of the folder (`sudo cp -a` again), and start it.
@@ -326,7 +334,7 @@ you have serve openHammy. You get `https://<this-computer>.<your-tailnet>.ts.net
 step 3b, then, from the repository folder:
 
 ```sh
-mkdir -p openhammy-data
+mkdir -p openhammy-data   # in the repository folder, not in docker/
 docker run -d --name openhammy --restart unless-stopped \
   --user "$(id -u):$(id -g)" \
   -p 127.0.0.1:8080:8080 \
@@ -336,6 +344,9 @@ docker run -d --name openhammy --restart unless-stopped \
   ghcr.io/openhammy/openhammy:1
 tailscale serve --bg 8080
 ```
+
+Tailscale keeps one Serve setting for this computer's HTTPS address, and `serve --bg` replaces what it
+points at now. If you already serve something else there, run `tailscale serve status` first to see it.
 
 **On a Mac with the Tailscale app, `tailscale` is not a command you can type**: the app keeps it inside
 itself, and the shell answers "command not found". Write the whole path instead:
@@ -429,7 +440,7 @@ Colima, and a clone outside the home folder with Colima (both in [On a Mac](#on-
 
 **Then tell the person** the address, that they should open it in Chrome or Edge on this computer and
 choose the household password, add the first rider, and that everything they own is in the
-`openhammy-data` folder next to `docker/` (back it up, [Back up your data](#back-up-your-data)). Mention
+`openhammy-data` folder inside `docker/` (back it up, [Back up your data](#back-up-your-data)). Mention
 how to stop it (`docker compose stop`, in the `docker` folder) and to update it ([Update](#update)). Do not
 expose it to the internet (no port forwarding, no Tailscale Funnel).
 

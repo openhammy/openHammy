@@ -204,7 +204,7 @@ if [ "$real_folder" != "$folder" ]; then
     "Your computer opens both, but Docker's Linux machine (Colima in particular) tells capital letters apart," \
     "and would not find openHammy's files here. Go to the exact spelling and run this again:" \
     "" \
-    "  cd $(quote "$real_folder") && ./start.sh"
+    "  cd $(quote "$real_folder") && ./start.sh$([ "$build" = 1 ] && printf ' --build')"
   exit 1
 fi
 
@@ -465,6 +465,28 @@ published_address() {
   printf '%s\n' "$pa"
 }
 
+# Stops with a message unless openHammy itself answers at the address this computer will be told to open. Docker
+# reports no clash when another program holds the port on a Colima Mac (only Colima's own log says the forward
+# failed), so the app can be healthy inside while that address reaches something else or nothing. Skipped
+# without curl. $1 is the compose service that publishes the port.
+require_local_address() {
+  rl_address=$(published_address "$1")
+  command -v curl >/dev/null 2>&1 || return 0
+  rl_tries=0
+  while :; do
+    case $(curl -s --max-time 3 "http://$rl_address/api/health" 2>/dev/null) in
+      *'"ok":true'*) return 0 ;;
+    esac
+    rl_tries=$((rl_tries + 1))
+    [ "$rl_tries" -lt 5 ] || break
+    sleep "$POLL"
+  done
+  problem "openHammy is running, but http://$rl_address does not reach it: another program on this computer probably" \
+    "uses port ${rl_address##*:}. Docker does not always say so (Colima does not). Put OPENHAMMY_PORT=8081 (or another" \
+    "free port) in .env and run ./start.sh again; see \"Port 8080 is already in use\" in docs/install.md."
+  exit 1
+}
+
 # Tailscale on this computer itself, outside Docker: the command to run it, or empty when there is none.
 # The Mac app keeps its command inside the app. OPENHAMMY_HOST_TAILSCALE (a command, or empty for "none")
 # replaces the search; the tests use it.
@@ -541,6 +563,9 @@ suggest_host_tailscale() {
       "" \
       "  $sh_command serve --bg $sh_port" \
       "" \
+      "Serve keeps one setting for this computer's HTTPS address: this command replaces whatever it points at now." \
+      "Run \"$sh_command serve status\" first to see it." \
+      "" \
       "Then open https://$sh_name on your phone (HTTPS certificates must be enabled: step 3b in docs/install.md)," \
       "and run ./start.sh again for a QR code. More in \"If Tailscale is already on this computer\" in docs/install.md."
     case $host_tailscale in
@@ -569,6 +594,7 @@ if [ "$has_tailscale_service" = 0 ]; then
     exit 1
   fi
   if compose port openhammy 8080 >/dev/null 2>&1; then
+    require_local_address openhammy
     local_url="http://$(published_address openhammy)"
     running_at "$local_url"
     info "That address works on this computer only, which is all you need to use it here (Chrome or Edge, for riding)." \
@@ -588,6 +614,7 @@ if [ "$has_tailscale_service" = 0 ]; then
   exit 0
 fi
 
+require_local_address tailscale
 local_url="http://$(published_address tailscale)"
 
 # Without a Tailscale key the container only holds the network: openHammy answers on this computer alone.

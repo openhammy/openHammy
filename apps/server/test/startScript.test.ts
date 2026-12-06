@@ -81,6 +81,12 @@ const FAKE_CHOWN = `#!/bin/sh
 echo "chown $*" >> "$FAKE_DIR/calls"
 `
 
+/** The stand-in for curl: the app's health answer at the published address, unless another program holds the port. */
+const FAKE_CURL = `#!/bin/sh
+[ -e "$FAKE_DIR/port_taken" ] && { echo '<h1>Directory listing</h1>'; exit 0; }
+echo '{"ok":true}'
+`
+
 /** The stand-in for the tailscale command of the computer itself. */
 const FAKE_HOST_TAILSCALE = `#!/bin/sh
 case $1 in
@@ -123,7 +129,7 @@ class World {
 
   constructor() {
     for (const folder of [this.fake, this.folder, this.bin]) mkdirSync(folder)
-    for (const [name, content] of [['docker', FAKE_DOCKER], ['uname', FAKE_UNAME], ['id', FAKE_ID], ['chown', FAKE_CHOWN]] as const) {
+    for (const [name, content] of [['docker', FAKE_DOCKER], ['uname', FAKE_UNAME], ['id', FAKE_ID], ['chown', FAKE_CHOWN], ['curl', FAKE_CURL]] as const) {
       writeFileSync(join(this.bin, name), content)
       chmodSync(join(this.bin, name), 0o755)
     }
@@ -244,6 +250,16 @@ describe('docker/start.sh', () => {
     expect(result.out).toContain('openHammy is running at http://127.0.0.1:8080')
     expect(result.out).toContain('TS_AUTHKEY')
     expect(result.out).not.toContain('[QR')
+  })
+
+  it('stops instead of printing an address that reaches another program (Colima reports no port clash)', () => {
+    world.set('key', 'nokey')
+    world.set('port_taken')
+    const result = world.run()
+    expect(result.code).toBe(1)
+    expect(result.out).not.toContain('openHammy is running at')
+    expect(result.err).toContain('http://127.0.0.1:8080 does not reach it')
+    expect(result.err).toContain('OPENHAMMY_PORT=8081')
   })
 
   it('explains a serve.json that is a folder even when openHammy answers and there is no Tailscale key', () => {

@@ -14,8 +14,8 @@ cd docker
 ```
 
 **Do not run `docker compose pull` for this.** It asks GitHub for an image that has not been published yet,
-and stops with `denied`. If you have seen that, skip the command. (`docker compose pull --ignore-buildable`
-leaves the image you build alone and pulls only what is not built, such as Tailscale's container.)
+and stops with `denied`. If you have seen that, skip the command. (`docker compose pull tailscale`
+pulls only Tailscale's container and leaves the image you build alone.)
 
 **You run the released image** (plain `./start.sh`; possible once the first release is out):
 

@@ -12,9 +12,10 @@
 | [https.md](https.md) | Advanced: HTTPS on your home network with your own certificate (`TLS_CERT`, `TLS_KEY`), without Tailscale. |
 | [ios.md](ios.md) | iPhone and iPad: the home-screen icon cannot ride; riding works in Bluefy. |
 | [bluetooth.md](bluetooth.md) | Troubleshooting Bluetooth: no trainer in the list, no ERG, drops. |
-| [server-api.md](server-api.md) | Server API: the HTTP form of the sync rules, the household password, the changes feed and Strava. |
+| [server-api.md](server-api.md) | Server API: the HTTP form of the sync rules, the household password, the changes feed, Strava and intervals.icu. |
 | [ai.md](ai.md) | Connect your own AI: make an access token, then copy-paste setup for Claude Code, Codex, Cursor, VS Code, Kimi Code, LM Studio and Claude Desktop, on the same computer or over Tailscale. |
 | [backup-and-restore.md](backup-and-restore.md) | Download everything, the optional nightly copy, the copy made before an update, and how to restore one. |
+| [intervals.md](intervals.md) | Send rides, FTP and weight to intervals.icu with each rider's own API key: connecting, what is sent, troubleshooting. |
 | [strava.md](strava.md) | Send rides to Strava through an app you create yourself: set-up, connecting each rider, how uploads run, disconnecting, troubleshooting. |
 
 For the people who publish releases: [release.md](release.md).

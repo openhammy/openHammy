@@ -5,6 +5,7 @@ import { RateLimiter } from '../src/auth/rateLimit'
 import { SESSION_COOKIE } from '../src/auth/sessions'
 import type { Config } from '../src/config'
 import { type Db, openMemoryDatabase } from '../src/db'
+import { IntervalsService } from '../src/intervals/service'
 import { StravaService } from '../src/strava/service'
 import { BackupService } from '../src/system/backups'
 import { UpdateChecker } from '../src/system/updates'
@@ -12,6 +13,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FakeGithub } from './fakeGithub'
+import { FakeIntervals } from './fakeIntervals'
 import { FakeStrava } from './fakeStrava'
 
 export const PASSWORD = 'correct horse battery'
@@ -33,6 +35,10 @@ export interface Harness {
   readonly stravaService: StravaService
   /** The stand-in for Strava the server's calls go to. */
   readonly strava: FakeStrava
+  /** The intervals.icu service, talking to `intervals` below instead of to intervals.icu. */
+  readonly intervalsService: IntervalsService
+  /** The stand-in for intervals.icu the server's calls go to. */
+  readonly intervals: FakeIntervals
   /** The nightly backups, working in `config.dataDir` (a folder of its own). */
   readonly backups: BackupService
   /** The update check, talking to `github` below instead of to GitHub. */
@@ -81,6 +87,7 @@ export function testConfig(overrides: Partial<Config> = {}): Config {
     // A tiny cost keeps the tests fast; the format carries its own cost.
     scryptCost: 16,
     stravaUrl: 'https://strava.test',
+    intervalsUrl: 'https://intervals.test',
     tls: null,
     ...overrides,
   }
@@ -92,6 +99,8 @@ export function harness(options: { config?: Partial<Config>; headerRules?: Param
   const config = testConfig({ dataDir: mkdtempSync(join(tmpdir(), 'openhammy-test-')), ...options.config })
   const strava = new FakeStrava({ now: () => Math.floor(clock.now.getTime() / 1000) })
   const stravaService = new StravaService({ db, clock: clock.read, url: config.stravaUrl, send: strava.fetch })
+  const intervals = new FakeIntervals()
+  const intervalsService = new IntervalsService({ db, clock: clock.read, url: config.intervalsUrl, send: intervals.fetch })
   const github = new FakeGithub()
   const backups = new BackupService({ db, dataDir: config.dataDir, clock: clock.read, log: () => undefined })
   const logged: string[] = []
@@ -101,6 +110,7 @@ export function harness(options: { config?: Partial<Config>; headerRules?: Param
     config,
     clock: clock.read,
     strava: stravaService,
+    intervals: intervalsService,
     backups,
     updates,
     limiter: new RateLimiter(5, 60_000, () => clock.now.getTime()),
@@ -144,6 +154,8 @@ export function harness(options: { config?: Partial<Config>; headerRules?: Param
     config,
     stravaService,
     strava,
+    intervalsService,
+    intervals,
     backups,
     updates,
     github,

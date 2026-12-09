@@ -31,6 +31,7 @@ All optional. They come from the environment.
 | `OPENHAMMY_ORIGIN` | none | The server's own public address(es), comma separated, such as `https://openhammy.example.ts.net`: writes whose `Origin` is exactly one of them are accepted. Set it when HTTPS is ended by a proxy that is not trusted (the Docker compose and Tailscale Serve setups), where the server cannot see its own address. Must be `http://` or `https://`; the server refuses to start on anything else. |
 | `TLS_CERT`, `TLS_KEY` | none | Files of a certificate and its private key (PEM). Set both, or neither: with both the server speaks HTTPS itself (the `docker/compose.tls.yaml` setup, [docs/https.md](../../docs/https.md)); with one it refuses to start. Read once at start, so restart after renewing. |
 | `OPENHAMMY_STRAVA_URL` | `https://www.strava.com` | Where the server's Strava calls go. Only a test points it elsewhere, at a stand-in for Strava; leave it unset. |
+| `OPENHAMMY_INTERVALS_URL` | `https://intervals.icu` | Where the server's intervals.icu calls go. Only a test points it elsewhere, at a stand-in for intervals.icu; leave it unset. |
 | `OPENHAMMY_TRUSTED_PROXIES` | `loopback` | Addresses of reverse proxies whose `X-Forwarded-For` and `X-Forwarded-Proto` are believed. `loopback` is `127.0.0.1` and `::1`. Set it empty to believe no proxy; the Docker compose setup does. |
 
 ## Export, backups and the update check
@@ -40,7 +41,7 @@ All optional. They come from the environment.
 - The optional nightly copy (`src/system/backups.ts`) is a setting in `settings` that the household
   turns on in the web app; the copy before a schema change (`src/db/index.ts`) is always made.
 - The update check (`src/system/updates.ts`) asks `api.github.com` once a day for the latest release and
-  can be turned off in the web app. It is the server's only outbound call besides Strava.
+  can be turned off in the web app. It is the server's only outbound call besides Strava and intervals.icu.
 
 Tests give them a fake clock and a fake GitHub (`test/fakeGithub.ts`). The behaviour is described in
 [docs/backup-and-restore.md](../../docs/backup-and-restore.md) and [docs/server-api.md](../../docs/server-api.md).
@@ -91,7 +92,7 @@ data/
 ```
 
 The schema is a list of numbered steps in `src/db/migrations.ts`, applied on start. A step that has run
-is never edited. `0003_strava` adds the Strava tables (a rider's tokens, the upload queue and the sign-ins in flight). `0004_ai_access` adds `access_tokens` and `ai_audit` for the AI connection (see [docs/ai.md](../../docs/ai.md)). Every table that sync
+is never edited. `0003_strava` adds the Strava tables (a rider's tokens, the upload queue and the sign-ins in flight). `0004_ai_access` adds `access_tokens` and `ai_audit` for the AI connection (see [docs/ai.md](../../docs/ai.md)). `0008_intervals` adds a rider's intervals.icu key and upload queue. Every table that sync
 reads has a `seq` column, stamped from one counter (`counters.seq`) inside the write's transaction.
 
 ## What is in `src/`
@@ -104,6 +105,7 @@ reads has a `seq` column, stamped from one counter (`counters.seq`) inside the w
 | `security/` | the CSRF rule, the header file, the client address |
 | `sync/` | profiles, details, FTP, workouts, plan entries, collections, rides (a row and its gzip samples) and the changes feed |
 | `strava/` | the household's Strava app, each rider's tokens, the upload queue and its worker, the FIT file built from a stored ride ([docs/strava.md](../../docs/strava.md)) |
+| `intervals/` | each rider's intervals.icu API key, the upload queue and its worker, and the FTP and weight sync ([docs/intervals.md](../../docs/intervals.md)) |
 | `ai/` | the personal access tokens for AI apps, their call log and the `/api/access-tokens` routes ([docs/ai.md](../../docs/ai.md)) |
 | `mcp/` | the read-only MCP server at `/mcp` and its tools |
 | `db/` | opening the file, the migrations, the `seq` counter |

@@ -18,6 +18,8 @@ export interface Config {
   readonly scryptCost: number
   /** Where Strava is: https://www.strava.com. Only a test of the Strava connection points it elsewhere, at a stand-in. */
   readonly stravaUrl: string
+  /** Where intervals.icu is: https://intervals.icu. Only a test of the intervals.icu connection points it elsewhere, at a stand-in. */
+  readonly intervalsUrl: string
   /** Files of a certificate and its private key. When set, the server speaks HTTPS itself instead of plain HTTP. */
   readonly tls: { readonly certFile: string; readonly keyFile: string } | null
 }
@@ -47,6 +49,18 @@ function origin(value: string): string {
   if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') {
     throw new Error(`OPENHAMMY_ORIGIN must start with https:// or http://, not "${value}".`)
   }
+  return parsed.origin
+}
+
+function intervalsUrl(value: string | undefined): string {
+  if (value === undefined || value === '') return 'https://intervals.icu'
+  let parsed: URL
+  try {
+    parsed = new URL(value)
+  } catch {
+    throw new Error(`OPENHAMMY_INTERVALS_URL must be a web address, not "${value}".`)
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') throw new Error(`OPENHAMMY_INTERVALS_URL must start with https:// or http://, not "${value}".`)
   return parsed.origin
 }
 
@@ -98,6 +112,7 @@ export function configFromEnv(env: Readonly<Record<string, string | undefined>> 
     trustedProxies: list(env['OPENHAMMY_TRUSTED_PROXIES'] ?? 'loopback'),
     scryptCost: 32768,
     stravaUrl: stravaUrl(env['OPENHAMMY_STRAVA_URL']),
+    intervalsUrl: intervalsUrl(env['OPENHAMMY_INTERVALS_URL']),
     tls: tls(env),
   }
 }

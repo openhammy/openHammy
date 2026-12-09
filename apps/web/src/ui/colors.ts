@@ -26,6 +26,7 @@ export const rowTint = {
   account: tint.gray,
   password: tint.gray,
   strava: 'var(--tint-strava)',
+  intervals: tint.teal,
   privacy: tint.blue,
   export: tint.green,
   danger: tint.red,

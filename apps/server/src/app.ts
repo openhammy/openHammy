@@ -14,6 +14,8 @@ import { type Db, headSeq } from './db'
 import { ApiError } from './errors'
 import { registerMcpRoute } from './mcp/route'
 import { csrf } from './security/csrf'
+import { registerIntervalsRoutes } from './intervals/routes'
+import { IntervalsService } from './intervals/service'
 import { registerStravaRoutes } from './strava/routes'
 import { StravaService } from './strava/service'
 import { type HeaderRule, loadHeaderRules, securityHeaders } from './security/headers'
@@ -40,6 +42,8 @@ export interface Services {
   readonly newId: () => string
   /** The household's Strava app, each rider's connection and the upload queue. */
   readonly strava: StravaService
+  /** Each rider's intervals.icu connection (their own API key), the upload queue and the FTP and weight sync. */
+  readonly intervals: IntervalsService
   /** The optional nightly copy of the database. */
   readonly backups: BackupService
   /** The once-a-day look for a newer release. */
@@ -57,6 +61,8 @@ export interface AppOptions {
   readonly limiter?: RateLimiter
   /** The Strava service; the server hands in the one whose worker it starts, and tests one that talks to a stand-in. */
   readonly strava?: StravaService
+  /** The intervals.icu service; the server hands in the one whose worker it starts, and tests one that talks to a stand-in. */
+  readonly intervals?: IntervalsService
   /** The nightly backups and the update check; the server hands in the ones whose timers it starts. */
   readonly backups?: BackupService
   readonly updates?: UpdateChecker
@@ -81,6 +87,7 @@ export function createApp(options: AppOptions): Hono<AppEnv> {
     limiter: options.limiter ?? new RateLimiter(5, 60_000),
     newId: randomUUID,
     strava: options.strava ?? new StravaService({ db: options.db, clock, url: options.config.stravaUrl }),
+    intervals: options.intervals ?? new IntervalsService({ db: options.db, clock, url: options.config.intervalsUrl }),
     backups: options.backups ?? new BackupService({ db: options.db, dataDir: options.config.dataDir, clock }),
     updates: options.updates ?? new UpdateChecker({ db: options.db, clock, current: VERSION }),
     aiLimiter: new RateLimiter(600, 60_000, () => clock().getTime()),
@@ -136,6 +143,7 @@ export function createApp(options: AppOptions): Hono<AppEnv> {
   registerProfileRoutes(api, services)
   registerAccessTokenRoutes(api, services)
   registerStravaRoutes(api, services)
+  registerIntervalsRoutes(api, services)
   api.all('*', () => {
     throw new ApiError(404, 'not_found')
   })

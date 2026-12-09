@@ -7,6 +7,7 @@ import { AccountStore } from '../auth/accountStore'
 import { FakeBackend } from '../auth/fakeBackend'
 import { FakeHistory } from '../history/fakeHistory'
 import { inMemoryRiderMemory } from '../riders/memory'
+import { FakeIntervals } from '../intervals/fakeIntervals'
 import { FakeStrava } from '../strava/fakeStrava'
 import { FtpSection } from './FtpSection'
 import { ProfileBackendError } from './backend'
@@ -23,7 +24,7 @@ let server: TestProfileServices
 function mount(): void {
   const store = new AccountStore({ backend: new FakeBackend(), memory: inMemoryRiderMemory({}) })
   render(
-    <AppContext.Provider value={{ store, history: new FakeHistory(), profile: server.services, strava: new FakeStrava() }}>
+    <AppContext.Provider value={{ store, history: new FakeHistory(), profile: server.services, strava: new FakeStrava(), intervals: new FakeIntervals() }}>
       <ProfileProvider rider={anna}>
         <FtpSection />
       </ProfileProvider>

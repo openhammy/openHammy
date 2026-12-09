@@ -77,7 +77,7 @@ settings live in the `settings` table (`backups_*`). The copy before a schema ch
 pruned.
 
 The update check (`apps/server/src/system/updates.ts`) is the server's only outbound call besides the
-household's own Strava app. Once a day, and an hour after a failed try, it sends
+household's own Strava app and each rider's own intervals.icu account. Once a day, and an hour after a failed try, it sends
 `GET https://api.github.com/repos/openhammy/openHammy/releases/latest` with a `User-Agent` of
 `openHammy/<version>` and no other identifying header, then keeps the release's version and page.
 Pre-releases, drafts and tags that are not `X.Y.Z` are ignored; a release page that is not on
@@ -181,6 +181,34 @@ samples and not simulated, joins the queue by itself. The server works the queue
 about the upload ten seconds later, and counts a "duplicate" answer as done. A failure waits 15 s,
 30 s, 60 s and so on, up to an hour. A 401 that a renewal confirms drops the connection and holds the
 rides (`reconnect`). Deleting a ride removes its record.
+
+## intervals.icu
+
+Each rider's own intervals.icu connection and upload queue (`apps/server/src/intervals/`, the guide for
+the household is [intervals.md](intervals.md)). All of it needs a sign-in. No answer ever carries the API key.
+
+| Request | |
+|---|---|
+| `GET /api/intervals/profiles/:profile` | `{ connected, athlete_name, connected_at, reconnect_needed }` |
+| `PUT /api/intervals/profiles/:profile/connection` `{ api_key, time_zone? }` | Checks the key with `GET /api/v1/athlete/0` at intervals.icu, then keeps it. `400 invalid_api_key` (the shape is wrong, nothing is asked), `400 api_key_rejected` (intervals.icu says 401 or 403), `503 intervals_unavailable`, `409 disconnect_first / athlete_taken` (the athlete belongs to another rider). Nothing is stored on a refusal. |
+| `DELETE /api/intervals/profiles/:profile/connection` | Deletes the key and the upload records. Nothing is sent to intervals.icu, which has no call to end a key. |
+| `GET /api/intervals/profiles/:profile/uploads` | `{ uploads: [{ ride_id, state, activity_id, attempts, next_attempt_at, detail }] }`; `state` is `queued`, `uploaded`, `failed` or `reconnect`; `activity_id` is intervals.icu's text id such as `i123456`. |
+| `POST /api/intervals/profiles/:profile/rides/:ride/upload` `{ time_zone? }` | The rider's Upload to intervals.icu, or Retry: `{ upload }`. `409 not_connected / reconnect_required`, `404 ride_not_found`, `400 ride_has_no_samples`. |
+
+The calls to intervals.icu carry the key as HTTP Basic with the user name `API_KEY`, to the athlete id `0`
+(the key's owner). A ride stored by `PUT …/rides/:id` while its rider is connected, ridden after they
+connected, with samples and not simulated, joins the queue by itself. The server posts the FIT file to
+`POST /api/v1/athlete/0/activities` with `name`, `external_id=openhammy-<ride id>` and
+`device_name=openHammy`; a `200` with no new activity is a file intervals.icu already has and counts as
+done. A failure waits 15 s, 30 s, 60 s and so on, up to an hour; a `401` or `403` drops the connection
+and holds the rides (`reconnect`); any other refusal is `failed` with intervals.icu's words. Deleting a ride
+removes its record.
+
+On connecting, and whenever the rider's FTP entries or details are written, the worker compares the FTP
+and weight in effect with what it last sent and sends only what differs: `PUT
+/api/v1/athlete/0/sport-settings/Ride` with `{ indoor_ftp }` and `PUT /api/v1/athlete/0/wellness/<day>`
+with `{ weight }`. A failure is retried on the same waits; a refusal other than the key's is not retried
+until the value changes.
 
 ## Compare-and-set
 

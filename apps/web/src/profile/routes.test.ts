@@ -42,6 +42,7 @@ describe('Profile’s tabs on a computer', () => {
     expect(settingsSectionFor('/profile/riders')).toBe('riders')
     expect(settingsSectionFor('/profile/account')).toBe('household')
     expect(settingsSectionFor('/profile/strava')).toBe('strava')
+    expect(settingsSectionFor('/profile/intervals')).toBe('intervals')
   })
 
   it('names no section for Settings itself, Training’s paths and unknown ones', () => {

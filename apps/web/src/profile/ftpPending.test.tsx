@@ -12,6 +12,7 @@ import { RideHostProvider } from '../ride/RideProvider'
 import type { RideHost } from '../ride/rideHost'
 import { rampRide } from '../ride/testFtpRide'
 import { inMemoryRiderMemory } from '../riders/memory'
+import { FakeIntervals } from '../intervals/fakeIntervals'
 import { FakeStrava } from '../strava/fakeStrava'
 import { FtpSection } from './FtpSection'
 import { ProfileProvider } from './profile-context'
@@ -26,7 +27,7 @@ function mount(rides: StoredRide[], withHost = true): void {
   const host = { savedRides: async (_rider: string, excluding: ReadonlySet<string>) => rides.filter((ride) => !excluding.has(ride.id)) } as unknown as RideHost
   const page = (children: ReactNode) => (withHost ? <RideHostProvider host={host}>{children}</RideHostProvider> : <>{children}</>)
   render(
-    <AppContext.Provider value={{ store, history: new FakeHistory(), profile: server.services, strava: new FakeStrava() }}>
+    <AppContext.Provider value={{ store, history: new FakeHistory(), profile: server.services, strava: new FakeStrava(), intervals: new FakeIntervals() }}>
       <ProfileProvider rider={anna}>{page(<FtpSection />)}</ProfileProvider>
     </AppContext.Provider>,
   )

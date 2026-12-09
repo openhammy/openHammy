@@ -7,6 +7,7 @@ import { type TestProfileServices, testProfileServices } from '../profile/testSe
 import { inMemoryRiderMemory } from '../riders/memory'
 import { FakePlan } from './fakePlan'
 import { PlanProvider } from './PlanProvider'
+import { FakeIntervals } from '../intervals/fakeIntervals'
 import { FakeStrava } from '../strava/fakeStrava'
 
 /** Test support: what a screen that reads the plan needs around it (the app context with a fake History, and the plan's provider with a fake backend). */
@@ -24,7 +25,7 @@ export function PlanTestProviders({
 }) {
   const store = new AccountStore({ backend: new FakeBackend(), memory: inMemoryRiderMemory() })
   return (
-    <AppContext.Provider value={{ store, history, profile: profile.services, strava: new FakeStrava() }}>
+    <AppContext.Provider value={{ store, history, profile: profile.services, strava: new FakeStrava(), intervals: new FakeIntervals() }}>
       <PlanProvider services={{ backend: plan }}>{children}</PlanProvider>
     </AppContext.Provider>
   )

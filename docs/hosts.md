@@ -59,6 +59,7 @@ the start script, talk to the outside in these cases and no others:
 | The Tailscale container | Tailscale's servers | Sign in, find your other devices, relay traffic when two devices cannot reach each other directly, and get the HTTPS certificate. Only if you set a Tailscale key. |
 | `docker/start.sh`, on the computer itself | The `git` remote you cloned from (GitHub) | Only if the folder is a git clone: a `git fetch` of a few seconds at most, to tell you when the clone is behind. It changes nothing. |
 | openHammy | `www.strava.com` | Only if you connect a rider to Strava ([strava.md](strava.md)): to upload that rider's rides. |
+| openHammy | `intervals.icu` | Only if you connect a rider to intervals.icu ([intervals.md](intervals.md)): to check their key, upload their rides and send their FTP and weight. |
 
 There is no analytics, no tracking and no account anywhere else.
 

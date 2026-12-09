@@ -23,6 +23,7 @@ import { PlanTestProviders } from './plan/testProviders'
 import { testProfileServices } from './profile/testServices'
 import { inMemoryRiderMemory } from './riders/memory'
 import { navigate } from './router'
+import { FakeIntervals } from './intervals/fakeIntervals'
 import { FakeStrava } from './strava/fakeStrava'
 import { asDesktop } from './ui/testDesktop'
 
@@ -419,7 +420,7 @@ describe('the editor’s page in the shell', () => {
     server.backend.rows.set('rider-a', { revision: 3, details: emptyDetails })
     const store = new AccountStore({ backend, memory: inMemoryRiderMemory({ 'household-1': 'rider-a' }) })
     render(
-      <AppContext.Provider value={{ store, history, profile: server.services, strava: new FakeStrava() }}>
+      <AppContext.Provider value={{ store, history, profile: server.services, strava: new FakeStrava(), intervals: new FakeIntervals() }}>
         <LibraryProvider services={{ backend: library, loadCatalog: () => Promise.resolve(catalog) }}>
           <PlanProvider services={{ backend: plan }}>
             <App />

@@ -36,12 +36,15 @@ export function registerProfileRoutes(api: Hono<AppEnv>, services: Services): vo
   api.put('/profiles/:profile/details', async (c) => {
     const id = requireProfile(db, c.req.param('profile'))
     const outcome = pushDetails(db, clock(), id, await readObject(c))
+    if (outcome.status === 'ok') services.intervals.bodyChanged(id)
     return c.json(outcome, answer(outcome))
   })
 
   api.post('/profiles/:profile/ftp-entries', async (c) => {
     const id = requireProfile(db, c.req.param('profile'))
-    return c.json({ status: 'ok', entry: addFtpEntry(db, clock(), id, await readObject(c)) })
+    const entry = addFtpEntry(db, clock(), id, await readObject(c))
+    services.intervals.bodyChanged(id)
+    return c.json({ status: 'ok', entry })
   })
 
   api.post('/profiles/:profile/ftp-test-decisions/:ride', async (c) => {
@@ -91,6 +94,11 @@ export function registerProfileRoutes(api: Hono<AppEnv>, services: Services): vo
       } catch {
         // the rider can still use Upload to Strava
       }
+      try {
+        services.intervals.enqueueNew(profile, rideId)
+      } catch {
+        // the rider can still use Upload to intervals.icu
+      }
     }
     return c.json(outcome)
   })
@@ -100,6 +108,7 @@ export function registerProfileRoutes(api: Hono<AppEnv>, services: Services): vo
     const rideId = rideIdParam(c.req.param('id'))
     const outcome = deleteRide(db, clock(), profile, rideId)
     services.strava.forgetRide(profile, rideId)
+    services.intervals.forgetRide(profile, rideId)
     return c.json(outcome)
   })
 }

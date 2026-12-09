@@ -1,3 +1,5 @@
+import { VERSION } from '../version'
+
 /**
  * Why a call to intervals.icu did not give an answer to act on:
  * - `rejected`: intervals.icu does not accept the key (HTTP 401 or 403), which no retry mends;
@@ -17,10 +19,18 @@ export class IntervalsFailure extends Error {
 export interface IntervalsReply {
   readonly status: number
   readonly ok: boolean
+  /** Seconds a Retry-After header asked to wait (a 429's way of saying when); null when there is none. */
+  readonly retryAfterSeconds: number | null
   readonly body: Record<string, unknown>
 }
 
 const TIMEOUT_MS = 20_000
+
+/** The seconds in a Retry-After header, as the delay form; its date form is not used by intervals.icu and counts as none. */
+function retryAfter(header: string | null): number | null {
+  if (header === null || !/^\d{1,6}$/u.test(header.trim())) return null
+  return Number(header.trim())
+}
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -41,7 +51,7 @@ export class IntervalsApi {
     const basic = Buffer.from(`API_KEY:${apiKey}`).toString('base64')
     let response: Response
     try {
-      response = await this.send(`${this.baseUrl}/api/v1${path}`, { ...init, headers: { ...init.headers, Authorization: `Basic ${basic}` }, signal: AbortSignal.timeout(TIMEOUT_MS) })
+      response = await this.send(`${this.baseUrl}/api/v1${path}`, { ...init, headers: { ...init.headers, Authorization: `Basic ${basic}`, 'User-Agent': `openHammy/${VERSION}` }, signal: AbortSignal.timeout(TIMEOUT_MS) })
     } catch {
       throw new IntervalsFailure('unavailable')
     }
@@ -51,7 +61,7 @@ export class IntervalsApi {
     } catch {
       // not JSON, or empty
     }
-    return { status: response.status, ok: response.ok, body: isRecord(body) ? body : {} }
+    return { status: response.status, ok: response.ok, retryAfterSeconds: retryAfter(response.headers.get('retry-after')), body: isRecord(body) ? body : {} }
   }
 
   /** The athlete the key belongs to, or a failure: `rejected` for a key intervals.icu does not accept. */

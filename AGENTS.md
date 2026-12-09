@@ -45,7 +45,7 @@ Run `npm run check` before you finish. Run one workspace with `npm test --worksp
   if `swiftParity` or `planParity` fails, the code is wrong.
 - **No analytics, no tracking, no outside hosts.** The browser talks only to its own server
   (`connect-src 'self'`). The server's only outbound calls are the optional update check on GitHub
-  and, later, the user's own Strava app. `npm run check:forbidden` guards some of this; do not work
+  and, once a rider connects them, the user's own Strava app and the rider's own intervals.icu account. `npm run check:forbidden` guards some of this; do not work
   around it.
 - **Keep it dependency-light.** Do not add a dependency without a reason that you state, and not at
   all for bigger changes that have not been discussed (see CONTRIBUTING.md).

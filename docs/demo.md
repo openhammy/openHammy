@@ -44,7 +44,7 @@ keeps its screens at addresses like `/openHammy/plan`, so the host should answer
 ## How it works
 
 The app's screens talk to the outside through five ports (auth, library, plan, history, profile, plus
-system and Strava; see [`apps/web/README.md`](../apps/web/README.md)). The tests already run the whole app
+system, Strava and intervals.icu; see [`apps/web/README.md`](../apps/web/README.md)). The tests already run the whole app
 on in-memory fakes of them, so the demo is the smallest seam: the same screens over the same fakes, filled
 with sample data. No screen is forked.
 
@@ -62,7 +62,7 @@ Dates in the sample data are relative to today, so the demo always looks like it
 training block. The data is the same every time; it is not a recording of a real person.
 
 A few things behave differently from a real install, on purpose: signing out signs you straight back in
-(there is no password), Strava shows a connected rider but cannot connect another, and the AI connection
+(there is no password), Strava and intervals.icu show a connected rider but cannot connect another, and the AI connection
 shows a token that does nothing. Bluetooth is the made-up room in every browser, including Safari and
 Firefox, which have no Web Bluetooth of their own.
 

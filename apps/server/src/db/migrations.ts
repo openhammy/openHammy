@@ -378,6 +378,13 @@ export const MIGRATIONS: readonly Migration[] = [
         updated_at    TEXT NOT NULL
       ) STRICT;
 
+      -- A rider whose key intervals.icu refused and who has not connected again. It outlives the connection
+      -- so the rider is asked to reconnect even when no ride was waiting.
+      CREATE TABLE intervals_dropped (
+        profile_id TEXT PRIMARY KEY REFERENCES profiles (id) ON DELETE CASCADE,
+        dropped_at TEXT NOT NULL
+      ) STRICT;
+
       -- The queue and the receipts in one table, as for Strava: a ride's row says where its upload stands.
       -- A row that is waiting has a next_attempt_at; one that is done or held has none.
       CREATE TABLE intervals_uploads (

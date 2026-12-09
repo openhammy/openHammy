@@ -31,7 +31,7 @@ a new one in Developer Settings.
   ride never appears twice. Older rides have **Upload to intervals.icu** on their page, and **Retry** if
   intervals.icu refused the file. The page shows **On intervals.icu** with a link once it is there.
 - **FTP and weight.** The FTP in effect is set as the **indoor FTP** of your Ride settings, and the weight
-  in effect as the weight of its day. They are sent when you connect and again whenever you change them,
+  in effect as the weight of the day you entered it, by the time zone your browser reported when you connected. They are sent when you connect and again whenever you change them,
   and not again when nothing changed. An indoor FTP you type on intervals.icu is replaced at openHammy's
   next change; openHammy is the source.
 
@@ -40,11 +40,15 @@ Nothing is read back from intervals.icu except your name when you connect, and t
 ## If it stops
 
 - **intervals.icu cannot be reached or answers with an error.** The ride waits and the server tries
-  again after 15 seconds, then 30, 60 and so on, up to an hour.
+  again after 15 seconds, then 30, 60 and so on, up to an hour. When intervals.icu says to wait (a 429 with
+  a Retry-After), the server waits at least that long.
 - **intervals.icu refused the file.** The ride shows its reason and **Retry**.
 - **The key stopped working** (you generated a new one, or deleted it). The connection is dropped, the
   waiting rides are held, and the ride pages say **Reconnect intervals.icu to upload**. Paste the new key
-  in Profile and they go.
+  in Profile and they go. The same goes when the key is refused while sending your FTP or weight with no ride
+  waiting: Profile says to connect again, and new rides do not upload until you do.
+- **intervals.icu refused your FTP or weight.** It is not sent again until the value changes, and the server
+  log says which one and the status.
 
 ## Terms
 

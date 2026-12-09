@@ -1,7 +1,9 @@
-import { type IntervalsStatus, type IntervalsUpload, type IntervalsUploadState, intervalsExternalId, isIntervalsApiKey, retryDelaySeconds } from '@openhammy/domain'
+import { type FtpEntry, type IntervalsStatus, type IntervalsUpload, type IntervalsUploadState, currentFtp, currentWeight, detailsFromRow, intervalsExternalId, isIntervalsApiKey, retryDelaySeconds } from '@openhammy/domain'
 import type { Db } from '../db'
 import { badRequest, conflict, notFound, ApiError } from '../errors'
 import { RideFileError, isTimeZone, rideFile } from '../strava/rideFile'
+import { readDetailsRow } from '../sync/details'
+import { wireDetails } from '../sync/rows'
 import { timestamp } from '../time'
 import type { Clock } from '../time'
 import { type IntervalsReply, IntervalsApi, IntervalsFailure } from './api'
@@ -34,6 +36,9 @@ interface UploadDb {
 
 /** How often the worker looks for an upload that is due. */
 const WORKER_INTERVAL_MS = 5_000
+
+/** The longest a Retry-After is believed: a day, so a stray huge figure cannot park a rider's uploads for good. */
+const MAX_RETRY_AFTER_SECONDS = 86_400
 
 export const wireUpload = (row: UploadDb): IntervalsUpload => ({
   rideId: row.ride_id,
@@ -92,7 +97,10 @@ export class IntervalsService {
   /** One rider's standing. */
   status(profileId: string): IntervalsStatus {
     const connection = this.connection(profileId)
-    const held = connection === undefined && this.db.prepare("SELECT 1 FROM intervals_uploads WHERE profile_id = ? AND state = 'reconnect'").get(profileId) !== undefined
+    const held =
+      connection === undefined &&
+      (this.db.prepare('SELECT 1 FROM intervals_dropped WHERE profile_id = ?').get(profileId) !== undefined ||
+        this.db.prepare("SELECT 1 FROM intervals_uploads WHERE profile_id = ? AND state = 'reconnect'").get(profileId) !== undefined)
     return { connected: connection !== undefined, athleteName: connection?.athlete_name ?? null, connectedAt: connection?.connected_at ?? null, reconnectNeeded: held }
   }
 
@@ -127,6 +135,7 @@ export class IntervalsService {
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
               )
               .run(profileId, athlete.id, athlete.name, key, typeof timeZone === 'string' ? timeZone : null, at, at, at)
+            this.db.prepare('DELETE FROM intervals_dropped WHERE profile_id = ?').run(profileId)
             // Rides that were waiting for the rider to connect again go now, under the same ride ids.
             this.db.prepare("UPDATE intervals_uploads SET state = 'queued', attempts = 0, next_attempt_at = ?, updated_at = ? WHERE profile_id = ? AND state = 'reconnect'").run(at, at, profileId)
           })
@@ -148,6 +157,7 @@ export class IntervalsService {
       this.db
         .transaction(() => {
           this.db.prepare('DELETE FROM intervals_uploads WHERE profile_id = ?').run(profileId)
+          this.db.prepare('DELETE FROM intervals_dropped WHERE profile_id = ?').run(profileId)
           this.db.prepare('DELETE FROM intervals_connection WHERE profile_id = ?').run(profileId)
         })
         .immediate()
@@ -156,7 +166,8 @@ export class IntervalsService {
 
   /**
    * intervals.icu no longer accepts this rider's key. The connection goes; rides still waiting are held
-   * until the rider connects again. Receipts of finished uploads go too: they hold intervals.icu's activity ids.
+   * until the rider connects again; with none waiting, a marker still tells the rider to reconnect, since new
+   * rides would otherwise stop going up without a word. Receipts of finished uploads go too: they hold intervals.icu's activity ids.
    */
   private dropConnection(profileId: string): void {
     const at = timestamp(this.clock())
@@ -165,6 +176,7 @@ export class IntervalsService {
         this.db.prepare("DELETE FROM intervals_uploads WHERE profile_id = ? AND state = 'uploaded'").run(profileId)
         this.db.prepare("UPDATE intervals_uploads SET state = 'reconnect', next_attempt_at = NULL, updated_at = ? WHERE profile_id = ? AND state IN ('queued', 'failed')").run(at, profileId)
         this.db.prepare('DELETE FROM intervals_connection WHERE profile_id = ?').run(profileId)
+        this.db.prepare('INSERT OR REPLACE INTO intervals_dropped (profile_id, dropped_at) VALUES (?, ?)').run(profileId, at)
       })
       .immediate()
   }
@@ -243,60 +255,53 @@ export class IntervalsService {
     this.kick()
   }
 
-  /** The FTP in effect now (watts), or null. */
-  private currentFtp(profileId: string): number | null {
-    const row = this.db
-      .prepare('SELECT watts FROM ftp_entries WHERE profile_id = ? AND entry_date <= ? ORDER BY entry_date DESC, seq DESC LIMIT 1')
-      .get(profileId, timestamp(this.clock())) as { watts: number } | undefined
-    return row?.watts ?? null
+  /** The FTP and weight in effect now, by the rules the app itself uses. */
+  private bodyNow(profileId: string): { ftp: number | null; weight: { day: string; kilograms: number } | null } {
+    const now = this.clock()
+    const rows = this.db.prepare('SELECT id, entry_date, watts FROM ftp_entries WHERE profile_id = ? ORDER BY entry_date, created_at, id').all(profileId) as { id: string; entry_date: string; watts: number }[]
+    const entries: FtpEntry[] = rows.map((row) => ({ id: row.id, date: row.entry_date, watts: row.watts }))
+    const detailsRow = readDetailsRow(this.db, profileId)
+    const details = detailsRow === undefined ? null : (detailsFromRow(wireDetails(detailsRow))?.details ?? null)
+    const weight = details === null ? null : currentWeight(details, now)
+    return { ftp: currentFtp(entries, now)?.watts ?? null, weight: weight === null ? null : { day: weight.date, kilograms: weight.kilograms } }
   }
 
-  /** The weight in effect now: its day and kilograms, or null. */
-  private currentWeight(profileId: string): { date: string; kilograms: number } | null {
-    const row = this.db.prepare('SELECT weights FROM profile_details WHERE profile_id = ?').get(profileId) as { weights: string } | undefined
-    if (row === undefined) return null
-    const now = timestamp(this.clock())
-    let weights: unknown
-    try {
-      weights = JSON.parse(row.weights)
-    } catch {
-      return null
-    }
-    if (!Array.isArray(weights)) return null
-    let best: { date: string; kilograms: number } | null = null
-    for (const entry of weights as unknown[]) {
-      if (typeof entry !== 'object' || entry === null) continue
-      const { date, kilograms } = entry as Record<string, unknown>
-      if (typeof date !== 'string' || typeof kilograms !== 'number' || date > now) continue
-      if (best === null || date >= best.date) best = { date, kilograms }
-    }
-    return best === null ? null : { date: best.date.slice(0, 10), kilograms: best.kilograms }
+  /** The wellness day a weight belongs to: the day it was entered where the rider is, or in UTC when that is not known. */
+  private weightDay(at: string, timeZone: string | null): string {
+    if (timeZone === null || !isTimeZone(timeZone)) return at.slice(0, 10)
+    return new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(at))
   }
 
   private async syncBody(profileId: string): Promise<void> {
     const connection = this.connection(profileId)
     if (connection === undefined || connection.body_next_at === null) return
-    const ftp = this.currentFtp(profileId)
-    const weight = this.currentWeight(profileId)
-    const weightKey = weight === null ? null : `${weight.date}:${weight.kilograms}`
+    const { ftp, weight } = this.bodyNow(profileId)
+    const day = weight === null ? null : this.weightDay(weight.day, connection.time_zone)
+    const weightKey = weight === null ? null : `${day}:${weight.kilograms}`
     let sentFtp = connection.sent_ftp
     let sentWeight = connection.sent_weight
     let retry = false
-    /** Sends one value. A refusal other than the key's is not tried again until the value changes, so it counts as handled. */
-    const step = async (send: () => Promise<IntervalsReply>): Promise<'handled' | 'retry' | 'dropped'> => {
+    let waitAtLeast = 0
+    /** Sends one value. A refusal other than the key's is not tried again until the value changes, so it counts as handled, after a line in the log. */
+    const step = async (what: string, send: () => Promise<IntervalsReply>): Promise<'handled' | 'retry' | 'dropped'> => {
       const reply = await send()
       if (reply.status === 401 || reply.status === 403) return 'dropped'
-      return !reply.ok && (reply.status === 429 || reply.status >= 500) ? 'retry' : 'handled'
+      if (!reply.ok && (reply.status === 429 || reply.status >= 500)) {
+        waitAtLeast = Math.max(waitAtLeast, reply.retryAfterSeconds ?? 0)
+        return 'retry'
+      }
+      if (!reply.ok) console.error(`openHammy: intervals.icu refused the ${what} with status ${reply.status}`)
+      return 'handled'
     }
     try {
       if (ftp !== null && ftp !== sentFtp) {
-        const result = await step(() => this.api.setIndoorFtp(connection.api_key, ftp))
+        const result = await step('indoor FTP', () => this.api.setIndoorFtp(connection.api_key, ftp))
         if (result === 'dropped') return this.dropConnection(profileId)
         if (result === 'retry') retry = true
         else sentFtp = ftp
       }
-      if (weight !== null && weightKey !== sentWeight) {
-        const result = await step(() => this.api.setWeight(connection.api_key, weight.date, weight.kilograms))
+      if (weight !== null && day !== null && weightKey !== sentWeight) {
+        const result = await step('weight', () => this.api.setWeight(connection.api_key, day, weight.kilograms))
         if (result === 'dropped') return this.dropConnection(profileId)
         if (result === 'retry') retry = true
         else sentWeight = weightKey
@@ -305,10 +310,15 @@ export class IntervalsService {
       if (!(error instanceof IntervalsFailure)) throw error
       retry = true
     }
-    const attempts = retry ? connection.body_attempts + 1 : 0
+    // bodyChanged does not wait for the rider's lock, so a change made while a send was in flight is not in what was sent: look again at once.
+    const after = this.bodyNow(profileId)
+    const afterWeight = after.weight === null ? null : `${this.weightDay(after.weight.day, connection.time_zone)}:${after.weight.kilograms}`
+    const changedMeanwhile = after.ftp !== ftp || afterWeight !== weightKey
+    const attempts = retry && !changedMeanwhile ? connection.body_attempts + 1 : 0
+    const next = changedMeanwhile ? this.clock() : retry ? new Date(this.clock().getTime() + Math.max(retryDelaySeconds(attempts), Math.min(waitAtLeast, MAX_RETRY_AFTER_SECONDS)) * 1000) : null
     this.db
       .prepare('UPDATE intervals_connection SET sent_ftp = ?, sent_weight = ?, body_next_at = ?, body_attempts = ?, updated_at = ? WHERE profile_id = ?')
-      .run(sentFtp, sentWeight, retry ? timestamp(new Date(this.clock().getTime() + retryDelaySeconds(attempts) * 1000)) : null, attempts, timestamp(this.clock()), profileId)
+      .run(sentFtp, sentWeight, next === null ? null : timestamp(next), attempts, timestamp(this.clock()), profileId)
   }
 
   // MARK: The worker
@@ -385,7 +395,7 @@ export class IntervalsService {
       } catch (error) {
         // Something unforeseen must not stop the queue, or be tried again at once.
         console.error('openHammy: an intervals.icu upload failed unexpectedly', error instanceof Error ? error.name : 'unknown')
-        this.later(receipt)
+        this.later(receipt, 0)
       }
     })
   }
@@ -411,7 +421,7 @@ export class IntervalsService {
       reply = await this.api.upload(connection.api_key, { bytes: file.bytes, name: file.name, externalId: intervalsExternalId(rideId) })
     } catch (error) {
       if (error instanceof IntervalsFailure) {
-        this.later(receipt)
+        this.later(receipt, 0)
         return
       }
       throw error
@@ -421,7 +431,7 @@ export class IntervalsService {
       return
     }
     if (!reply.ok && (reply.status === 429 || reply.status >= 500)) {
-      this.later(receipt)
+      this.later(receipt, reply.retryAfterSeconds ?? 0)
       return
     }
     if (!reply.ok) {
@@ -433,10 +443,11 @@ export class IntervalsService {
     this.settle(receipt, { state: 'uploaded', next: null, activityId: activityIn(reply.body), attempts: 0, detail: null })
   }
 
-  /** The try did not get an answer to act on: the same step again after the next wait. */
-  private later(receipt: UploadDb): void {
+  /** The try did not get an answer to act on: the same step again after the next wait, or the longer one intervals.icu asked for. */
+  private later(receipt: UploadDb, retryAfterSeconds: number): void {
     const attempts = receipt.attempts + 1
-    this.settle(receipt, { next: new Date(this.clock().getTime() + retryDelaySeconds(attempts) * 1000), attempts })
+    const wait = Math.max(retryDelaySeconds(attempts), Math.min(retryAfterSeconds, MAX_RETRY_AFTER_SECONDS))
+    this.settle(receipt, { next: new Date(this.clock().getTime() + wait * 1000), attempts })
   }
 
   private settle(receipt: UploadDb, change: { state?: IntervalsUploadState; next: Date | null; activityId?: string | null; attempts?: number; detail?: string | null }): void {

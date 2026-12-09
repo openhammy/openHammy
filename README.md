@@ -167,7 +167,7 @@ state, so the address survives restarts).
 
 Back this folder up. It holds every rider's rides and heart rate, and it is not encrypted; see
 [SECURITY.md](SECURITY.md). Nothing leaves the computer except an optional once-a-day check for a new
-release on GitHub and, if you turn it on, uploads to the Strava app you set up yourself.
+release on GitHub and, if you turn it on, uploads to the Strava app you set up yourself or to a rider's own intervals.icu account.
 
 ## Docs
 

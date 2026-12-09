@@ -19,6 +19,12 @@ export class FakeIntervals {
   readonly activities = new Map<string, string>()
   /** Answer every API call with this status, as when intervals.icu is down. */
   failWith: number | null = null
+  /** Seconds sent as Retry-After with a failWith answer, as when intervals.icu says 429. */
+  retryAfter: number | null = null
+  /** Answer FTP and weight writes with this status, as when intervals.icu does not know the request. */
+  refuseBodyWith: number | null = null
+  /** Runs while an FTP write is in flight, before it is answered: the rider changing something meanwhile. */
+  duringFtpWrite: (() => Promise<void>) | null = null
   /** Fail every call without an answer, as when the network is down. */
   unreachable = false
   /** Answer the next upload with this status and message instead of taking the file. */
@@ -52,7 +58,7 @@ export class FakeIntervals {
       body = (await request.json()) as Record<string, unknown>
     }
     this.requests.push({ method: request.method, path: url.pathname, query: url.searchParams, headers: request.headers, json: body, file })
-    if (this.failWith !== null) return json(this.failWith, { error: 'down' })
+    if (this.failWith !== null) return new Response(JSON.stringify({ error: 'down' }), { status: this.failWith, headers: { 'Content-Type': 'application/json', ...(this.retryAfter === null ? {} : { 'Retry-After': String(this.retryAfter) }) } })
 
     const header = request.headers.get('authorization') ?? ''
     const expected = /^Basic (.+)$/u.exec(header)?.[1]
@@ -73,7 +79,11 @@ export class FakeIntervals {
       this.activities.set(hash, id)
       return json(201, { icu_athlete_id: athlete.id, activities: [{ id }] })
     }
-    if (request.method === 'PUT' && url.pathname === '/api/v1/athlete/0/sport-settings/Ride') return json(200, body ?? {})
+    if (request.method === 'PUT' && this.refuseBodyWith !== null) return json(this.refuseBodyWith, { error: 'Not accepted' })
+    if (request.method === 'PUT' && url.pathname === '/api/v1/athlete/0/sport-settings/Ride') {
+      await this.duringFtpWrite?.()
+      return json(200, body ?? {})
+    }
     if (request.method === 'PUT' && /^\/api\/v1\/athlete\/0\/wellness\/\d{4}-\d{2}-\d{2}$/u.test(url.pathname)) return json(200, body ?? {})
     return json(404, { error: 'Not Found' })
   }

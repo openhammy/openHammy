@@ -109,7 +109,8 @@ changed, `./start.sh --build` in `docker/` ([docker/README.md](docker/README.md)
   `packages/domain` also compares against figures frozen from that implementation (`swiftParity`,
   `planParity`). If one fails, the code is wrong, not the file.
 - **No analytics, tracking or outside hosts.** The browser talks to its own server and nothing else
-  (`connect-src 'self'`). A change that adds a call to a third party will not be merged.
+  (`connect-src 'self'`). The server's own calls go only to GitHub (the update check) and to the Strava and
+  intervals.icu accounts a rider connects. A change that adds a call to any other third party will not be merged.
 - **Leave `CHANGELOG.md` alone.** Release notes are written when a release is made.
 - **Do not add the Hammy name or mascot** to forks or new artwork; see [TRADEMARK.md](TRADEMARK.md).
 

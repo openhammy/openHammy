@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { signedInHarness } from './helpers'
 import { OTHER_RIDE, RIDE, rideRow, samplesObject, sha } from './rideFixtures'
 
@@ -187,6 +187,32 @@ describe('uploading rides', () => {
     expect(await s.uploads()).toMatchObject([{ state: 'uploaded', activity_id: 'i5000', attempts: 0 }])
   })
 
+  it('names itself to intervals.icu with a User-Agent, as every call must', async () => {
+    const s = await connected()
+    await s.ride()
+    await s.h.intervalsService.tick()
+    expect(s.h.intervals.requests.length).toBeGreaterThan(1)
+    for (const request of s.h.intervals.requests) expect(request.headers.get('user-agent')).toMatch(/^openHammy\/\d+\.\d+\.\d+/u)
+  })
+
+  it('waits out a Retry-After longer than its own wait when intervals.icu says 429, and its own wait when that is longer', async () => {
+    const s = await connected()
+    s.h.intervals.failWith = 429
+    s.h.intervals.retryAfter = 120
+    await s.ride()
+    await s.h.intervalsService.tick()
+    expect(await s.uploads()).toMatchObject([{ state: 'queued', attempts: 1 }])
+    await s.wait(119)
+    expect(s.h.intervals.to('POST', '/athlete/0/activities')).toHaveLength(1)
+    s.h.intervals.retryAfter = 5
+    await s.wait(1)
+    expect(s.h.intervals.to('POST', '/athlete/0/activities')).toHaveLength(2)
+    await s.wait(29)
+    expect(s.h.intervals.to('POST', '/athlete/0/activities')).toHaveLength(2)
+    await s.wait(1)
+    expect(s.h.intervals.to('POST', '/athlete/0/activities')).toHaveLength(3)
+  })
+
   it('keeps the ride when the network is down', async () => {
     const s = await connected()
     s.h.intervals.unreachable = true
@@ -221,6 +247,15 @@ describe('uploading rides', () => {
     expect((await s.connect(s.rider, 'freshkey1234')).body).toMatchObject({ connected: true, reconnect_needed: false })
     await s.h.intervalsService.tick()
     expect(await s.uploads()).toMatchObject([{ ride_id: RIDE, state: 'uploaded' }])
+  })
+
+  it('treats a 403 as a refused key too, and keeps asking for a reconnect', async () => {
+    const s = await connected()
+    await s.ride()
+    s.h.intervals.failWith = 403
+    await s.h.intervalsService.tick()
+    expect(await s.status()).toMatchObject({ connected: false, reconnect_needed: true })
+    expect(await s.uploads()).toMatchObject([{ state: 'reconnect' }])
   })
 
   it('says not_connected to a rider who never connected', async () => {
@@ -316,13 +351,81 @@ describe('sending FTP and weight', () => {
     expect(sportSettings(s)).toHaveLength(2)
   })
 
-  it('treats a key intervals.icu no longer accepts like a failed upload: the connection goes', async () => {
+  it('drops the connection and asks for a reconnect when the key is refused with no ride waiting, until the rider connects or disconnects', async () => {
     const s = await setup()
     s.h.clock.now = new Date('2026-11-08T10:00:00.000Z')
     await s.connect()
+    await s.h.intervalsService.tick()
     s.h.intervals.revoke(KEY)
     await s.addFtp('e1', '2026-10-01T07:00:00Z', 250)
     await s.h.intervalsService.tick()
-    expect(await s.status()).toMatchObject({ connected: false })
+    expect(await s.status()).toEqual({ connected: false, athlete_name: null, connected_at: null, reconnect_needed: true })
+    s.h.intervals.keys.set('freshkey1234', { id: 'i1001', name: 'Ada Rider' })
+    expect((await s.connect(s.rider, 'freshkey1234')).body).toMatchObject({ connected: true, reconnect_needed: false })
+    s.h.intervals.revoke('freshkey1234')
+    await s.addFtp('e2', '2026-10-02T07:00:00Z', 255)
+    await s.h.intervalsService.tick()
+    expect((await s.status()).reconnect_needed).toBe(true)
+    expect((await s.h.as('DELETE', `/api/intervals/profiles/${s.rider}/connection`)).status).toBeLessThan(300)
+    expect((await s.status()).reconnect_needed).toBe(false)
+  })
+
+  it('waits out a Retry-After on a 429 before sending the FTP again', async () => {
+    const s = await setup()
+    s.h.clock.now = new Date('2026-11-08T10:00:00.000Z')
+    await s.addFtp('e1', '2026-10-01T07:00:00Z', 250)
+    await s.connect()
+    s.h.intervals.failWith = 429
+    s.h.intervals.retryAfter = 600
+    await s.h.intervalsService.tick()
+    s.h.intervals.failWith = null
+    await s.wait(599)
+    expect(sportSettings(s)).toHaveLength(1)
+    await s.wait(1)
+    expect(sportSettings(s)).toHaveLength(2)
+  })
+
+  it('sends an FTP entered while an earlier send was in flight, not only the one it was sending', async () => {
+    const s = await setup()
+    s.h.clock.now = new Date('2026-11-08T10:00:00.000Z')
+    await s.addFtp('e1', '2026-10-01T07:00:00Z', 250)
+    s.h.intervals.duringFtpWrite = async () => {
+      s.h.intervals.duringFtpWrite = null
+      await s.addFtp('e2', '2026-11-08T09:59:00Z', 262)
+    }
+    await s.connect()
+    await s.h.intervalsService.tick()
+    expect(sportSettings(s).map((request) => request.json)).toEqual([{ indoor_ftp: 250 }])
+    await s.h.intervalsService.tick()
+    expect(sportSettings(s).map((request) => request.json)).toEqual([{ indoor_ftp: 250 }, { indoor_ftp: 262 }])
+    await s.wait(3600)
+    expect(sportSettings(s)).toHaveLength(2)
+  })
+
+  it('puts the weight on the day it was entered where the rider is, not on its UTC day', async () => {
+    const s = await setup()
+    s.h.clock.now = new Date('2026-11-08T10:00:00.000Z')
+    // 23:30 UTC on 7 November is 00:30 on 8 November in Berlin, the time zone the rider connected with.
+    await s.pushWeights([{ ...WEIGHT, date: '2026-11-07T23:30:00.000000Z' }])
+    await s.connect()
+    await s.h.intervalsService.tick()
+    expect(wellness(s).map((request) => request.path.slice(-10))).toEqual(['2026-11-08'])
+  })
+
+  it('logs which value intervals.icu refused and does not send it again until it changes', async () => {
+    const s = await setup()
+    s.h.clock.now = new Date('2026-11-08T10:00:00.000Z')
+    await s.addFtp('e1', '2026-10-01T07:00:00Z', 250)
+    s.h.intervals.refuseBodyWith = 422
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    try {
+      await s.connect()
+      await s.h.intervalsService.tick()
+      await s.wait(3600)
+      expect(sportSettings(s)).toHaveLength(1)
+      expect(logged.mock.calls).toEqual([['openHammy: intervals.icu refused the indoor FTP with status 422']])
+    } finally {
+      logged.mockRestore()
+    }
   })
 })

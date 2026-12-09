@@ -30,8 +30,9 @@
 </p>
 
 > **Status: pre-release.** There is no released image yet, so you build it from this repository
-> (the [Quick start](#quick-start) shows how). Riding is in but has not been tried on real trainers
-> yet. See [Roadmap](#roadmap).
+> (the [Quick start](#quick-start) shows how). Riding is in: a full workout has been ridden on a real
+> smart trainer in ERG mode, with a heart-rate strap, in Chrome on a Mac. Other trainers, browsers and
+> devices are not confirmed yet. See [Roadmap](#roadmap).
 
 openHammy is a self-hosted copy of [Hammy](https://apps.apple.com/app/id6820151693), the indoor cycling
 app, for one household: several riders, one login. You run it on a computer at home with one
@@ -166,8 +167,9 @@ server.
 
 Everything except riding works in any modern browser. Riding needs Web Bluetooth: Chrome and Edge (and
 other Chromium browsers) on a computer or Android have it. Firefox and Safari do not, and an iPhone or
-iPad can ride only in [Bluefy](docs/ios.md), not from the home-screen icon. Riding is new and has not
-been tried on real trainers yet. The full table, and why HTTPS matters, is in
+iPad can ride only in [Bluefy](docs/ios.md), not from the home-screen icon. Riding is new: a full workout
+has been ridden on a real trainer in Chrome on a Mac, and the other browsers are not confirmed yet. The
+full table, and why HTTPS matters, is in
 [docs/devices.md](docs/devices.md); if a trainer does not connect, see
 [docs/bluetooth.md](docs/bluetooth.md).
 

@@ -1,9 +1,9 @@
 # Devices and browsers
 
 Everything except riding works in any modern browser. Riding needs Web Bluetooth, which only Chromium
-browsers have, and which iPhones and iPads do not have in any browser except Bluefy. Riding is new and has
-not been tried on real trainers yet; this table is the plan, and the first real-trainer tests will confirm
-it.
+browsers have, and which iPhones and iPads do not have in any browser except Bluefy. Riding is new. A full
+workout has been ridden on a real smart trainer in ERG mode, with a heart-rate strap, in Chrome on a Mac;
+for every other row of this table, riding is the plan until someone confirms it on a real trainer.
 
 | Where you open it | The app (Library, Plan, History, Profile) | Riding |
 |---|---|---|

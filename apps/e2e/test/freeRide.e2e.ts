@@ -72,6 +72,7 @@ describe('riding a free ride', () => {
     await shows(completion, 'Ride ended')
     await completion.getByTestId('completion-saved').waitFor()
     expect(await completion.getByTestId('completion-ring').count()).toBe(0)
+    expect(await completion.locator('.key-target').count()).toBe(0)
     await completion.getByTestId('completion-done').click()
     await settleUploads(page, problems)
     expect(problems.list).toEqual([])

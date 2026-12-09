@@ -35,8 +35,9 @@ which syncs with it.
 - The built-in FTP tests can be ridden from the Library (the Ramp Test even before you know your FTP):
   afterwards Completion suggests an FTP, and you accept or dismiss it. Accepting adds a dated FTP entry;
   your answer is kept in your account, so the suggestion is not offered again on another device.
-- Riding is new and has not been tried on real trainers yet. See [devices.md](devices.md) for which
-  browsers can ride, and [bluetooth.md](bluetooth.md) if a trainer does not connect.
+- Riding is new: a full workout has been ridden on a real trainer in Chrome on a Mac, and other browsers
+  and trainers are not confirmed yet. See [devices.md](devices.md) for which browsers can ride, and
+  [bluetooth.md](bluetooth.md) if a trainer does not connect.
 
 ## The household
 

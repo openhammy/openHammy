@@ -54,7 +54,8 @@ the reasons are in [ios.md](ios.md); tell us what you saw.
    - Keep the screen on and openHammy in front while you ride.
 
 Riding on Android uses the same Web Bluetooth as Chrome on a computer, which is the best-supported way.
-It is still new, and has not been tried on real trainers yet; see [devices.md](devices.md).
+It is still new: a full workout has been ridden on a real trainer in Chrome on a Mac, but not yet from
+Android; see [devices.md](devices.md).
 
 ## When something does not work
 

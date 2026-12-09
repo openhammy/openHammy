@@ -219,16 +219,16 @@ export function targetPower(watts: number, range: PowerRange): number[] {
   return [0x05, value & 255, value >> 8]
 }
 
+/** Rolling resistance (0.0001) and wind resistance (0.01 kg/m) of the simulated road, shared with the virtual gears' maths. */
+export const simulationRollingResistance = 40
+export const simulationWindResistance = 51
+
 /**
  * Set Indoor Bike Simulation Parameters (0x11): wind speed sint16 in 0.001 m/s, grade sint16 in
  * 0.01 %, rolling resistance uint8 in 0.0001 and wind resistance uint8 in 0.01 kg/m. The release
  * is a flat road with no wind, crr 0.004 and cw 0.51 kg/m. Set Target Resistance Level (0x04)
  * carries a uint8 in 0.1 steps.
  */
-/** Rolling resistance (0.0001) and wind resistance (0.01 kg/m) of the simulated road, shared with the virtual gears' maths. */
-export const simulationRollingResistance = 40
-export const simulationWindResistance = 51
-
 export function releaseCommand(release: FreeRideRelease): number[] {
   switch (release.kind) {
     case 'simulation': {

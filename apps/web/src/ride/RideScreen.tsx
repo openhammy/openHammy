@@ -543,10 +543,6 @@ function SensorRow({ label, short, value, unit, note }: { label: string; short?:
   )
 }
 
-/**
- * The whole workout to scale, a block per step in the colour of its zone, with a playhead. A tap on a step still to come names it.
- * With `axis` (a computer) it also has a time axis under it, the FTP as a dashed line and what is still ahead drawn lighter.
- */
 /** A free ride has no profile: the power read so far is drawn in its place, the highest reading just under the top. */
 function PowerLine({ model }: { model: RideModel }) {
   const watts = model.powerTrace
@@ -565,6 +561,10 @@ function PowerLine({ model }: { model: RideModel }) {
   )
 }
 
+/**
+ * The whole workout to scale, a block per step in the colour of its zone, with a playhead. A tap on a step still to come names it.
+ * With `axis` (a computer) it also has a time axis under it, the FTP as a dashed line and what is still ahead drawn lighter.
+ */
 function Timeline({ model, axis = false, ftpWatts = null }: { model: RideModel; axis?: boolean; ftpWatts?: number | null }) {
   const [peek, setPeek] = useState<string | null>(null)
   useEffect(() => {

@@ -11,7 +11,7 @@ import { RideBoard, type RideBoardMessage, type Shown, type TopClock, rideBoardM
 import { isControlAvailable } from './rideControls'
 import type { RideEngineView, RideSensorsView } from './rideEngineView'
 import { type RideStatus, rideStatusOf } from './rideStatus'
-import type { ProfileSegment } from '@openhammy/domain/libraryWorkout'
+import { type ProfileSegment, isFreeRide } from '@openhammy/domain/libraryWorkout'
 
 /** What the rider's profile adds to the board: their weight at the start (W/kg) and the unit it is shown in. */
 export interface RiderFigures {
@@ -32,6 +32,14 @@ export interface ControlStates {
   readonly increase: boolean
   readonly extend: boolean
   readonly skip: boolean
+}
+
+/** The virtual gear control, which takes the Intensity pair's place while the rider sets the resistance. */
+export interface GearControls {
+  /** "Gear 12 of 24". */
+  readonly text: string
+  readonly easier: boolean
+  readonly harder: boolean
 }
 
 export interface RideModel {
@@ -57,6 +65,10 @@ export interface RideModel {
   readonly calories: SensorTile
   readonly messages: readonly RideBoardMessage[]
   readonly controls: ControlStates
+  /** Set while the rider can shift virtual gears. */
+  readonly gears: GearControls | null
+  /** A free ride has no steps, targets or profile to show. */
+  readonly freeRide: boolean
   /** The playhead's place on the timeline, 0...1, and the timeline's words. */
   readonly playhead: number
   readonly totalText: string
@@ -78,11 +90,20 @@ export function rideModelOf(engine: RideEngineView, sensors: RideSensorsView, fi
   const planner = engine.erg?.planner ?? null
   const controlFailure = sensors.controlFailure
   const simulated = engine.source === 'simulated'
+  const freeRide = isFreeRide(engine.workout)
+  // A free ride on a trainer that only reads has nothing to release, so it reads as an ordinary ride without targets.
+  const inFreeEffort = engine.inFreeEffort && (engine.controlsResistance || !freeRide)
+  const gearState = engine.gearState
+  const gears: GearControls | null =
+    gearState === undefined || waiting || state?.completed === true
+      ? null
+      : { text: `Gear ${gearState.gear} of ${gearState.count}`, easier: gearState.canShiftDown, harder: gearState.canShiftUp }
   const status = rideStatusOf({
     source: engine.source,
     controlsResistance: engine.controlsResistance,
     waitingForPedalling: waiting,
-    inFreeEffort: engine.inFreeEffort,
+    inFreeEffort,
+    freeRide,
     freeEffort: engine.freeEffortRelease.state,
     trainerConnected: sensors.trainerConnected,
     controlFailed: controlFailure !== undefined,
@@ -92,7 +113,7 @@ export function rideModelOf(engine: RideEngineView, sensors: RideSensorsView, fi
     // "Saved to History" is for a ride this screen knows History lists. The ride is uploaded after it ends, so while it runs it is only kept on this device.
     saved: false,
     power,
-    next: state === null ? null : board.nextDescription(state),
+    next: state === null || freeRide ? null : board.nextDescription(state),
     now,
   })
 
@@ -128,7 +149,8 @@ export function rideModelOf(engine: RideEngineView, sensors: RideSensorsView, fi
     messages: rideBoardMessages({
       controlFailure: controlFailure ?? null,
       controlsResistance: engine.controlsResistance,
-      inFreeEffort: engine.inFreeEffort,
+      inFreeEffort,
+      freeRide,
       freeEffort: engine.freeEffortRelease.state,
       trainerRange: sensors.capabilities.range ?? null,
       target: state?.currentTarget?.watts ?? null,
@@ -140,6 +162,8 @@ export function rideModelOf(engine: RideEngineView, sensors: RideSensorsView, fi
     strapConnected: engine.source === 'trainer' && sensors.isConnected('heartRate'),
     waitingForPedalling: waiting,
     completed: state?.completed === true,
+    gears,
+    freeRide,
   }
   if (state === null) {
     return {
@@ -165,8 +189,8 @@ export function rideModelOf(engine: RideEngineView, sensors: RideSensorsView, fi
     ...base,
     topClock: board.topClock(state, shown),
     intervalTitle: board.intervalTitle(state),
-    targetZone: board.targetZone(state),
-    targetText: RideBoard.targetText(state),
+    targetZone: freeRide ? null : board.targetZone(state),
+    targetText: freeRide ? null : RideBoard.targetText(state),
     leftInStep: RideBoard.leftInStepText(state),
     stepFraction: RideBoard.stepFraction(state),
     stepProgressValue: RideBoard.stepProgressValue(state),
@@ -175,8 +199,8 @@ export function rideModelOf(engine: RideEngineView, sensors: RideSensorsView, fi
       pause: { enabled: isControlAvailable('pauseOrResume', state, waiting), paused: state.paused },
       decrease: isControlAvailable('decreaseIntensity', state, waiting),
       increase: isControlAvailable('increaseIntensity', state, waiting),
-      extend: RideBoard.canExtend(state, waiting),
-      skip: board.canSkip(state, waiting),
+      extend: !freeRide && RideBoard.canExtend(state, waiting),
+      skip: !freeRide && board.canSkip(state, waiting),
     },
     playhead: total > 0 ? Math.min(1, Math.max(0, position / total)) : 0,
     totalText: board.totalText(state, shown),

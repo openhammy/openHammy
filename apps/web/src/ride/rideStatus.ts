@@ -120,6 +120,8 @@ export interface RideStatusInputs {
   readonly controlsResistance: boolean
   readonly waitingForPedalling: boolean
   readonly inFreeEffort: boolean
+  /** The ride is a free ride, where the rider shifts virtual gears. */
+  readonly freeRide?: boolean
   readonly freeEffort: FreeEffortReleaseState
   readonly trainerConnected: boolean
   readonly controlFailed: boolean
@@ -250,9 +252,9 @@ export function rideStatusOf(inputs: RideStatusInputs): RideStatus {
     const body = ((): string => {
       switch (inputs.freeEffort) {
         case 'released':
-          return 'Resistance released to you. The target is shown only.'
+          return inputs.freeRide === true ? 'You set the resistance. Shift gears to make it easier or harder.' : 'Resistance released to you. The target is shown only.'
         case 'failed':
-          return "Resistance not released. This test won't suggest an FTP."
+          return inputs.freeRide === true ? 'Resistance not released.' : "Resistance not released. This test won't suggest an FTP."
         case 'releasing':
         case 'idle':
           return inputs.trainerConnected ? 'Releasing resistance.' : 'Trainer disconnected.'
@@ -260,12 +262,12 @@ export function rideStatusOf(inputs: RideStatusInputs): RideStatus {
     })()
     return {
       chip: chipOf({
-        word: 'Free effort',
+        word: inputs.freeRide === true ? 'Free ride' : 'Free effort',
         glyph: 'free-effort',
         tone: 'accent',
       }), // figure.outdoor.cycle
       card: cardOf({
-        title: 'Free effort',
+        title: inputs.freeRide === true ? 'Free ride' : 'Free effort',
         glyph: 'free-effort',
         tone: inputs.freeEffort === 'failed' ? 'danger' : 'accent',
         next: inputs.next,

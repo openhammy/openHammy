@@ -23,6 +23,7 @@ import {
   suggestedCollections,
   suggestedWorkouts,
   type PlanEntry,
+  freeRideWorkout,
 } from '@openhammy/domain'
 import type { RideListItem } from '@openhammy/domain/rideRows'
 import { rideTitle } from '@openhammy/domain/rideWording'
@@ -220,6 +221,23 @@ function FtpHero({ heading }: { heading: string }) {
   )
 }
 
+/** A free ride needs no FTP and no plan: it is offered on every Today. */
+function FreeRideRow() {
+  const launch = useRideLauncher()
+  if (launch === null) return null
+  return (
+    <section className="ph-group" aria-label="Free ride">
+      <button type="button" className="ph-row ph-row-button" onClick={() => launch(freeRideWorkout)} data-testid="today-free-ride">
+        <span className="ph-row-text">
+          <b>Free ride</b>
+          <span>Ride as long as you like and shift gears yourself.</span>
+        </span>
+        <Chev />
+      </button>
+    </section>
+  )
+}
+
 /** Under the FTP ask: what the plan has for today, or the Library, as a row of the list. */
 function AfterFtp({ card, catalog, view }: { card: TodayCard; catalog: Catalog; view: PlanView }) {
   if (card.kind === 'planned') {
@@ -334,6 +352,7 @@ export function TodayPhone({
         <PickHero card={card} rest={rest} picks={quickPicks(catalog)} catalog={catalog} view={view} heading={heading} />
       ) : null}
       <div className="ph-sheet">
+        <FreeRideRow />
         {firstRide && <AfterFtp card={card} catalog={catalog} view={view} />}
         <ThisWeek week={week} view={view} nextEntry={!firstRide && nextEntry?.id === upNext?.id ? undefined : nextEntry} />
         <LastRide rides={view.state.rideItems} now={view.now} />

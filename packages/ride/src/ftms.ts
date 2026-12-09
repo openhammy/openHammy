@@ -137,10 +137,20 @@ export function parseResistanceRange(bytes: ArrayLike<number>): ResistanceRange 
   return { lowest: level }
 }
 
+/** The highest level Set Target Resistance Level can carry, from the same characteristic as `parseResistanceRange`. */
+export function parseResistanceHighest(bytes: ArrayLike<number>): number {
+  if (bytes.length !== 6) throw new FtmsError('malformed')
+  const maximum = int16(bytes[2] as number, bytes[3] as number)
+  return Math.min(255, Math.max(0, maximum))
+}
+
 /** How a trainer leaves ERG so the rider sets the resistance (the 20-minute test's free effort). */
 export type FreeRideRelease =
-  /** Indoor Bike Simulation on a flat road with no wind; the rider uses the gears. */
-  | { kind: 'simulation' }
+  /**
+   * Indoor Bike Simulation with no wind: a flat road, or the road steepness a virtual gear asks
+   * for, `grade` in 0.01 % (0 when absent).
+   */
+  | { kind: 'simulation'; grade?: number }
   /** The lowest target resistance level, in 0.1 steps. */
   | { kind: 'resistance'; level: number }
 
@@ -149,6 +159,8 @@ export interface Capabilities {
   features?: Features
   range?: PowerRange
   resistance?: ResistanceRange
+  /** The highest target resistance level the trainer takes, in 0.1 steps, for mapping virtual gears onto its levels. */
+  resistanceHighest?: number
 }
 
 /** Target power is supported and the range to hold it in is known. */
@@ -187,6 +199,10 @@ export function decodeCapabilities(json: unknown): Capabilities {
     if (!isInteger(resistance.lowest, 0, 255)) throw new FtmsError('invalidRange')
     capabilities.resistance = { lowest: resistance.lowest }
   }
+  if (values.resistanceHighest !== undefined) {
+    if (!isInteger(values.resistanceHighest, 0, 255)) throw new FtmsError('invalidRange')
+    capabilities.resistanceHighest = values.resistanceHighest
+  }
   return capabilities
 }
 
@@ -210,8 +226,10 @@ export function targetPower(watts: number, range: PowerRange): number[] {
  */
 export function releaseCommand(release: FreeRideRelease): number[] {
   switch (release.kind) {
-    case 'simulation':
-      return [0x11, 0, 0, 0, 0, 40, 51]
+    case 'simulation': {
+      const grade = Math.max(-32768, Math.min(32767, Math.round(release.grade ?? 0))) & 0xffff
+      return [0x11, 0, 0, grade & 255, grade >> 8, 40, 51]
+    }
     case 'resistance':
       return [0x04, release.level]
   }

@@ -6,7 +6,7 @@
 // the link, and the free effort's release answered (or refused) by the trainer.
 import catalogFile from '@openhammy/catalog/catalog.json'
 import { parseCatalog } from '@openhammy/domain/catalog'
-import { freeEffortSteps } from '@openhammy/domain/libraryWorkout'
+import { type LibraryWorkout, freeEffortSteps, freeRideWorkout } from '@openhammy/domain/libraryWorkout'
 import { describe, expect, it } from 'vitest'
 import { type RideTrainer, RideEngine, Signal } from './engine'
 import {
@@ -19,7 +19,7 @@ import {
   parsePowerRange,
 } from './ftms'
 import type { RideEventKind } from './recorder'
-import { SensorObservationBuffer, type SensorReadings } from './sensors'
+import { SensorObservationBuffer, type SensorReadings, sensorReadings } from './sensors'
 import { SimulatedFtmsTrainer, type SimulatedTrainerScript } from './simulatedTrainer'
 import { MemoryJournalStore, ScriptedTimers } from './testing'
 
@@ -64,6 +64,9 @@ class SessionTrainer implements RideTrainer, TrainerControlLink {
     return this.session.blocked
   }
   refresh(): void {}
+  get readings(): SensorReadings {
+    return this.buffer.display(this.timers.seconds)
+  }
   consumeReadings(): SensorReadings {
     return this.buffer.consume(this.timers.seconds)
   }
@@ -115,9 +118,12 @@ class Rig {
   private tick: (() => void) | undefined
   private deferred: (() => void)[] = []
 
-  constructor(workoutTest: string | undefined, script: SimulatedTrainerScript = {}, simulation = true) {
+  constructor(workoutTest: string | LibraryWorkout | undefined, script: SimulatedTrainerScript = {}, simulation = true) {
     this.link = new SessionTrainer(script, simulation)
-    const workout = library.find((candidate) => (workoutTest === undefined ? candidate.id === 'rec' : candidate.test === workoutTest))
+    const workout =
+      typeof workoutTest === 'object'
+        ? workoutTest
+        : library.find((candidate) => (workoutTest === undefined ? candidate.id === 'rec' : candidate.test === workoutTest))
     if (workout === undefined) throw new Error('No such workout in the catalog')
     this.engine = new RideEngine({
       workout,
@@ -212,5 +218,125 @@ describe('the ride engine over the FTMS control session', () => {
     expect(rig.events).toContain('freeEffortReleaseFailed')
     expect(rig.events).not.toContain('freeEffortReleased')
     expect(rig.link.written.filter((bytes) => bytes[0] === 0x04 || bytes[0] === 0x11)).toHaveLength(1)
+  })
+})
+
+// Intent: the captain's plan for virtual gears (Zwift's 24 ratios over FTMS simulation; road
+// steepness without speed or cadence; resistance levels on a resistance-only trainer).
+describe('virtual gears on a free ride', () => {
+  /** 2.4 × 90 rpm × 2.096 m: a real ratio that is exactly Zwift's gear 12. */
+  const speed = (2.4 * 1.5 * 2.096)
+
+  function rideAt(rig: Rig, metersPerSecond: number | undefined, cadence: number | undefined, count = 1): void {
+    for (let index = 0; index < count; index += 1) {
+      rig.link.buffer.receive(sensorReadings({ speed: metersPerSecond, cadence }), rig.link.timers.seconds)
+      rig.second()
+    }
+  }
+
+  const gearWrites = (rig: Rig): number[][] => rig.link.written.filter((bytes) => bytes[0] === 0x11 || bytes[0] === 0x04)
+
+  it('sends only the flat road until the first shift, then one command for each shift', () => {
+    const rig = new Rig(freeRideWorkout)
+    rig.pedal(2)
+    rideAt(rig, speed, 90, 3)
+    expect(rig.engine.inFreeEffort).toBe(true)
+    expect(gearWrites(rig)).toStrictEqual([[0x11, 0, 0, 0, 0, 0x28, 0x33]])
+    expect(rig.engine.gearState).toStrictEqual({ gear: 12, count: 24, canShiftDown: true, canShiftUp: true })
+    rig.engine.shiftGear(1)
+    rig.seconds(1)
+    expect(rig.engine.gearState?.gear).toBe(13)
+    // Gear 13 is 2.61: the steepness that gives the trainer a flat road's resistance at 2.61 / 2.4 of its speed, 0.68 %.
+    expect(gearWrites(rig).at(-1)).toStrictEqual([0x11, 0, 0, 68, 0, 0x28, 0x33])
+    expect(gearWrites(rig)).toHaveLength(2)
+    expect(rig.events.filter((kind) => kind === 'gearChanged')).toHaveLength(1)
+  })
+
+  it('follows the trainer speed at most once a second', () => {
+    const rig = new Rig(freeRideWorkout)
+    rig.pedal(2)
+    rideAt(rig, speed, 90, 3)
+    rig.engine.shiftGear(1)
+    rig.seconds(1)
+    const before = gearWrites(rig).length
+    // Speed steady: nothing more is sent.
+    rideAt(rig, speed, 90, 5)
+    expect(gearWrites(rig)).toHaveLength(before)
+    // Speed rising every second: one command each second at most.
+    rideAt(rig, speed + 1, 90, 1)
+    rideAt(rig, speed + 2, 90, 1)
+    rideAt(rig, speed + 3, 90, 1)
+    expect(gearWrites(rig).length).toBeGreaterThan(before)
+    expect(gearWrites(rig).length - before).toBeLessThanOrEqual(3)
+  })
+
+  it('shifts by road steepness when the trainer reports no speed or cadence', () => {
+    const rig = new Rig(freeRideWorkout)
+    rig.pedal(3)
+    expect(rig.engine.gearState?.gear).toBe(4)
+    rig.engine.shiftGear(1)
+    rig.seconds(1)
+    expect(gearWrites(rig).at(-1)).toStrictEqual([0x11, 0, 0, 50, 0, 0x28, 0x33])
+    rig.engine.shiftGear(-1)
+    rig.engine.shiftGear(-1)
+    rig.engine.shiftGear(-1)
+    rig.seconds(1)
+    // Gear 2 is -1 %: -100 in 0.01 % is 0xff9c.
+    expect(rig.engine.gearState?.gear).toBe(2)
+    expect(gearWrites(rig).at(-1)).toStrictEqual([0x11, 0, 0, 0x9c, 0xff, 0x28, 0x33])
+  })
+
+  it('stops at gears 1 and 24', () => {
+    const rig = new Rig(freeRideWorkout)
+    rig.pedal(3)
+    for (let count = 0; count < 30; count += 1) rig.engine.shiftGear(-1)
+    expect(rig.engine.gearState).toMatchObject({ gear: 1, canShiftDown: false, canShiftUp: true })
+    for (let count = 0; count < 30; count += 1) rig.engine.shiftGear(1)
+    expect(rig.engine.gearState).toMatchObject({ gear: 24, canShiftDown: true, canShiftUp: false })
+  })
+
+  it('maps the gears onto the levels of a resistance-only trainer, starting at its lowest', () => {
+    const rig = new Rig(freeRideWorkout, {}, false)
+    rig.link.capabilities = {
+      ...rig.link.capabilities,
+      features: parseFeatures([0, 0, 0, 0, 12, 0, 0, 0]),
+      resistance: { lowest: 0 },
+      resistanceHighest: 100,
+    }
+    rig.pedal(3)
+    expect(gearWrites(rig)).toStrictEqual([[0x04, 0]])
+    expect(rig.engine.gearState?.gear).toBe(1)
+    rig.engine.shiftGear(1)
+    rig.seconds(1)
+    // Gear 2 of 24 is 1/23 of the way from level 0 to 10.0: 4.3, in 0.1 steps 4.
+    expect(gearWrites(rig).at(-1)).toStrictEqual([0x04, 4])
+  })
+
+  it('gives a trainer that only reads no gears and sends nothing', () => {
+    const rig = new Rig(freeRideWorkout)
+    rig.link.capabilities = { features: parseFeatures([0, 0, 0, 0, 0, 0, 0, 0]) }
+    rig.pedal(3)
+    expect(rig.engine.gearState).toBeUndefined()
+    rig.engine.shiftGear(1)
+    expect(rig.link.written).toHaveLength(0)
+  })
+
+  it('sends the current gear again after the connection was lost', () => {
+    const rig = new Rig(freeRideWorkout)
+    rig.pedal(3)
+    rig.engine.shiftGear(1)
+    rig.engine.shiftGear(1)
+    rig.seconds(1)
+    const before = gearWrites(rig).length
+    rig.link.trainerConnected = false
+    rig.link.session.invalidate()
+    rig.link.stateChanges.send()
+    rig.seconds(2)
+    rig.link.trainerConnected = true
+    rig.link.session.reset()
+    rig.link.stateChanges.send()
+    rig.seconds(4)
+    const resent = gearWrites(rig).slice(before)
+    expect(resent[0]).toStrictEqual([0x11, 0, 0, 100, 0, 0x28, 0x33])
   })
 })

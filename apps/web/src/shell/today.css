@@ -184,6 +184,13 @@
   font-size: 18px;
 }
 
+.tw-hero .ph-ride.ph-ride-quiet {
+  flex: none;
+  padding: 0 var(--space-m);
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
 .tw-hero-status {
   display: flex;
   justify-content: space-between;

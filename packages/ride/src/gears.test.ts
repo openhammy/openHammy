@@ -1,0 +1,55 @@
+// Virtual gears (free ride). Every expected figure is worked out by hand from Zwift's ratio table, a wheel
+// of 2.096 m, a system mass of 80 kg and a wind resistance of 0.51 kg/m.
+import { describe, expect, it } from 'vitest'
+import { releaseCommand } from './ftms'
+import { gearCount, gradeForGear, levelForGear, nearestGear, realRatio, steepnessForGear } from './gears'
+import { BluetoothMeasurements } from './sensors'
+
+describe('gear ratios', () => {
+  it('reads the ratio from 5 m/s at 90 rpm as 1.59, nearest to gear 7', () => {
+    const ratio = realRatio(5, 90)!
+    expect(ratio).toBeCloseTo(1.5903, 4)
+    expect(nearestGear(ratio)).toBe(7)
+  })
+
+  it('has no ratio without speed, below 40 rpm or at a standstill', () => {
+    expect(realRatio(undefined, 90)).toBeUndefined()
+    expect(realRatio(5, undefined)).toBeUndefined()
+    expect(realRatio(5, 30)).toBeUndefined()
+    expect(realRatio(0, 90)).toBeUndefined()
+  })
+
+  it('holds the trainer where it is in the gear it already runs at, and steeper in a higher one', () => {
+    expect(gradeForGear(7, 1.53, 5)).toBe(0)
+    // Gear 13 (2.61) against a real 1.5 at 5 m/s: 8.7 m/s virtual, 100 × 0.51 × (75.69 − 25) / 784.8 = 3.294 %.
+    expect(gradeForGear(13, 1.5, 5)).toBe(329)
+  })
+
+  it('keeps the grade inside what a trainer accepts', () => {
+    expect(gradeForGear(24, 0.75, 20)).toBe(2000)
+    expect(gradeForGear(1, 5.49, 20)).toBe(-1000)
+  })
+
+  it('without speed, a gear is a road steepness: gear 1 is -1.5 %, gear 4 flat, gear 24 +10 %', () => {
+    expect([1, 4, 24].map(steepnessForGear)).toEqual([-150, 0, 1000])
+    expect(gearCount).toBe(24)
+  })
+
+  it('maps gears onto the levels of a resistance-only trainer from its lowest to its highest', () => {
+    const trainer = { lowest: 0, highest: 100 }
+    expect([1, 13, 24].map((gear) => levelForGear(gear, trainer))).toEqual([0, 52, 100])
+  })
+})
+
+describe('what the trainer is sent and read', () => {
+  it('sends a road grade as a signed 16-bit value in 0.01 %', () => {
+    expect(releaseCommand({ kind: 'simulation', grade: -150 })).toStrictEqual([0x11, 0, 0, 0x6a, 0xff, 40, 51])
+    expect(releaseCommand({ kind: 'simulation', grade: 1000 })).toStrictEqual([0x11, 0, 0, 0xe8, 0x03, 40, 51])
+  })
+
+  it('reads the speed of Indoor Bike Data in 0.01 km/h as m/s, and none when the flag says more data follows', () => {
+    // 3500 × 0.01 km/h = 35 km/h = 9.7222 m/s
+    expect(BluetoothMeasurements.indoorBikeSpeed([0, 0, 0xac, 0x0d])).toBeCloseTo(9.7222, 4)
+    expect(BluetoothMeasurements.indoorBikeSpeed([1, 0, 0xac, 0x0d])).toBeUndefined()
+  })
+})

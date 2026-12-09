@@ -11,11 +11,12 @@
 // recorded, never what the clock says. `ReadOnlyRideDriver.poll()` is idempotent: calling it often
 // cannot advance a step twice or duplicate an event.
 
-import { type LibraryWorkout, coolDownStep, durationOf, freeEffortSteps, profileOf } from '@openhammy/domain/libraryWorkout'
+import { type LibraryWorkout, coolDownStep, durationOf, freeEffortSteps, isFreeRide, profileOf } from '@openhammy/domain/libraryWorkout'
 import { type MonotonicTimeSource, PedallingStartGate, RideSampleSchedule, systemRideClock } from './clock'
 import { ErgRideControl, FreeEffortRelease } from './erg'
 import { type Capabilities, type FreeRideRelease, controllable, freeRideRelease } from './ftms'
 import { RideEnergy } from './energy'
+import { GearControl, type GearTrainer, gearCount, gearTrainerOf } from './gears'
 import { HeartRateTrace } from './heartRateTrace'
 import { type RideHapticMoment, ergEventMoment, stepChangeMoment } from './haptics'
 import {
@@ -115,6 +116,8 @@ export interface RideTrainer {
   readonly controlEvents: Signal<RideEventKind>
   /** The connection, capabilities or control grant changed. */
   readonly stateChanges: Signal<void>
+  /** The live readings, with the trainer's speed; virtual gears follow it. Absent where there is no speed. */
+  readonly readings?: SensorReadings
   /** Brings the readings up to date from the transport. */
   refresh(): void
   /** The readings since the last call: the ride's next sample. */
@@ -165,6 +168,14 @@ export interface RideEngineOptions {
   readonly nextTurn?: NextTurn
 }
 
+/** The rider's virtual gear while they set the resistance. */
+export interface GearState {
+  readonly gear: number
+  readonly count: number
+  readonly canShiftDown: boolean
+  readonly canShiftUp: boolean
+}
+
 export class RideEngine {
   readonly workout: LibraryWorkout
   /** The FTP captured at start; null only for the Ramp Test ridden before an FTP was entered. */
@@ -185,6 +196,8 @@ export class RideEngine {
   erg: ErgRideControl | null = null
   /** Where the trainer's release from ERG stands during the free effort; idle outside it. */
   freeEffortRelease = new FreeEffortRelease()
+  /** The rider's virtual gear; nothing is sent to the trainer until their first shift. */
+  readonly gears = new GearControl()
   /** The energy spent so far, from the power on each 1 Hz sample. Not recorded with the ride. */
   energy = new RideEnergy()
   /** The heart rate read so far, for the line over the ride's profile. Live only: kept whether or not the rider saves heart rate, and not recorded with the ride. */
@@ -233,6 +246,14 @@ export class RideEngine {
     return this.ftp === null ? null : this.ftp.watts
   }
 
+  /**
+   * The FTP the workout clock scales its targets by. A free ride has no targets, but its one step is
+   * relative, so the clock needs some FTP; nothing it produces is shown or recorded.
+   */
+  private get clockFtp(): number | null {
+    return isFreeRide(this.workout) ? (this.ftpWatts ?? 100) : this.ftpWatts
+  }
+
   private now(): number {
     return this.clock.now()
   }
@@ -257,6 +278,60 @@ export class RideEngine {
     const state = this.snapshot?.workout
     if (this.source !== 'trainer' || state === undefined || state.completed || state.stepIndex === null) return false
     return this.freeEffort.has(state.stepIndex)
+  }
+
+  /**
+   * The gear the rider is in, when they can shift: they set the resistance and the trainer takes
+   * simulation or resistance levels. Absent for a trainer ERG can't leave, or after a release failed.
+   */
+  get gearState(): GearState | undefined {
+    const trainer = this.gearTrainer()
+    if (trainer === undefined || this.freeEffortRelease.state === 'failed') return undefined
+    const gear = this.gears.gear(trainer)
+    return { gear, count: gearCount, canShiftDown: gear > 1, canShiftUp: gear < gearCount }
+  }
+
+  /** Shifts `delta` gears (negative is easier); nothing happens at the end of the range or where gears aren't available. */
+  shiftGear(delta: number): void {
+    const trainer = this.gearTrainer()
+    if (trainer === undefined || this.waitingForPedalling || this.stopped || this.freeEffortRelease.state === 'failed') return
+    this.observeGears()
+    const gear = this.gears.shift(delta, trainer)
+    if (gear === undefined) return
+    this.recorder?.gearChanged(gear, this.snapshot?.workout.elapsedSeconds)
+    const command = this.gears.command(trainer, this.sensors.readings?.speed)
+    if (command !== undefined && this.releaseInProgress) this.sendGear(command)
+    this.changes.send()
+  }
+
+  private gearTrainer(): GearTrainer | undefined {
+    if (!this.controlsResistance || !this.inFreeEffort) return undefined
+    return gearTrainerOf(this.sensors.capabilities, freeRideRelease(this.sensors.capabilities))
+  }
+
+  /** The release is written or confirmed, so a gear command can follow it on the control point. */
+  private get releaseInProgress(): boolean {
+    return this.freeEffortRelease.state === 'releasing' || this.freeEffortRelease.state === 'released'
+  }
+
+  private observeGears(): void {
+    const readings = this.sensors.readings
+    if (readings !== undefined) this.gears.observe(readings.speed, readings.cadence)
+  }
+
+  private sendGear(command: FreeRideRelease): void {
+    if (!this.sensors.trainerConnected || this.sensors.controlBlocked) return
+    this.gears.sent(command, this.now())
+    this.sensors.release(command, () => this.changes.send())
+  }
+
+  /** The road steepness a ratio gear needs moves with the trainer's speed: sent when it has, at most once a second. */
+  private followGears(): void {
+    if (!this.gears.hasShifted || !this.releaseInProgress) return
+    const trainer = this.gearTrainer()
+    if (trainer === undefined) return
+    const command = this.gears.follow(trainer, this.sensors.readings?.speed, this.now())
+    if (command !== undefined) this.sendGear(command)
   }
 
   /**
@@ -295,7 +370,7 @@ export class RideEngine {
     this.sensors.consumeReadings()
     try {
       const rideClock: MonotonicTimeSource = this.waitingForPedalling ? { now: () => 0 } : this.clock
-      this.driver = new ReadOnlyRideDriver(profileOf(this.workout), this.ftpWatts, rideClock)
+      this.driver = new ReadOnlyRideDriver(profileOf(this.workout), this.clockFtp, rideClock)
       if (this.waitingForPedalling) {
         // Render the initial target/profile without advancing time or opening a journal.
         this.snapshot = this.driver.poll()
@@ -358,6 +433,8 @@ export class RideEngine {
       this.changes.send()
       return
     }
+    this.observeGears()
+    this.followGears()
     const previousStep = this.snapshot?.workout.stepIndex
     this.perform((driver) => driver.poll(), { updateControl: false })
     const state = this.snapshot?.workout
@@ -468,7 +545,7 @@ export class RideEngine {
     if (this.stopped || !this.waitingForPedalling || !gate.observe(power)) return
     if (this.driver === null) return
     try {
-      const driver = new ReadOnlyRideDriver(profileOf(this.workout), this.ftpWatts, this.clock)
+      const driver = new ReadOnlyRideDriver(profileOf(this.workout), this.clockFtp, this.clock)
       // Discard observations collected during the waiting phase.
       this.sensors.consumeReadings()
       this.driver = driver
@@ -479,7 +556,7 @@ export class RideEngine {
       this.perform((current) => current.poll())
       const state = this.snapshot?.workout
       if (state !== undefined) {
-        this.recorder?.sample(state, { power })
+        this.recorder?.sample(this.recordedState(state), { power })
         this.energy.add(power, state.elapsedSeconds)
       }
       this.schedule.begin(this.now())
@@ -547,9 +624,14 @@ export class RideEngine {
   private recordSample(state: RuntimeState): void {
     const readings = this.source === 'trainer' ? this.sensors.consumeReadings() : {}
     this.updateErg(readings)
-    this.recorder?.sample(state, recordedReadings(readings, this.savesHeartRate()))
+    this.recorder?.sample(this.recordedState(state), recordedReadings(readings, this.savesHeartRate()))
     this.energy.add(readings.power, state.elapsedSeconds)
     this.heartRateTrace.add(readings.heartRate, state)
+  }
+
+  /** A free ride records no target power: the rider, not a target, sets the resistance. */
+  private recordedState(state: RuntimeState): RuntimeState {
+    return isFreeRide(this.workout) ? { ...state, currentTarget: null } : state
   }
 
   private updateErg(readings?: SensorReadings): void {
@@ -612,7 +694,12 @@ export class RideEngine {
       return
     }
     if (!this.freeEffortRelease.begin(this.sensors.trainerConnected && !this.sensors.controlBlocked)) return
-    this.sensors.release(release, (success) => {
+    // After a shift, a release sent again (a new connection) carries the rider's gear, not the flat road.
+    const trainer = gearTrainerOf(this.sensors.capabilities, release)
+    const gearCommand = trainer === undefined ? undefined : this.gears.command(trainer, this.sensors.readings?.speed)
+    const command = gearCommand ?? release
+    this.gears.sent(command, this.now())
+    this.sensors.release(command, (success) => {
       const kind = this.freeEffortRelease.complete(success)
       if (kind !== undefined) this.journal(kind)
       this.changes.send()

@@ -47,6 +47,7 @@ const kindRawValues = {
   freeEffortReleased: 'free_effort_released',
   freeEffortReleaseFailed: 'free_effort_release_failed',
   ergHeldOff: 'erg_held_off',
+  gearChanged: 'gear_changed',
 } as const satisfies Record<RideEventKind, string>
 
 const kindsByRawValue = new Map<string, RideEventKind>(

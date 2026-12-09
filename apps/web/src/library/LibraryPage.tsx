@@ -26,6 +26,7 @@ import {
   deletionTitle,
   editItem,
   emptyQuery,
+  freeRideWorkout,
   makeSources,
   moveItem,
   newWorkoutDraft,
@@ -47,7 +48,8 @@ import { useSelection } from '../nav/selection'
 import { navigate, usePathname } from '../router'
 import { Alert } from '../ui/sheet/Alert'
 import { useDesktop } from '../ui/useMediaQuery'
-import { Toolbar, ToolbarButtonMenu } from '../nav/Toolbar'
+import { Toolbar, ToolbarButtonMenu, ToolbarTextButton } from '../nav/Toolbar'
+import { useRideLauncher } from '../ride/RideProvider'
 import { CollectionDetail, type CollectionPlanning, findCollectionWorkout } from './CollectionViews'
 import { exportWorkoutAsFit } from './exportFit'
 import { ImportFitSheet } from './ImportFitSheet'
@@ -97,6 +99,7 @@ interface AddToCollectionRequest {
  */
 export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
   const store = useLibraryStore(rider.id)
+  const launchRide = useRideLauncher()
   const state = useSyncExternalStore(store.subscribe, store.getState)
   const collections = useCollectionStore(rider.id)
   const collectionsState = useSyncExternalStore(collections.subscribe, collections.getState)
@@ -582,6 +585,7 @@ export function LibraryPage({ rider, now }: { rider: Rider; now?: Date }) {
           {/* On a computer the sections are tabs in the page's bar, whatever the list under them is doing. */}
           {desktop && <LibraryTabs tab={route.tab} mineCount={mineCount} go={go} />}
           <Toolbar>
+            {launchRide !== null && <ToolbarTextButton label="Free ride" onClick={() => launchRide(freeRideWorkout)} />}
             <ToolbarButtonMenu
               icon="plus"
               label="Add workout"

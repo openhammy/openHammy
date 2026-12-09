@@ -5,7 +5,7 @@
 // current state on every update. Pure data in, pure data out: no React, no DOM.
 
 import { clock, roundHalfAway } from '@openhammy/domain/format'
-import { type LibraryWorkout, type ProfileSegment, coolDownStep, profileOf } from '@openhammy/domain/libraryWorkout'
+import { type LibraryWorkout, type ProfileSegment, coolDownStep, freeRideName, isFreeRide, profileOf } from '@openhammy/domain/libraryWorkout'
 import { zoneForRatio, zoneForWatts, zoneName } from '@openhammy/domain/powerZones'
 import { type UnitSystem, wattsPerKilogram, wattsPerKilogramText, weightText } from '@openhammy/domain/weight'
 import { type FlatStep, endSeconds, meanTarget, targetEnds, laidOut } from '@openhammy/domain/workout'
@@ -122,6 +122,7 @@ export class RideBoard {
   /** "Interval 2 of 3", "Interval 5" for an open-ended test, or "Workout complete". */
   intervalTitle(state: RuntimeState): string {
     if (state.stepIndex === null) return 'Workout complete'
+    if (isFreeRide(this.workout)) return freeRideName
     // An open-ended test has no number of intervals to count up to.
     return this.workout.openEnded ? `Interval ${state.stepIndex + 1}` : `Interval ${state.stepIndex + 1} of ${this.steps.length}`
   }
@@ -321,6 +322,7 @@ export class RideBoard {
 
   /** The rider is in an open-ended test's warm-up or effort, where the time to go is unknown. Its cool-down has a known end. */
   isOpenEndedNow(state: RuntimeState): boolean {
+    if (isFreeRide(this.workout)) return state.stepIndex !== null
     if (!this.workout.openEnded || state.stepIndex === null) return false
     return state.stepIndex < (coolDownFlatIndexOf(this.workout) ?? 0)
   }
@@ -412,6 +414,8 @@ export interface RideBoardMessageInputs {
   readonly controlsResistance?: boolean
   readonly inFreeEffort?: boolean
   readonly freeEffort?: FreeEffortReleaseState
+  /** The ride is a free ride: no test is waiting on the release. */
+  readonly freeRide?: boolean
   readonly trainerRange?: PowerRange | null
   /** The workout's current target in watts. */
   readonly target?: number | null
@@ -427,14 +431,16 @@ const message = (text: string, tone: Tone, identifier: string | null = null): Ri
 
 /** The footnotes, in the order the screen lists them. */
 export function rideBoardMessages(inputs: RideBoardMessageInputs): RideBoardMessage[] {
-  const { controlFailure = null, controlsResistance = false, inFreeEffort = false, freeEffort = 'idle' } = inputs
+  const { controlFailure = null, controlsResistance = false, inFreeEffort = false, freeEffort = 'idle', freeRide = false } = inputs
   const { trainerRange = null, target = null, requested = null, error = null, recordingFailure = null } = inputs
   const messages: RideBoardMessage[] = []
   if (controlFailure !== null && controlsResistance) messages.push(message(controlFailure, 'danger'))
   if (inFreeEffort && freeEffort === 'failed') {
     messages.push(
       message(
-        "The trainer didn't release resistance for this effort, so it may still hold an earlier ERG target. This test won't suggest an FTP.",
+        freeRide
+          ? "The trainer didn't release resistance, so it may still hold an earlier ERG target."
+          : "The trainer didn't release resistance for this effort, so it may still hold an earlier ERG target. This test won't suggest an FTP.",
         'danger',
         'free-effort-release-failed',
       ),
@@ -513,7 +519,7 @@ export class RideEndSummary {
     this.elapsedSeconds = options.elapsedSeconds
     const index = options.stepIndex
     this.interval =
-      index === null ? null : options.workout.openEnded ? `interval ${index + 1}` : `interval ${index + 1} of ${profileOf(options.workout).steps.length}`
+      index === null || isFreeRide(options.workout) ? null : options.workout.openEnded ? `interval ${index + 1}` : `interval ${index + 1} of ${profileOf(options.workout).steps.length}`
     this.stress = options.stress
     this.kilocalories = options.kilocalories ?? null
     this.offersCoolDown = options.offersCoolDown

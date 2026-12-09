@@ -25,7 +25,7 @@ import { vibrateForMoment } from './vibrate'
 import { ScreenWakeLock } from './wakeLock'
 
 /** The trainer and sensors as the host drives them: what `WebBluetoothSensors` is, and what a test stands in for. */
-export interface RideSensors extends RideTrainer, RideSensorsView {
+export interface RideSensors extends Omit<RideTrainer, 'readings'>, RideSensorsView {
   readonly supported: boolean
   readonly canReconnectWithoutPicker: boolean
   /** The trainer or a cadence sensor reports cadence, so ERG bail-out can judge on cadence. */

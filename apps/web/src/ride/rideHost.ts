@@ -274,7 +274,7 @@ export class RideHost {
   // MARK: The ride
 
   /**
-   * Starts the ride Preflight confirmed, at the FTP it showed (null for a test that rides without one).
+   * Starts the ride Preflight confirmed, at the FTP it showed (null for the Ramp Test or a free ride, which ride without one).
    * Called from the Start button: the wake lock needs the tap.
    */
   start(ftp: FtpCondition | null, figures: RiderFigures): void {

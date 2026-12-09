@@ -102,7 +102,7 @@ export interface StoredRide {
   readonly id: string
   /** Unix seconds. */
   readonly startedAt: number
-  /** Explicitly entered, real ride-time FTP. Null only for a test ridden without an FTP (the Ramp Test): never a guess. */
+  /** Explicitly entered, real ride-time FTP. Null only for a ride without one (the Ramp Test ridden before an FTP was entered, or a free ride): never a guess. */
   readonly ftpWatts: number | null
   readonly context: RideContext | null
   readonly samples: readonly RideSample[]
@@ -193,7 +193,7 @@ const noFtpHeaderVersion = 2
 /** Workouts ridden without an FTP: the Ramp Test (`FTPTest.ridesWithoutFTP`) and a free ride, which has no target to scale. */
 const ridesWithoutFtp = (workoutId: string): boolean => workoutId === freeRideId || FtpTest.withWorkoutId(workoutId)?.ridesWithoutFtp === true
 
-/** A ride needs a real, positive FTP, except a test that rides without one, which may have none. */
+/** A ride needs a real, positive FTP, except the Ramp Test and a free ride, which may have none. */
 export function validateFtp(ftpWatts: number | null, context: RideContext | null | undefined): void {
   if (ftpWatts !== null) {
     if (!(Number.isFinite(ftpWatts) && ftpWatts > 0)) throw new RideJournalError('invalidFTP')

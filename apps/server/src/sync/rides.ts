@@ -142,7 +142,7 @@ function readRide(body: Json, rideId: string): RideInsert {
   if (body['id'] !== undefined && body['id'] !== rideId) throw badRequest('invalid_id')
   const schemaVersion = integer(body, 'schema_version', { min: 1, max: NEWEST_SCHEMA })
   const ftpWatts = present(body, 'ftp_watts') ? integer(body, 'ftp_watts', MANUAL_WATTS) : null
-  // Only a ride ridden before an FTP was entered (the Ramp Test) has none, and it says so with the newer format.
+  // Only a ride ridden before an FTP was entered (the Ramp Test, or a free ride) has none, and it says so with the newer format.
   if (ftpWatts === null && schemaVersion < 2) throw badRequest('invalid_ftp_watts')
   const source = body['source']
   if (source !== undefined && source !== null && source !== 'trainer' && source !== 'simulated') throw badRequest('invalid_source')

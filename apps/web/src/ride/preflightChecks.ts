@@ -2,7 +2,7 @@
 // the verdict they add up to. Ported from the Swift PreflightChecks. They are recomputed whenever a
 // device, the FTP or the rider changes, so the rider never has to refresh them.
 //
-// Only a missing trainer, a missing FTP (except for a test that rides without one) and a trainer that
+// Only a missing trainer, a missing FTP (except for the Ramp Test and a free ride, which ride without one) and a trainer that
 // can't release a free effort block the start. Everything else is a note or optional.
 
 import { type FtpTestKind, type Workout, flatten, freeRideId, plannedMetricsOf, roundHalfAway } from '@openhammy/domain'
@@ -86,7 +86,7 @@ export type FtpCheck =
   | { readonly kind: 'ready'; readonly ftp: FtpCondition }
   /** None entered, and this workout needs one. */
   | { readonly kind: 'missing' }
-  /** None entered, and this workout rides without one (the Ramp Test). */
+  /** None entered, and this workout rides without one (the Ramp Test or a free ride). */
   | { readonly kind: 'notNeeded' }
 
 export type HeartRateCheck =

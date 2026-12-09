@@ -136,7 +136,7 @@ export interface RideTrainer {
   release(release: FreeRideRelease, completion: (success: boolean | null) => void): void
 }
 
-/** The FTP captured at start; absent only for the Ramp Test ridden before an FTP was entered. */
+/** The FTP captured at start; absent only for the Ramp Test ridden before an FTP was entered, and for a free ride, which has no target to scale. */
 export interface RideFtp {
   readonly watts: number
 }
@@ -178,7 +178,7 @@ export interface GearState {
 
 export class RideEngine {
   readonly workout: LibraryWorkout
-  /** The FTP captured at start; null only for the Ramp Test ridden before an FTP was entered. */
+  /** The FTP captured at start; null only for the Ramp Test ridden before an FTP was entered, and for a free ride, which has no target to scale. */
   readonly ftp: RideFtp | null
   readonly source: RideSource
   readonly sensors: RideTrainer

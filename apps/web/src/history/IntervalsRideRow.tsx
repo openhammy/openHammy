@@ -78,7 +78,8 @@ export function IntervalsRideRow({ profileId, rideId }: { profileId: string; rid
       <Row
         title={intervalsUploadWords(upload)}
         leading={leading}
-        detail={
+        // Under the title, not beside it: on a phone "View on intervals.icu" does not fit beside "On intervals.icu".
+        subtitle={
           <a href={intervalsActivityLink(upload.activityId)} target="_blank" rel="noopener noreferrer">
             {VIEW_ON_INTERVALS}
           </a>

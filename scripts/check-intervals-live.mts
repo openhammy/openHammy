@@ -1,4 +1,4 @@
-// A live check of the intervals.icu connection against a real account, run by hand: INTERVALS_KEY=<key> npx tsx scripts/check-intervals-live.mts
+// A live check of the intervals.icu connection against a real account, run by hand: INTERVALS_KEY=<key> (INTERVALS_URL points a dry run at a stand-in) npx tsx scripts/check-intervals-live.mts
 // It uploads one generated test ride twice, writes an indoor FTP and today's weight, then restores the earlier values and deletes
 // every test activity it made, and prints what stayed. Statuses and trimmed bodies are printed, never the key. Use a test account.
 import { IntervalsApi } from '../apps/server/src/intervals/api'
@@ -9,19 +9,29 @@ import { VERSION } from '../apps/server/src/version'
 
 const key = process.env['INTERVALS_KEY'] ?? ''
 if (key === '') throw new Error('no key')
-const base = 'https://intervals.icu'
+const base = process.env['INTERVALS_URL'] ?? 'https://intervals.icu'
 const api = new IntervalsApi(base)
 const say = (step: string, data: unknown): void => console.log(JSON.stringify({ step, data }).split(key).join('[key]').slice(0, 1500))
+// A call that never throws: no answer in 20 s, like IntervalsApi, counts as status 0, so one lost call cannot stop the cleanup.
 const raw = async (method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }> => {
-  const response = await fetch(`${base}/api/v1${path}`, {
-    method,
-    headers: { Authorization: `Basic ${Buffer.from(`API_KEY:${key}`).toString('base64')}`, 'User-Agent': `openHammy/${VERSION}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
-    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-  })
-  const text = await response.text()
-  let parsed: unknown = text
-  try { parsed = JSON.parse(text) } catch { /* keep text */ }
-  return { status: response.status, body: parsed }
+  try {
+    const response = await fetch(`${base}/api/v1${path}`, {
+      method,
+      headers: { Authorization: `Basic ${Buffer.from(`API_KEY:${key}`).toString('base64')}`, 'User-Agent': `openHammy/${VERSION}`, ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      signal: AbortSignal.timeout(20_000),
+    })
+    const text = await response.text()
+    let parsed: unknown = text
+    try {
+      parsed = JSON.parse(text)
+    } catch {
+      /* keep text */
+    }
+    return { status: response.status, body: parsed }
+  } catch {
+    return { status: 0, body: null }
+  }
 }
 
 const today = new Date().toISOString().slice(0, 10)
@@ -91,22 +101,45 @@ try {
   say('stopped', { error: error instanceof Error ? error.message : 'unknown' })
   process.exitCode = 1
 } finally {
+  const day = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
+  const records = (body: unknown): Record<string, unknown>[] => (Array.isArray(body) ? (body as Record<string, unknown>[]) : [])
+  const ours = (body: unknown): Record<string, unknown>[] => records(body).filter((a) => a['external_id'] === externalId || a['name'] === NAME)
+  // Every cleanup step stands alone: one that fails is reported and the rest still run.
+  const step = async (name: string, work: () => Promise<unknown>): Promise<void> => {
+    try {
+      say(name, await work())
+    } catch (error) {
+      say(name, { failed: error instanceof Error ? error.message : 'unknown' })
+    }
+  }
   // Restore exactly the writes that were sent, to the earlier value or to null.
-  if (ftpSent) say('restore-ftp', { status: (await raw('PUT', '/athlete/0/sport-settings/Ride?recalcHrZones=false', { indoor_ftp: previousFtp })).status, restoredTo: previousFtp })
-  if (weightSent) say('restore-weight', { status: (await raw('PUT', `/athlete/0/wellness/${today}`, { weight: previousWeight })).status, restoredTo: previousWeight })
-  for (const id of created) say('delete-activity', { status: (await raw('DELETE', `/activity/${id}`)).status, id })
+  if (ftpSent) await step('restore-ftp', async () => ({ status: (await raw('PUT', '/athlete/0/sport-settings/Ride?recalcHrZones=false', { indoor_ftp: previousFtp })).status, restoredTo: previousFtp }))
+  if (weightSent) await step('restore-weight', async () => ({ status: (await raw('PUT', `/athlete/0/wellness/${today}`, { weight: previousWeight })).status, restoredTo: previousWeight }))
+  for (const id of created) await step('delete-activity', async () => ({ status: (await raw('DELETE', `/activity/${id}`)).status, id }))
   if (uploadStarted) {
     // An upload whose answer was lost may still have made an activity: find it by the run's external_id or name.
-    const day = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)
-    const listed = await raw('GET', `/athlete/0/activities?oldest=${day}`)
-    const mine = (Array.isArray(listed.body) ? (listed.body as Record<string, unknown>[]) : []).filter((a) => a['external_id'] === externalId || a['name'] === NAME)
-    say('leftover-found', { status: listed.status, count: mine.length })
-    for (const a of mine) say('delete-leftover', { status: (await raw('DELETE', `/activity/${String(a['id'])}`)).status })
+    await step('delete-leftovers', async () => {
+      const listed = await raw('GET', `/athlete/0/activities?oldest=${day}`)
+      const mine = ours(listed.body)
+      const statuses: number[] = []
+      for (const a of mine) statuses.push((await raw('DELETE', `/activity/${String(a['id'])}`)).status)
+      return { listStatus: listed.status, found: listed.status === 200 ? mine.length : 'unknown', deleteStatuses: statuses }
+    })
   }
-  // Read back what stayed.
-  const settings = await raw('GET', '/athlete/0/sport-settings')
-  const wellness = await raw('GET', `/athlete/0/wellness/${today}`)
-  const listed = await raw('GET', `/athlete/0/activities?oldest=${new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)}`)
-  const stayed = (Array.isArray(listed.body) ? (listed.body as Record<string, unknown>[]) : []).filter((a) => a['external_id'] === externalId || a['name'] === NAME)
-  say('stayed', { indoorFtp: rideEntry(settings.body)?.['indoor_ftp'] ?? null, earlierIndoorFtp: previousFtp, weight: wellness.status === 200 ? ((wellness.body as Record<string, unknown>)['weight'] ?? null) : null, earlierWeight: previousWeight, testActivities: stayed.length })
+  // Read back what stayed. A value is unknown unless its read answered 200; a day with no wellness record answers 404.
+  await step('stayed', async () => {
+    const settings = await raw('GET', '/athlete/0/sport-settings')
+    const wellness = await raw('GET', `/athlete/0/wellness/${today}`)
+    const listed = await raw('GET', `/athlete/0/activities?oldest=${day}`)
+    return {
+      settingsStatus: settings.status,
+      indoorFtp: settings.status === 200 ? (rideEntry(settings.body)?.['indoor_ftp'] ?? null) : 'unknown',
+      earlierIndoorFtp: previousFtp,
+      wellnessStatus: wellness.status,
+      weight: wellness.status === 200 ? ((wellness.body as Record<string, unknown>)['weight'] ?? null) : wellness.status === 404 ? 'no record' : 'unknown',
+      earlierWeight: previousWeight,
+      activitiesStatus: listed.status,
+      testActivities: listed.status === 200 ? ours(listed.body).length : 'unknown',
+    }
+  })
 }

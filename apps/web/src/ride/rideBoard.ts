@@ -103,7 +103,7 @@ export interface Shown {
 
 export class RideBoard {
   readonly workout: LibraryWorkout
-  /** The FTP captured at start; null only for the Ramp Test ridden before an FTP was entered, and for a free ride. */
+  /** The FTP captured at start; null only for the Ramp Test ridden before an FTP was entered, and for a free ride ridden without one. */
   readonly ftp: RideFTP | null
   readonly zones: PowerZoneSet
 

@@ -202,6 +202,8 @@ export class RideEngine {
   energy = new RideEnergy()
   /** The heart rate read so far, for the line over the ride's profile. Live only: kept whether or not the rider saves heart rate, and not recorded with the ride. */
   heartRateTrace = new HeartRateTrace()
+  /** The power read each second of the ride so far, drawn as the free ride's line. */
+  readonly powerTrace: number[] = []
 
   private readonly savesHeartRate: () => boolean
   private readonly clock: MonotonicTimeSource
@@ -246,14 +248,6 @@ export class RideEngine {
     return this.ftp === null ? null : this.ftp.watts
   }
 
-  /**
-   * The FTP the workout clock scales its targets by. A free ride has no targets, but its one step is
-   * relative, so the clock needs some FTP; nothing it produces is shown or recorded.
-   */
-  private get clockFtp(): number | null {
-    return isFreeRide(this.workout) ? (this.ftpWatts ?? 100) : this.ftpWatts
-  }
-
   private now(): number {
     return this.clock.now()
   }
@@ -296,22 +290,15 @@ export class RideEngine {
     const trainer = this.gearTrainer()
     if (trainer === undefined || this.waitingForPedalling || this.stopped || this.freeEffortRelease.state === 'failed') return
     this.observeGears()
-    const gear = this.gears.shift(delta, trainer)
-    if (gear === undefined) return
-    this.recorder?.gearChanged(gear, this.snapshot?.workout.elapsedSeconds)
+    if (this.gears.shift(delta, trainer) === undefined) return
     const command = this.gears.command(trainer, this.sensors.readings?.speed)
-    if (command !== undefined && this.releaseInProgress) this.sendGear(command)
+    if (command !== undefined && this.freeEffortRelease.state === 'released') this.sendGear(command)
     this.changes.send()
   }
 
   private gearTrainer(): GearTrainer | undefined {
     if (!this.controlsResistance || !this.inFreeEffort) return undefined
     return gearTrainerOf(this.sensors.capabilities, freeRideRelease(this.sensors.capabilities))
-  }
-
-  /** The release is written or confirmed, so a gear command can follow it on the control point. */
-  private get releaseInProgress(): boolean {
-    return this.freeEffortRelease.state === 'releasing' || this.freeEffortRelease.state === 'released'
   }
 
   private observeGears(): void {
@@ -327,7 +314,7 @@ export class RideEngine {
 
   /** The road steepness a ratio gear needs moves with the trainer's speed: sent when it has, at most once a second. */
   private followGears(): void {
-    if (!this.gears.hasShifted || !this.releaseInProgress) return
+    if (!this.gears.hasShifted || this.freeEffortRelease.state !== 'released') return
     const trainer = this.gearTrainer()
     if (trainer === undefined) return
     const command = this.gears.follow(trainer, this.sensors.readings?.speed, this.now())
@@ -370,7 +357,7 @@ export class RideEngine {
     this.sensors.consumeReadings()
     try {
       const rideClock: MonotonicTimeSource = this.waitingForPedalling ? { now: () => 0 } : this.clock
-      this.driver = new ReadOnlyRideDriver(profileOf(this.workout), this.clockFtp, rideClock)
+      this.driver = new ReadOnlyRideDriver(profileOf(this.workout), this.ftpWatts, rideClock)
       if (this.waitingForPedalling) {
         // Render the initial target/profile without advancing time or opening a journal.
         this.snapshot = this.driver.poll()
@@ -545,7 +532,7 @@ export class RideEngine {
     if (this.stopped || !this.waitingForPedalling || !gate.observe(power)) return
     if (this.driver === null) return
     try {
-      const driver = new ReadOnlyRideDriver(profileOf(this.workout), this.clockFtp, this.clock)
+      const driver = new ReadOnlyRideDriver(profileOf(this.workout), this.ftpWatts, this.clock)
       // Discard observations collected during the waiting phase.
       this.sensors.consumeReadings()
       this.driver = driver
@@ -605,12 +592,18 @@ export class RideEngine {
     this.perform((driver) => driver.skipTo(step))
   }
 
-  /** Saves the ride so far to History and releases the trainer. */
+  /** Saves the ride so far to History and releases the trainer. A free ride has no planned end to fall short of, so End saves it as finished. */
   savePartialRide(): void {
     const state = this.snapshot?.workout
     if (state !== undefined) this.recordSample(state)
     if (this.source === 'trainer') this.sensors.disconnectAll()
-    this.recorder?.finish(true, this.snapshot?.workout.elapsedSeconds)
+    const elapsed = this.snapshot?.workout.elapsedSeconds
+    if (isFreeRide(this.workout)) {
+      this.recorder?.controlEvent('workoutCompleted', elapsed)
+      this.recorder?.finish(false)
+    } else {
+      this.recorder?.finish(true, elapsed)
+    }
     this.changes.send()
   }
 
@@ -624,6 +617,7 @@ export class RideEngine {
   private recordSample(state: RuntimeState): void {
     const readings = this.source === 'trainer' ? this.sensors.consumeReadings() : {}
     this.updateErg(readings)
+    if (readings.power !== undefined) this.powerTrace.push(readings.power)
     this.recorder?.sample(this.recordedState(state), recordedReadings(readings, this.savesHeartRate()))
     this.energy.add(readings.power, state.elapsedSeconds)
     this.heartRateTrace.add(readings.heartRate, state)
@@ -702,8 +696,20 @@ export class RideEngine {
     this.sensors.release(command, (success) => {
       const kind = this.freeEffortRelease.complete(success)
       if (kind !== undefined) this.journal(kind)
+      this.sendShiftedGear(command)
       this.changes.send()
     })
+  }
+
+  /**
+   * A shift made while the release was still waiting is not sent over it: the trainer session keeps
+   * one pending command and would drop the release's completion. Once released, the gear goes out.
+   */
+  private sendShiftedGear(releasedWith: FreeRideRelease): void {
+    if (this.freeEffortRelease.state !== 'released') return
+    const trainer = this.gearTrainer()
+    const command = trainer === undefined ? undefined : this.gears.command(trainer, this.sensors.readings?.speed)
+    if (command !== undefined && JSON.stringify(command) !== JSON.stringify(releasedWith)) this.sendGear(command)
   }
 
   private logSafetyEvents(): void {

@@ -172,15 +172,15 @@ export function RideScreen({ host, ride }: { host: RideHost; ride: ActiveRide })
                   ))}
                 </ul>
               )}
-              {!pinned && !model.freeRide && <Timeline model={model} />}
+              {!pinned && (model.freeRide ? <PowerLine model={model} /> : <Timeline model={model} />)}
             </section>
           </div>
         </div>
 
         {/* On a phone held upright, the profile is pinned between the board and the controls, so it is on screen whatever the board's height. */}
-        {pinned && !model.freeRide && (
+        {pinned && (
           <div className={styles.pinned}>
-            <Timeline model={model} />
+            {model.freeRide ? <PowerLine model={model} /> : <Timeline model={model} />}
           </div>
         )}
         <Controls model={model} run={run} shift={shift} extend={extend} skip={skip} />
@@ -297,14 +297,12 @@ function DesktopRide({
           </section>
         </div>
 
-        {!model.freeRide && (
-          <section className={styles.deskProfile} aria-labelledby={`${titleId}-profile`}>
-            <h3 id={`${titleId}-profile`} className={styles.deskLabel}>
-              Workout profile
-            </h3>
-            <Timeline model={model} axis ftpWatts={engine.ftp?.watts ?? null} />
-          </section>
-        )}
+        <section className={styles.deskProfile} aria-labelledby={`${titleId}-profile`}>
+          <h3 id={`${titleId}-profile`} className={styles.deskLabel}>
+            {model.freeRide ? 'Power' : 'Workout profile'}
+          </h3>
+          {model.freeRide ? <PowerLine model={model} /> : <Timeline model={model} axis ftpWatts={engine.ftp?.watts ?? null} />}
+        </section>
 
         <Controls model={model} run={run} shift={shift} extend={extend} skip={skip} />
       </div>
@@ -549,6 +547,24 @@ function SensorRow({ label, short, value, unit, note }: { label: string; short?:
  * The whole workout to scale, a block per step in the colour of its zone, with a playhead. A tap on a step still to come names it.
  * With `axis` (a computer) it also has a time axis under it, the FTP as a dashed line and what is still ahead drawn lighter.
  */
+/** A free ride has no profile: the power read so far is drawn in its place, the highest reading just under the top. */
+function PowerLine({ model }: { model: RideModel }) {
+  const watts = model.powerTrace
+  const step = Math.max(1, Math.ceil(watts.length / 400))
+  const points = watts.filter((_, index) => index % step === 0)
+  const top = Math.max(100, ...points) * 1.1
+  const path = points.map((value, index) => `${index === 0 ? 'M' : 'L'}${points.length > 1 ? (index / (points.length - 1)) * 1000 : 0} ${100 - (value / top) * 100}`).join(' ')
+  return (
+    <div className={styles.timeline}>
+      <div className={styles.timelinePlot} role="img" aria-label={points.length === 0 ? 'Power so far' : `Power so far, up to ${Math.round(top / 1.1)} watts`} data-testid="ride-power-line">
+        <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+          {points.length > 1 && <path d={path} fill="none" stroke="var(--accent)" strokeWidth={2} vectorEffect="non-scaling-stroke" />}
+        </svg>
+      </div>
+    </div>
+  )
+}
+
 function Timeline({ model, axis = false, ftpWatts = null }: { model: RideModel; axis?: boolean; ftpWatts?: number | null }) {
   const [peek, setPeek] = useState<string | null>(null)
   useEffect(() => {
@@ -629,7 +645,7 @@ function axisTicks(total: number): number[] {
   return ticks
 }
 
-/** The controls in the bottom reach zone: intensity − and +, Pause, +1:00 and a hold to Skip. */
+/** The controls in the bottom reach zone: intensity − and + (gears in a free ride, none when they cannot shift), Pause, +1:00 and a hold to Skip. */
 function Controls({ model, run, shift, extend, skip }: { model: RideModel; run: (command: RideControlCommand) => void; shift: (delta: number) => void; extend: () => void; skip: () => void }) {
   const { controls, gears } = model
   return (

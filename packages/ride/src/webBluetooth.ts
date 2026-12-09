@@ -36,7 +36,6 @@ import {
   controlPermissionLost,
   parseFeatures,
   parsePowerRange,
-  parseResistanceHighest,
   parseResistanceRange,
 } from './ftms'
 import type { RideEventKind } from './recorder'
@@ -912,11 +911,7 @@ export class WebBluetoothSensors implements RideTrainer, TrainerControlLink {
           this.setCapabilities({ ...this.currentCapabilities, range: parsePowerRange(bytes) })
           break
         case 'resistanceRange':
-          this.setCapabilities({
-            ...this.currentCapabilities,
-            resistance: parseResistanceRange(bytes),
-            resistanceHighest: parseResistanceHighest(bytes),
-          })
+          this.setCapabilities({ ...this.currentCapabilities, resistance: parseResistanceRange(bytes) })
           break
         default:
           return

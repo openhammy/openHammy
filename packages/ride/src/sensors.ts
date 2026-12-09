@@ -12,7 +12,7 @@ export interface SensorReadings {
   cadence?: number
   heartRate?: number
   /**
-   * The trainer's own speed in m/s, from Indoor Bike Data. Shown and used live (virtual gears); never
+   * The trainer's own speed in m/s, from Indoor Bike Data. Read live by the virtual gears; never
    * recorded with the ride.
    */
   speed?: number

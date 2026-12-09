@@ -59,7 +59,8 @@ export const freeRideWorkout: LibraryWorkout = {
   name: freeRideName,
   focus: 'Free ride',
   detail: 'Ride as long as you like and shift the gears yourself.',
-  document: makeWorkout([steady(freeRideSeconds, 1)]),
+  // Absolute watts, so the clock needs no FTP; the target is never shown or recorded.
+  document: makeWorkout([steady(freeRideSeconds, 1)], 'absolute'),
   test: null,
   openEnded: true,
   curated: true,

@@ -118,7 +118,7 @@ class Rig {
   private tick: (() => void) | undefined
   private deferred: (() => void)[] = []
 
-  constructor(workoutTest: string | LibraryWorkout | undefined, script: SimulatedTrainerScript = {}, simulation = true) {
+  constructor(workoutTest: string | LibraryWorkout | undefined, script: SimulatedTrainerScript = {}, simulation = true, ftp: { watts: number } | null = { watts: 250 }) {
     this.link = new SessionTrainer(script, simulation)
     const workout =
       typeof workoutTest === 'object'
@@ -127,7 +127,7 @@ class Rig {
     if (workout === undefined) throw new Error('No such workout in the catalog')
     this.engine = new RideEngine({
       workout,
-      ftp: { watts: 250 },
+      ftp,
       source: 'trainer',
       sensors: this.link,
       journal: this.journal,
@@ -142,6 +142,13 @@ class Rig {
     this.link.timers.advance(1)
     const now = this.link.timers.seconds
     if (this.link.trainerConnected) this.link.buffer.receive({ power: this.link.trainer.watts, heartRate: 140 }, now)
+    this.tick?.()
+    while (this.deferred.length > 0) (this.deferred.shift() as () => void)()
+  }
+
+  /** A quarter of a second with the ride turning, for a trainer that notifies faster than the clock counts seconds. */
+  quarter(): void {
+    this.link.timers.advance(0.25)
     this.tick?.()
     while (this.deferred.length > 0) (this.deferred.shift() as () => void)()
   }
@@ -221,8 +228,8 @@ describe('the ride engine over the FTMS control session', () => {
   })
 })
 
-// Intent: the captain's plan for virtual gears (Zwift's 24 ratios over FTMS simulation; road
-// steepness without speed or cadence; resistance levels on a resistance-only trainer).
+// Intent: virtual gears on a free ride (Zwift's 24 ratios over FTMS simulation; road steepness
+// without speed or cadence; resistance levels on a resistance-only trainer).
 describe('virtual gears on a free ride', () => {
   /** 2.4 × 90 rpm × 2.096 m: a real ratio that is exactly Zwift's gear 12. */
   const speed = (2.4 * 1.5 * 2.096)
@@ -246,13 +253,12 @@ describe('virtual gears on a free ride', () => {
     rig.engine.shiftGear(1)
     rig.seconds(1)
     expect(rig.engine.gearState?.gear).toBe(13)
-    // Gear 13 is 2.61: the steepness that gives the trainer a flat road's resistance at 2.61 / 2.4 of its speed, 0.68 %.
-    expect(gearWrites(rig).at(-1)).toStrictEqual([0x11, 0, 0, 68, 0, 0x28, 0x33])
+    // Gear 13 is 2.61 against the real 2.4: the road steepness that makes pedalling 2.61 / 2.4 as hard as the flat road at that speed.
+    expect(gearWrites(rig).at(-1)).toStrictEqual([0x11, 0, 0, 109, 0, 0x28, 0x33])
     expect(gearWrites(rig)).toHaveLength(2)
-    expect(rig.events.filter((kind) => kind === 'gearChanged')).toHaveLength(1)
   })
 
-  it('follows the trainer speed at most once a second', () => {
+  it('follows the trainer speed at most once a second, however often the ride turns', () => {
     const rig = new Rig(freeRideWorkout)
     rig.pedal(2)
     rideAt(rig, speed, 90, 3)
@@ -262,12 +268,12 @@ describe('virtual gears on a free ride', () => {
     // Speed steady: nothing more is sent.
     rideAt(rig, speed, 90, 5)
     expect(gearWrites(rig)).toHaveLength(before)
-    // Speed rising every second: one command each second at most.
-    rideAt(rig, speed + 1, 90, 1)
-    rideAt(rig, speed + 2, 90, 1)
-    rideAt(rig, speed + 3, 90, 1)
-    expect(gearWrites(rig).length).toBeGreaterThan(before)
-    expect(gearWrites(rig).length - before).toBeLessThanOrEqual(3)
+    // Speed rising at every quarter of a second for four seconds: one command a second, not one a turn.
+    for (let step = 1; step <= 16; step += 1) {
+      rig.link.buffer.receive(sensorReadings({ speed: speed + step * 0.25, cadence: 90 }), rig.link.timers.seconds)
+      rig.quarter()
+    }
+    expect(gearWrites(rig).length - before).toBe(4)
   })
 
   it('shifts by road steepness when the trainer reports no speed or cadence', () => {
@@ -300,16 +306,16 @@ describe('virtual gears on a free ride', () => {
     rig.link.capabilities = {
       ...rig.link.capabilities,
       features: parseFeatures([0, 0, 0, 0, 12, 0, 0, 0]),
-      resistance: { lowest: 0 },
-      resistanceHighest: 100,
+      resistance: { lowest: 0, highest: 100, increment: 10 },
     }
     rig.pedal(3)
     expect(gearWrites(rig)).toStrictEqual([[0x04, 0]])
     expect(rig.engine.gearState?.gear).toBe(1)
-    rig.engine.shiftGear(1)
+    rig.engine.shiftGear(6)
     rig.seconds(1)
-    // Gear 2 of 24 is 1/23 of the way from level 0 to 10.0: 4.3, in 0.1 steps 4.
-    expect(gearWrites(rig).at(-1)).toStrictEqual([0x04, 4])
+    // Gear 7 of 24 is 6/23 of the way up ten steps of 10 (2.6, so 3 steps): level 30, on the trainer's grid.
+    expect(rig.engine.gearState?.gear).toBe(7)
+    expect(gearWrites(rig).at(-1)).toStrictEqual([0x04, 30])
   })
 
   it('gives a trainer that only reads no gears and sends nothing', () => {
@@ -338,5 +344,42 @@ describe('virtual gears on a free ride', () => {
     rig.seconds(4)
     const resent = gearWrites(rig).slice(before)
     expect(resent[0]).toStrictEqual([0x11, 0, 0, 100, 0, 0x28, 0x33])
+  })
+
+  it('sends a shift made while the release is still being written once the release is confirmed', () => {
+    const rig = new Rig(freeRideWorkout, { delayed: true })
+    rig.engine.start()
+    rig.link.buffer.receive({ power: 180 }, rig.link.timers.seconds)
+    rig.link.trainerPowerObservations.send(180)
+    rig.seconds(1)
+    rig.engine.shiftGear(1)
+    rig.seconds(6)
+    expect(rig.engine.freeEffortRelease.state).toBe('released')
+    expect(rig.events).toContain('freeEffortReleased')
+    expect(gearWrites(rig).at(-1)).toStrictEqual([0x11, 0, 0, 50, 0, 0x28, 0x33])
+  })
+
+  it('rides a free ride with no FTP set', () => {
+    const rig = new Rig(freeRideWorkout, {}, true, null)
+    rig.pedal(4)
+    expect(rig.engine.inFreeEffort).toBe(true)
+    rig.engine.shiftGear(1)
+    rig.seconds(1)
+    expect(rig.engine.gearState?.gear).toBe(5)
+    expect(gearWrites(rig).at(-1)).toStrictEqual([0x11, 0, 0, 50, 0, 0x28, 0x33])
+    // The ride is recorded too: the journal accepts a free ride without an FTP.
+    expect(rig.engine.recorder?.failure ?? null).toBeNull()
+    rig.engine.savePartialRide()
+    expect(rig.events).toContain('workoutCompleted')
+  })
+
+  it('ends a free ride with End as a finished ride, not an early ending', () => {
+    const rig = new Rig(freeRideWorkout)
+    rig.pedal(4)
+    rig.engine.shiftGear(1)
+    rig.seconds(1)
+    rig.engine.savePartialRide()
+    expect(rig.events).toContain('workoutCompleted')
+    expect(rig.events).not.toContain('ended')
   })
 })

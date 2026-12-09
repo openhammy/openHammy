@@ -1,6 +1,6 @@
 // Test support for the ride screens: a ride made of a real workout clock but no Bluetooth, no timers and
 // no journal. Nothing in the app imports it.
-import { type LibraryWorkout, isFreeRide, makeWorkout, profileOf, steady } from '@openhammy/domain'
+import { type LibraryWorkout, makeWorkout, profileOf, steady } from '@openhammy/domain'
 import { type GearState, Signal } from '@openhammy/ride/engine'
 import { HeartRateTrace } from '@openhammy/ride/heartRateTrace'
 import { ErgRideControl, FreeEffortRelease } from '@openhammy/ride/erg'
@@ -122,6 +122,7 @@ export class FakeRideEngine implements RideEngineView {
   freeEffortRelease = new FreeEffortRelease()
   energy: { kilocalories: number | undefined } = { kilocalories: undefined }
   heartRateTrace = new HeartRateTrace()
+  powerTrace: number[] = []
   controlsResistance = true
   waitingForPedalling = false
   inFreeEffort = false
@@ -140,7 +141,7 @@ export class FakeRideEngine implements RideEngineView {
     readonly ftp: { watts: number } | null = { watts: 250 },
     readonly source: RideSource = 'trainer',
   ) {
-    this.driver = new ReadOnlyRideDriver(profileOf(workout), ftp?.watts ?? (isFreeRide(workout) ? 100 : null), this.clock.source)
+    this.driver = new ReadOnlyRideDriver(profileOf(workout), ftp?.watts ?? null, this.clock.source)
     this.snapshot = this.driver.poll()
   }
 

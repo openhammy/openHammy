@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { releaseCommand } from './ftms'
 import { gearCount, gradeForGear, levelForGear, nearestGear, realRatio, steepnessForGear } from './gears'
-import { BluetoothMeasurements } from './sensors'
+import { BluetoothMeasurements, SensorStreams } from './sensors'
 
 describe('gear ratios', () => {
   it('reads the ratio from 5 m/s at 90 rpm as 1.59, nearest to gear 7', () => {
@@ -20,9 +20,10 @@ describe('gear ratios', () => {
   })
 
   it('holds the trainer where it is in the gear it already runs at, and steeper in a higher one', () => {
-    expect(gradeForGear(7, 1.53, 5)).toBe(0)
-    // Gear 13 (2.61) against a real 1.5 at 5 m/s: 8.7 m/s virtual, 100 × 0.51 × (75.69 − 25) / 784.8 = 3.294 %.
-    expect(gradeForGear(13, 1.5, 5)).toBe(329)
+    expect(gradeForGear(7, 1.53, 5)).toBeCloseTo(0, 5)
+    // Gear 13 (2.61) against a real 1.5 at 5 m/s: 8.7 m/s virtual. Flat road there takes 3.139 + 0.51 × 75.69 = 41.74 N,
+    // 72.62 N-equivalent at 5 m/s; the trainer's own are 3.139 + 12.75 = 15.89 N; the rest, 56.73 N over 784.8 N, is 7.23 %.
+    expect(gradeForGear(13, 1.5, 5)).toBe(723)
   })
 
   it('keeps the grade inside what a trainer accepts', () => {
@@ -36,8 +37,10 @@ describe('gear ratios', () => {
   })
 
   it('maps gears onto the levels of a resistance-only trainer from its lowest to its highest', () => {
-    const trainer = { lowest: 0, highest: 100 }
-    expect([1, 13, 24].map((gear) => levelForGear(gear, trainer))).toEqual([0, 52, 100])
+    const trainer = { lowest: 0, highest: 100, increment: 10 }
+    // Gear 13 is 12/23 of 10 steps, 5.2, so step 5: level 50; every level is a multiple of the trainer's increment.
+    expect([1, 13, 24].map((gear) => levelForGear(gear, trainer))).toEqual([0, 50, 100])
+    expect(Array.from({ length: 24 }, (_, index) => levelForGear(index + 1, trainer)).every((level) => level % 10 === 0)).toBe(true)
   })
 })
 
@@ -51,5 +54,16 @@ describe('what the trainer is sent and read', () => {
     // 3500 × 0.01 km/h = 35 km/h = 9.7222 m/s
     expect(BluetoothMeasurements.indoorBikeSpeed([0, 0, 0xac, 0x0d])).toBeCloseTo(9.7222, 4)
     expect(BluetoothMeasurements.indoorBikeSpeed([1, 0, 0xac, 0x0d])).toBeUndefined()
+  })
+
+  it('carries the speed of a trainer\'s Indoor Bike Data to the readings the gears follow, and never to the recording', () => {
+    const streams = new SensorStreams()
+    // Flags 0x0044: speed present (bit 0 clear), cadence and power; 35 km/h, 90 rpm, 200 W.
+    streams.receive('indoorBike', [0x44, 0, 0xac, 0x0d, 180, 0, 200, 0], 10)
+    const shown = streams.buffer.display(10)
+    expect(shown.speed).toBeCloseTo(9.7222, 4)
+    expect(shown.cadence).toBe(90)
+    expect(streams.buffer.consume(10).speed).toBeUndefined()
+    expect(streams.buffer.display(20).speed).toBeUndefined()
   })
 })

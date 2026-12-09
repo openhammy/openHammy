@@ -118,11 +118,16 @@ export function clampPower(range: PowerRange, watts: number): number {
 /**
  * Supported Resistance Level Range (0x2AD6): sint16 minimum and maximum, uint16 increment, all
  * unitless with resolution 0.1. Only the lowest level that Set Target Resistance Level (a uint8
- * in 0.1 steps) can carry is kept.
+ * in 0.1 steps) can carry is kept, with the highest level and the step between levels that virtual gears are
+ * mapped onto. A range saved before gears has only `lowest`.
  */
 export interface ResistanceRange {
   /** The lowest nonnegative level on the trainer's grid, in 0.1 steps. */
   lowest: number
+  /** The highest level Set Target Resistance Level can carry, in 0.1 steps. */
+  highest?: number
+  /** The step between the trainer's levels, in 0.1 steps. */
+  increment?: number
 }
 
 export function parseResistanceRange(bytes: ArrayLike<number>): ResistanceRange {
@@ -134,14 +139,7 @@ export function parseResistanceRange(bytes: ArrayLike<number>): ResistanceRange 
   const steps = minimum >= 0 ? 0 : Math.trunc((-minimum + increment - 1) / increment)
   const level = minimum + steps * increment
   if (!(level <= maximum && level <= 255)) throw new FtmsError('invalidRange')
-  return { lowest: level }
-}
-
-/** The highest level Set Target Resistance Level can carry, from the same characteristic as `parseResistanceRange`. */
-export function parseResistanceHighest(bytes: ArrayLike<number>): number {
-  if (bytes.length !== 6) throw new FtmsError('malformed')
-  const maximum = int16(bytes[2] as number, bytes[3] as number)
-  return Math.min(255, Math.max(0, maximum))
+  return { lowest: level, highest: Math.min(255, maximum), increment }
 }
 
 /** How a trainer leaves ERG so the rider sets the resistance (the 20-minute test's free effort). */
@@ -159,8 +157,6 @@ export interface Capabilities {
   features?: Features
   range?: PowerRange
   resistance?: ResistanceRange
-  /** The highest target resistance level the trainer takes, in 0.1 steps, for mapping virtual gears onto its levels. */
-  resistanceHighest?: number
 }
 
 /** Target power is supported and the range to hold it in is known. */
@@ -197,11 +193,16 @@ export function decodeCapabilities(json: unknown): Capabilities {
   if (values.resistance !== undefined) {
     const resistance = record(values.resistance)
     if (!isInteger(resistance.lowest, 0, 255)) throw new FtmsError('invalidRange')
-    capabilities.resistance = { lowest: resistance.lowest }
-  }
-  if (values.resistanceHighest !== undefined) {
-    if (!isInteger(values.resistanceHighest, 0, 255)) throw new FtmsError('invalidRange')
-    capabilities.resistanceHighest = values.resistanceHighest
+    const stored: ResistanceRange = { lowest: resistance.lowest }
+    if (resistance.highest !== undefined) {
+      if (!isInteger(resistance.highest, resistance.lowest, 255)) throw new FtmsError('invalidRange')
+      stored.highest = resistance.highest
+    }
+    if (resistance.increment !== undefined) {
+      if (!isInteger(resistance.increment, 1, 0xffff)) throw new FtmsError('invalidRange')
+      stored.increment = resistance.increment
+    }
+    capabilities.resistance = stored
   }
   return capabilities
 }
@@ -224,11 +225,15 @@ export function targetPower(watts: number, range: PowerRange): number[] {
  * is a flat road with no wind, crr 0.004 and cw 0.51 kg/m. Set Target Resistance Level (0x04)
  * carries a uint8 in 0.1 steps.
  */
+/** Rolling resistance (0.0001) and wind resistance (0.01 kg/m) of the simulated road, shared with the virtual gears' maths. */
+export const simulationRollingResistance = 40
+export const simulationWindResistance = 51
+
 export function releaseCommand(release: FreeRideRelease): number[] {
   switch (release.kind) {
     case 'simulation': {
       const grade = Math.max(-32768, Math.min(32767, Math.round(release.grade ?? 0))) & 0xffff
-      return [0x11, 0, 0, grade & 255, grade >> 8, 40, 51]
+      return [0x11, 0, 0, grade & 255, grade >> 8, simulationRollingResistance, simulationWindResistance]
     }
     case 'resistance':
       return [0x04, release.level]

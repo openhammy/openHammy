@@ -39,7 +39,8 @@ which syncs with it.
   resistance with virtual gears: "Gear n of 24" with the − and + buttons, the left and right arrow keys
   or Page Up and Page Down. The gears are Zwift's 24 ratios when the trainer reports speed and cadence,
   and plain road steepness when it does not. A resistance-only trainer maps the gears onto its levels. A
-  trainer openHammy can only read gets no free ride. The ride is saved as "Free ride".
+  trainer openHammy can only read starts the ride with no gears, and tells you to use the bike's own.
+  The ride is saved as a finished "Free ride", with its power drawn as a line.
 - Riding is new: a full workout has been ridden on a real trainer in Chrome on a Mac, and other browsers
   and trainers are not confirmed yet. See [devices.md](devices.md) for which browsers can ride, and
   [bluetooth.md](bluetooth.md) if a trainer does not connect.

@@ -30,8 +30,8 @@ const shortWorkout = {
 
 type Session = Awaited<ReturnType<BrowserContext['storageState']>>
 
-/** A household with one rider, an FTP of 250 W and the short workout in the Library and planned for today. */
-export async function seedRidingHousehold(browser: Browser, server: RunningServer): Promise<Session> {
+/** A household with one rider, an FTP of 250 W (unless `ftp` is false) and the short workout in the Library and planned for today. */
+export async function seedRidingHousehold(browser: Browser, server: RunningServer, options: { ftp?: boolean } = {}): Promise<Session> {
   const context = await browser.newContext({ baseURL: server.origin, viewport: { width: 1280, height: 900 } })
   const problems = await watchForProblems(context, server.origin)
   const page = await context.newPage()
@@ -43,12 +43,14 @@ export async function seedRidingHousehold(browser: Browser, server: RunningServe
   await page.getByRole('button', { name: 'Start riding' }).click()
   await page.getByRole('heading', { level: 1, name: new RegExp(`, ${RIDER}$`, 'u') }).waitFor()
 
-  const sections = page.getByRole('navigation', { name: 'Sections' })
-  await sections.getByRole('link', { name: 'Profile', exact: true }).click()
-  await page.getByLabel('Enter measured FTP').fill('250')
-  await page.getByRole('button', { name: 'Save FTP' }).click()
-  await page.getByTestId('current-ftp').getByText('250 W').waitFor()
-  await waitForWrites(problems)
+  if (options.ftp !== false) {
+    const sections = page.getByRole('navigation', { name: 'Sections' })
+    await sections.getByRole('link', { name: 'Profile', exact: true }).click()
+    await page.getByLabel('Enter measured FTP').fill('250')
+    await page.getByRole('button', { name: 'Save FTP' }).click()
+    await page.getByTestId('current-ftp').getByText('250 W').waitFor()
+    await waitForWrites(problems)
+  }
 
   // The workout and its plan entry are made the way the app's own client writes them.
   await page.evaluate(

@@ -188,7 +188,8 @@ export function rideStatusOf(inputs: RideStatusInputs): RideStatus {
     if (power === null) return inBandVerdict
     return power >= config.resumePower ? 'Pedalling · ERG waiting' : `Trainer at ${idle} W idle floor`
   })()
-  const readOnlyBody = 'Not controlling resistance. Ride to the target yourself.'
+  const readOnlyBody =
+    inputs.freeRide === true ? 'Not controlling resistance. Use your bike\'s own gears.' : 'Not controlling resistance. Ride to the target yourself.'
 
   // A finished ride says so whatever the trainer does next.
   if (state !== null && state.completed) {

@@ -41,6 +41,8 @@ export interface RideEngineView {
   readonly energy: Pick<RideEnergy, 'kilocalories'>
   /** The heart rate read so far, for the line over the profile. */
   readonly heartRateTrace: HeartRateTrace
+  /** The power read each second so far, for a free ride's line. */
+  readonly powerTrace: readonly number[]
   readonly controlsResistance: boolean
   readonly waitingForPedalling: boolean
   readonly inFreeEffort: boolean

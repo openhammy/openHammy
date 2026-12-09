@@ -1,5 +1,4 @@
-// Intent: a free ride needs no FTP, but needs a trainer openHammy can release into the rider's hands
-// (OPEN-28's plan for virtual gears).
+// Intent: a free ride needs no FTP, but needs a trainer openHammy can release into the rider's hands.
 import { freeRideId, freeRideWorkout } from '@openhammy/domain'
 import { describe, expect, it } from 'vitest'
 import { noConditions, preflightChecks } from './preflightChecks'

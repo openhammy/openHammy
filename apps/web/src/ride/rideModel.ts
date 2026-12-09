@@ -75,6 +75,7 @@ export interface RideModel {
   readonly timelineLabel: string
   /** The heart rate read so far, and whether a strap is connected: with one the profile carries the line; without, it is as it always was. */
   readonly heartRateTrace: HeartRateTrace
+  readonly powerTrace: readonly number[]
   readonly strapConnected: boolean
   readonly waitingForPedalling: boolean
   readonly completed: boolean
@@ -153,12 +154,13 @@ export function rideModelOf(engine: RideEngineView, sensors: RideSensorsView, fi
       freeRide,
       freeEffort: engine.freeEffortRelease.state,
       trainerRange: sensors.capabilities.range ?? null,
-      target: state?.currentTarget?.watts ?? null,
-      requested: planner?.request.watts ?? null,
+      target: freeRide ? null : (state?.currentTarget?.watts ?? null),
+      requested: freeRide ? null : (planner?.request.watts ?? null),
       error: engine.error,
       recordingFailure: engine.recorder?.failure ?? null,
     }),
     heartRateTrace: engine.heartRateTrace,
+    powerTrace: engine.powerTrace,
     strapConnected: engine.source === 'trainer' && sensors.isConnected('heartRate'),
     waitingForPedalling: waiting,
     completed: state?.completed === true,
@@ -197,8 +199,8 @@ export function rideModelOf(engine: RideEngineView, sensors: RideSensorsView, fi
     intensityText: RideBoard.intensityText(state.intensityBias),
     controls: {
       pause: { enabled: isControlAvailable('pauseOrResume', state, waiting), paused: state.paused },
-      decrease: isControlAvailable('decreaseIntensity', state, waiting),
-      increase: isControlAvailable('increaseIntensity', state, waiting),
+      decrease: !freeRide && isControlAvailable('decreaseIntensity', state, waiting),
+      increase: !freeRide && isControlAvailable('increaseIntensity', state, waiting),
       extend: !freeRide && RideBoard.canExtend(state, waiting),
       skip: !freeRide && board.canSkip(state, waiting),
     },

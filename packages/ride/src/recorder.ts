@@ -34,8 +34,6 @@ export type RideEventKind =
   /** The trainer acknowledged leaving ERG for a free effort, or did not. */
   | 'freeEffortReleased'
   | 'freeEffortReleaseFailed'
-  /** The rider shifted a virtual gear; `value` is the new gear. Kept in the journal only, never in the FIT file. */
-  | 'gearChanged'
   /** A second release within the held-off window: ERG waits for steady pedalling before the target returns. */
   | 'ergHeldOff'
 
@@ -205,13 +203,6 @@ export class RideRecorder {
     if (!this.isRecording) return
     const t = at ?? this.wallDate()
     this.write((journal) => journal.recordEvent({ t, kind, ...(elapsed === undefined ? {} : { elapsed }) }))
-  }
-
-  gearChanged(gear: number, elapsed: number | undefined): void {
-    if (!this.isRecording) return
-    this.write((journal) =>
-      journal.recordEvent({ t: this.wallDate(), kind: 'gearChanged', value: gear, ...(elapsed === undefined ? {} : { elapsed }) }),
-    )
   }
 
   connectionChanged(connected: boolean, elapsed: number | undefined): void {

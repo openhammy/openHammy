@@ -1,7 +1,7 @@
 import './history.css'
 import { useMemo, useState } from 'react'
 import { useServices } from '../app-context'
-import type { Rider } from '@openhammy/domain'
+import { type Rider, freeRideId } from '@openhammy/domain'
 import { zoneCount, zoneNames, zonePercentText } from '@openhammy/domain/powerZones'
 import { type Bin, bins as chartBins, rideEnd, timeInZone, zoneShares } from '@openhammy/domain/rideChart'
 import type { RideDetail, StepResult } from '@openhammy/domain/rideRows'
@@ -94,6 +94,8 @@ function Ride({ ride, rider, back, embedded, onDeleted }: { ride: RideDetail; ri
   const { history } = useServices()
   const [confirming, setConfirming] = useState(false)
   const tiles = figures(ride.summary)
+  // A free ride has no plan, so no intervals and no target to ride against.
+  const freeRide = ride.workoutId === freeRideId
 
   return (
     <>
@@ -128,12 +130,14 @@ function Ride({ ride, rider, back, embedded, onDeleted }: { ride: RideDetail; ri
 
       <RideSamples ride={ride} />
 
-      <section aria-labelledby="intervals-title" className="intervals">
-        <h2 id="intervals-title" className="section-title">
-          Intervals
-        </h2>
-        <IntervalTable steps={ride.intervals.steps} />
-      </section>
+      {!freeRide && (
+        <section aria-labelledby="intervals-title" className="intervals">
+          <h2 id="intervals-title" className="section-title">
+            Intervals
+          </h2>
+          <IntervalTable steps={ride.intervals.steps} />
+        </section>
+      )}
 
       <StravaRideRow profileId={rider.id} rideId={ride.id} />
 
@@ -197,7 +201,7 @@ function RideSamples({ ride }: { ride: RideDetail }) {
     <>
       <section className="card" aria-labelledby="chart-title">
         <div className="card-head">
-          <h2 id="chart-title">Power vs target</h2>
+          <h2 id="chart-title">{ride.workoutId === freeRideId ? 'Power' : 'Power vs target'}</h2>
           <span className="muted small">20-s bins · 1 Hz stored</span>
         </div>
         {state.status === 'loading' && (

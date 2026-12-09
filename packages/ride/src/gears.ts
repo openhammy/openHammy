@@ -7,7 +7,7 @@
 // speed or cadence, a gear is a plain road steepness instead, and a trainer that only takes
 // resistance levels maps the gears onto its levels.
 
-import type { Capabilities, FreeRideRelease } from './ftms'
+import { type Capabilities, type FreeRideRelease, simulationRollingResistance, simulationWindResistance } from './ftms'
 
 export const gearCount = 24
 
@@ -27,8 +27,9 @@ const wheelCircumference = 2.096
 /** Rider and bike, in kg: the trainer's own figure is not known to the page. */
 const systemMass = 80
 const gravity = 9.81
-/** Wind resistance in kg/m; the same figure `releaseCommand` sends (51 × 0.01). */
-const windResistance = 0.51
+/** The rolling and wind resistance `releaseCommand` sends, in their own units: 0.0001 and 0.01 kg/m. */
+const rollingResistance = simulationRollingResistance / 10_000
+const windResistance = simulationWindResistance / 100
 
 const minimumCadence = 40
 const smoothing = 0.2
@@ -41,15 +42,17 @@ const smallestGradeChange = 5
 /** Gear commands that follow the trainer's speed are at least this far apart, in seconds. */
 const commandSpacing = 1
 
-/** How the trainer takes a gear: a road steepness, or a resistance level in 0.1 steps. */
-export type GearTrainer = { kind: 'simulation' } | { kind: 'resistance'; lowest: number; highest: number }
+/** How the trainer takes a gear: a road steepness, or a resistance level in 0.1 steps on its grid of `increment`. */
+export type GearTrainer = { kind: 'simulation' } | { kind: 'resistance'; lowest: number; highest: number; increment: number }
 
 /** The gear mapping of a trainer; undefined when it cannot be released from ERG (a read-only trainer). */
 export function gearTrainerOf(capabilities: Capabilities, release: FreeRideRelease | undefined): GearTrainer | undefined {
   if (release === undefined) return undefined
   if (release.kind === 'simulation') return { kind: 'simulation' }
-  const highest = Math.max(release.level, capabilities.resistanceHighest ?? release.level)
-  return { kind: 'resistance', lowest: release.level, highest }
+  const range = capabilities.resistance
+  const increment = range?.increment ?? 1
+  const highest = Math.max(release.level, range?.highest ?? release.level)
+  return { kind: 'resistance', lowest: release.level, highest, increment }
 }
 
 /** The ratio the trainer really runs at, from its speed in m/s and cadence in rpm; undefined when either is missing or implausible. */
@@ -69,24 +72,27 @@ export function nearestGear(ratio: number): number {
 }
 
 /**
- * The road steepness, in 0.01 %, that makes the trainer resist at its real `speed` (m/s) as a flat
- * road does at the speed `gear` would have: the wind resistance at the virtual speed less what the
- * trainer already has at the real one, over the weight of rider and bike.
+ * The road steepness, in 0.01 %, that makes the rider's effort at the trainer's real `speed` (m/s)
+ * what a flat road asks at the speed `gear` would have: the power of the flat road at the virtual
+ * speed, less the trainer's own rolling and wind power at the real one, over the weight of rider and bike.
+ * A gear change at one cadence so changes the effort by the ratio of the two gears, as on a bike.
  */
 export function gradeForGear(gear: number, ratio: number, speed: number): number {
+  const weight = systemMass * gravity
   const virtual = (speed * (gearRatios[gear - 1] as number)) / ratio
-  const percent = (100 * windResistance * (virtual ** 2 - speed ** 2)) / (systemMass * gravity)
-  return Math.max(gentlest, Math.min(steepest, Math.round(percent * 100)))
+  const flatForce = weight * rollingResistance + windResistance * virtual ** 2
+  const surplus = speed === 0 ? 0 : (flatForce * virtual) / speed - weight * rollingResistance - windResistance * speed ** 2
+  return Math.max(gentlest, Math.min(steepest, Math.round((surplus / weight) * 10_000)))
 }
 
 export function steepnessForGear(gear: number): number {
   return (gear - flatGear) * steepnessPerGear
 }
 
-/** The raw level (0.1 steps) of a resistance-only trainer for `gear`: gear 1 is its lowest, gear 24 its highest. */
-export function levelForGear(gear: number, trainer: { lowest: number; highest: number }): number {
-  const level = trainer.lowest + ((gear - 1) / (gearCount - 1)) * (trainer.highest - trainer.lowest)
-  return Math.min(255, Math.round(level))
+/** The raw level (0.1 steps) of a resistance-only trainer for `gear`, on its grid: gear 1 is its lowest, gear 24 its highest level. */
+export function levelForGear(gear: number, trainer: { lowest: number; highest: number; increment: number }): number {
+  const steps = Math.floor((trainer.highest - trainer.lowest) / trainer.increment)
+  return trainer.lowest + Math.round(((gear - 1) / (gearCount - 1)) * steps) * trainer.increment
 }
 
 /**

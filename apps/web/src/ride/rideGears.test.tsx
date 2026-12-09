@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Intent: while the rider sets the resistance, the Intensity pair becomes "Gear n of 24", shifted from
-// the buttons, ← / → and Page Up / Page Down (OPEN-28's plan for virtual gears).
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+// the buttons, ← / → and Page Up / Page Down.
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { freeRideWorkout } from '@openhammy/domain'
 import { MemoryJournalStorage } from '@openhammy/ride/journalStorage'
@@ -103,5 +103,32 @@ describe('virtual gears on the ride screen', () => {
     fireEvent.keyDown(screenOf(), { key: 'ArrowRight' })
     expect(text('ride-intensity')).toBe('101%')
     expect(engine.shifts).toStrictEqual([])
+  })
+
+  it('draws the power read so far in place of the workout profile', () => {
+    const { engine } = ride()
+    expect(within(screenOf()).queryByTestId('ride-timeline')).toBeNull()
+    expect(within(screenOf()).getByTestId('ride-power-line')).toBeTruthy()
+    expect(within(screenOf()).getByTestId('ride-power-line').querySelector('path')).toBeNull()
+    act(() => {
+      engine.powerTrace.push(120, 180, 240)
+      engine.changes.send()
+    })
+    expect(within(screenOf()).getByTestId('ride-power-line').querySelector('path')).not.toBeNull()
+  })
+
+  it('tells a rider on a read-only trainer to use the bike\'s own gears, and leaves the keys and intensity alone', () => {
+    const { engine } = ride(freeRideWorkout, null)
+    act(() => {
+      engine.controlsResistance = false
+      engine.changes.send()
+    })
+    fireEvent.keyDown(screenOf(), { key: 'ArrowRight' })
+    expect(within(screenOf()).queryByTestId('ride-gear')).toBeNull()
+    expect(within(screenOf()).queryByTestId('ride-intensity')).toBeNull()
+    expect(screenOf().textContent).toContain('Use your bike\'s own gears.')
+    expect(screenOf().textContent).not.toContain('to the target yourself')
+    expect(engine.shifts).toStrictEqual([])
+    expect(engine.performed).toStrictEqual([])
   })
 })

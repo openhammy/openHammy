@@ -44,21 +44,6 @@ analytics, no tracking. Everything in it is free, and nothing is switched off to
 > a native iPhone and iPad app, Garmin watch sync, and Strava connected without creating your own Strava
 > app.
 
-## Try the demo
-
-The demo is this web app running entirely in your browser, on sample data: no server, no account, no
-trainer. **[Open the demo](https://openhammy.github.io/openHammy/)** and click around, or start a ride on the
-made-up trainer. Nothing you do is sent anywhere.
-
-Or build and run it yourself, from a clone of this repository:
-
-```sh
-npm install
-npm run build:demo && npm run preview:demo   # http://127.0.0.1:4174/
-```
-
-More in [docs/demo.md](docs/demo.md), which also says how to host it.
-
 ## A look around
 
 Every picture here was taken from the demo by a script ([how](docs/demo.md#the-screenshots)), so it shows

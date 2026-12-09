@@ -29,6 +29,8 @@ same once there is an `https://` address.)
    - Install **Bluefy** from the App Store.
    - Open the same `https://openhammy...ts.net` address in Bluefy, with Tailscale on, and sign in again:
      Bluefy is a separate browser and does not have your sign-in from Safari.
+   - Optional: make an icon that opens openHammy in Bluefy directly, with the Shortcuts app
+     ([ios.md](ios.md#put-a-bluefy-icon-on-the-home-screen)).
    - Choose a workout, press **Ride**, connect your trainer on the "Ready to ride?" sheet, and allow
      Bluetooth for Bluefy when iOS asks.
    - Keep Bluefy in front with the screen on for the whole ride.

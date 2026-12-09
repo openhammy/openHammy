@@ -1,11 +1,13 @@
 # iPhone and iPad
 
 On an iPhone or iPad you use openHammy in two ways. The first one is for everything except riding. To
-ride, you use the second.
+ride, you use the second: Bluefy, opened directly or from an icon you make in the Shortcuts app
+([below](#put-a-bluefy-icon-on-the-home-screen)).
 
 | | Library, Plan, History, Profile | Riding |
 |---|---|---|
 | **The home-screen icon** (Safari › Share › Add to Home Screen) | Yes | **No** |
+| **A home-screen icon that opens Bluefy** (made in the Shortcuts app) | Yes | Yes |
 | **Bluefy**, a free browser | Yes | Yes |
 | Safari, Chrome, Firefox or Edge on iOS | Yes | **No** |
 
@@ -30,9 +32,34 @@ Do this once. ([phone.md](phone.md) has the whole way in one page, for an iPhone
    address bar, with Tailscale on. Bluefy is a separate browser, so it does not have your sign-in from
    Safari or the home-screen icon: sign in with the household password again and choose the rider.
 
+## Put a Bluefy icon on the home screen
+
+You can give Bluefy an icon on the home screen that opens openHammy straight away, so you do not type the
+address each time. Make it once, in the Shortcuts app that comes with iPhone and iPad. Do step 2 above first,
+so Bluefy is installed and signed in.
+
+1. Open the **Shortcuts** app and tap **+** to make a new shortcut.
+2. Tap **Add Action**, search for **Open URLs**, and add it.
+3. In the **Open URLs** box, type the address below, with your own openHammy address in place of
+   `openhammy.<your-tailnet>.ts.net`:
+
+   `bluefy://open?url=https%3A%2F%2Fopenhammy.<your-tailnet>.ts.net`
+
+   The `bluefy://` part tells iPhone to open Bluefy. The address after `url=` is your openHammy
+   `https://` address with its `:` and `/` characters written as `%3A` and `%2F`. Nothing else changes.
+4. Tap the **⋯** menu at the top of the shortcut, or its share button, then **Add to Home Screen**. Give
+   it a name, such as openHammy ride, and tap **Add**.
+5. Tap the new icon on the home screen. It opens openHammy in Bluefy, with Tailscale on. Choose a workout
+   and ride from there.
+
+Bluefy's own toolbars show at the bottom of the screen when it opens this way. To hide them for a full-screen
+view, open Bluefy's menu (the **≡** button at the bottom right) and tap **Enable full screen mode** (in the
+German app, **Vollbildmodus aktivieren**).
+
 ## Ride
 
-1. Switch Tailscale on, if it is not, and open openHammy in **Bluefy**.
+1. Switch Tailscale on, if it is not, and open openHammy in **Bluefy**, or tap the Bluefy icon you made
+   above.
 2. Choose a workout and press **Ride**. On the "Ready to ride?" sheet, connect the trainer (and a heart
    rate strap or a cadence sensor, if you have them). iOS asks whether Bluefy may use Bluetooth: allow it.
 3. Ride. Keep Bluefy in front and the screen on while you ride (see below).

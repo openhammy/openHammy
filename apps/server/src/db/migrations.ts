@@ -382,7 +382,9 @@ export const MIGRATIONS: readonly Migration[] = [
       -- so the rider is asked to reconnect even when no ride was waiting.
       CREATE TABLE intervals_dropped (
         profile_id TEXT PRIMARY KEY REFERENCES profiles (id) ON DELETE CASCADE,
-        dropped_at TEXT NOT NULL
+        dropped_at TEXT NOT NULL,
+        -- When the refused connection was made: rides after it are the ones that were to go up by themselves.
+        connected_at TEXT NOT NULL
       ) STRICT;
 
       -- The queue and the receipts in one table, as for Strava: a ride's row says where its upload stands.

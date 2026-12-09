@@ -370,6 +370,22 @@ describe('sending FTP and weight', () => {
     expect((await s.status()).reconnect_needed).toBe(false)
   })
 
+  it('holds a ride saved after the key was refused, and sends it once when the rider connects again', async () => {
+    const s = await connected()
+    await s.h.intervalsService.tick()
+    s.h.intervals.revoke(KEY)
+    await s.addFtp('e1', '2026-10-01T07:00:00Z', 250)
+    await s.h.intervalsService.tick()
+    expect((await s.status()).reconnect_needed).toBe(true)
+    await s.ride()
+    expect(await s.uploads()).toMatchObject([{ ride_id: RIDE, state: 'reconnect' }])
+    s.h.intervals.keys.set('freshkey1234', { id: 'i1001', name: 'Ada Rider' })
+    expect((await s.connect(s.rider, 'freshkey1234')).status).toBe(200)
+    await s.h.intervalsService.tick()
+    expect(await s.uploads()).toMatchObject([{ ride_id: RIDE, state: 'uploaded' }])
+    expect(s.h.intervals.to('POST', '/athlete/0/activities')).toHaveLength(1)
+  })
+
   it('waits out a Retry-After on a 429 before sending the FTP again', async () => {
     const s = await setup()
     s.h.clock.now = new Date('2026-11-08T10:00:00.000Z')

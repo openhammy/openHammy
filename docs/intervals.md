@@ -46,7 +46,7 @@ Nothing is read back from intervals.icu except your name when you connect, and t
 - **The key stopped working** (you generated a new one, or deleted it). The connection is dropped, the
   waiting rides are held, and the ride pages say **Reconnect intervals.icu to upload**. Paste the new key
   in Profile and they go. The same goes when the key is refused while sending your FTP or weight with no ride
-  waiting: Profile says to connect again, and new rides do not upload until you do.
+  waiting: Profile says to connect again, and new rides are held and go up when you do.
 - **intervals.icu refused your FTP or weight.** It is not sent again until the value changes, and the server
   log says which one and the status.
 

@@ -171,12 +171,13 @@ export class IntervalsService {
    */
   private dropConnection(profileId: string): void {
     const at = timestamp(this.clock())
+    const connectedAt = this.connection(profileId)?.connected_at ?? at
     this.db
       .transaction(() => {
         this.db.prepare("DELETE FROM intervals_uploads WHERE profile_id = ? AND state = 'uploaded'").run(profileId)
         this.db.prepare("UPDATE intervals_uploads SET state = 'reconnect', next_attempt_at = NULL, updated_at = ? WHERE profile_id = ? AND state IN ('queued', 'failed')").run(at, profileId)
         this.db.prepare('DELETE FROM intervals_connection WHERE profile_id = ?').run(profileId)
-        this.db.prepare('INSERT OR REPLACE INTO intervals_dropped (profile_id, dropped_at) VALUES (?, ?)').run(profileId, at)
+        this.db.prepare('INSERT OR REPLACE INTO intervals_dropped (profile_id, dropped_at, connected_at) VALUES (?, ?, ?)').run(profileId, at, connectedAt)
       })
       .immediate()
   }
@@ -198,19 +199,24 @@ export class IntervalsService {
    */
   enqueueNew(profileId: string, rideId: string): void {
     const connection = this.connection(profileId)
-    if (connection === undefined || this.upload(profileId, rideId) !== undefined) return
+    const dropped = connection === undefined ? (this.db.prepare('SELECT connected_at FROM intervals_dropped WHERE profile_id = ?').get(profileId) as { connected_at: string } | undefined) : undefined
+    const since = connection?.connected_at ?? dropped?.connected_at
+    if (since === undefined || this.upload(profileId, rideId) !== undefined) return
     const ride = this.db.prepare('SELECT started_at, source, sample_count, deleted_at FROM rides WHERE profile_id = ? AND id = ?').get(profileId, rideId) as
       | { started_at: string | null; source: string | null; sample_count: number | null; deleted_at: string | null }
       | undefined
-    if (ride === undefined || ride.deleted_at !== null || ride.started_at === null || ride.started_at < connection.connected_at) return
+    if (ride === undefined || ride.deleted_at !== null || ride.started_at === null || ride.started_at < since) return
     if (ride.source === 'simulated' || ride.sample_count === null || ride.sample_count === 0) return
-    this.insertQueued(profileId, rideId)
-    this.kick()
+    // While a reconnect is pending the ride is held with the others and goes up when the rider connects again.
+    this.insertQueued(profileId, rideId, connection === undefined)
+    if (connection !== undefined) this.kick()
   }
 
-  private insertQueued(profileId: string, rideId: string): void {
+  private insertQueued(profileId: string, rideId: string, held = false): void {
     const at = timestamp(this.clock())
-    this.db.prepare("INSERT INTO intervals_uploads (profile_id, ride_id, state, attempts, next_attempt_at, created_at, updated_at) VALUES (?, ?, 'queued', 0, ?, ?, ?)").run(profileId, rideId, at, at, at)
+    this.db
+      .prepare('INSERT INTO intervals_uploads (profile_id, ride_id, state, attempts, next_attempt_at, created_at, updated_at) VALUES (?, ?, ?, 0, ?, ?, ?)')
+      .run(profileId, rideId, held ? 'reconnect' : 'queued', held ? null : at, at, at)
   }
 
   /**

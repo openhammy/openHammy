@@ -110,6 +110,8 @@ describe('planned workouts and intervals.icu', () => {
     const entryId = String(made.json!['external_id']).slice('openhammy-plan-'.length)
     const eventId = [...intervals.intervals.events.keys()][1]!
     intervals.intervals.events.get(eventId)!['name'] = 'Edited on intervals.icu'
+    // A calendar that lists its workout file, as intervals.icu does for a coach's, would give a read-back something to import.
+    intervals.intervals.events.get(eventId)!['workout_file_base64'] = String(made.json!['file_contents_base64'])
     // Opening Plan asks the server to read the calendar now; the edited event must not come back as a workout.
     const reads = intervals.intervals.to('GET', '/athlete/0/events').length
     await page.evaluate(async () => {
@@ -118,7 +120,13 @@ describe('planned workouts and intervals.icu', () => {
     })
     await expect.poll(() => intervals.intervals.to('GET', '/athlete/0/events').length, { timeout: 30_000 }).toBeGreaterThan(reads)
     await page.waitForTimeout(2000)
-    expect(await page.getByText('Edited on intervals.icu').count()).toBe(0)
+    // The page does not reload Plan on its own after a fetch, so ask the server what it holds.
+    const pulled = await page.evaluate(async () => {
+      const profiles = (await (await fetch('/api/profiles')).json()) as { profiles: { id: string }[] }
+      const changes = (await (await fetch(`/api/profiles/${profiles.profiles[0]!.id}/changes?limit=500`)).json()) as { changes: Record<string, unknown>[] }
+      return changes.changes.filter((item) => item['kind'] === 'plan_entry' && item['made_by'] === 'intervals' && item['deleted_at'] === null).map((item) => String(item['name']))
+    })
+    expect(pulled).toEqual([])
     await changeEntry(page, entryId, { day: dateAt(3) })
     await expect.poll(() => intervals.intervals.to('PUT', `/athlete/0/events/${eventId}`).length, { timeout: 30_000 }).toBe(1)
     expect(intervals.intervals.events.get(eventId)).toMatchObject({ name: 'Third spin', start_date_local: `${dateAt(3)}T00:00:00` })

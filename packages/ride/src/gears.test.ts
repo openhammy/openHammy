@@ -1,5 +1,6 @@
-// Virtual gears (free ride). Every expected figure is worked out by hand from Zwift's ratio table, a wheel
-// of 2.096 m, a system mass of 80 kg and a wind resistance of 0.51 kg/m.
+// Virtual gears (free ride). Expected figures are worked out by hand from Zwift's ratio table, a wheel of 2.096 m,
+// a system mass of 80 kg and a wind resistance of 0.51 kg/m; the power targets (50 W in gear 1, 1000 W in gear 24
+// at 90 rpm) are the design, and the trainer's response is the 52 W + 2.5 times calibration from two readings.
 import { describe, expect, it } from 'vitest'
 import { releaseCommand } from './ftms'
 import { gearCount, gradeForGear, levelForGear, nearestGear, realRatio, steepnessForGear } from './gears'

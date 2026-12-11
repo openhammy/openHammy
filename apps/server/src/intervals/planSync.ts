@@ -73,9 +73,9 @@ const dayOf = (at: Date, timeZone: string | null): string => {
 }
 
 /**
- * One pass over a rider's planned workouts and their intervals.icu calendar. Entries openHammy made are sent
- * out first (made, moved, removed); then the calendar is read and the events intervals.icu made become
- * entries. Each side edits only what it made: an event openHammy made is never read back, and an entry read
+ * One pass over a rider's planned workouts and their intervals.icu calendar. The calendar is listed once
+ * first. Entries openHammy made are then sent out (made, moved, removed), taking up events of its own that
+ * the list shows; then the read works from the same list, and the events intervals.icu made become entries. Each side edits only what it made: an event openHammy made is never read back, and an entry read
  * from intervals.icu is never sent back.
  */
 export async function syncPlan(context: PlanSyncContext): Promise<PlanSyncOutcome> {
@@ -152,7 +152,11 @@ class Pass {
     if (this.halts(reply)) return
     if (!reply.ok) return this.stop('retry', 0)
     this.events = reply.items.filter(isRecord)
-    for (const event of this.events) {
+    this.noteOwn(this.events)
+  }
+
+  private noteOwn(events: readonly Record<string, unknown>[]): void {
+    for (const event of events) {
       const external = event['external_id']
       if (event['id'] !== undefined && typeof external === 'string' && isOpenHammyEventId(external)) this.madeByUs.set(external, String(event['id']))
     }
@@ -165,7 +169,7 @@ class Pass {
     const { db, profileId } = this.c
     const rows = db.prepare("SELECT * FROM plan_entries WHERE profile_id = ? AND (made_by IS NULL OR made_by <> 'intervals') ORDER BY day, created_at, id").all(profileId) as PlanEntryDb[]
     const connectedDay = dayOf(new Date(this.c.connectedAt), this.c.timeZone)
-    for (const row of rows) {
+    const steps = rows.flatMap((row) => {
       const held = this.mapping(row.id)
       const key = sha(`${row.day}\n${row.name}\n${row.document}`)
       const sent: SentEvent | null =
@@ -173,11 +177,31 @@ class Pass {
           ? null
           : { hasEvent: held.event_id !== null, sentKey: held.state === 'synced' ? held.sent_key : null, detached: held.state === 'detached', failedKey: held.state === 'failed' ? held.sent_key : null }
       const action = planSendAction({ day: row.day, removed: row.deleted_at !== null, ridden: row.ride_id !== null, key }, sent, connectedDay)
-      if (action === 'none') continue
+      return action === 'none' ? [] : [{ row, held, key, action }]
+    })
+    if (await this.adoptBeyondList(steps.filter((step) => step.action === 'create').map((step) => step.row.day))) return
+    for (const { row, held, key, action } of steps) {
       if (action === 'delete') {
         if (await this.remove(row, held!)) return
       } else if (await this.put(row, key, action === 'create' ? (this.madeByUs.get(intervalsPlanExternalId(row.id)) ?? null) : held!.event_id)) return
     }
+  }
+
+  /**
+   * Events of its own that a reconnect or a lost reply left on days the main list does not reach: listed for
+   * the days of the entries about to be made, so none is made twice. Returns true when the pass must stop.
+   */
+  private async adoptBeyondList(days: readonly string[]): Promise<boolean> {
+    const outside = days.filter((day) => day < this.oldest || day > this.newest)
+    if (outside.length === 0) return false
+    const reply = await this.c.api.workouts(this.c.apiKey, outside.reduce((a, b) => (a < b ? a : b)), outside.reduce((a, b) => (a > b ? a : b)))
+    if (this.halts(reply)) return true
+    if (!reply.ok) {
+      this.stop('retry', 0)
+      return true
+    }
+    this.noteOwn(reply.items.filter(isRecord))
+    return false
   }
 
   /** The event for an entry, from its workout. Null with the reason when the workout can't be a file. */

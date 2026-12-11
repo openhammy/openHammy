@@ -88,6 +88,13 @@ afterEach(() => {
 })
 
 describe('the Plan on a wide screen', () => {
+  it('does not let a workout from intervals.icu be dragged out of Coming up', async () => {
+    seedEntry(plan, profileId, 6, '2026-10-22', rec, { madeBy: 'intervals' })
+    mount()
+    await screen.findByTestId('week-range')
+    expect(comingUp().map((row) => row.getAttribute('draggable'))).toEqual(['true', 'true', 'false'])
+  })
+
   it('is a column beside a pane: the strip, the chosen day’s card and Coming up, and the week’s own workout in the pane', async () => {
     mount()
     await screen.findByTestId('week-range')

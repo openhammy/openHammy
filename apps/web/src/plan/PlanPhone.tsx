@@ -327,7 +327,7 @@ export function PlanPhoneWeek({ view, day, actions, column }: { view: PlanView; 
                   className="plan-row ph-list-row"
                   data-state={item.status.kind}
                   data-selected={shown ? '' : undefined}
-                  draggable={column !== undefined}
+                  draggable={column !== undefined && entry.madeBy !== 'intervals'}
                   onDragStart={(event) => {
                     event.dataTransfer.setData('text/plain', entry.id)
                     event.dataTransfer.effectAllowed = 'move'

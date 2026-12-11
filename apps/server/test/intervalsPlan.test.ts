@@ -139,6 +139,19 @@ describe('sending planned workouts to intervals.icu', () => {
     expect(h.intervals.to('PUT', `/athlete/0/events/${id}`)).toHaveLength(1)
   })
 
+  it('takes up an event made before a reconnect for a day beyond the days the calendar is read', async () => {
+    const { h, rider, put, sync } = await connected()
+    await put('far', { day: '2026-12-20' })
+    await sync()
+    const [id] = [...h.intervals.events.keys()]
+    expect((await h.as('DELETE', `/api/intervals/profiles/${rider}/connection`)).status).toBe(200)
+    expect((await h.as('PUT', `/api/intervals/profiles/${rider}/connection`, { api_key: KEY, time_zone: 'Europe/Berlin' })).status).toBe(200)
+    await sync()
+    expect(h.intervals.to('POST', '/athlete/0/events')).toHaveLength(1)
+    expect(h.intervals.to('PUT', `/athlete/0/events/${id}`)).toHaveLength(1)
+    expect(h.intervals.events.size).toBe(1)
+  })
+
   it('looks at the plan again at once when it changed while a pass was sending', async () => {
     const { h, put, sync } = await connected()
     await put('p1')
@@ -290,6 +303,11 @@ describe('each side edits what it made', () => {
     await later(900)
     expect((await entries()).map((entry) => entry['id'])).toEqual(['p1'])
     expect((await entries())[0]).toMatchObject({ name: 'Sweet spot', made_by: null })
+    // Known by its id alone, once the mark is gone from the event.
+    delete h.intervals.events.get(id!)!['external_id']
+    h.intervals.events.get(id!)!['workout_file_base64'] = coachedFit()
+    await later(900)
+    expect((await entries()).map((entry) => entry['id'])).toEqual(['p1'])
 
     await put('p1', { base_revision: 1, day: '2026-11-11' })
     await sync()
@@ -318,6 +336,22 @@ describe('each side edits what it made', () => {
     expect(h.intervals.to('POST', '/athlete/0/events')).toHaveLength(1)
     expect(h.intervals.requests.filter((request) => request.method === 'PUT' || request.method === 'DELETE')).toEqual([])
     expect(h.intervals.events.size).toBe(0)
+  })
+
+  it('marks an event as gone when the change sent to it finds it deleted, without listing the entry as unsent', async () => {
+    const { h, put, sync, notSynced } = await connected()
+    await put('p1')
+    await sync()
+    const [id] = [...h.intervals.events.keys()]
+    h.intervals.events.delete(id!)
+    await put('p1', { base_revision: 1, day: '2026-11-11' })
+    await sync()
+    expect(h.intervals.to('PUT', `/athlete/0/events/${id}`)).toHaveLength(1)
+    expect(await notSynced()).toEqual([])
+    await put('p1', { base_revision: 2, day: '2026-11-12' })
+    await sync()
+    expect(h.intervals.to('PUT', `/athlete/0/events/${id}`)).toHaveLength(1)
+    expect(h.intervals.to('POST', '/athlete/0/events')).toHaveLength(1)
   })
 
   it('does not take an event moved out of view for a deleted one', async () => {

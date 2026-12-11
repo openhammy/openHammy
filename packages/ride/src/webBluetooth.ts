@@ -21,6 +21,10 @@
 // - `writeValueWithResponse` and `startNotifications` map one to one onto the Swift control queue.
 // - GATT calls in a browser have no timeouts of their own, so setting a connection up has one
 //   (`setupTimeoutSeconds`) besides the 12 s connect timeout.
+// - A service is named to the browser by its full 128-bit UUID string, the one form every browser
+//   takes: Bluefy on iPhone rejects a `requestDevice` whose services are 16-bit numbers with a bare
+//   `2` and opens no chooser, while Chrome takes either. Bluefy also reports characteristic UUIDs
+//   in their short uppercase form (`2AD2`), so `shortUuid` reads that form as well.
 
 import { type MonotonicTimeSource, systemRideClock } from './clock'
 import { type RideTrainer, Signal } from './engine'
@@ -103,7 +107,8 @@ export interface GattServer {
   readonly connected: boolean
   connect(): Promise<unknown>
   disconnect(): void
-  getPrimaryService(service: number): Promise<GattService>
+  /** `service` is a full 128-bit UUID string (`fullUuid`). */
+  getPrimaryService(service: string): Promise<GattService>
 }
 
 /** `BluetoothDevice`. */
@@ -117,9 +122,10 @@ export interface BluetoothDeviceLike {
   forget?(): Promise<void>
 }
 
+/** The services are full 128-bit UUID strings (`fullUuid`). */
 export interface RequestDeviceOptions {
-  readonly filters: readonly { readonly services: readonly number[] }[]
-  readonly optionalServices: readonly number[]
+  readonly filters: readonly { readonly services: readonly string[] }[]
+  readonly optionalServices: readonly string[]
 }
 
 /** `navigator.bluetooth`. */
@@ -195,10 +201,20 @@ export function webBluetoothSupport(globals: BrowserGlobals = globalThis as Brow
 
 // MARK: Helpers
 
-/** The 16-bit Bluetooth SIG number of a UUID, or undefined for a vendor UUID. */
+/**
+ * The 16-bit Bluetooth SIG number of a UUID, or undefined for a vendor UUID. It reads the full
+ * 128-bit form Chrome reports (`00002ad2-0000-1000-8000-00805f9b34fb`) and the four hex digits
+ * Bluefy reports (`2AD2`), in either case.
+ */
 export function shortUuid(uuid: string): number | undefined {
-  const match = /^0000([0-9a-f]{4})-0000-1000-8000-00805f9b34fb$/iu.exec(uuid)
-  return match?.[1] === undefined ? undefined : Number.parseInt(match[1], 16)
+  const match = /^(?:0000([0-9a-f]{4})-0000-1000-8000-00805f9b34fb|([0-9a-f]{4}))$/iu.exec(uuid)
+  const digits = match?.[1] ?? match?.[2]
+  return digits === undefined ? undefined : Number.parseInt(digits, 16)
+}
+
+/** The full 128-bit UUID string of a 16-bit Bluetooth SIG number, in lowercase as Chrome requires. */
+export function fullUuid(short: number): string {
+  return `0000${short.toString(16).padStart(4, '0')}-0000-1000-8000-00805f9b34fb`
 }
 
 /** A value as plain bytes. */
@@ -216,20 +232,20 @@ function errorName(error: unknown): string | undefined {
 export const setupTimeoutSeconds = 20
 
 /** Where each role is picked: the services a device must advertise. */
-function pickerFilters(role: SensorRole): { services: number[] }[] {
+function pickerFilters(role: SensorRole): { services: string[] }[] {
   switch (role) {
     case 'trainer':
-      return [{ services: [bluetoothServices.fitnessMachine] }, { services: [bluetoothServices.cyclingPower] }]
+      return [{ services: [fullUuid(bluetoothServices.fitnessMachine)] }, { services: [fullUuid(bluetoothServices.cyclingPower)] }]
     case 'heartRate':
-      return [{ services: [bluetoothServices.heartRate] }]
+      return [{ services: [fullUuid(bluetoothServices.heartRate)] }]
     case 'cadence':
-      return [{ services: [bluetoothServices.cyclingSpeedAndCadence] }]
+      return [{ services: [fullUuid(bluetoothServices.cyclingSpeedAndCadence)] }]
   }
 }
 
 /** What `requestDevice` is asked for: the role's filter, and every service the ride may read. */
 export function requestOptions(role: SensorRole): RequestDeviceOptions {
-  return { filters: pickerFilters(role), optionalServices: sensorServices }
+  return { filters: pickerFilters(role), optionalServices: sensorServices.map(fullUuid) }
 }
 
 /** How a pairing ended. */
@@ -781,7 +797,7 @@ export class WebBluetoothSensors implements RideTrainer, TrainerControlLink {
     for (const service of sensorServices) {
       let primary: GattService
       try {
-        primary = await WebBluetoothSensors.step(session, gatt.getPrimaryService(service))
+        primary = await WebBluetoothSensors.step(session, gatt.getPrimaryService(fullUuid(service)))
       } catch (error) {
         if (session.closed || errorName(error) !== 'NotFoundError') throw error
         continue

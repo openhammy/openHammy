@@ -12,7 +12,7 @@ import {
   type FakeTrainer,
   type FakeTrainerOptions,
 } from './fakeBluetooth'
-import { connectionStates } from './sensors'
+import { connectionStates, sensorServices } from './sensors'
 import type { RideEventKind } from './recorder'
 import { MemoryCapabilityStorage, ScriptedTimers } from './testing'
 import {
@@ -36,7 +36,7 @@ class Rig {
   sensors: WebBluetoothSensors
   readonly controlEvents: RideEventKind[] = []
 
-  constructor(trainer: FakeTrainerOptions = {}, options: { getDevices?: boolean } = {}) {
+  constructor(trainer: FakeTrainerOptions = {}, options: { getDevices?: boolean; bluefy?: boolean } = {}) {
     this.fake = new FakeBluetooth({ schedule: this.timers.schedule, ...options })
     this.trainer = this.fake.addTrainer(trainer)
     this.strap = this.fake.addHeartRateStrap()
@@ -124,8 +124,9 @@ describe('whether this browser can ride', () => {
     expect(sensors.stateOf('trainer')).toBe('Disconnected')
   })
 
-  it('knows a 16-bit UUID from a vendor one', () => {
+  it('knows a 16-bit UUID from a vendor one, in the full form Chrome reports and the short one Bluefy reports', () => {
     expect(shortUuid('00002ad2-0000-1000-8000-00805f9b34fb')).toBe(0x2ad2)
+    expect(shortUuid('2AD2')).toBe(0x2ad2)
     expect(shortUuid('6e400001-b5a3-f393-e0a9-e50e24dcca9e')).toBeUndefined()
   })
 })
@@ -137,8 +138,45 @@ describe('pairing and connecting', () => {
     await rig.pair('heartRate')
     await rig.pair('cadence')
     expect(rig.fake.requests).toStrictEqual([requestOptions('trainer'), requestOptions('heartRate'), requestOptions('cadence')])
-    expect(rig.fake.requests[0]?.filters).toStrictEqual([{ services: [0x1826] }, { services: [0x1818] }])
-    expect(rig.fake.requests[0]?.optionalServices).toStrictEqual([0x1826, 0x1818, 0x180d, 0x1816])
+    expect(rig.fake.requests[0]?.filters).toStrictEqual([
+      { services: ['00001826-0000-1000-8000-00805f9b34fb'] },
+      { services: ['00001818-0000-1000-8000-00805f9b34fb'] },
+    ])
+    expect(rig.fake.requests[0]?.optionalServices).toStrictEqual([
+      '00001826-0000-1000-8000-00805f9b34fb',
+      '00001818-0000-1000-8000-00805f9b34fb',
+      '0000180d-0000-1000-8000-00805f9b34fb',
+      '00001816-0000-1000-8000-00805f9b34fb',
+    ])
+  })
+
+  // The pairing failure in Bluefy on iPhone: "Pairing failed: 2", and Bluefy's log said the request
+  // payload could not be parsed. The fake answers as Bluefy does (see fakeBluetooth.ts).
+  it('pairs a trainer, a strap and a cadence sensor in Bluefy, and reads and controls the trainer', async () => {
+    const rig = new Rig({}, { bluefy: true })
+    expect(await rig.pair('trainer')).toStrictEqual({ kind: 'paired', id: 'fake-trainer', name: 'Scripted trainer' })
+    expect(await rig.pair('heartRate')).toMatchObject({ kind: 'paired', id: 'fake-strap' })
+    expect(await rig.pair('cadence')).toMatchObject({ kind: 'paired' })
+    expect(rig.trainer.operations).toStrictEqual([
+      'connect',
+      'notify 2ad9',
+      'read 2acc',
+      'read 2ad8',
+      'read 2ad6',
+      'notify 2ad2',
+      'notify 2ada',
+    ])
+    expect(rig.sensors.capabilities.range).toStrictEqual({ minimum: 30, maximum: 600, increment: 1 })
+    rig.trainer.emitMeasurement()
+    rig.strap.emitMeasurement()
+    expect(rig.sensors.readings.power).toBe(180)
+    expect(rig.sensors.readings.heartRate).toBe(140)
+    expect(rig.sensors.isConnected('cadence')).toBe(true)
+    let acknowledged: boolean | undefined
+    rig.sensors.setTarget(150, (outcome) => (acknowledged = outcome))
+    await rig.advance(1)
+    expect(acknowledged).toBe(true)
+    expect(rig.trainer.writes).toStrictEqual([[0x00], [0x05, 150, 0]])
   })
 
   it('pairs a trainer: the control point first, then the capability reads, then the measurements', async () => {
@@ -833,7 +871,7 @@ describe('releasing, forgetting and the next visit', () => {
     const rig = new Rig()
     rig.storage.values.set('sensor.trainer', 'fake-trainer')
     rig.storage.values.set('trainerCapabilities.fake-trainer', '{"range":{"minimum":900,"maximum":10,"increment":0}}')
-    rig.trainer.grant(requestOptions('trainer').optionalServices)
+    rig.trainer.grant(sensorServices)
     const visit = rig.makeSensors()
     await visit.restore()
     expect(visit.capabilities).toStrictEqual({})

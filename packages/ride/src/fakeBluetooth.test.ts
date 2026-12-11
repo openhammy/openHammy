@@ -6,12 +6,12 @@ import { describe, expect, it } from 'vitest'
 import { FakeBluetooth, installFakeBluetooth } from './fakeBluetooth'
 import { bluetoothCharacteristics, bluetoothServices, sensorServices } from './sensors'
 import { ScriptedTimers } from './testing'
-import { type GattCharacteristic, type GattServer, bytesOfValue, shortUuid } from './webBluetooth'
+import { type GattCharacteristic, type GattServer, type RequestDeviceOptions, bytesOfValue, fullUuid, shortUuid } from './webBluetooth'
 
-const options = (service: number) => ({ filters: [{ services: [service] }], optionalServices: sensorServices })
+const options = (service: number) => ({ filters: [{ services: [fullUuid(service)] }], optionalServices: sensorServices.map(fullUuid) })
 
 async function characteristic(gatt: GattServer, service: number, uuid: number): Promise<GattCharacteristic> {
-  const found = (await (await gatt.getPrimaryService(service)).getCharacteristics()).find((candidate) => shortUuid(candidate.uuid) === uuid)
+  const found = (await (await gatt.getPrimaryService(fullUuid(service))).getCharacteristics()).find((candidate) => shortUuid(candidate.uuid) === uuid)
   if (found === undefined) throw new Error(`no ${uuid.toString(16)}`)
   return found
 }
@@ -48,16 +48,43 @@ describe('the fake navigator.bluetooth as a browser', () => {
   it('refuses a service the chooser did not allow, and a call on a link that is down', async () => {
     const fake = new FakeBluetooth()
     fake.addTrainer()
-    const device = await fake.requestDevice({ filters: [{ services: [0x1826] }], optionalServices: [] })
+    const device = await fake.requestDevice({ filters: [{ services: [fullUuid(0x1826)] }], optionalServices: [] })
     const gatt = device.gatt as GattServer
-    expect(await nameOf(gatt.getPrimaryService(0x1826))).toBe('NetworkError')
+    expect(await nameOf(gatt.getPrimaryService(fullUuid(0x1826)))).toBe('NetworkError')
     await gatt.connect()
     expect(gatt.connected).toBe(true)
-    expect(await nameOf(gatt.getPrimaryService(0x1826))).toBeUndefined()
-    expect(await nameOf(gatt.getPrimaryService(0x180d))).toBe('SecurityError')
+    expect(await nameOf(gatt.getPrimaryService(fullUuid(0x1826)))).toBeUndefined()
+    expect(await nameOf(gatt.getPrimaryService(fullUuid(0x180d)))).toBe('SecurityError')
     gatt.disconnect()
     expect(gatt.connected).toBe(false)
-    expect(await nameOf(gatt.getPrimaryService(0x1826))).toBe('NetworkError')
+    expect(await nameOf(gatt.getPrimaryService(fullUuid(0x1826)))).toBe('NetworkError')
+  })
+
+  // The pairing failure in Bluefy on iPhone: the page showed "Pairing failed: 2" and Bluefy's log
+  // said the request payload could not be parsed when services were sent as 16-bit numbers.
+  it('answers as Chrome or as Bluefy to the forms a service can be named in', async () => {
+    const asNumber = { filters: [{ services: [0x1826] }], optionalServices: [] } as unknown as RequestDeviceOptions
+    const asUppercase = { filters: [{ services: ['00001826-0000-1000-8000-00805F9B34FB'] }], optionalServices: [] }
+    const asString = { filters: [{ services: ['00001826-0000-1000-8000-00805f9b34fb'] }], optionalServices: [] }
+
+    const chrome = new FakeBluetooth()
+    chrome.addTrainer()
+    expect((await chrome.requestDevice(asNumber)).name).toBe('Scripted trainer')
+    expect(await nameOf(chrome.requestDevice(asUppercase))).toBe('TypeError')
+    const viaChrome = await chrome.requestDevice(asString)
+    await viaChrome.gatt?.connect()
+    const chromeUuids = (await (await (viaChrome.gatt as GattServer).getPrimaryService('00001826-0000-1000-8000-00805f9b34fb')).getCharacteristics()).map((found) => found.uuid)
+    expect(chromeUuids).toContain('00002ad2-0000-1000-8000-00805f9b34fb')
+
+    const bluefy = new FakeBluetooth({ bluefy: true })
+    bluefy.addTrainer()
+    expect(await bluefy.requestDevice(asNumber).catch((refusal: unknown) => refusal)).toBe(2)
+    const viaBluefy = await bluefy.requestDevice(asString)
+    await viaBluefy.gatt?.connect()
+    const gatt = viaBluefy.gatt as GattServer
+    expect(await gatt.getPrimaryService(0x1826 as unknown as string).catch((refusal: unknown) => refusal)).toBe(2)
+    const bluefyUuids = (await (await gatt.getPrimaryService('00001826-0000-1000-8000-00805f9b34fb')).getCharacteristics()).map((found) => found.uuid)
+    expect(bluefyUuids).toContain('2AD2')
   })
 
   it('tells the page about a dropout once, after the call that caused it', async () => {

@@ -11,6 +11,10 @@
 // point needs its indications turned on first, and a connect to a device that is not there fails or
 // hangs until it is dropped. Operations settle in microtasks, so a test needs no real time; the
 // trainer's response delays and the notification stream use the injected `Schedule`.
+//
+// With `bluefy` it answers as Bluefy on iPhone instead of Chrome where the two differ: a service named
+// by anything but its full 128-bit UUID string is refused with a bare `2`, not an `Error`, and a
+// characteristic reports its UUID as four uppercase hex digits (`2AD2`).
 
 import {
   type BluetoothDeviceLike,
@@ -21,6 +25,7 @@ import {
   type GattService,
   type GattValueEvent,
   type RequestDeviceOptions,
+  fullUuid,
 } from './webBluetooth'
 import { bluetoothCharacteristics, bluetoothServices } from './sensors'
 import type { Schedule } from './sensors'
@@ -30,7 +35,24 @@ import {
   type SimulatedTrainerScript,
 } from './simulatedTrainer'
 
-const baseUuid = (short: number): string => `0000${short.toString(16).padStart(4, '0')}-0000-1000-8000-00805f9b34fb`
+const fullUuidPattern = /^0000([0-9a-f]{4})-0000-1000-8000-00805f9b34fb$/iu
+
+/**
+ * The 16-bit number of a service the page named, or what the browser throws. Chrome takes a number
+ * or a lowercase full UUID string (or a name such as `heart_rate`, which the fake does not know) and
+ * throws a `TypeError` for anything else; Bluefy takes only a full UUID string. Bluefy's refusal is seen on `requestDevice`; `getPrimaryService` is held to the
+ * same form, so a test fails if the adapter ever relies on Bluefy taking a number there.
+ */
+function serviceNumber(service: string | number, bluefy: boolean, method: string): number {
+  if (typeof service === 'number') {
+    if (bluefy) throw 2
+    return service
+  }
+  const match = fullUuidPattern.exec(service)
+  if (match?.[1] !== undefined && (bluefy || service === service.toLowerCase())) return Number.parseInt(match[1], 16)
+  if (bluefy) throw 2
+  throw new TypeError(`Failed to execute '${method}': Invalid Service name: '${service}'.`)
+}
 
 /** A browser's `DOMException` of this name (the adapter reads only the name). */
 function domError(name: string, message: string): Error {
@@ -53,7 +75,6 @@ const hostSchedule: Schedule = (seconds, action) => {
 type ValueListener = (event: GattValueEvent) => void
 
 export class FakeCharacteristic implements GattCharacteristic {
-  readonly uuid: string
   readonly properties: GattProperties
   value: DataView | null = null
   /** Notifications or indications are on. */
@@ -72,10 +93,13 @@ export class FakeCharacteristic implements GattCharacteristic {
   ) {
     this.device = device
     this.short = short
-    this.uuid = baseUuid(short)
     this.properties = { notify: false, indicate: false, read: false, write: false, ...properties }
     this.onRead = handlers.read
     this.onWrite = handlers.write
+  }
+
+  get uuid(): string {
+    return this.device.bluefy ? this.short.toString(16).toUpperCase().padStart(4, '0') : fullUuid(this.short)
   }
 
   async readValue(): Promise<DataView> {
@@ -179,9 +203,9 @@ class FakeGatt implements GattServer {
     this.device.disconnectGatt()
   }
 
-  async getPrimaryService(service: number): Promise<GattService> {
+  async getPrimaryService(service: string): Promise<GattService> {
     this.device.requireLink()
-    return this.device.service(service)
+    return this.device.service(serviceNumber(service, this.device.bluefy, 'BluetoothRemoteGATTServer.getPrimaryService'))
   }
 }
 
@@ -225,6 +249,8 @@ export abstract class FakeDevice implements BluetoothDeviceLike {
   failControlPointNotifications = false
   /** Make this many writes fail, as the link dropping mid-write does. */
   failWrites = 0
+  /** Answers as a device seen through Bluefy (`FakeBluetoothOptions.bluefy`). */
+  bluefy = false
 
   protected readonly services = new Map<number, FakeService>()
   protected readonly characteristics = new Map<number, FakeCharacteristic>()
@@ -605,6 +631,8 @@ export interface FakeBluetoothOptions {
   schedule?: Schedule
   /** Leave `getDevices` out, as a browser without it (Safari-like Bluefy builds, older Chrome). */
   getDevices?: boolean
+  /** Answer as Bluefy on iPhone where it differs from Chrome (see the top of this file). */
+  bluefy?: boolean
 }
 
 /**
@@ -624,10 +652,12 @@ export class FakeBluetooth implements BluetoothLike {
   getDevices?: () => Promise<BluetoothDeviceLike[]>
   private picks: FakeDevice[] = []
   private available = true
+  private readonly bluefy: boolean
   private readonly availabilityListeners = new Set<(event: { readonly value?: boolean }) => void>()
 
   constructor(options: FakeBluetoothOptions = {}) {
     this.schedule = options.schedule ?? hostSchedule
+    this.bluefy = options.bluefy ?? false
     if (options.getDevices !== false) {
       this.getDevices = async () => this.devices.filter((device) => device.permitted)
     }
@@ -646,6 +676,7 @@ export class FakeBluetooth implements BluetoothLike {
   }
 
   private add<Device extends FakeDevice>(device: Device): Device {
+    device.bluefy = this.bluefy
     this.devices.push(device)
     return device
   }
@@ -657,13 +688,16 @@ export class FakeBluetooth implements BluetoothLike {
 
   async requestDevice(options: RequestDeviceOptions): Promise<BluetoothDeviceLike> {
     this.requests.push(options)
+    const service = (uuid: string): number => serviceNumber(uuid, this.bluefy, 'Bluetooth.requestDevice')
+    const filters = options.filters.map((filter) => filter.services.map(service))
+    const optionalServices = options.optionalServices.map(service)
     if (!this.available) throw domError('NotFoundError', 'Bluetooth adapter not available.')
     if (this.cancelChooser) throw domError('NotFoundError', 'User cancelled the requestDevice() chooser.')
     const matches = (device: FakeDevice): boolean =>
-      options.filters.some((filter) => filter.services.every((service) => device.advertises.includes(service)))
+      filters.some((services) => services.every((number) => device.advertises.includes(number)))
     const picked = this.picks.shift() ?? this.devices.find(matches)
     if (picked === undefined || !matches(picked)) throw domError('NotFoundError', 'No devices found.')
-    picked.grant([...options.filters.flatMap((filter) => filter.services), ...options.optionalServices])
+    picked.grant([...filters.flat(), ...optionalServices])
     return picked
   }
 

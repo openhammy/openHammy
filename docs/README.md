@@ -16,6 +16,7 @@
 | [ai.md](ai.md) | Connect your own AI: make an access token, then copy-paste setup for Claude Code, Codex, Cursor, VS Code, Kimi Code, LM Studio and Claude Desktop, on the same computer or over Tailscale. |
 | [backup-and-restore.md](backup-and-restore.md) | Download everything, the optional nightly copy, the copy made before an update, and how to restore one. |
 | [intervals.md](intervals.md) | Send rides, FTP and weight to intervals.icu with each rider's own API key: connecting, what is sent, troubleshooting. |
+| [watch.md](watch.md) | Get planned workouts onto a Garmin watch or bike computer: through intervals.icu's planned-workout upload, or by cable as a FIT file. |
 | [strava.md](strava.md) | Send rides to Strava through an app you create yourself: set-up, connecting each rider, how uploads run, disconnecting, troubleshooting. |
 
 For the people who publish releases: [release.md](release.md).

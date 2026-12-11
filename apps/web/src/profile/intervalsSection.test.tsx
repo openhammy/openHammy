@@ -48,6 +48,17 @@ afterEach(() => {
   cleanup()
 })
 
+describe('planned workouts on a watch', () => {
+  it('points a connected rider at intervals.icu’s planned-workout upload, and shows nothing before connecting', async () => {
+    await mount()
+    expect(within(card()).queryByText(/Upload planned workouts/u)).toBeNull()
+    typeKey(KEY)
+    await press('Connect')
+    await waitFor(() => expect(status()).toBe('Connected as Ada Rider'))
+    expect(within(card()).getByText(/Upload planned workouts in intervals.icu’s settings for your device/u)).toBeTruthy()
+  })
+})
+
 describe('intervals.icu on Profile', () => {
   it('starts not connected and asks for the rider’s own key, hidden as they type', async () => {
     await mount()

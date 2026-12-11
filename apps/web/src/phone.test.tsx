@@ -627,7 +627,7 @@ describe('the Library on a phone', () => {
     await click(await screen.findByTestId('ride-button'))
     expect(launched).toEqual([{ name: '2×20 Threshold', entryId: entryId(1) }])
     await click(screen.getByRole('button', { name: 'More for 2×20 Threshold' }))
-    expect(within(screen.getByRole('menu', { name: 'More for 2×20 Threshold' })).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Move to…', 'Delete'])
+    expect(within(screen.getByRole('menu', { name: 'More for 2×20 Threshold' })).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Move to…', 'Export as FIT', 'Delete'])
   })
 
   it('keeps the pinned buttons where it is not a phone', async () => {

@@ -54,7 +54,7 @@ function problemIn(body: Record<string, unknown>): string {
   return [body['error'], body['message']].filter((part): part is string => typeof part === 'string' && part !== '').join(' · ')
 }
 
-/** The id of the first activity an upload made, or null when it made none (a duplicate of a file it already has). */
+/** The id of the first activity an upload answered with, or null when it names none. */
 function activityIn(body: Record<string, unknown>): string | null {
   const activities = body['activities']
   if (!Array.isArray(activities)) return null

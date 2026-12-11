@@ -159,15 +159,17 @@ describe('uploading rides', () => {
     expect(s.h.intervals.to('POST', '/athlete/0/activities')).toHaveLength(1)
   })
 
-  it('counts a file intervals.icu already has as uploaded', async () => {
+  it('counts a file intervals.icu already has as uploaded, with the activity it answers with', async () => {
     const s = await connected()
     await s.ride()
     await s.h.intervalsService.tick()
+    const first = (await s.uploads())[0]?.activity_id
+    expect(first).toEqual(expect.any(String))
     s.h.db.prepare("DELETE FROM intervals_uploads").run()
     await s.h.as('POST', `/api/intervals/profiles/${s.rider}/rides/${RIDE}/upload`, {})
     await s.h.intervalsService.tick()
     expect(s.h.intervals.to('POST', '/athlete/0/activities')).toHaveLength(2)
-    expect(await s.uploads()).toMatchObject([{ state: 'uploaded', activity_id: null }])
+    expect(await s.uploads()).toMatchObject([{ state: 'uploaded', activity_id: first }])
   })
 
   it('tries again after 15 seconds when intervals.icu fails, then 30', async () => {

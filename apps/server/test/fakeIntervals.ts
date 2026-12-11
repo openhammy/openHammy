@@ -74,7 +74,9 @@ export class FakeIntervals {
         return json(status, { error: message })
       }
       const hash = Buffer.from(file ?? new Uint8Array()).toString('base64')
-      if (this.activities.has(hash)) return json(200, { icu_athlete_id: athlete.id, activities: [] })
+      // The real service answers a repeated file with 200 and the activity it already has (seen live), not an empty list.
+      const known = this.activities.get(hash)
+      if (known !== undefined) return json(200, { icu_athlete_id: athlete.id, id: known, activities: [{ id: known }] })
       const id = `i${this.nextActivity++}`
       this.activities.set(hash, id)
       return json(201, { icu_athlete_id: athlete.id, activities: [{ id }] })

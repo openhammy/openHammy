@@ -41,6 +41,10 @@ which syncs with it.
   and plain road steepness when it does not. A resistance-only trainer maps the gears onto its levels. A
   trainer openHammy can only read starts the ride with no gears, and tells you to use the bike's own.
   The ride is saved as a finished "Free ride", with its power drawn as a line.
+  A Zwift Click, Play or Ride can shift too: pair it in "Ready to ride?" beside the trainer. The left
+  hood (or the Click's minus) shifts easier, the right hood (or plus) harder, one gear per press. It is
+  optional and works without the Zwift app or an account, but a controller on firmware 1.3 or newer needs
+  the Zwift app to connect it about once a day. Losing the controller never stops a ride.
 - Riding is new: a full workout has been ridden on a real trainer in Chrome on a Mac, and other browsers
   and trainers are not confirmed yet. See [devices.md](devices.md) for which browsers can ride, and
   [bluetooth.md](bluetooth.md) if a trainer does not connect.

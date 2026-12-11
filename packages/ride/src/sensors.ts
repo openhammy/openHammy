@@ -428,8 +428,8 @@ export class SensorConnectionLifecycle {
 }
 
 /** The kinds of device a household pairs: one of each, shared by every rider. */
-export type SensorRole = 'trainer' | 'heartRate' | 'cadence'
-export const sensorRoles: readonly SensorRole[] = ['trainer', 'heartRate', 'cadence']
+export type SensorRole = 'trainer' | 'heartRate' | 'cadence' | 'shifter'
+export const sensorRoles: readonly SensorRole[] = ['trainer', 'heartRate', 'cadence', 'shifter']
 
 /**
  * Trainers and sensors in words and rules: what a device row says about its connection, and what
@@ -456,6 +456,8 @@ export const SensorPairing = {
         return 'No strap paired'
       case 'cadence':
         return 'No cadence sensor paired'
+      case 'shifter':
+        return 'No shifter paired'
     }
   },
 
@@ -793,6 +795,9 @@ export class SensorStreams {
         this.buffer.clearCadenceSensor()
         this.crankCadence.reset()
         this.cadenceSensorReports = false
+        break
+      case 'shifter':
+        // A shifter has no readings: its presses are events, handled by the adapter.
         break
     }
   }

@@ -13,6 +13,13 @@ import type { PairResult } from '@openhammy/ride/webBluetooth'
 import type { RideEngineView } from './rideEngineView'
 import type { RideSensors } from './rideHost'
 
+const scriptedNames: Record<SensorRole, string> = {
+  trainer: 'Scripted trainer',
+  heartRate: 'Scripted strap',
+  cadence: 'Scripted cadence sensor',
+  shifter: 'Scripted shifter',
+}
+
 /** Three steps and 70 seconds: 20 s at 50% of FTP, 30 s at 70%, 20 s at 50%. */
 export const shortWorkout: LibraryWorkout = {
   id: 'short-spin',
@@ -38,6 +45,8 @@ export class FakeSensors implements RideSensors {
   readonly controlEvents = new Signal<RideEventKind>()
   readonly stateChanges = new Signal<void>()
   readonly changes = new Signal<void>()
+  readonly shiftPresses = new Signal<number>()
+  shifterNote: string | undefined = undefined
   supported = true
   canReconnectWithoutPicker = true
   reportsCadence = false
@@ -73,7 +82,7 @@ export class FakeSensors implements RideSensors {
   }
   async pair(role: SensorRole): Promise<PairResult> {
     this.paired.push(role)
-    const answer = this.pairAnswer ?? { kind: 'paired' as const, id: role, name: role === 'trainer' ? 'Scripted trainer' : role === 'heartRate' ? 'Scripted strap' : 'Scripted cadence sensor' }
+    const answer = this.pairAnswer ?? { kind: 'paired' as const, id: role, name: scriptedNames[role] }
     if (answer.kind === 'paired') this.connect(role, answer.name)
     return answer
   }

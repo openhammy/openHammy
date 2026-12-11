@@ -36,6 +36,10 @@ export interface Conditions {
   readonly heartRate: Device
   /** The strap's latest reading, when it has one. */
   readonly heartRateBpm: number | null
+  /** A Zwift Click, Play or Ride that shifts the virtual gear. */
+  readonly shifter: Device
+  /** What the paired shifter's firmware means for the rider, such as that it needs the Zwift app; null when nothing. */
+  readonly shifterNote: string | null
   /** Null when none was entered. */
   readonly ftp: FtpCondition | null
 }
@@ -50,6 +54,8 @@ export const noConditions: Conditions = {
   canPairCadenceSensor: false,
   heartRate: { kind: 'notPaired' },
   heartRateBpm: null,
+  shifter: { kind: 'notPaired' },
+  shifterNote: null,
   ftp: null,
 }
 
@@ -94,10 +100,17 @@ export type HeartRateCheck =
   | { readonly kind: 'notConnected'; readonly name: string }
   | { readonly kind: 'ready'; readonly name: string; readonly bpm: number | null }
 
+export type ShifterCheck =
+  | { readonly kind: 'notPaired' }
+  | { readonly kind: 'notConnected'; readonly name: string; readonly note: string | null }
+  | { readonly kind: 'ready'; readonly name: string; readonly note: string | null }
+
 export type Check =
   | { readonly kind: 'trainer'; readonly trainer: TrainerCheck }
   | { readonly kind: 'ftp'; readonly ftp: FtpCheck }
   | { readonly kind: 'heartRate'; readonly heartRate: HeartRateCheck }
+  /** A free ride's gears can also be shifted from a Zwift controller. */
+  | { readonly kind: 'shifter'; readonly shifter: ShifterCheck }
   /** The trainer holds ERG but can't release it for the workout's free effort. */
   | { readonly kind: 'freeEffortRelease' }
   /** Targets the trainer will hold at its maximum. The workout itself is not changed. */
@@ -113,6 +126,8 @@ export function checkStatus(check: Check): CheckStatus {
       return check.ftp.kind === 'missing' ? 'blocking' : 'ready'
     case 'heartRate':
       return check.heartRate.kind === 'ready' ? 'ready' : 'optional'
+    case 'shifter':
+      return check.shifter.kind === 'ready' ? 'ready' : 'optional'
     case 'freeEffortRelease':
       return 'blocking'
     case 'targetsAboveTrainerMax':
@@ -127,6 +142,8 @@ export function checkAction(check: Check): CheckAction | null {
       return check.trainer.kind === 'notPaired' ? 'pair' : check.trainer.kind === 'notConnected' ? 'connect' : null
     case 'heartRate':
       return check.heartRate.kind === 'notPaired' ? 'pair' : check.heartRate.kind === 'notConnected' ? 'connect' : null
+    case 'shifter':
+      return check.shifter.kind === 'notPaired' ? 'pair' : check.shifter.kind === 'notConnected' ? 'connect' : null
     case 'ftp':
       return check.ftp.kind === 'missing' ? 'enter' : null
     case 'noCadenceSource':
@@ -262,6 +279,23 @@ export function preflightChecks(workout: Workout, workoutId: string, conditions:
     case 'connected':
       checks.push({ kind: 'heartRate', heartRate: { kind: 'ready', name: strap.name, bpm: conditions.heartRateBpm } })
       break
+  }
+
+  // Gears are the free ride's whole way of setting the resistance, so its shifter is offered here only.
+  const shifter = conditions.shifter
+  if (freeRide) {
+    const note = conditions.shifterNote
+    switch (shifter.kind) {
+      case 'notPaired':
+        checks.push({ kind: 'shifter', shifter: { kind: 'notPaired' } })
+        break
+      case 'paired':
+        checks.push({ kind: 'shifter', shifter: { kind: 'notConnected', name: shifter.name, note } })
+        break
+      case 'connected':
+        checks.push({ kind: 'shifter', shifter: { kind: 'ready', name: shifter.name, note } })
+        break
+    }
   }
 
   // An open-ended test lists targets up to its ceiling, far above any trainer: counting those above the

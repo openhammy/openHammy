@@ -66,6 +66,18 @@ import {
   sensorRoles,
   sensorServices,
 } from './sensors'
+import {
+  ShiftEdges,
+  deviceInformationService,
+  firmwareNeedsZwiftApp,
+  firmwareOfBytes,
+  firmwareRevisionCharacteristic,
+  needsZwiftAppNote,
+  parseControllerFrame,
+  rideOnBytes,
+  zwiftCharacteristicUuids,
+  zwiftServiceUuids,
+} from './zwiftController'
 
 // MARK: The part of the Web Bluetooth API the adapter uses
 
@@ -91,6 +103,7 @@ export interface GattCharacteristic {
   /** Turns on notifications, or indications where the characteristic only has those. */
   startNotifications(): Promise<unknown>
   writeValueWithResponse?(value: Uint8Array): Promise<void>
+  writeValueWithoutResponse?(value: Uint8Array): Promise<void>
   /** Older browsers; the write may or may not wait for the response. */
   writeValue?(value: Uint8Array): Promise<void>
   addEventListener(type: 'characteristicvaluechanged', listener: (event: GattValueEvent) => void): void
@@ -240,12 +253,17 @@ function pickerFilters(role: SensorRole): { services: string[] }[] {
       return [{ services: [fullUuid(bluetoothServices.heartRate)] }]
     case 'cadence':
       return [{ services: [fullUuid(bluetoothServices.cyclingSpeedAndCadence)] }]
+    case 'shifter':
+      return zwiftServiceUuids.map((service) => ({ services: [service] }))
   }
 }
 
 /** What `requestDevice` is asked for: the role's filter, and every service the ride may read. */
 export function requestOptions(role: SensorRole): RequestDeviceOptions {
-  return { filters: pickerFilters(role), optionalServices: sensorServices.map(fullUuid) }
+  const optionalServices = sensorServices.map(fullUuid)
+  // The browser lets a page read only the services the chooser named: a shifter's own, and the firmware's.
+  if (role === 'shifter') optionalServices.push(...zwiftServiceUuids, fullUuid(deviceInformationService))
+  return { filters: pickerFilters(role), optionalServices }
 }
 
 /** How a pairing ended. */
@@ -328,6 +346,8 @@ export class WebBluetoothSensors implements RideTrainer, TrainerControlLink {
    * once per turn of the event loop, after the change, however many changes there were.
    */
   readonly changes = new Signal<void>()
+  /** A press on the paired shifter: -1 for easier, +1 for harder; one per press. */
+  readonly shiftPresses = new Signal<number>()
 
   /** What the rider is told about Bluetooth as a whole, such as "Searching" or "Bluetooth off". */
   private currentStatus: string
@@ -335,6 +355,8 @@ export class WebBluetoothSensors implements RideTrainer, TrainerControlLink {
   private currentReadings: SensorReadings = {}
   private currentCadenceSource: CadenceSource | undefined
   private currentCapabilities: Capabilities = {}
+  private currentShifterFirmware: string | undefined
+  private readonly shiftEdges = new ShiftEdges()
   private changePending = false
 
   // MARK: Collaborators
@@ -436,6 +458,14 @@ export class WebBluetoothSensors implements RideTrainer, TrainerControlLink {
   }
   get holdsForRide(): boolean {
     return this.riding
+  }
+  /** The paired shifter's firmware, once it has been read on this connection. */
+  get shifterFirmware(): string | undefined {
+    return this.currentShifterFirmware
+  }
+  /** What the rider should know about the paired shifter: firmware 1.3 or newer needs the Zwift app about once a day. */
+  get shifterNote(): string | undefined {
+    return this.chosen.shifter !== undefined && firmwareNeedsZwiftApp(this.currentShifterFirmware) ? needsZwiftAppNote : undefined
   }
 
   // MARK: RideTrainer
@@ -828,6 +858,8 @@ export class WebBluetoothSensors implements RideTrainer, TrainerControlLink {
     }
     for (const entry of reads) await this.readCapability(session, entry.characteristic, entry.uuid)
 
+    if (this.chosen.shifter === id) await this.setUpShifter(session)
+
     notifications.sort((a, b) => notificationOrder.indexOf(a.uuid) - notificationOrder.indexOf(b.uuid))
     const subscribed = new Set<SensorRole>()
     const failures = new Map<SensorRole, unknown>()
@@ -856,6 +888,74 @@ export class WebBluetoothSensors implements RideTrainer, TrainerControlLink {
     for (const [role, error] of failures) {
       if (!subscribed.has(role)) throw error
     }
+  }
+
+  /**
+   * Reads the firmware, finds the controller's service and turns on its messages, then writes the
+   * handshake that makes it send its buttons. A controller that hides its service (firmware that
+   * needs the Zwift app to unlock it) is left unconnected with the reason, not retried in a loop.
+   */
+  private async setUpShifter(session: Session): Promise<void> {
+    const gatt = session.device.gatt
+    if (gatt === undefined) throw new Error('The device has no GATT server')
+    this.currentShifterFirmware = await this.readShifterFirmware(session, gatt)
+    let service: GattService | undefined
+    for (const uuid of zwiftServiceUuids) {
+      try {
+        service = await WebBluetoothSensors.step(session, gatt.getPrimaryService(uuid))
+        break
+      } catch (error) {
+        if (session.closed || errorName(error) !== 'NotFoundError') throw error
+      }
+    }
+    if (service === undefined) {
+      this.deviceStates.set('shifter', `${connectionStates.disconnected} · ${needsZwiftAppNote}`)
+      this.publish()
+      return
+    }
+    const characteristics = await WebBluetoothSensors.step(session, service.getCharacteristics())
+    const named = (uuid: string): GattCharacteristic | undefined => characteristics.find((candidate) => candidate.uuid.toLowerCase() === uuid)
+    const handshake = named(zwiftCharacteristicUuids.handshakeWrite)
+    this.shiftEdges.reset()
+    for (const uuid of [zwiftCharacteristicUuids.asynchronous, zwiftCharacteristicUuids.handshakeIndication]) {
+      const characteristic = named(uuid)
+      if (characteristic === undefined) continue
+      const listener = (event: GattValueEvent): void => {
+        if (!session.closed) this.receiveShifterMessage(bytesOfValue(event.target?.value))
+      }
+      characteristic.addEventListener('characteristicvaluechanged', listener)
+      session.teardown.push(() => characteristic.removeEventListener('characteristicvaluechanged', listener))
+      await WebBluetoothSensors.step(session, characteristic.startNotifications())
+    }
+    if (handshake === undefined) throw new Error('The controller has no handshake characteristic')
+    const bytes = Uint8Array.from(rideOnBytes)
+    const written = handshake.writeValueWithoutResponse?.(bytes) ?? handshake.writeValueWithResponse?.(bytes) ?? handshake.writeValue?.(bytes)
+    if (written === undefined) throw new Error('The controller cannot be written')
+    await WebBluetoothSensors.step(session, written)
+    this.setConnected('shifter', true)
+    this.deviceStates.set('shifter', connectionStates.connected)
+    this.publish()
+  }
+
+  /** The firmware revision the controller reports, or undefined where it cannot be read. */
+  private async readShifterFirmware(session: Session, gatt: GattServer): Promise<string | undefined> {
+    try {
+      const service = await WebBluetoothSensors.step(session, gatt.getPrimaryService(fullUuid(deviceInformationService)))
+      for (const characteristic of await WebBluetoothSensors.step(session, service.getCharacteristics())) {
+        if (shortUuid(characteristic.uuid) !== firmwareRevisionCharacteristic) continue
+        const bytes = bytesOfValue(await WebBluetoothSensors.step(session, characteristic.readValue()))
+        return bytes === undefined ? undefined : firmwareOfBytes(bytes)
+      }
+    } catch (error) {
+      if (session.closed) throw error
+    }
+    return undefined
+  }
+
+  private receiveShifterMessage(bytes: number[] | undefined): void {
+    const frame = bytes === undefined ? undefined : parseControllerFrame(bytes)
+    if (frame === undefined) return
+    for (const delta of this.shiftEdges.update(frame.shift)) this.shiftPresses.send(delta)
   }
 
   private async setUpControlPoint(session: Session, characteristic: GattCharacteristic): Promise<void> {

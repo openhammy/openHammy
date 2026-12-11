@@ -15,7 +15,7 @@ import type { RideJournalStore } from '@openhammy/ride/recorder'
 import { RideRecovery, type RecoveryRider } from '@openhammy/ride/recovery'
 import type { SensorRole } from '@openhammy/ride/sensors'
 import { type PairResult, type WebBluetoothSupport, WebBluetoothSensors, webBluetoothSupport } from '@openhammy/ride/webBluetooth'
-import type { RideTrainer } from '@openhammy/ride/engine'
+import type { RideTrainer, Signal } from '@openhammy/ride/engine'
 import { BrowserCapabilityStorage } from './capabilityStorage'
 import type { FtpCondition } from './preflightChecks'
 import { type FinishedRides, noFinishedRides } from './finishedRides'
@@ -32,6 +32,10 @@ export interface RideSensors extends Omit<RideTrainer, 'readings'>, RideSensorsV
   readonly reportsCadence: boolean
   /** A Bluetooth problem worth telling the rider (Bluetooth being off), or undefined. */
   readonly bluetoothProblem: string | undefined
+  /** A press on a paired Zwift controller: -1 shifts the virtual gear easier, +1 harder. */
+  readonly shiftPresses: Signal<number>
+  /** What to tell the rider about the paired shifter, such as that its firmware needs the Zwift app; undefined when nothing. */
+  readonly shifterNote: string | undefined
   pair(role: SensorRole): Promise<PairResult>
   restore(): Promise<void>
   reconnectRemembered(): Promise<void>
@@ -298,7 +302,13 @@ export class RideHost {
       haptic: this.options.haptic ?? ((moment) => vibrateForMoment(moment)),
     }
     const engine = this.options.createEngine?.(engineOptions) ?? (new RideEngine(engineOptions) as unknown as RideEngineView & { start(): void })
-    this.stopEngine = engine.changes.subscribe(() => this.engineChanged())
+    const stopChanges = engine.changes.subscribe(() => this.engineChanged())
+    // A press on the paired controller shifts the engine's gear exactly as the screen's buttons do.
+    const stopShifts = sensors.shiftPresses.subscribe((delta) => engine.shiftGear(delta))
+    this.stopEngine = () => {
+      stopChanges()
+      stopShifts()
+    }
     engine.start()
     this.holdingScreen = false
     this.update({ preflight: null, ride: { engine, request, figures, minimised: false } })

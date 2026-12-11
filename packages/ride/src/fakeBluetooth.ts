@@ -29,11 +29,17 @@ import {
 } from './webBluetooth'
 import { bluetoothCharacteristics, bluetoothServices } from './sensors'
 import type { Schedule } from './sensors'
+import { zwiftCharacteristicUuids, zwiftServiceUuids } from './zwiftController'
 import {
   type PedalMode,
   SimulatedFtmsTrainer,
   type SimulatedTrainerScript,
 } from './simulatedTrainer'
+
+/** Vendor services by the number the fake keeps them under, which no 16-bit number can be (above 0xffff). */
+const customZwiftService = 0x10001
+const vendorServiceNumbers: Readonly<Record<string, number>> = { [zwiftServiceUuids[1]]: customZwiftService }
+const vendorCharacteristics = { asynchronous: 0x10002, handshakeWrite: 0x10003, handshakeIndication: 0x10004 } as const
 
 const fullUuidPattern = /^0000([0-9a-f]{4})-0000-1000-8000-00805f9b34fb$/iu
 
@@ -48,6 +54,8 @@ function serviceNumber(service: string | number, bluefy: boolean, method: string
     if (bluefy) throw 2
     return service
   }
+  const vendor = vendorServiceNumbers[service]
+  if (vendor !== undefined) return vendor
   const match = fullUuidPattern.exec(service)
   if (match?.[1] !== undefined && (bluefy || service === service.toLowerCase())) return Number.parseInt(match[1], 16)
   if (bluefy) throw 2
@@ -84,21 +92,26 @@ export class FakeCharacteristic implements GattCharacteristic {
   private readonly onRead: (() => readonly number[]) | undefined
   private readonly onWrite: ((bytes: number[]) => void) | undefined
   private readonly short: number
+  /** The 128-bit UUID of a vendor characteristic, which has no 16-bit number. */
+  private readonly vendorUuid: string | undefined
 
   constructor(
     device: FakeDevice,
     short: number,
     properties: Partial<GattProperties>,
     handlers: { read?: () => readonly number[]; write?: (bytes: number[]) => void } = {},
+    vendorUuid?: string,
   ) {
     this.device = device
     this.short = short
+    this.vendorUuid = vendorUuid
     this.properties = { notify: false, indicate: false, read: false, write: false, ...properties }
     this.onRead = handlers.read
     this.onWrite = handlers.write
   }
 
   get uuid(): string {
+    if (this.vendorUuid !== undefined) return this.vendorUuid
     return this.device.bluefy ? this.short.toString(16).toUpperCase().padStart(4, '0') : fullUuid(this.short)
   }
 
@@ -139,6 +152,13 @@ export class FakeCharacteristic implements GattCharacteristic {
       throw domError('NetworkError', 'GATT Error: Unlikely error.')
     }
     this.onWrite(bytes)
+  }
+
+  async writeValueWithoutResponse(value: Uint8Array): Promise<void> {
+    this.device.requireLink()
+    if (!this.properties.write || this.onWrite === undefined) throw domError('NotSupportedError', 'GATT operation not permitted.')
+    this.device.log(`write ${this.short.toString(16)} without response`)
+    this.onWrite(Array.from(value))
   }
 
   addEventListener(_type: 'characteristicvaluechanged', listener: ValueListener): void {
@@ -403,8 +423,9 @@ export abstract class FakeDevice implements BluetoothDeviceLike {
     short: number,
     properties: Partial<GattProperties>,
     handlers: { read?: () => readonly number[]; write?: (bytes: number[]) => void } = {},
+    vendorUuid?: string,
   ): FakeCharacteristic {
-    const characteristic = new FakeCharacteristic(this, short, properties, handlers)
+    const characteristic = new FakeCharacteristic(this, short, properties, handlers, vendorUuid)
     this.characteristics.set(short, characteristic)
     const existing = this.services.get(service)
     if (existing === undefined) this.services.set(service, new FakeService(this, [characteristic]))
@@ -635,6 +656,111 @@ export class FakeCadenceSensor extends FakeDevice {
   }
 }
 
+export type FakeControllerKind = 'click' | 'play' | 'ride'
+/** The shift buttons: the Click's minus and plus, the left and right hood. */
+export type FakeShiftButton = 'easier' | 'harder'
+
+export interface FakeZwiftControllerOptions extends FakeDeviceOptions {
+  kind?: FakeControllerKind
+  /** The Firmware Revision String; absent, the controller has no Device Information. */
+  firmware?: string
+  /** Firmware that hides its Zwift service until the Zwift app has unlocked it. */
+  locked?: boolean
+  /** Offers the vendor's own service (older controllers) instead of 0xFC82. */
+  customService?: boolean
+  /** How many times a message repeats while a button is held, as the controllers do. */
+  repeats?: number
+}
+
+/** A protocol buffer varint, for a button map. */
+function varintBytes(value: number): number[] {
+  const bytes: number[] = []
+  let rest = value
+  while (rest >= 0x80) {
+    bytes.push((rest % 0x80) | 0x80)
+    rest = Math.floor(rest / 0x80)
+  }
+  bytes.push(rest)
+  return bytes
+}
+
+/**
+ * A Zwift Click, Play or Ride. It sends no buttons until the page has written "RideOn" to its
+ * handshake characteristic. `press` sends the message of a held shift button as often as the
+ * controller repeats it, and `release` the message with every button up.
+ */
+export class FakeZwiftController extends FakeDevice {
+  readonly advertises: readonly number[]
+  readonly kind: FakeControllerKind
+  /** What the page wrote to the handshake characteristic, in order. */
+  readonly handshakes: number[][] = []
+  private readonly asynchronous: FakeCharacteristic | undefined
+  private readonly repeats: number
+  private held: FakeShiftButton | undefined
+
+  constructor(options: FakeZwiftControllerOptions = {}, schedule: Schedule = hostSchedule) {
+    super(options, { id: 'fake-controller', name: 'Scripted Zwift controller' }, schedule)
+    this.kind = options.kind ?? 'click'
+    this.repeats = options.repeats ?? 3
+    const customService = options.customService ?? false
+    const service = customService ? customZwiftService : 0xfc82
+    this.advertises = [service]
+    if (options.firmware !== undefined) {
+      const revision = Array.from(options.firmware, (character) => character.charCodeAt(0))
+      this.addCharacteristic(0x180a, 0x2a26, { read: true }, { read: () => revision })
+    }
+    if (options.locked === true) return
+    this.asynchronous = this.addCharacteristic(service, vendorCharacteristics.asynchronous, { notify: true }, {}, zwiftCharacteristicUuids.asynchronous)
+    this.addCharacteristic(
+      service,
+      vendorCharacteristics.handshakeWrite,
+      { write: true },
+      { write: (bytes) => this.handshakes.push(bytes) },
+      zwiftCharacteristicUuids.handshakeWrite,
+    )
+    this.addCharacteristic(service, vendorCharacteristics.handshakeIndication, { indicate: true }, {}, zwiftCharacteristicUuids.handshakeIndication)
+  }
+
+  /** The page has sent "RideOn", so the controller sends its buttons. */
+  get handshaken(): boolean {
+    return this.handshakes.some((bytes) => bytes.join() === [0x52, 0x69, 0x64, 0x65, 0x4f, 0x6e].join())
+  }
+
+  /** Holds a shift button down: its message goes out `repeats` times. */
+  press(button: FakeShiftButton): void {
+    this.held = button
+    for (let count = 0; count < this.repeats; count += 1) this.emitMeasurement()
+  }
+
+  /** Lets every button go. */
+  release(): void {
+    this.held = undefined
+    this.emitMeasurement()
+  }
+
+  emitMeasurement(): void {
+    if (!this.handshaken) return
+    this.asynchronous?.notify(this.message(this.held))
+  }
+
+  private message(held: FakeShiftButton | undefined): number[] {
+    const down = (button: FakeShiftButton): number => (held === button ? 0 : 1)
+    switch (this.kind) {
+      case 'click':
+        return [0x37, 0x08, down('harder'), 0x10, down('easier')]
+      case 'play': {
+        // A left pod: the pad is 1; the shift button (field 6) is the one that shifts.
+        const shift = held === undefined ? 1 : 0
+        return [0x07, 0x08, held === 'harder' ? 0 : 1, 0x10, 0x01, 0x18, 0x01, 0x20, 0x01, 0x28, 0x01, 0x30, shift, 0x38, 0x01]
+      }
+      case 'ride': {
+        const map = 0xffffffff - (held === 'easier' ? 0x100 : held === 'harder' ? 0x1000 : 0)
+        return [0x23, 0x08, ...varintBytes(map)]
+      }
+    }
+  }
+}
+
 // MARK: The fake navigator.bluetooth
 
 export interface FakeBluetoothOptions {
@@ -684,6 +810,10 @@ export class FakeBluetooth implements BluetoothLike {
 
   addCadenceSensor(options: FakeCadenceSensorOptions = {}): FakeCadenceSensor {
     return this.add(new FakeCadenceSensor(options, this.schedule))
+  }
+
+  addZwiftController(options: FakeZwiftControllerOptions = {}): FakeZwiftController {
+    return this.add(new FakeZwiftController(options, this.schedule))
   }
 
   private add<Device extends FakeDevice>(device: Device): Device {

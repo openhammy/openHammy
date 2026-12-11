@@ -33,6 +33,8 @@ export function conditionsOf(sensors: RideSensors | null, ftp: Conditions['ftp']
       canPairCadenceSensor: false,
       heartRate: { kind: 'notPaired' },
       heartRateBpm: null,
+      shifter: { kind: 'notPaired' },
+      shifterNote: null,
       ftp,
     }
   }
@@ -47,6 +49,8 @@ export function conditionsOf(sensors: RideSensors | null, ftp: Conditions['ftp']
     canPairCadenceSensor: sensors.supported,
     heartRate: deviceOf(sensors, 'heartRate'),
     heartRateBpm: sensors.readings.heartRate ?? null,
+    shifter: deviceOf(sensors, 'shifter'),
+    shifterNote: sensors.shifterNote ?? null,
     ftp,
   }
 }
@@ -60,6 +64,8 @@ function roleOf(check: Check): SensorRole | null {
       return 'heartRate'
     case 'noCadenceSource':
       return 'cadence'
+    case 'shifter':
+      return 'shifter'
     default:
       return null
   }
@@ -73,6 +79,7 @@ const rowGlyphs: Record<string, { glyph: RideIconName; tint: string }> = {
   'preflight-heart-rate': { glyph: 'heart', tint: 'var(--tint-pink)' },
   'preflight-above-max': { glyph: 'warning', tint: 'var(--tint-orange)' },
   'preflight-cadence': { glyph: 'cadence', tint: 'var(--tint-teal)' },
+  'preflight-shifter': { glyph: 'cadence', tint: 'var(--tint-teal)' },
 }
 
 /**

@@ -2,8 +2,9 @@
 // (INTERVALS_URL points a dry run at a stand-in). When the key comes from the app's secrets tool, the program's own output is private, so
 // every line is also written to the transcript file, which must not exist yet. The exit status is 0 only when the closing read-back
 // shows the earlier FTP and weight back and no test activity left.
-// It uploads one generated test ride twice, writes an indoor FTP and today's weight, then restores the earlier values and deletes
-// every test activity it made, and prints what stayed. Statuses and trimmed bodies are printed, never the key. Use a test account.
+// It uploads one generated test ride twice, writes an indoor FTP and today's weight, then puts the earlier values back and deletes
+// every test activity it made, and prints what stayed. A value is written only when the account already has one to put back:
+// intervals.icu keeps a value sent as null (seen live), so a first value could never be taken back and its write is skipped. Statuses and trimmed bodies are printed, never the key. Use a test account.
 import { appendFileSync, writeFileSync } from 'node:fs'
 import { IntervalsApi } from '../apps/server/src/intervals/api'
 import { encodeFitActivity } from '../packages/ride/src/fit'
@@ -98,13 +99,21 @@ try {
     say('activity', { status: seen.status, external_id: a['external_id'], device_name: a['device_name'], type: a['type'], average_watts: a['icu_average_watts'], average_hr: a['average_heartrate'], cadence: a['average_cadence'], moving_time: a['moving_time'] })
   }
 
-  const testFtp = previousFtp === null ? 200 : previousFtp + 1
-  ftpSent = true
-  const ftp = await api.setIndoorFtp(key, testFtp)
-  say('set-indoor-ftp', { status: ftp.status, sent: testFtp })
-  weightSent = true
-  const weight = await api.setWeight(key, today, 70.1)
-  say('set-weight', { status: weight.status, sent: 70.1, day: today })
+  if (previousFtp === null) {
+    say('set-indoor-ftp', { skipped: 'the account has no earlier indoor FTP, and a written one could not be taken back' })
+  } else {
+    ftpSent = true
+    const ftp = await api.setIndoorFtp(key, previousFtp + 1)
+    say('set-indoor-ftp', { status: ftp.status, sent: previousFtp + 1 })
+  }
+  if (previousWeight === null) {
+    say('set-weight', { skipped: 'the day has no earlier weight, and a written one could not be taken back', day: today })
+  } else {
+    weightSent = true
+    const testWeight = Math.round((previousWeight + 0.1) * 10) / 10
+    const weight = await api.setWeight(key, today, testWeight)
+    say('set-weight', { status: weight.status, sent: testWeight, day: today })
+  }
   const afterSettings = await raw('GET', '/athlete/0/sport-settings')
   say('read-back-ftp', { indoor_ftp: rideEntry(afterSettings.body)?.['indoor_ftp'] ?? null })
   const afterWellness = await raw('GET', `/athlete/0/wellness/${today}`)
@@ -124,7 +133,7 @@ try {
       say(name, { failed: error instanceof Error ? error.message : 'unknown' })
     }
   }
-  // Restore exactly the writes that were sent, to the earlier value or to null.
+  // Restore exactly the writes that were sent, each to the earlier value.
   if (ftpSent) await step('restore-ftp', async () => ({ status: (await raw('PUT', '/athlete/0/sport-settings/Ride?recalcHrZones=false', { indoor_ftp: previousFtp })).status, restoredTo: previousFtp }))
   if (weightSent) await step('restore-weight', async () => ({ status: (await raw('PUT', `/athlete/0/wellness/${today}`, { weight: previousWeight })).status, restoredTo: previousWeight }))
   for (const id of created) await step('delete-activity', async () => ({ status: (await raw('DELETE', `/activity/${id}`)).status, id }))

@@ -19,11 +19,12 @@ describe('gear ratios', () => {
     expect(realRatio(0, 90)).toBeUndefined()
   })
 
-  it('holds the trainer where it is in the gear it already runs at, and steeper in a higher one', () => {
-    expect(gradeForGear(7, 1.53, 5)).toBeCloseTo(0, 5)
-    // Gear 13 (2.61) against a real 1.5 at 5 m/s: 8.7 m/s virtual. Flat road there takes 3.139 + 0.51 × 75.69 = 41.74 N,
-    // 72.62 N-equivalent at 5 m/s; the trainer's own are 3.139 + 12.75 = 15.89 N; the rest, 56.73 N over 784.8 N, is 7.23 %.
-    expect(gradeForGear(13, 1.5, 5)).toBe(723)
+  it('asks 50 W in gear 1 and 1000 W in gear 24 at 90 rpm, given the trainer measured at 52 W + 2.5 times the flat-road formula', () => {
+    // A real 2.43 ratio at 90 rpm is 7.639 m/s. Rolling and wind there: 3.139 + 0.51 × 58.36 = 32.90 N; the weight is 784.8 N.
+    const speed = 2.43 * 1.5 * 2.096
+    const powerAt = (grade: number): number => 52 + 2.5 * (32.9 + (784.8 * grade) / 10_000) * speed
+    expect(powerAt(gradeForGear(1, 2.43, speed))).toBeCloseTo(50, -1)
+    expect(powerAt(gradeForGear(24, 2.43, speed))).toBeCloseTo(1000, -1)
   })
 
   it('keeps the grade inside what a trainer accepts', () => {

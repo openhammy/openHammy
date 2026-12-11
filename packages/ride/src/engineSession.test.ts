@@ -253,8 +253,8 @@ describe('virtual gears on a free ride', () => {
     rig.engine.shiftGear(1)
     rig.seconds(1)
     expect(rig.engine.gearState?.gear).toBe(13)
-    // Gear 13 is 2.61 against the real 2.4: the road steepness that makes pedalling 2.61 / 2.4 as hard as the flat road at that speed.
-    expect(gearWrites(rig).at(-1)).toStrictEqual([0x11, 0, 0, 109, 0, 0x28, 0x33])
+    // Gear 13 is 2.61 against the real 2.4, at 7.54 m/s: 8.2 m/s virtual, 325 W asked, 109 W for the trainer's formula, 14.5 N; less 32.2 N of its own rolling and wind, over 784.8 N: -2.25 %, -225 as a signed 16-bit value.
+    expect(gearWrites(rig).at(-1)).toStrictEqual([0x11, 0, 0, 31, 255, 0x28, 0x33])
     expect(gearWrites(rig)).toHaveLength(2)
   })
 

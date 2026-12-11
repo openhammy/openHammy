@@ -3,7 +3,7 @@
 //
 // A gear is a ratio from Zwift's table of 24. The trainer's real speed and cadence give the ratio it
 // really runs at; a gear is that real ratio scaled to the gear's, and the road steepness is worked
-// out so the trainer's resistance at its real speed equals a flat road's at the virtual speed. Without
+// out so the rider's power at 90 rpm is 50 W in gear 1 up to 1000 W in gear 24. Without
 // speed or cadence, a gear is a plain road steepness instead, and a trainer that only takes
 // resistance levels maps the gears onto its levels.
 
@@ -71,17 +71,32 @@ export function nearestGear(ratio: number): number {
   return best
 }
 
+/** The power a gear asks at 90 rpm, in watts: gear 1 and gear 24 are these, the gears between follow a power law in the ratio. */
+const lightestPower = 50
+const heaviestPower = 1000
+const referenceCadence = 90
+/** The trainer's measured pull-back: at 90 rpm a rider on one trainer rode 87 W where the flat-road formula said 14 W and 440 W where it said 155 W, so its power was about 52 W + 2.5 times the formula's. */
+const trainerOffset = 52
+const trainerGain = 2.5
+
+/** What the gear asks of the rider, in watts, at the virtual speed `virtual` (m/s): the power law through gear 1 and gear 24 at 90 rpm. */
+function gearPower(virtual: number): number {
+  const slowest = (gearRatios[0] as number) * (referenceCadence / 60) * wheelCircumference
+  const exponent = Math.log(heaviestPower / lightestPower) / Math.log((gearRatios[gearCount - 1] as number) / (gearRatios[0] as number))
+  return lightestPower * (virtual / slowest) ** exponent
+}
+
 /**
  * The road steepness, in 0.01 %, that makes the rider's effort at the trainer's real `speed` (m/s)
- * what a flat road asks at the speed `gear` would have: the power of the flat road at the virtual
- * speed, less the trainer's own rolling and wind power at the real one, over the weight of rider and bike.
- * A gear change at one cadence so changes the effort by the ratio of the two gears, as on a bike.
+ * what `gear` asks: 50 W in gear 1 to 1000 W in gear 24 at 90 rpm, scaled with the speed the gear would
+ * have at the rider's cadence. The trainer's own rolling and wind power at the real speed and its measured
+ * pull-back are taken off, and what is left is carried by the weight of rider and bike.
  */
 export function gradeForGear(gear: number, ratio: number, speed: number): number {
   const weight = systemMass * gravity
   const virtual = (speed * (gearRatios[gear - 1] as number)) / ratio
-  const flatForce = weight * rollingResistance + windResistance * virtual ** 2
-  const surplus = speed === 0 ? 0 : (flatForce * virtual) / speed - weight * rollingResistance - windResistance * speed ** 2
+  const formulaPower = (gearPower(virtual) - trainerOffset) / trainerGain
+  const surplus = speed === 0 ? 0 : formulaPower / speed - weight * rollingResistance - windResistance * speed ** 2
   return Math.max(gentlest, Math.min(steepest, Math.round((surplus / weight) * 10_000)))
 }
 

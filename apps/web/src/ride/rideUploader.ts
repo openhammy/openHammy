@@ -88,7 +88,9 @@ export class RideUploader implements FinishedRides {
     try {
       const encoded = await RideSyncCodec.encode(finished.ride, { account: 'openhammy', profile: finished.riderId, summarize: this.options.summarize ?? summarizeRide })
       // The profile is in the URL and the samples are fetched from the server's own path.
-      const { profile_id: _profile, samples_path: _path, ...row } = encoded.row
+      const { profile_id: _profile, samples_path: _path, ...ridden } = encoded.row
+      // The server links the plan entry to the ride as it stores it, which makes the entry Done.
+      const row = finished.planEntryId === undefined ? ridden : { ...ridden, plan_entry_id: finished.planEntryId }
       await this.options.outbox.add(
         { profileId: finished.riderId, rideId: encoded.row.id, row, samplesSha256: encoded.row.samples_sha256 ?? null, addedAt: this.now(), attempts: 0, nextAttemptAt: 0, problem: null },
         encoded.samplesObject,

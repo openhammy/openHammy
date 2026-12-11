@@ -3,7 +3,7 @@ import { type Browser, chromium } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { devices } from './devices'
 import { type RunningServer, startBuiltServer } from './server'
-import { WORKOUT, dropTrainer, fillRoom, newRidingContext, openToday, pairAndStart, pedal, seedRidingHousehold, settleUploads, shows, showsExactly, targetWrites } from './rideRoom'
+import { WORKOUT, dropTrainer, fillRoom, newRidingContext, openToday, pairAndStart, pedal, planAndOpenToday, seedRidingHousehold, settleUploads, shows, showsExactly, targetWrites } from './rideRoom'
 import { watchForProblems } from './watch'
 
 // A short workout ridden end to end in Chrome, over the ride package's fake navigator.bluetooth and its
@@ -140,7 +140,7 @@ describe('riding a short workout', () => {
     const context = await newRidingContext(browser, server, session, pixel)
     const problems = await watchForProblems(context, server.origin)
     const page = await context.newPage()
-    await openToday(page)
+    await planAndOpenToday(page)
     await fillRoom(page)
     await pairAndStart(page)
     const ride = page.getByTestId('ride-screen')
@@ -179,7 +179,7 @@ describe('riding a short workout', () => {
     })
     const problems = await watchForProblems(context, server.origin)
     const page = await context.newPage()
-    await openToday(page)
+    await planAndOpenToday(page)
     await fillRoom(page)
     await pairAndStart(page)
     const ride = page.getByTestId('ride-screen')
@@ -223,7 +223,7 @@ describe('riding a short workout', () => {
     })
     const problems = await watchForProblems(context, server.origin)
     const page = await context.newPage()
-    await openToday(page)
+    await planAndOpenToday(page)
     await fillRoom(page)
     await pairAndStart(page)
     const ride = page.getByTestId('ride-screen')
@@ -251,7 +251,7 @@ describe('riding a short workout', () => {
     const context = await newRidingContext(browser, server, session, desktop)
     const problems = await watchForProblems(context, server.origin)
     const page = await context.newPage()
-    await openToday(page)
+    await planAndOpenToday(page)
     await fillRoom(page)
     await pairAndStart(page)
     const ride = page.getByTestId('ride-screen')
@@ -270,9 +270,9 @@ describe('riding a short workout', () => {
     await offer.waitFor({ state: 'detached' })
     await settleUploads(page, problems)
 
-    // It is not offered again.
+    // It is not offered again, and the workout it was ridden from is done.
     await page.reload()
-    await page.getByTestId('today-planned').waitFor()
+    await shows(page.getByTestId('today-rest-day'), 'Done for today')
     await page.waitForTimeout(1000)
     expect(await page.getByRole('dialog', { name: 'We saved your last ride' }).count()).toBe(0)
     await context.close()
@@ -288,7 +288,7 @@ describe('riding a short workout', () => {
     })
     const problems = await watchForProblems(context, server.origin)
     const page = await context.newPage()
-    await openToday(page)
+    await planAndOpenToday(page)
     await page.getByTestId('today-ride').click()
     const preflight = page.getByRole('dialog', { name: 'Ready to ride?' })
     await preflight.waitFor()

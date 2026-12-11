@@ -45,7 +45,7 @@ The code is in `apps/server/src/` and the tests in `apps/server/test/`.
 | `PUT /api/profiles/:profile/plan-entries/:id` | Plan entries, compare-and-set. |
 | `PUT /api/profiles/:profile/collections/:id` | Custom collections, compare-and-set. |
 | `PUT /api/profiles/:profile/rides/:id/samples` | A finished ride's samples: a gzip body with its SHA-256 in `X-Content-SHA256`. Sent first. |
-| `PUT /api/profiles/:profile/rides/:id` | A finished ride's row. Sent second; immutable, idempotent by id. |
+| `PUT /api/profiles/:profile/rides/:id` | A finished ride's row. Sent second; immutable, idempotent by id. Links the plan entry it names in `plan_entry_id`. |
 | `GET /api/profiles/:profile/rides/:id/samples` | The samples object as stored (`application/gzip`, `X-Content-SHA256`). |
 | `DELETE /api/profiles/:profile/rides/:id` | Deletes the ride: its row becomes a tombstone and its samples go. |
 | `GET /api/access-tokens` | `{ tokens: [{ id, name, created_at, last_used_at }] }`, oldest first. A token reads every rider. |
@@ -218,7 +218,7 @@ openHammy made: `POST /api/v1/athlete/0/events` for a new one from the connectio
 `indoor`, `external_id=openhammy-plan-<entry id>`, the FIT workout in `file_contents_base64`), `PUT …/events/<id>`
 when its day or workout changed, `DELETE` when it was removed. The event id is kept in `intervals_events`, so
 this works with an API key. A `404` on a change means the event was deleted on intervals.icu: the entry is kept
-and not sent again. A ridden entry's event is left alone. The ride's upload carries `paired_event_id` when the ride is linked to the entry (`ride_id`); no client sets that link yet.
+and not sent again. A ridden entry's event is left alone. The ride's upload carries `paired_event_id` when the ride is linked to the entry (`ride_id`), which the ride's own row sets (`plan_entry_id`) before the upload is queued.
 Then it reads `GET /api/v1/athlete/0/events?category=WORKOUT&ext=fit` from seven days back to 28 ahead, skips
 events openHammy made (by id or by an `openhammy-` `external_id`), converts each FIT workout with the importer
 and writes it as a plan entry with `made_by = 'intervals'` (id `intervals-<event id>`), keeping the ones it
@@ -284,7 +284,12 @@ changes, except to be deleted.
    server does not have samples with that hash and count, the row is refused with `409 samples_missing`
    (the browser starts over from the samples). The same ride again is `200`; another ride under the same
    id is `409 ride_exists`. The server sets `created_at` and ignores `profile_id`, `samples_path` and
-   anything else it does not know.
+   anything else it does not know. A ride ridden from a plan entry also names it in `plan_entry_id`, which is
+   not a column: a new ride sets that entry's `ride_id`, with a new revision, in the same transaction, so the
+   entry is Done before anything reads the ride. Only an entry of the same rider that is not removed and has
+   no ride, or only one the rider deleted, is linked, and only when no other entry holds the ride; otherwise
+   the ride is stored unlinked.
+   `400 invalid_plan_entry_id` when it is not an id.
 
 Both answer `200 { "status": "ok" }`, or `200 { "status": "deleted" }` when the rider deleted this ride (on
 another device, say): nothing is stored, and the browser can forget the ride.

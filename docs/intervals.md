@@ -46,9 +46,8 @@ Your Plan and your intervals.icu calendar go both ways, and **each side edits wh
 - **From openHammy to intervals.icu.** A workout you plan (or an AI app plans for you) on a day from the day
   you connected becomes an indoor workout on that day of your calendar, with its steps as a FIT workout and
   an `external_id` of `openhammy-plan-<entry id>`. Moving it in openHammy moves the event, and removing it
-  deletes the event. A workout you have ridden stays on your calendar. A ride linked to its Plan entry uploads with
-  `paired_event_id`, so intervals.icu shows how it matched the plan; openHammy does not link rides to entries
-  yet, so for now rides upload without a pairing.
+  deletes the event. A workout you have ridden stays on your calendar. A ride of a planned workout is linked to
+  its Plan entry as it is saved, and uploads with `paired_event_id`, so intervals.icu shows how it matched the plan.
 - **From intervals.icu to openHammy.** The server reads your calendar's workouts from a week back to four
   weeks ahead every 15 minutes, and when you open Plan. Each ride workout that has steps openHammy can ride
   appears in Plan marked **intervals.icu**. You can ride it, but openHammy does not move or delete it: do that

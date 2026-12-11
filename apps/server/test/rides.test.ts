@@ -3,7 +3,7 @@ import { gzipSync } from 'node:zlib'
 import { parseRideDetail } from '@openhammy/domain/rideRows'
 import { describe, expect, it } from 'vitest'
 import { MAXIMUM_NEW_RIDES_PER_DAY, MAXIMUM_NEW_SAMPLES_PER_DAY, MAXIMUM_SAMPLES_BYTES } from '../src/sync/rides'
-import { signedInHarness } from './helpers'
+import { signedInHarness, workoutDocument } from './helpers'
 
 const sha = (bytes: Uint8Array): string => createHash('sha256').update(bytes).digest('hex')
 
@@ -250,6 +250,107 @@ describe('storing a ride', () => {
     expect((await h.call('PUT', `${path}/samples`, { ...foreign, bytes: samplesObject() })).status).toBe(403)
     expect((await h.call('DELETE', path, foreign)).status).toBe(403)
     expect(h.db.prepare('SELECT COUNT(*) AS n FROM rides').get()).toEqual({ n: 0 })
+  })
+})
+
+// The ride-to-Plan link: a ride uploaded with the plan entry it was ridden from makes that entry Done.
+describe('linking the plan entry a ride was ridden from', () => {
+  const THIRD = '3c4d5e6f-7081-4a92-9b03-c4d5e6f70819'
+
+  async function planned() {
+    const s = await setup()
+    const entry = (id: string, overrides: Record<string, unknown> = {}, profile = s.rider) =>
+      s.h.as('PUT', `/api/profiles/${profile}/plan-entries/${id}`, {
+        base_revision: 0,
+        day: '2026-11-08',
+        workout_source: 'library',
+        workout_id: 'endurance-60',
+        name: 'Endurance 60',
+        focus: 'Endurance',
+        detail: '',
+        document: workoutDocument(),
+        ride_id: null,
+        deleted: false,
+        ...overrides,
+      })
+    const ridden = async (rideId: string, planEntryId: unknown, seed = 0) => {
+      const samples = samplesObject(3, seed)
+      expect((await s.uploadSamples(rideId, samples)).status).toBe(200)
+      return s.putRow(rideId, rideRow(samples, { plan_entry_id: planEntryId }))
+    }
+    const entries = async (profile = s.rider) =>
+      ((await s.h.as('GET', `/api/profiles/${profile}/changes?limit=500`)).body.changes as Record<string, unknown>[]).filter((change) => change['kind'] === 'plan_entry')
+    const one = async (id: string, profile = s.rider) => (await entries(profile)).find((change) => change['id'] === id)
+    return { ...s, entry, ridden, one }
+  }
+
+  it('links the entry as the ride is stored, in a new revision that a device writing from the one before joins rather than undoes', async () => {
+    const { entry, ridden, one } = await planned()
+    expect((await entry('p1')).body).toEqual({ status: 'ok', revision: 1 })
+    expect((await ridden(RIDE, 'p1')).body).toEqual({ status: 'ok' })
+    expect(await one('p1')).toMatchObject({ ride_id: RIDE, revision: 2, deleted_at: null })
+
+    // A device that last saw revision 1 moves the entry: the server hands back the linked one to join with.
+    const stale = await entry('p1', { base_revision: 1, day: '2026-11-09' })
+    expect(stale.status).toBe(409)
+    expect(stale.body.current).toMatchObject({ ride_id: RIDE, revision: 2, day: '2026-11-08' })
+
+    // The same ride again changes nothing.
+    expect((await ridden(RIDE, 'p1')).body).toEqual({ status: 'ok' })
+    expect(await one('p1')).toMatchObject({ ride_id: RIDE, revision: 2 })
+  })
+
+  it('keeps the first ride of an entry ridden twice, and takes a new one once the rider deleted that ride', async () => {
+    const { h, base, entry, ridden, one } = await planned()
+    await entry('p1')
+    await ridden(OTHER, 'p1', 1)
+    expect((await ridden(RIDE, 'p1', 2)).body).toEqual({ status: 'ok' })
+    expect(await one('p1')).toMatchObject({ ride_id: OTHER, revision: 2 })
+
+    expect((await h.as('DELETE', `${base}/${OTHER}`)).status).toBe(200)
+    await ridden(THIRD, 'p1', 3)
+    expect(await one('p1')).toMatchObject({ ride_id: THIRD, revision: 3 })
+  })
+
+  it('keeps an entry linked to a ride the server has not received yet', async () => {
+    const { entry, ridden, one } = await planned()
+    // Another device linked its ride through the plan and has not uploaded the ride itself.
+    await entry('p1', { ride_id: OTHER })
+    await ridden(RIDE, 'p1')
+    expect(await one('p1')).toMatchObject({ ride_id: OTHER, revision: 1 })
+  })
+
+  it('stores a ride another entry already holds without linking a second entry to it', async () => {
+    const { entry, ridden, one } = await planned()
+    await entry('p1')
+    // Another device linked this ride to p2 through the plan before the ride itself arrived.
+    await entry('p2', { ride_id: RIDE })
+    expect((await ridden(RIDE, 'p1')).body).toEqual({ status: 'ok' })
+    expect(await one('p1')).toMatchObject({ ride_id: null, revision: 1 })
+    expect(await one('p2')).toMatchObject({ ride_id: RIDE, revision: 1 })
+  })
+
+  it('stores the ride all the same, unlinked, when its entry was removed, is unknown or is another rider’s', async () => {
+    const { h, changes, entry, ridden, one } = await planned()
+    const tom = await h.rider('Tom')
+    await entry('gone')
+    await entry('gone', { base_revision: 1, deleted: true })
+    await entry('theirs', {}, tom)
+    expect((await ridden(RIDE, 'gone', 1)).status).toBe(200)
+    expect((await ridden(OTHER, 'never-planned', 2)).status).toBe(200)
+    expect((await ridden(THIRD, 'theirs', 3)).status).toBe(200)
+    expect(await one('gone')).toMatchObject({ ride_id: null, revision: 2 })
+    expect(await one('theirs', tom)).toMatchObject({ ride_id: null, revision: 1 })
+    expect((await changes()).changes.filter((change: Record<string, unknown>) => change['kind'] === 'ride').map((change: Record<string, unknown>) => change['id']).sort()).toEqual([OTHER, RIDE, THIRD].sort())
+  })
+
+  it('refuses a plan entry id that is not one, and stores nothing', async () => {
+    const { changes, ridden } = await planned()
+    const refused = await ridden(RIDE, 'not an id')
+    expect(refused.status).toBe(400)
+    expect(refused.body).toEqual({ error: { code: 'invalid_plan_entry_id' } })
+    expect((await ridden(RIDE, 42)).body).toEqual({ error: { code: 'invalid_plan_entry_id' } })
+    expect((await changes()).changes).toEqual([])
   })
 })
 

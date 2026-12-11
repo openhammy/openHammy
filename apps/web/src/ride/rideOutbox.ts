@@ -10,7 +10,7 @@
 import { type IdbFactory, IndexedDbStorage } from '@openhammy/ride/indexedDbStorage'
 import { type JournalStorage, MemoryJournalStorage, StorageError } from '@openhammy/ride/journalStorage'
 
-/** The row `PUT …/rides/:id` takes: what the codec makes, minus the fields the URL and the server own. */
+/** The row `PUT …/rides/:id` takes: what the codec makes, minus the fields the URL and the server own, plus the plan entry it was ridden from. */
 export type UploadRow = Record<string, unknown>
 
 /** One ride waiting to be uploaded, and how its uploading has gone. */

@@ -4,7 +4,7 @@ import { type Browser, type Page, chromium } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { type Device, devices, screenshots } from './devices'
 import { type RunningServer, startBuiltServer } from './server'
-import { fillRoom, newRidingContext, openToday, pedal, planAhead, seedRidingHousehold, shows } from './rideRoom'
+import { fillRoom, newRidingContext, pedal, planAhead, planAndOpenToday, seedRidingHousehold, shows } from './rideRoom'
 import { watchForProblems } from './watch'
 
 // Preflight, the ride (portrait and, on a phone or a tablet, landscape), the strip it becomes behind the
@@ -108,7 +108,7 @@ describe('Preflight, the ride and Completion in each look', () => {
         const problems = await watchForProblems(context, server.origin)
         const page = await context.newPage()
         const { width, height } = device.options.viewport!
-        await openToday(page)
+        await planAndOpenToday(page)
         await fillRoom(page)
 
         // Preflight: first with nothing paired, then ready.
@@ -199,7 +199,7 @@ describe('The ride and Completion on a computer, with something recorded', () =>
     const context = await newRidingContext(browser, server, session, { ...device.options, colorScheme: 'light', reducedMotion: 'reduce' })
     const problems = await watchForProblems(context, server.origin)
     const page = await context.newPage()
-    await openToday(page)
+    await planAndOpenToday(page)
     await planAhead(page, 'Tomorrow Spin', 1)
     await fillRoom(page)
     /** The same moment in both appearances. */

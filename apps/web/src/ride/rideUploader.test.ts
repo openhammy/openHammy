@@ -197,6 +197,24 @@ describe('uploading a finished ride', () => {
     expect(await second.uploader.waiting(anna)).toStrictEqual({ total: 0, refused: 0 })
   })
 
+  // The ride-to-Plan link: the server links the entry a ride names as it stores it, which marks the entry Done.
+  it('sends the plan entry a ride was ridden from with its row, also after a reload, and none for a ride from elsewhere', async () => {
+    // The page closes while a ride is still on, so nothing went up yet.
+    const first = setup({ hold: () => true })
+    first.uploader.add({ riderId: anna, ride: ride(ids[0]!, 1_790_000_000), planEntryId: 'e7a1c3d2-0b4f-4e6a-9c58-2f1d0a9b8c7e' })
+    first.uploader.add({ riderId: anna, ride: ride(ids[1]!, 1_790_000_100), planEntryId: undefined })
+    await first.uploader.kept()
+    first.uploader.stop()
+    expect(first.api.calls).toStrictEqual([])
+
+    const second = setup({ storage: first.storage })
+    await second.uploader.start()
+    expect(second.api.order).toStrictEqual(['samples:1', 'ride:1', 'samples:2', 'ride:2'])
+    const rows = second.api.calls.filter((call) => call.step === 'ride').map((call) => call.row)
+    expect(rows[0]).toMatchObject({ id: ids[0], plan_entry_id: 'e7a1c3d2-0b4f-4e6a-9c58-2f1d0a9b8c7e' })
+    expect(rows[1]).not.toHaveProperty('plan_entry_id')
+  })
+
   it('tries at once, whatever the wait, when told the server may be back', async () => {
     const { api, uploader, finish } = setup()
     api.failures = [down()]

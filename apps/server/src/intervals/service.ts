@@ -1,4 +1,4 @@
-import { type FtpEntry, type IntervalsStatus, type IntervalsUpload, type IntervalsUploadState, currentFtp, currentWeight, detailsFromRow, intervalsExternalId, isIntervalsApiKey, retryDelaySeconds } from '@openhammy/domain'
+import { type FtpEntry, type IntervalsStatus, type PlanSyncSkip, type IntervalsUpload, type IntervalsUploadState, currentFtp, currentWeight, detailsFromRow, intervalsExternalId, isIntervalsApiKey, retryDelaySeconds } from '@openhammy/domain'
 import type { Db } from '../db'
 import { badRequest, conflict, notFound, ApiError } from '../errors'
 import { RideFileError, isTimeZone, rideFile } from '../strava/rideFile'
@@ -7,6 +7,7 @@ import { wireDetails } from '../sync/rows'
 import { timestamp } from '../time'
 import type { Clock } from '../time'
 import { type IntervalsReply, IntervalsApi, IntervalsFailure } from './api'
+import { releasePulledEntries, sendSkips, syncPlan } from './planSync'
 
 interface ConnectionDb {
   profile_id: string
@@ -18,6 +19,8 @@ interface ConnectionDb {
   sent_weight: string | null
   body_next_at: string | null
   body_attempts: number
+  plan_next_at: string | null
+  plan_attempts: number
   connected_at: string
   updated_at: string
 }
@@ -39,6 +42,9 @@ const WORKER_INTERVAL_MS = 5_000
 
 /** The longest a Retry-After is believed: a day, so a stray huge figure cannot park a rider's uploads for good. */
 const MAX_RETRY_AFTER_SECONDS = 86_400
+
+/** How often the calendar is read when nothing changed in openHammy's plan. */
+const PLAN_READ_INTERVAL_SECONDS = 900
 
 export const wireUpload = (row: UploadDb): IntervalsUpload => ({
   rideId: row.ride_id,
@@ -131,10 +137,10 @@ export class IntervalsService {
           .transaction(() => {
             this.db
               .prepare(
-                `INSERT INTO intervals_connection (profile_id, athlete_id, athlete_name, api_key, time_zone, body_next_at, connected_at, updated_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+                `INSERT INTO intervals_connection (profile_id, athlete_id, athlete_name, api_key, time_zone, body_next_at, plan_next_at, connected_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
               )
-              .run(profileId, athlete.id, athlete.name, key, typeof timeZone === 'string' ? timeZone : null, at, at, at)
+              .run(profileId, athlete.id, athlete.name, key, typeof timeZone === 'string' ? timeZone : null, at, at, at, at)
             this.db.prepare('DELETE FROM intervals_dropped WHERE profile_id = ?').run(profileId)
             // Rides that were waiting for the rider to connect again go now, under the same ride ids.
             this.db.prepare("UPDATE intervals_uploads SET state = 'queued', attempts = 0, next_attempt_at = ?, updated_at = ? WHERE profile_id = ? AND state = 'reconnect'").run(at, at, profileId)
@@ -150,7 +156,7 @@ export class IntervalsService {
 
   /**
    * Forgets the rider's key and receipts. intervals.icu has no call to end a key, so the rider takes it
-   * out of their own settings there; what is already on intervals.icu stays.
+   * out of their own settings there; what is already on intervals.icu stays. Workouts read from the calendar leave the Plan unless they were ridden.
    */
   async disconnect(profileId: string): Promise<void> {
     await this.locked(profileId, async () => {
@@ -158,6 +164,9 @@ export class IntervalsService {
         .transaction(() => {
           this.db.prepare('DELETE FROM intervals_uploads WHERE profile_id = ?').run(profileId)
           this.db.prepare('DELETE FROM intervals_dropped WHERE profile_id = ?').run(profileId)
+          releasePulledEntries(this.db, this.clock(), profileId)
+          this.db.prepare('DELETE FROM intervals_events WHERE profile_id = ?').run(profileId)
+          this.db.prepare('DELETE FROM intervals_skipped WHERE profile_id = ?').run(profileId)
           this.db.prepare('DELETE FROM intervals_connection WHERE profile_id = ?').run(profileId)
         })
         .immediate()
@@ -327,6 +336,48 @@ export class IntervalsService {
       .run(sentFtp, sentWeight, next === null ? null : timestamp(next), attempts, timestamp(this.clock()), profileId)
   }
 
+  // MARK: Planned workouts
+
+  /** The rider's plan changed: compare it with the calendar soon. */
+  planChanged(profileId: string): void {
+    if (this.connection(profileId) === undefined) return
+    this.db.prepare('UPDATE intervals_connection SET plan_next_at = ?, plan_attempts = 0 WHERE profile_id = ?').run(timestamp(this.clock()), profileId)
+    this.kick()
+  }
+
+  /** The workouts that did not cross, with the reason, for the list in Plan. */
+  planSkips(profileId: string): PlanSyncSkip[] {
+    const incoming = (this.db.prepare('SELECT day, name, reason FROM intervals_skipped WHERE profile_id = ? ORDER BY day, name').all(profileId) as { day: string; name: string; reason: string }[]).map((row): PlanSyncSkip => ({ direction: 'in', ...row }))
+    return [...sendSkips(this.db, profileId), ...incoming]
+  }
+
+  /** The Plan was opened, or the rider asked: read the calendar now rather than at the next turn. */
+  syncPlanNow(profileId: string): void {
+    this.planChanged(profileId)
+  }
+
+  private async syncPlanOf(profileId: string): Promise<void> {
+    const connection = this.connection(profileId)
+    if (connection === undefined || connection.plan_next_at === null) return
+    const outcome = await syncPlan({
+      db: this.db,
+      api: this.api,
+      now: this.clock(),
+      profileId,
+      apiKey: connection.api_key,
+      timeZone: connection.time_zone,
+      connectedAt: connection.connected_at,
+      ftp: this.bodyNow(profileId).ftp,
+    })
+    if (outcome.result === 'dropped') return this.dropConnection(profileId)
+    const retry = outcome.result === 'retry'
+    const attempts = retry ? connection.plan_attempts + 1 : 0
+    const wait = retry ? Math.max(retryDelaySeconds(attempts), Math.min(outcome.waitAtLeast, MAX_RETRY_AFTER_SECONDS)) : PLAN_READ_INTERVAL_SECONDS
+    this.db
+      .prepare('UPDATE intervals_connection SET plan_next_at = ?, plan_attempts = ?, updated_at = ? WHERE profile_id = ?')
+      .run(timestamp(new Date(this.clock().getTime() + wait * 1000)), attempts, timestamp(this.clock()), profileId)
+  }
+
   // MARK: The worker
 
   /** Starts looking for due work every few seconds. The server does this; tests call `tick` themselves. */
@@ -364,12 +415,17 @@ export class IntervalsService {
           | { profile_id: string; ride_id: string }
           | undefined
         const body = due === undefined ? (this.db.prepare('SELECT profile_id FROM intervals_connection WHERE body_next_at IS NOT NULL AND body_next_at <= ? ORDER BY body_next_at LIMIT 1').get(now) as { profile_id: string } | undefined) : undefined
-        if (due === undefined && body === undefined) return
+        const plan =
+          due === undefined && body === undefined
+            ? (this.db.prepare('SELECT profile_id FROM intervals_connection WHERE plan_next_at IS NOT NULL AND plan_next_at <= ? ORDER BY plan_next_at LIMIT 1').get(now) as { profile_id: string } | undefined)
+            : undefined
+        if (due === undefined && body === undefined && plan === undefined) return
         // Whatever happens to it, it is not due again within this run.
-        const key = due === undefined ? `body/${body!.profile_id}` : `${due.profile_id}/${due.ride_id}`
+        const key = due !== undefined ? `${due.profile_id}/${due.ride_id}` : body !== undefined ? `body/${body.profile_id}` : `plan/${plan!.profile_id}`
         if (tried.has(key)) return
         tried.add(key)
-        if (due === undefined) await this.locked(body!.profile_id, () => this.syncBody(body!.profile_id)).catch((error: unknown) => console.error('openHammy: an intervals.icu sync failed unexpectedly', error instanceof Error ? error.name : 'unknown'))
+        if (due === undefined && body === undefined) await this.locked(plan!.profile_id, () => this.syncPlanOf(plan!.profile_id)).catch((error: unknown) => console.error('openHammy: an intervals.icu plan sync failed unexpectedly', error instanceof Error ? error.name : 'unknown'))
+        else if (due === undefined) await this.locked(body!.profile_id, () => this.syncBody(body!.profile_id)).catch((error: unknown) => console.error('openHammy: an intervals.icu sync failed unexpectedly', error instanceof Error ? error.name : 'unknown'))
         else await this.attempt(due.profile_id, due.ride_id)
       }
     } finally {
@@ -424,7 +480,7 @@ export class IntervalsService {
     }
     let reply: IntervalsReply
     try {
-      reply = await this.api.upload(connection.api_key, { bytes: file.bytes, name: file.name, externalId: intervalsExternalId(rideId) })
+      reply = await this.api.upload(connection.api_key, { bytes: file.bytes, name: file.name, externalId: intervalsExternalId(rideId), ...this.pairing(profileId, rideId) })
     } catch (error) {
       if (error instanceof IntervalsFailure) {
         this.later(receipt, 0)
@@ -447,6 +503,17 @@ export class IntervalsService {
     }
     // A 200 with no activity is a file intervals.icu already has: the ride is there all the same.
     this.settle(receipt, { state: 'uploaded', next: null, activityId: activityIn(reply.body), attempts: 0, detail: null })
+  }
+
+  /** The event of the planned workout the ride followed, when intervals.icu has one for it. */
+  private pairing(profileId: string, rideId: string): { pairedEventId?: string } {
+    const event = this.db
+      .prepare(
+        `SELECT m.event_id FROM plan_entries e JOIN intervals_events m ON m.profile_id = e.profile_id AND m.entry_id = e.id
+         WHERE e.profile_id = ? AND e.ride_id = ? AND m.state = 'synced' AND m.event_id IS NOT NULL LIMIT 1`,
+      )
+      .get(profileId, rideId) as { event_id: string } | undefined
+    return event === undefined ? {} : { pairedEventId: event.event_id }
   }
 
   /** The try did not get an answer to act on: the same step again after the next wait, or the longer one intervals.icu asked for. */

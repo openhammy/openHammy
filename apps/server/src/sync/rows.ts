@@ -179,7 +179,7 @@ export const wirePlanEntry = (row: PlanEntryDb) => ({
   schema_version: row.schema_version,
   collection_id: row.collection_id,
   collection_item_id: row.collection_item_id,
-  made_by: row.made_by === 'ai' ? 'ai' : null,
+  made_by: row.made_by === 'ai' || row.made_by === 'intervals' ? row.made_by : null,
   created_at: row.created_at,
   deleted_at: row.deleted_at,
 })

@@ -34,6 +34,7 @@ import {
   removeUpcomingCustom,
   sameFingerprint,
   undoAddition,
+  EDIT_ON_INTERVALS,
 } from '@openhammy/domain'
 import type { RideListItem } from '@openhammy/domain/rideRows'
 import type { CloudPlanEntry, PlanBackend } from './backend'
@@ -65,6 +66,7 @@ const planErrorWords: Record<PlanError['code'], string> = {
   invalidWorkout: "That workout can't be planned.",
   riddenEntry: 'A ridden workout stays on its day.',
   dayTaken: 'That day already has a workout.',
+  ownedByIntervals: EDIT_ON_INTERVALS,
 }
 
 export function planMessage(error: unknown): string {
@@ -156,7 +158,7 @@ export class PlanStore {
     try {
       const workout = plannedWorkout({ source: row.workoutSource, id: row.workoutId, name: row.name, focus: row.focus, detail: row.detail, workout: parseWorkout(row.document) })
       const origin = row.collectionId == null ? null : { collectionId: row.collectionId, itemId: row.collectionItemId ?? null }
-      return { id: row.id, day: row.day, workout, rideId: row.rideId, deletedAt: row.deletedAt, ...(origin === null ? {} : { origin }), ...(row.madeBy === 'ai' ? { madeBy: 'ai' as const } : {}) }
+      return { id: row.id, day: row.day, workout, rideId: row.rideId, deletedAt: row.deletedAt, ...(origin === null ? {} : { origin }), ...(row.madeBy === 'ai' || row.madeBy === 'intervals' ? { madeBy: row.madeBy } : {}) }
     } catch {
       return null
     }

@@ -22,7 +22,7 @@ const cloudEntry = (row: WirePlanEntry): CloudPlanEntry => ({
   schemaVersion: row.schema_version,
   collectionId: row.collection_id,
   collectionItemId: row.collection_item_id,
-  madeBy: row.made_by === 'ai' ? 'ai' : null,
+  madeBy: row.made_by === 'ai' || row.made_by === 'intervals' ? row.made_by : null,
   deletedAt: row.deleted_at,
 })
 

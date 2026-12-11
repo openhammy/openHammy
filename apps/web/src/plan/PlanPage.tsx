@@ -27,6 +27,7 @@ import { useNotice } from './PlanProvider'
 import { parsePlanPath, phonePlanPath, planBackPath, planDayFromSearch, planListPath } from './planRoutes'
 import { type PlanView, usePlanView } from './usePlan'
 import { PlanPhoneWeek } from './PlanPhone'
+import { PlanSyncNotes } from './PlanSyncNotes'
 import { PlanWide, PlanWideFrame, PlanWideHead } from './PlanWide'
 import { WeekView } from './WeekView'
 
@@ -194,6 +195,7 @@ export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
 
   const notes = (
     <>
+      <PlanSyncNotes profileId={rider.id} today={view.today} />
       {view.state.error !== null && view.state.status === 'ready' && (
         <p className="field-error" role="alert" data-testid="plan-error">
           {view.state.error}
@@ -287,6 +289,7 @@ export function PlanPage({ rider, now }: { rider: Rider; now?: Date }) {
             </Toolbar>
           </header>
           <div className="plan-view-switch">{viewSwitch}</div>
+          <PlanSyncNotes profileId={rider.id} today={view.today} />
         </>
       )}
 

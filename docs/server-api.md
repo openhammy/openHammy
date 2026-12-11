@@ -120,7 +120,7 @@ cross-site check: its only credential is an access token, `Authorization: Bearer
   without control or hidden characters and at most 2,000 characters.
 - The tools that add write through the same code as `PUT …/workouts/:id`, `PUT …/plan-entries/:id` and
   `PUT …/collections/:id` (`pushWorkout`, `pushPlanEntry`, `pushCollection`), as a new row at revision 1, with
-  `made_by = 'ai'` (`workouts` and `plan_entries`, migration `0005`; `collections`, migration `0006`). `made_by` is in the changes feed and the export as `made_by` (`'ai'` or
+  `made_by = 'ai'` (`workouts` and `plan_entries`, migration `0005`; `collections`, migration `0006`). `made_by` is in the changes feed and the export as `made_by` (`'ai'`, or `'intervals'` on a `plan_entries` row read from the rider's intervals.icu calendar, or
   `null`), is never written by a client, and stays when the rider edits the row. A retry with the same `id`
   returns the row it made; the same `id` on a row an AI did not make, or with other content, is a tool error.
   `create_collection` builds the collection with the same domain rules as the app's editor (a name of 1 to 60
@@ -193,6 +193,8 @@ the household is [intervals.md](intervals.md)). All of it needs a sign-in. No an
 | `PUT /api/intervals/profiles/:profile/connection` `{ api_key, time_zone? }` | Checks the key with `GET /api/v1/athlete/0` at intervals.icu, then keeps it. `400 invalid_api_key` (the shape is wrong, nothing is asked), `400 api_key_rejected` (intervals.icu says 401 or 403), `503 intervals_unavailable`, `409 disconnect_first / athlete_taken` (the athlete belongs to another rider). Nothing is stored on a refusal. |
 | `DELETE /api/intervals/profiles/:profile/connection` | Deletes the key and the upload records. Nothing is sent to intervals.icu, which has no call to end a key. |
 | `GET /api/intervals/profiles/:profile/uploads` | `{ uploads: [{ ride_id, state, activity_id, attempts, next_attempt_at, detail }] }`; `state` is `queued`, `uploaded`, `failed` or `reconnect`; `activity_id` is intervals.icu's text id such as `i123456`. |
+| `GET /api/intervals/profiles/:profile/plan` | `{ not_synced: [{ direction, day, name, reason }] }`: workouts that did not cross, `in` for a calendar event openHammy cannot ride, `out` for a plan entry that cannot be made into a file. |
+| `POST /api/intervals/profiles/:profile/plan/sync` | `204`. The Plan was opened: the calendar is read at the next tick instead of at the next 15 minutes. Nothing for a rider who has not connected. |
 | `POST /api/intervals/profiles/:profile/rides/:ride/upload` `{ time_zone? }` | The rider's Upload to intervals.icu, or Retry: `{ upload }`. `409 not_connected / reconnect_required`, `404 ride_not_found`, `400 ride_has_no_samples`. |
 
 The calls to intervals.icu carry the key as HTTP Basic with the user name `API_KEY`, to the athlete id `0`
@@ -209,6 +211,19 @@ and weight in effect with what it last sent and sends only what differs: `PUT
 /api/v1/athlete/0/sport-settings/Ride` with `{ indoor_ftp }` and `PUT /api/v1/athlete/0/wellness/<day>`
 with `{ weight }`. A failure is retried on the same waits; a refusal other than the key's is not retried
 until the value changes.
+
+Planned workouts go both ways, each side editing what it made (`intervals/planSync.ts`). The worker reads the
+calendar every 15 minutes, after a change to a plan entry and when the Plan opens. First it sends the entries
+openHammy made: `POST /api/v1/athlete/0/events` for a new one from the connection day on (a `WORKOUT`,
+`indoor`, `external_id=openhammy-plan-<entry id>`, the FIT workout in `file_contents_base64`), `PUT …/events/<id>`
+when its day or workout changed, `DELETE` when it was removed. The event id is kept in `intervals_events`, so
+this works with an API key. A `404` on a change means the event was deleted on intervals.icu: the entry is kept
+and not sent again. A ridden entry's event is left alone, and the ride's upload carries `paired_event_id`.
+Then it reads `GET /api/v1/athlete/0/events?category=WORKOUT&ext=fit` from seven days back to 28 ahead, skips
+events openHammy made (by id or by an `openhammy-` `external_id`), converts each FIT workout with the importer
+and writes it as a plan entry with `made_by = 'intervals'` (id `intervals-<event id>`), keeping the ones it
+cannot ride in `intervals_skipped` with the reason. A client change to such an entry other than linking a ride
+is refused with `403 owned_by_intervals`.
 
 ## Compare-and-set
 

@@ -11,7 +11,7 @@
 import { type PlanDay, addDays, daysBetween, weekStartOf } from './planDay'
 import { type Workout, workoutToJSON } from './workout'
 
-export type PlanErrorCode = 'unknownEntry' | 'removedEntry' | 'invalidWorkout' | 'riddenEntry' | 'dayTaken'
+export type PlanErrorCode = 'unknownEntry' | 'removedEntry' | 'invalidWorkout' | 'riddenEntry' | 'dayTaken' | 'ownedByIntervals'
 
 export class PlanError extends Error {
   readonly code: PlanErrorCode
@@ -75,8 +75,8 @@ export interface PlanEntry {
   readonly deletedAt: string | null
   /** The custom collection and item it was added from; absent for every other entry. */
   readonly origin?: PlanOrigin | null
-  /** 'ai' for an entry an AI app created through the AI connection; the screens label it. Absent for every other. */
-  readonly madeBy?: 'ai'
+  /** 'ai' for an entry an AI app created through the AI connection, 'intervals' for one read from the rider's intervals.icu calendar; the screens label it. Absent for every other. */
+  readonly madeBy?: 'ai' | 'intervals'
 }
 
 export type Plan = readonly PlanEntry[]
@@ -169,6 +169,7 @@ export function addToPlan(plan: Plan, workout: PlannedWorkout, day: PlanDay, id:
 
 /** Moves an entry to another day; a ridden entry keeps its ride. */
 export function moveEntry(plan: Plan, id: string, day: PlanDay): Plan {
+  if (findEntry(plan, id)?.madeBy === 'intervals') throw new PlanError('ownedByIntervals')
   return replaceAt(plan, id, (entry) => ({ ...entry, day }))
 }
 
@@ -188,8 +189,9 @@ export function dropEntry(plan: Plan, id: string, day: PlanDay, deletedRides: Re
   if (entry === undefined) throw new PlanError('unknownEntry')
   if (isDeleted(entry)) throw new PlanError('removedEntry')
   if (isRidden(entry, deletedRides)) throw new PlanError('riddenEntry')
+  if (entry.madeBy === 'intervals') throw new PlanError('ownedByIntervals')
   if (day === entry.day) return { plan, result: { kind: 'unchanged' } }
-  const other = liveEntries(plan).find((item) => item.day === day && item.id !== id && !isRidden(item, deletedRides))
+  const other = liveEntries(plan).find((item) => item.day === day && item.id !== id && !isRidden(item, deletedRides) && item.madeBy !== 'intervals')
   const moved = moveEntry(plan, id, day)
   if (other === undefined) return { plan: moved, result: { kind: 'moved' } }
   return { plan: moveEntry(moved, other.id, entry.day), result: { kind: 'swapped', with: other.id } }
@@ -210,6 +212,7 @@ export function replaceWorkout(plan: Plan, id: string, workout: PlannedWorkout):
 export function removeEntry(plan: Plan, id: string, when: string): Plan {
   const index = plan.findIndex((entry) => entry.id === id)
   if (index === -1) throw new PlanError('unknownEntry')
+  if (plan[index]!.madeBy === 'intervals') throw new PlanError('ownedByIntervals')
   return plan.map((entry, position) => (position === index && entry.deletedAt === null ? { ...entry, deletedAt: when } : entry))
 }
 

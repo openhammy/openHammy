@@ -155,7 +155,7 @@ function rowFor(day: PlanDayModel, item: PlanItem | null): PlanRow {
       : item.status.kind === 'done'
         ? { kind: 'openRide', rideId: item.status.rideId }
         : { kind: 'openWorkout', entryId: item.entry.id }
-  return { day, item, id: item?.entry.id ?? `rest-${day.day}`, isMovable: item !== null && item.status.kind !== 'done', action }
+  return { day, item, id: item?.entry.id ?? `rest-${day.day}`, isMovable: item !== null && item.status.kind !== 'done' && item.entry.madeBy !== 'intervals', action }
 }
 
 /** One week of a rider's plan (Monday to Sunday) as the Plan page and Today show it: each day with its entries and their state, and the week's load. */

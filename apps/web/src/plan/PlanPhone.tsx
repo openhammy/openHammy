@@ -34,7 +34,7 @@ import { navigate } from '../router'
 import { Icon } from '../ui/Icon'
 import { MoreGlyph } from '../ui/PhoneParts'
 import { Menu } from '../ui/sheet/Menu'
-import { AiBadge } from '../ui/AiBadge'
+import { EntryBadge } from '../ui/AiBadge'
 import { Chevron, ItemText, StateBadge, SwipeRow, entryActions, rowPath } from './PlanRows'
 import { plannedWorkoutPath } from './planRoutes'
 import type { PlanView } from './usePlan'
@@ -101,7 +101,7 @@ function CardMenu({ entry, row, actions, column }: { entry: PlanEntry; row: Plan
       align="end"
       items={[
         ...(path === null ? [] : [{ label: row.action.kind === 'openRide' ? 'Open the ride' : 'Details', onSelect: () => opener(row, column)(path) }]),
-        { label: 'Delete', destructive: true, onSelect: () => actions.remove(entry) },
+        ...(entry.madeBy === 'intervals' ? [] : [{ label: 'Delete', destructive: true, onSelect: () => actions.remove(entry) }]),
       ]}
     >
       <MoreGlyph />
@@ -146,7 +146,7 @@ function EntryCard({ row, view, actions, column }: { row: PlanRow; view: PlanVie
           >
             <b>
               {entry.workout.name}
-              {entry.madeBy === 'ai' && <AiBadge />}
+              <EntryBadge madeBy={entry.madeBy} />
             </b>
           </a>
           <div className="ph-card-line">

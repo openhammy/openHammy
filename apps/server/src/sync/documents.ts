@@ -1,6 +1,6 @@
 import { WorkoutError, collectionDocumentVersion, collectionFromRow, isWellFormedGoal, maximumPlannedIdLength, parseWorkout, workoutToJSON } from '@openhammy/domain'
 import { type Db, nextSeq } from '../db'
-import { badRequest, conflict } from '../errors'
+import { badRequest, conflict, forbidden } from '../errors'
 import { timestamp } from '../time'
 import { type Json, ID_PATTERN, baseRevision, boolean, day, documentText, idParam, isRecord, optionalText, text } from '../validate'
 import { type CollectionDb, type PlanEntryDb, type PushOutcome, type WorkoutDb, wireCollection, wirePlanEntry, wireWorkout } from './rows'
@@ -134,6 +134,15 @@ function readPlanContent(body: Json): PlanContent {
   }
 }
 
+const changesWorkout = (row: PlanEntryDb, content: PlanContent): boolean =>
+  row.day !== content.day ||
+  row.workout_source !== content.workoutSource ||
+  row.workout_id !== content.workoutId ||
+  row.name !== content.name ||
+  row.focus !== content.focus ||
+  row.detail !== content.detail ||
+  row.document !== content.document
+
 function isUniqueViolation(error: unknown): boolean {
   return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'SQLITE_CONSTRAINT_UNIQUE'
 }
@@ -141,10 +150,10 @@ function isUniqueViolation(error: unknown): boolean {
 /**
  * `push_plan_entry`: the whole entry is sent each time, a removal included (`deleted`, with the
  * content kept). A ride rides at most one live entry; a second one is refused as `ride_already_planned`.
- * `madeBy` is only ever given by the AI connection, for an entry it creates; it is stored with a new row
- * and never changed afterwards.
+ * `madeBy` is only ever given by the AI connection or the intervals.icu sync, for an entry it creates; it is stored with a new row
+ * and never changed afterwards. `bySync` is the intervals.icu sync changing an entry it made.
  */
-export function pushPlanEntry(db: Db, now: Date, profileId: string, idValue: string | undefined, body: Json, madeBy: 'ai' | null = null): PushOutcome<ReturnType<typeof wirePlanEntry>> {
+export function pushPlanEntry(db: Db, now: Date, profileId: string, idValue: string | undefined, body: Json, madeBy: 'ai' | 'intervals' | null = null, bySync = false): PushOutcome<ReturnType<typeof wirePlanEntry>> {
   const id = idParam(idValue)
   const base = baseRevision(body)
   const deleted = boolean(body, 'deleted', false)
@@ -185,6 +194,8 @@ export function pushPlanEntry(db: Db, now: Date, profileId: string, idValue: str
           return { status: 'ok', revision: 1 }
         }
         if (current.deleted_at !== null) return deleted ? { status: 'ok', revision: current.revision } : { status: 'conflict', current: wirePlanEntry(current) }
+        // An entry intervals.icu made is changed only by the intervals.icu sync; the rider rides it, which only links a ride.
+        if (!bySync && current.made_by === 'intervals' && (deleted || changesWorkout(current, content))) throw forbidden('owned_by_intervals')
         if (current.revision !== base) return { status: 'conflict', current: wirePlanEntry(current) }
         const revision = current.revision + 1
         // The origin stays while the entry's workout is the same one, goes when another workout replaces it, and `{}` clears it.

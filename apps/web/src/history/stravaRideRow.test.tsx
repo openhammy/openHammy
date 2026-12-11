@@ -8,6 +8,7 @@ import type { Rider, StravaUpload } from '@openhammy/domain'
 import { testProfileServices } from '../profile/testServices'
 import { inMemoryRiderMemory } from '../riders/memory'
 import { StravaBackendError } from '../strava/backend'
+import { FakeIntervals } from '../intervals/fakeIntervals'
 import { FakeStrava } from '../strava/fakeStrava'
 import { RideDetailPage } from './RideDetailPage'
 import { FakeHistory } from './fakeHistory'
@@ -24,7 +25,7 @@ async function showRide(): Promise<void> {
   store = new AccountStore({ backend: new FakeBackend(), memory: inMemoryRiderMemory() })
   await act(async () => {
     render(
-      <AppContext.Provider value={{ store, history, profile: testProfileServices().services, strava }}>
+      <AppContext.Provider value={{ store, history, profile: testProfileServices().services, strava, intervals: new FakeIntervals() }}>
         <RideDetailPage rider={rider} rideId="r1" />
       </AppContext.Provider>,
     )

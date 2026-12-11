@@ -19,6 +19,7 @@ import { PlanTestProviders } from './plan/testProviders'
 import { type TestProfileServices, testProfileServices } from './profile/testServices'
 import { inMemoryRiderMemory } from './riders/memory'
 import { TodayPage } from './shell/TodayPage'
+import { FakeIntervals } from './intervals/fakeIntervals'
 import { FakeStrava } from './strava/fakeStrava'
 import { asDesktop } from './ui/testDesktop'
 import { useDesktop } from './ui/useMediaQuery'
@@ -66,7 +67,7 @@ describe('Profile on a computer', () => {
     backend.ridersByHousehold.set('household-1', [anna, ben])
     const store = new AccountStore({ backend, memory: inMemoryRiderMemory({ 'household-1': 'rider-a' }), newId: () => 'created-rider' })
     render(
-      <AppContext.Provider value={{ store, history: new FakeHistory(), profile: server.services, strava: new FakeStrava() }}>
+      <AppContext.Provider value={{ store, history: new FakeHistory(), profile: server.services, strava: new FakeStrava(), intervals: new FakeIntervals() }}>
         <PlanProvider services={{ backend: new FakePlan() }}>
           <App />
         </PlanProvider>
@@ -337,7 +338,7 @@ describe('the account screens on a computer', () => {
     backend.password = 'correct horse'
     const store = new AccountStore({ backend, memory: inMemoryRiderMemory() })
     render(
-      <AppContext.Provider value={{ store, history: new FakeHistory(), profile: testProfileServices().services, strava: new FakeStrava() }}>
+      <AppContext.Provider value={{ store, history: new FakeHistory(), profile: testProfileServices().services, strava: new FakeStrava(), intervals: new FakeIntervals() }}>
         <App />
       </AppContext.Provider>,
     )

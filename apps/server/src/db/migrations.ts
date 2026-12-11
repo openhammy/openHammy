@@ -357,4 +357,51 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX ai_ftp_suggestions_seq ON ai_ftp_suggestions (profile_id, seq);
     `,
   },
+  {
+    id: '0008_intervals',
+    sql: `
+      -- A rider's intervals.icu connection. The API key is the rider's key to their intervals.icu account and
+      -- lives only here: the browser never sees it. One intervals.icu athlete belongs to one rider.
+      -- sent_ftp and sent_weight record what was last sent, so an unchanged value is not sent again;
+      -- body_next_at says when the FTP and weight are next compared with it.
+      CREATE TABLE intervals_connection (
+        profile_id    TEXT PRIMARY KEY REFERENCES profiles (id) ON DELETE CASCADE,
+        athlete_id    TEXT NOT NULL UNIQUE,
+        athlete_name  TEXT NOT NULL,
+        api_key       TEXT NOT NULL,
+        time_zone     TEXT,
+        sent_ftp      INTEGER,
+        sent_weight   TEXT,
+        body_next_at  TEXT,
+        body_attempts INTEGER NOT NULL DEFAULT 0,
+        connected_at  TEXT NOT NULL,
+        updated_at    TEXT NOT NULL
+      ) STRICT;
+
+      -- A rider whose key intervals.icu refused and who has not connected again. It outlives the connection
+      -- so the rider is asked to reconnect even when no ride was waiting.
+      CREATE TABLE intervals_dropped (
+        profile_id TEXT PRIMARY KEY REFERENCES profiles (id) ON DELETE CASCADE,
+        dropped_at TEXT NOT NULL,
+        -- When the refused connection was made: rides after it are the ones that were to go up by themselves.
+        connected_at TEXT NOT NULL
+      ) STRICT;
+
+      -- The queue and the receipts in one table, as for Strava: a ride's row says where its upload stands.
+      -- A row that is waiting has a next_attempt_at; one that is done or held has none.
+      CREATE TABLE intervals_uploads (
+        profile_id      TEXT NOT NULL REFERENCES profiles (id) ON DELETE CASCADE,
+        ride_id         TEXT NOT NULL,
+        state           TEXT NOT NULL CHECK (state IN ('queued', 'uploaded', 'failed', 'reconnect')),
+        activity_id     TEXT,
+        attempts        INTEGER NOT NULL DEFAULT 0,
+        next_attempt_at TEXT,
+        detail          TEXT,
+        created_at      TEXT NOT NULL,
+        updated_at      TEXT NOT NULL,
+        PRIMARY KEY (profile_id, ride_id)
+      ) STRICT, WITHOUT ROWID;
+      CREATE INDEX intervals_uploads_due ON intervals_uploads (next_attempt_at) WHERE next_attempt_at IS NOT NULL;
+    `,
+  },
 ]

@@ -11,6 +11,7 @@ import { GoalsSection } from '../profile/GoalsSection'
 import { HammyLine } from '../profile/HammyLine'
 import { HeartRateSection } from '../profile/HeartRateSection'
 import { RidersSection } from '../profile/RidersSection'
+import { IntervalsSection } from '../profile/IntervalsSection'
 import { StravaSection } from '../profile/StravaSection'
 import { AboutSection, LicencesSection } from '../profile/AboutSection'
 import { DeviceSection } from '../profile/DeviceSection'
@@ -30,6 +31,7 @@ import {
   settingsSectionPath,
   settingsSections,
 } from '../profile/routes'
+import { useIntervalsState } from '../intervals/useIntervals'
 import { useStravaState } from '../strava/useStrava'
 import { useSystem } from '../system/useSystem'
 import { useEffect, useState } from 'react'
@@ -97,6 +99,7 @@ const sectionTiles: Record<SettingsSectionId, { glyph: TileGlyph; color: string 
   units: { glyph: 'ruler', color: rowTint.units },
   'heart-rate': { glyph: 'heart', color: rowTint.heartRate },
   strava: { glyph: 'link', color: rowTint.strava },
+  intervals: { glyph: 'link', color: rowTint.intervals },
   ai: { glyph: 'bolt', color: rowTint.pro },
   backups: { glyph: 'shield', color: rowTint.privacy },
   updates: { glyph: 'bolt', color: rowTint.pro },
@@ -285,6 +288,11 @@ function DesktopProfile({ rider }: { rider: Rider }) {
                 <StravaSection rider={rider} />
               </Part>
             )}
+            {loaded && (
+              <Part id="intervals">
+                <IntervalsSection rider={rider} />
+              </Part>
+            )}
             <Part id="ai">
               <AiSection />
             </Part>
@@ -340,6 +348,7 @@ function WideProfile({ rider }: { rider: Rider }) {
           {loaded && <UnitsSection riderName={rider.name} />}
           {loaded && <HeartRateSection riderName={rider.name} />}
           {loaded && <StravaSection rider={rider} />}
+          {loaded && <IntervalsSection rider={rider} />}
           <AiSection />
           <BackupsSection />
           <UpdatesSection />
@@ -362,6 +371,8 @@ function PhoneProfile({ rider }: { rider: Rider }) {
   const { state: stravaState } = useStravaState(rider.id)
   const stravaDetail =
     stravaState.status !== 'loaded' ? undefined : stravaState.value.status.connected ? 'Connected' : stravaState.value.app.configured ? 'Not connected' : 'Set up'
+  const { state: intervalsState } = useIntervalsState(rider.id)
+  const intervalsDetail = intervalsState.status !== 'loaded' ? undefined : intervalsState.value.status.connected ? 'Connected' : 'Not connected'
   const { state: systemState } = useSystem()
   const system = systemState.status === 'loaded' ? systemState.value : null
   const open = (page: ProfilePageId) => (event: React.MouseEvent) => {
@@ -391,6 +402,16 @@ function PhoneProfile({ rider }: { rider: Rider }) {
       leading={<TileIcon glyph="link" color={rowTint.strava} />}
       href={profilePath('strava')}
       onSelect={open('strava')}
+    />
+  )
+
+  const intervalsRow = (
+    <Row
+      title="intervals.icu"
+      detail={<span data-testid="intervals-row-status">{intervalsDetail}</span>}
+      leading={<TileIcon glyph="link" color={rowTint.intervals} />}
+      href={profilePath('intervals')}
+      onSelect={open('intervals')}
     />
   )
 
@@ -450,7 +471,10 @@ function PhoneProfile({ rider }: { rider: Rider }) {
                 {goalsRow}
                 {unitsRow}
               </InsetSection>
-              <InsetSection header={`Sync ${rider.name}’s rides`}>{stravaRow}</InsetSection>
+              <InsetSection header={`Sync ${rider.name}’s rides`}>
+                {stravaRow}
+                {intervalsRow}
+              </InsetSection>
             </>
           ) : (
             <>
@@ -461,6 +485,7 @@ function PhoneProfile({ rider }: { rider: Rider }) {
                 {unitsRow}
                 {goalsRow}
                 {stravaRow}
+                {intervalsRow}
               </InsetSection>
             </>
           )}
@@ -532,6 +557,7 @@ function PushedScreen({ page, rider }: { page: ProfilePageId; rider: Rider }) {
       {page === 'about' && <AboutSection licencesHref={profilePath('licences')} />}
       {page === 'licences' && <LicencesSection />}
       {page === 'strava' && <StravaSection rider={rider} />}
+      {page === 'intervals' && <IntervalsSection rider={rider} />}
       {needsDetails && status !== 'loaded' && notice}
       {page === 'units' && status === 'loaded' && <UnitsSection riderName={rider.name} />}
       {page === 'goals' && status === 'loaded' && <GoalsSection />}

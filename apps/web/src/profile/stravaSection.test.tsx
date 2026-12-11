@@ -11,6 +11,7 @@ import { FakePlan } from '../plan/fakePlan'
 import { PlanProvider } from '../plan/PlanProvider'
 import { inMemoryRiderMemory } from '../riders/memory'
 import { StravaBackendError } from '../strava/backend'
+import { FakeIntervals } from '../intervals/fakeIntervals'
 import { FakeStrava } from '../strava/fakeStrava'
 import { type TestProfileServices, testProfileServices } from './testServices'
 
@@ -31,7 +32,7 @@ async function mount(options: { riders?: Rider[]; path?: string; phoneProfile?: 
   backend.ridersByHousehold.set('household-1', options.riders ?? [anna])
   const store = new AccountStore({ backend, memory: inMemoryRiderMemory({ 'household-1': 'rider-a' }), newId: () => 'created-rider' })
   render(
-    <AppContext.Provider value={{ store, history: new FakeHistory(), profile: server.services, strava }}>
+    <AppContext.Provider value={{ store, history: new FakeHistory(), profile: server.services, strava, intervals: new FakeIntervals() }}>
       <PlanProvider services={{ backend: new FakePlan() }}>
         <App />
       </PlanProvider>

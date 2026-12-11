@@ -1,0 +1,58 @@
+# intervals.icu
+
+openHammy can send your rides, and your FTP and weight, to [intervals.icu](https://intervals.icu).
+Each rider connects **their own intervals.icu account** with their own API key. openHammy does not
+ship with an intervals.icu app, and nobody has to apply to intervals.icu for one.
+
+intervals.icu is optional. Without it, every ride is still saved, shown in History and can be downloaded
+as a FIT file to upload on intervals.icu by hand.
+
+## Connect a rider
+
+1. On intervals.icu open **Settings**, scroll to **Developer Settings** and press **Generate API Key**
+   (or copy the one that is there). Free accounts have one.
+2. In openHammy open **Profile › intervals.icu**, paste the key into **API key** and press **Connect**.
+3. openHammy checks the key with intervals.icu. If it is accepted, the page shows
+   "Connected as" and your name there, and the key is kept on your server. It is never shown again and
+   never reaches the browser, and it is not in any API answer. Like Strava's tokens, it sits in plain
+   text in `openhammy.sqlite` and in its backups, so treat the data folder like the key itself.
+
+One intervals.icu account belongs to one rider. Connect each rider with their own account.
+
+The API key is the account's own key to its data. If you stop using openHammy, **Disconnect** deletes
+it from your server. intervals.icu has no call to end a key, so to make the key itself useless, generate
+a new one in Developer Settings.
+
+## What is sent
+
+- **Rides.** A ride finished after connecting, with samples and not simulated, uploads by itself from the
+  server as a FIT file (the same file as the download), named for the workout, with `device_name` openHammy
+  and an `external_id` of `openhammy-<ride id>`. intervals.icu removes a second copy of the same file, so a
+  ride never appears twice. Older rides have **Upload to intervals.icu** on their page, and **Retry** if
+  intervals.icu refused the file. The page shows **On intervals.icu** with a link once it is there.
+- **FTP and weight.** The FTP in effect is set as the **indoor FTP** of your Ride settings, and the weight
+  in effect as the weight of the day you entered it, by the time zone your browser reported when you connected. They are sent when you connect and again whenever you change them,
+  and not again when nothing changed. An indoor FTP you type on intervals.icu is replaced at openHammy's
+  next change; openHammy is the source.
+
+Nothing is read back from intervals.icu except your name when you connect, and the answer to each upload.
+
+## If it stops
+
+- **intervals.icu cannot be reached or answers with an error.** The ride waits and the server tries
+  again after 15 seconds, then 30, 60 and so on, up to an hour. When intervals.icu says to wait (a 429 with
+  a Retry-After), the server waits at least that long.
+- **intervals.icu refused the file.** The ride shows its reason and **Retry**.
+- **The key stopped working** (you generated a new one, or deleted it). The connection is dropped, the
+  waiting rides are held, and the ride pages say **Reconnect intervals.icu to upload**. Paste the new key
+  in Profile and they go. The same goes when the key is refused while sending your FTP or weight with no ride
+  waiting: Profile says to connect again, and new rides are held and go up when you do.
+- **intervals.icu refused your FTP or weight.** It is not sent again until the value changes, and the server
+  log says which one and the status.
+
+## Terms
+
+intervals.icu's API terms (from 31 December 2026) say an app that serves several users should use OAuth
+rather than collect their personal API keys. openHammy serves one household and keeps each key on that
+household's own server, but intervals.icu may read that differently. If it asks for a change, the sign-in is
+the only part that has to change.

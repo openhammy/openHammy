@@ -231,7 +231,7 @@ describe('History, a ride, Profile and the account screens in each look', () => 
           await tabs.getByRole('link', { name: 'Settings' }).click()
           await page.waitForURL(/\/profile\/settings$/u)
           const sections = page.getByRole('navigation', { name: 'Settings sections' })
-          expect(await sections.getByRole('link').count()).toBe(10)
+          expect(await sections.getByRole('link').count()).toBe(11)
           const riders = await box(page.getByRole('region', { name: 'Riders' }))
           const ai = await box(page.getByRole('region', { name: 'AI connection' }))
           expect(riders.x).toBeGreaterThan((await box(sections)).x + 100)
@@ -240,7 +240,7 @@ describe('History, a ride, Profile and the account screens in each look', () => 
           // Each section is a rounded card on the grouped page with its coloured tile, as on an iPhone and an iPad.
           expect(await page.getByRole('region', { name: 'Riders' }).evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)')
           expect(await page.getByRole('region', { name: 'Riders' }).locator('.tile-icon').first().isVisible()).toBe(true)
-          expect(await sections.locator('.tile-icon').count()).toBe(10)
+          expect(await sections.locator('.tile-icon').count()).toBe(11)
           await page.getByRole('region', { name: 'Household' }).waitFor()
           // A row on its card: the label at the start, its control at the end, each inside the card's 16 px padding.
           const heart = page.getByRole('region', { name: 'Heart rate' })

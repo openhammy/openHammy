@@ -15,6 +15,7 @@ import { PlanProvider } from './plan/PlanProvider'
 import { FakeHistory } from './history/fakeHistory'
 import { testProfileServices } from './profile/testServices'
 import { inMemoryRiderMemory } from './riders/memory'
+import { FakeIntervals } from './intervals/fakeIntervals'
 import { FakeStrava } from './strava/fakeStrava'
 
 const anna: Rider = { id: 'rider-a', slot: 1, name: 'Anna' }
@@ -37,6 +38,7 @@ async function mount(): Promise<void> {
         history: new FakeHistory(),
         profile: testProfileServices().services,
         strava: new FakeStrava(),
+        intervals: new FakeIntervals(),
       }}
     >
       <LibraryProvider services={{ backend: new FakeLibrary(), loadCatalog: () => Promise.resolve(catalog) }}>

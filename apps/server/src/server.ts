@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import type { Server } from 'node:http'
 import { createServer as createHttpsServer } from 'node:https'
 import { createApp } from './app'
+import { IntervalsService } from './intervals/service'
 import { StravaService } from './strava/service'
 import { BackupService } from './system/backups'
 import { UpdateChecker } from './system/updates'
@@ -37,9 +38,10 @@ export function startServer(config: Config, log: (line: string) => void = consol
   const scheme = secure === null ? 'http' : 'https'
   const db = openDatabase(config.dataDir)
   const strava = new StravaService({ db, clock: () => new Date(), url: config.stravaUrl })
+  const intervals = new IntervalsService({ db, clock: () => new Date(), url: config.intervalsUrl })
   const backups = new BackupService({ db, dataDir: config.dataDir, clock: () => new Date(), log })
   const updates = new UpdateChecker({ db, clock: () => new Date(), current: VERSION, log })
-  const app = createApp({ db, config, strava, backups, updates })
+  const app = createApp({ db, config, strava, intervals, backups, updates })
   pruneExpired(db, new Date())
   const pruning = setInterval(() => pruneExpired(db, new Date()), 60 * 60 * 1000)
   pruning.unref()
@@ -52,6 +54,7 @@ export function startServer(config: Config, log: (line: string) => void = consol
       // line above is the address inside the container, which nobody types.
       if (config.allowedOrigins.length > 0) log(`Open openHammy at ${config.allowedOrigins.join(' or ')}`)
       strava.start()
+      intervals.start()
       backups.start()
       updates.start()
       resolve({
@@ -61,6 +64,7 @@ export function startServer(config: Config, log: (line: string) => void = consol
           new Promise<void>((done) => {
             clearInterval(pruning)
             strava.stop()
+            intervals.stop()
             backups.stop()
             updates.stop()
             server.close(() => {

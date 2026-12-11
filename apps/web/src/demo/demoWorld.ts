@@ -28,6 +28,8 @@ import { FakeHistory } from '../history/fakeHistory'
 import { FakeLibrary } from '../library/fakeLibrary'
 import { FakePlan } from '../plan/fakePlan'
 import { FakeProfileBackend } from '../profile/fakeProfileBackend'
+import { IntervalsBackendError } from '../intervals/backend'
+import { FakeIntervals } from '../intervals/fakeIntervals'
 import { StravaBackendError } from '../strava/backend'
 import { FakeStrava } from '../strava/fakeStrava'
 import { FakeSystem } from '../system/fakeSystem'
@@ -70,6 +72,13 @@ class DemoStrava extends FakeStrava {
   }
 }
 
+/** intervals.icu starts not connected; connecting needs the real intervals.icu, which a demo never calls. */
+class DemoIntervals extends FakeIntervals {
+  override connect(): Promise<never> {
+    return Promise.reject(new IntervalsBackendError('intervals_unavailable'))
+  }
+}
+
 export interface DemoWorld {
   readonly now: Date
   readonly backend: DemoBackend
@@ -79,6 +88,7 @@ export interface DemoWorld {
   readonly profile: FakeProfileBackend
   readonly system: FakeSystem
   readonly strava: DemoStrava
+  readonly intervals: DemoIntervals
   readonly catalog: Catalog
 }
 
@@ -172,6 +182,7 @@ export async function createDemoWorld(catalog: Catalog, now: Date = new Date()):
   const profile = new FakeProfileBackend()
   const system = new FakeSystem()
   const strava = new DemoStrava()
+  const intervals = new DemoIntervals()
 
   // Profile details and the FTP history.
   const alexFtp = [232, 241, 248] as const
@@ -330,5 +341,5 @@ export async function createDemoWorld(catalog: Catalog, now: Date = new Date()):
   const uploaded: StravaUpload = { rideId: '00000000-0000-4000-8000-000000000001', state: 'uploaded', activityId: 1, attempts: 0, nextAttemptAt: null, detail: null }
   strava.uploadsByProfile.set(demoRiders[0]!.id, [uploaded])
 
-  return { now, backend, library, plan, history, profile, system, strava, catalog }
+  return { now, backend, library, plan, history, profile, system, strava, intervals, catalog }
 }

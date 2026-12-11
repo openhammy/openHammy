@@ -30,6 +30,7 @@ import { Glyph } from './glyphs'
 import { BackButton } from '../nav/NavContext'
 import { InsetSection, Row } from '../ui/controls/InsetList'
 import { Alert } from '../ui/sheet/Alert'
+import { IntervalsRideRow } from './IntervalsRideRow'
 import { StravaRideRow } from './StravaRideRow'
 import { useLoad } from './useLoad'
 
@@ -140,6 +141,7 @@ function Ride({ ride, rider, back, embedded, onDeleted }: { ride: RideDetail; ri
       )}
 
       <StravaRideRow profileId={rider.id} rideId={ride.id} />
+      <IntervalsRideRow profileId={rider.id} rideId={ride.id} />
 
       <InsetSection>
         <Row title="Delete ride" destructive onSelect={() => setConfirming(true)} />

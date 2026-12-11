@@ -59,3 +59,15 @@ describe('where Strava is', () => {
     expect(() => configFromEnv({ OPENHAMMY_STRAVA_URL: value })).toThrow(/OPENHAMMY_STRAVA_URL/u)
   })
 })
+
+describe('where intervals.icu is', () => {
+  it('is intervals.icu unless a test points it at a stand-in', () => {
+    expect(configFromEnv({}).intervalsUrl).toBe('https://intervals.icu')
+    expect(configFromEnv({ OPENHAMMY_INTERVALS_URL: '' }).intervalsUrl).toBe('https://intervals.icu')
+    expect(configFromEnv({ OPENHAMMY_INTERVALS_URL: 'http://127.0.0.1:9999/' }).intervalsUrl).toBe('http://127.0.0.1:9999')
+  })
+
+  it.each(['intervals.icu', 'ftp://intervals.test'])('refuses %s', (value) => {
+    expect(() => configFromEnv({ OPENHAMMY_INTERVALS_URL: value })).toThrow(/OPENHAMMY_INTERVALS_URL/u)
+  })
+})

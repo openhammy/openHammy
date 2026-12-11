@@ -64,7 +64,7 @@ export function createDemo(world: DemoWorld, options: { room?: DemoRoom } = {}):
   void store.start()
   startUploading(uploader, store)
   syncPulse.start()
-  const services: AppServices = { store, history: world.history, profile, strava: world.strava }
+  const services: AppServices = { store, history: world.history, profile, strava: world.strava, intervals: world.intervals }
   const element = (
     <StrictMode>
       <AppContext.Provider value={services}>

@@ -68,7 +68,7 @@ const versionText = (version: Triple): string => version.join('.')
 
 /**
  * The update check: once a day the server asks GitHub for the newest release and keeps its number, for
- * Settings to show. It is the only call openHammy makes besides the household's own Strava app. Nothing about
+ * Settings to show. It is the only call openHammy makes besides the household's own Strava app and each rider's own intervals.icu account. Nothing about
  * the household is sent; the browser never makes the call. The household can turn it off in Settings.
  */
 export class UpdateChecker {

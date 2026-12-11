@@ -53,7 +53,7 @@ switch on does not copy at once: the first copy is that night's. **Last copy** s
 latest one was made; if a try fails, it says so, the server tries again within the hour, and
 `docker compose logs openhammy` says why (a full disk is the usual reason).
 
-A copy holds the Strava app's client secret and each rider's Strava tokens, as the database does.
+A copy holds the Strava app's client secret, each rider's Strava tokens and each rider's intervals.icu API key, as the database does.
 Treat the `backups/` folder like the database itself.
 
 ## The copy before an update

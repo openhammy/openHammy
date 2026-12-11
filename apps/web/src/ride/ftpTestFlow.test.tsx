@@ -10,6 +10,7 @@ import { FakeHistory } from '../history/fakeHistory'
 import { ProfileBackendError } from '../profile/backend'
 import { ProfileProvider } from '../profile/profile-context'
 import { inMemoryRiderMemory } from '../riders/memory'
+import { FakeIntervals } from '../intervals/fakeIntervals'
 import { FakeStrava } from '../strava/fakeStrava'
 import { type TestProfileServices, testProfileServices } from '../profile/testServices'
 import { CompletionScreen } from './CompletionScreen'
@@ -24,7 +25,7 @@ let dismiss: ReturnType<typeof vi.fn>
 function Around({ children }: { children: ReactNode }) {
   const store = new AccountStore({ backend: new FakeBackend(), memory: inMemoryRiderMemory({}) })
   return (
-    <AppContext.Provider value={{ store, history: new FakeHistory(), profile: server.services, strava: new FakeStrava() }}>
+    <AppContext.Provider value={{ store, history: new FakeHistory(), profile: server.services, strava: new FakeStrava(), intervals: new FakeIntervals() }}>
       <ProfileProvider rider={anna}>{children}</ProfileProvider>
     </AppContext.Provider>
   )

@@ -14,6 +14,7 @@ import { FakePlan } from '../plan/fakePlan'
 import { PlanProvider } from '../plan/PlanProvider'
 import { testProfileServices } from '../profile/testServices'
 import { inMemoryRiderMemory } from '../riders/memory'
+import { FakeIntervals } from '../intervals/fakeIntervals'
 import { FakeStrava } from '../strava/fakeStrava'
 
 // The navigation stack in the real shell: each section's tab brings back the screen it was left on,
@@ -28,7 +29,7 @@ async function mountSignedIn(): Promise<void> {
   backend.ridersByHousehold.set('household-1', [anna])
   store = new AccountStore({ backend, memory: inMemoryRiderMemory(), newId: () => 'created-rider', now: () => new Date('2026-10-30T10:00:00Z') })
   render(
-    <AppContext.Provider value={{ store, history: new FakeHistory(), profile: testProfileServices().services, strava: new FakeStrava() }}>
+    <AppContext.Provider value={{ store, history: new FakeHistory(), profile: testProfileServices().services, strava: new FakeStrava(), intervals: new FakeIntervals() }}>
       <LibraryProvider services={{ backend: new FakeLibrary(), loadCatalog: () => Promise.resolve(catalog) }}>
         <PlanProvider services={{ backend: new FakePlan() }}>
           <App />

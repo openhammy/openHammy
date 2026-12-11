@@ -13,6 +13,7 @@ import { PlanProvider } from '../plan/PlanProvider'
 import { inMemoryRiderMemory } from '../riders/memory'
 import { type TestProfileServices, testProfileServices } from './testServices'
 import { packSamples } from './samples'
+import { FakeIntervals } from '../intervals/fakeIntervals'
 import { FakeStrava } from '../strava/fakeStrava'
 import { SystemBackendError } from '../system/backend'
 
@@ -34,7 +35,7 @@ async function mount(options: { riders?: Rider[] } = {}): Promise<void> {
     now: () => new Date('2026-10-30T10:00:00Z'),
   })
   render(
-    <AppContext.Provider value={{ store, history: new FakeHistory(), profile: server.services, strava: new FakeStrava() }}>
+    <AppContext.Provider value={{ store, history: new FakeHistory(), profile: server.services, strava: new FakeStrava(), intervals: new FakeIntervals() }}>
       <PlanProvider services={{ backend: new FakePlan() }}>
         <App />
       </PlanProvider>
@@ -111,7 +112,7 @@ describe('Profile for a new rider', () => {
     backend.ridersByHousehold.set('household-1', [anna])
     store = new AccountStore({ backend, memory: inMemoryRiderMemory(), newId: () => 'x' })
     render(
-      <AppContext.Provider value={{ store, history: new FakeHistory(), profile: server.services, strava: new FakeStrava() }}>
+      <AppContext.Provider value={{ store, history: new FakeHistory(), profile: server.services, strava: new FakeStrava(), intervals: new FakeIntervals() }}>
         <PlanProvider services={{ backend: new FakePlan() }}>
           <App />
         </PlanProvider>

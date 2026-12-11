@@ -57,6 +57,8 @@ which syncs with it.
 - **Strava, with an app of your own.** Connect each rider to Strava through an app you create on your own
   Strava account (a Strava subscription is needed to create one). Rides upload from the server, with a
   note of what is waiting; see [strava.md](strava.md).
+- **intervals.icu, with your own account.** Each rider pastes their own intervals.icu API key. Rides upload
+  from the server like Strava's, and the rider's FTP and weight are sent too; see [intervals.md](intervals.md).
 - **Connect your own AI.** *Profile › Settings › AI connection* makes access tokens for AI apps on your own
   computer (Claude Code, Codex, Cursor, VS Code, Kimi Code, LM Studio and others), which can then read your
   rides (down to their samples), plan and workouts through an MCP server, add workouts, plan entries and
@@ -71,8 +73,8 @@ which syncs with it.
   the database (off until you turn it on) keeps the last 14 in the data folder, and a copy is made before
   any update changes the database. To put one back, see [backup-and-restore.md](backup-and-restore.md).
 - **An update notice.** Once a day the server asks GitHub whether a newer release exists, and Profile says
-  so. You can turn the check off there; it is the only call openHammy makes besides the Strava app you set
-  up yourself.
+  so. You can turn the check off there; it is the only call openHammy makes besides Strava and intervals.icu, which
+  you connect yourself.
 - **Settings of this device, and About.** *Keep screen awake* is on unless you turn it off, and asks the
   browser's Screen Wake Lock for the screen while openHammy is open. *About openHammy* shows the version,
   the licence and support links, and the licences of the libraries openHammy is built with.

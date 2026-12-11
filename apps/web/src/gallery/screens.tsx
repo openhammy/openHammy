@@ -24,6 +24,7 @@ import intervalsRow from '../../../../packages/domain/src/fixtures/rides/structu
 import intervalsSamples from '../../../../packages/domain/src/fixtures/rides/structured-intervals.samples.json.gz?inline'
 import rampRow from '../../../../packages/domain/src/fixtures/rides/ramp-without-ftp.row.json'
 import rampSamples from '../../../../packages/domain/src/fixtures/rides/ramp-without-ftp.samples.json.gz?inline'
+import { FakeIntervals } from '../intervals/fakeIntervals'
 import { FakeStrava } from '../strava/fakeStrava'
 
 // The screens page (screens.html): development only, never built into the app. It runs the whole app on
@@ -135,7 +136,7 @@ if (withPlan) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <AppContext.Provider value={{ store, history, profile: profile.services, strava: new FakeStrava() }}>
+    <AppContext.Provider value={{ store, history, profile: profile.services, strava: new FakeStrava(), intervals: new FakeIntervals() }}>
       <LibraryProvider services={{ backend: library, loadCatalog: loadBundledCatalog }}>
         <PlanProvider services={{ backend: plan }}>
           {/* There is no trainer here, so Ride does nothing; with a plan it is there so the screens show it. */}

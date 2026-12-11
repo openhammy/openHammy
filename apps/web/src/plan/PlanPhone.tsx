@@ -34,7 +34,7 @@ import { navigate } from '../router'
 import { Icon } from '../ui/Icon'
 import { MoreGlyph } from '../ui/PhoneParts'
 import { Menu } from '../ui/sheet/Menu'
-import { AiBadge } from '../ui/AiBadge'
+import { EntryBadge } from '../ui/AiBadge'
 import { Chevron, ItemText, StateBadge, SwipeRow, entryActions, rowPath } from './PlanRows'
 import { plannedWorkoutPath } from './planRoutes'
 import type { PlanView } from './usePlan'
@@ -101,7 +101,7 @@ function CardMenu({ entry, row, actions, column }: { entry: PlanEntry; row: Plan
       align="end"
       items={[
         ...(path === null ? [] : [{ label: row.action.kind === 'openRide' ? 'Open the ride' : 'Details', onSelect: () => opener(row, column)(path) }]),
-        { label: 'Delete', destructive: true, onSelect: () => actions.remove(entry) },
+        ...(entry.madeBy === 'intervals' ? [] : [{ label: 'Delete', destructive: true, onSelect: () => actions.remove(entry) }]),
       ]}
     >
       <MoreGlyph />
@@ -146,7 +146,7 @@ function EntryCard({ row, view, actions, column }: { row: PlanRow; view: PlanVie
           >
             <b>
               {entry.workout.name}
-              {entry.madeBy === 'ai' && <AiBadge />}
+              <EntryBadge madeBy={entry.madeBy} />
             </b>
           </a>
           <div className="ph-card-line">
@@ -160,13 +160,13 @@ function EntryCard({ row, view, actions, column }: { row: PlanRow; view: PlanVie
         <ProfileChart segments={segments} label="Workout profile" decorative height={68} ceiling={previewCeiling(segments, ftp)} ftpWatts={ftp} showFtpLine={ftp !== null} gap={6} />
       </div>
       <div className="ph-card-actions">
+        {row.canRide && ride !== undefined && (
+          <button type="button" className="ph-pill primary" onClick={() => ride(entry)}>
+            Ride
+          </button>
+        )}
         {row.isMovable ? (
           <>
-            {ride !== undefined && (
-              <button type="button" className="ph-pill primary" onClick={() => ride(entry)}>
-                Ride
-              </button>
-            )}
             <button type="button" className="ph-pill" onClick={() => actions.move(entry)} aria-label={`Move ${entry.workout.name}`}>
               Move
             </button>
@@ -176,7 +176,7 @@ function EntryCard({ row, view, actions, column }: { row: PlanRow; view: PlanVie
           </>
         ) : (
           path !== null && (
-            <a className="ph-pill primary" href={path} onClick={(event) => followInApp(event, path, open)}>
+            <a className={row.canRide && ride !== undefined ? 'ph-pill' : 'ph-pill primary'} href={path} onClick={(event) => followInApp(event, path, open)}>
               {row.action.kind === 'openRide' ? 'Open the ride' : 'Details'}
             </a>
           )
@@ -327,13 +327,13 @@ export function PlanPhoneWeek({ view, day, actions, column }: { view: PlanView; 
                   className="plan-row ph-list-row"
                   data-state={item.status.kind}
                   data-selected={shown ? '' : undefined}
-                  draggable={column !== undefined}
+                  draggable={column !== undefined && entry.madeBy !== 'intervals'}
                   onDragStart={(event) => {
                     event.dataTransfer.setData('text/plain', entry.id)
                     event.dataTransfer.effectAllowed = 'move'
                   }}
                   title={entry.workout.name}
-                  actions={entryActions(entry, true, actions)}
+                  actions={entryActions(entry, { canRide: true, canMove: entry.madeBy !== 'intervals' }, actions)}
                 >
                   <span className="ph-date" aria-hidden="true">
                     <small>{weekdaysShort[date.getDay()]}</small>

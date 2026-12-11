@@ -19,8 +19,8 @@ export interface CloudPlanEntry {
   /** The custom collection and item the entry was added from; null for any other entry. */
   readonly collectionId?: string | null
   readonly collectionItemId?: string | null
-  /** 'ai' for an entry an AI app created through the AI connection. */
-  readonly madeBy?: 'ai' | null
+  /** 'ai' for an entry an AI app created through the AI connection, 'intervals' for one read from the rider's intervals.icu calendar. */
+  readonly madeBy?: 'ai' | 'intervals' | null
   readonly deletedAt: string | null
 }
 

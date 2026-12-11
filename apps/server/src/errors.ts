@@ -18,3 +18,4 @@ export class ApiError extends Error {
 export const badRequest = (code: string): ApiError => new ApiError(400, code)
 export const notFound = (code: string): ApiError => new ApiError(404, code)
 export const conflict = (code: string): ApiError => new ApiError(409, code)
+export const forbidden = (code: string): ApiError => new ApiError(403, code)

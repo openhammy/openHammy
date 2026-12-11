@@ -4,7 +4,7 @@ import { ProfileChart } from '../library/ProfileChart'
 import { safeSegments } from '../library/WorkoutCard'
 import { Chevron, spokenDay } from './PlanRows'
 import type { PlanView } from './usePlan'
-import { AiBadge } from '../ui/AiBadge'
+import { EntryBadge } from '../ui/AiBadge'
 
 // The month on a wide screen (PlanWide.tsx): a grid whose days name their workouts, one chip each with its profile under it.
 // It is drawn from the model the month's calendar on a phone is drawn from.
@@ -134,7 +134,7 @@ export function MonthGrid({
                         <span className="chip-name">
                           <ChipMark status={item.status} />
                           {item.entry.workout.name}
-                          {item.entry.madeBy === 'ai' && <AiBadge />}
+                          <EntryBadge madeBy={item.entry.madeBy} />
                         </span>
                         <EntryProfile item={item} view={view} height={8} />
                       </span>

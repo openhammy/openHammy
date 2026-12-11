@@ -1,4 +1,4 @@
-import type { IntervalsStatus, IntervalsUpload } from '@openhammy/domain'
+import type { IntervalsStatus, IntervalsUpload, PlanSyncSkip } from '@openhammy/domain'
 import type { Hono } from 'hono'
 import type { AppEnv, Services } from '../app'
 import { requireProfile } from '../sync/profiles'
@@ -20,6 +20,8 @@ const wireUpload = (upload: IntervalsUpload) => ({
   next_attempt_at: upload.nextAttemptAt,
   detail: upload.detail,
 })
+
+const wireSkip = (skip: PlanSyncSkip) => ({ direction: skip.direction, day: skip.day, name: skip.name, reason: skip.reason })
 
 /** `/api/intervals/*`: each rider's connection with their own intervals.icu account and their uploads. All of it needs a sign-in. */
 export function registerIntervalsRoutes(api: Hono<AppEnv>, services: Services): void {
@@ -46,5 +48,14 @@ export function registerIntervalsRoutes(api: Hono<AppEnv>, services: Services): 
     const profile = requireProfile(db, c.req.param('profile'))
     const body = await readObject(c)
     return c.json({ upload: wireUpload(intervals.requestUpload(profile, rideIdParam(c.req.param('ride')), body['time_zone'])) })
+  })
+
+  // The workouts that did not cross, for the list in Plan.
+  api.get('/intervals/profiles/:profile/plan', (c) => c.json({ not_synced: intervals.planSkips(requireProfile(db, c.req.param('profile'))).map(wireSkip) }))
+
+  // The Plan was opened: look at the calendar now instead of at the next turn.
+  api.post('/intervals/profiles/:profile/plan/sync', (c) => {
+    intervals.planChanged(requireProfile(db, c.req.param('profile')))
+    return c.body(null, 204)
   })
 }

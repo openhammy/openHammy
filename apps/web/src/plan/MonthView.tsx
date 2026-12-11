@@ -67,7 +67,7 @@ function DayCard({ day, view, actions }: { day: PlanDayModel; view: PlanView; ac
               className="plan-row"
               data-state={item?.status.kind ?? 'rest'}
               title={item?.entry.workout.name ?? ''}
-              actions={item === null ? [] : entryActions(item.entry, row.isMovable, actions)}
+              actions={item === null ? [] : entryActions(item.entry, { canRide: row.canRide, canMove: row.isMovable }, actions)}
             >
               {item === null ? (
                 <RestButton day={day.day} onAdd={actions.add} />
@@ -78,7 +78,7 @@ function DayCard({ day, view, actions }: { day: PlanDayModel; view: PlanView; ac
                     <StateBadge status={item.status} />
                     <Chevron />
                   </a>
-                  <RowMenu entry={item.entry} canMove={row.isMovable} actions={actions} />
+                  <RowMenu entry={item.entry} canRide={row.canRide} canMove={row.isMovable} actions={actions} />
                 </>
               )}
             </SwipeRow>

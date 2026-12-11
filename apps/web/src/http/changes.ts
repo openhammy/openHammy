@@ -30,7 +30,7 @@ export interface WirePlanEntry {
   readonly collection_id: string | null
   readonly collection_item_id: string | null
   /** 'ai' when an AI app created it through the AI connection; absent on a server that does not say. */
-  readonly made_by?: 'ai' | null
+  readonly made_by?: 'ai' | 'intervals' | null
   readonly created_at: string
   readonly deleted_at: string | null
 }

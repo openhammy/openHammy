@@ -43,7 +43,7 @@ describe('the running server', () => {
     expect(created.status).toBe(201)
     const rider = await call('POST', '/api/profiles', { name: 'Anna' }, created.cookie!)
     expect(rider.status).toBe(201)
-    expect((await call('GET', '/api/system', undefined, created.cookie!)).body).toMatchObject({ name: 'openHammy', schema: '0008_intervals' })
+    expect((await call('GET', '/api/system', undefined, created.cookie!)).body).toMatchObject({ name: 'openHammy', schema: '0009_intervals_plan' })
   })
 
   it('lets an AI app on the same computer call /mcp at 127.0.0.1 with a token, and no one without', async () => {

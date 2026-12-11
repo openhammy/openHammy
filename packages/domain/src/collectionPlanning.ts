@@ -172,18 +172,22 @@ export interface CollectionPlacement {
 
 export const isClash = (placement: CollectionPlacement): boolean => placement.existing.length > 0
 
-/** The collection's workout may replace the rider's: nothing there has been ridden. */
-export const canUseCollections = (placement: CollectionPlacement): boolean => isClash(placement) && !placement.isRidden
+/** A workout intervals.icu made stays as it is: openHammy does not replace it. */
+const fromIntervals = (entry: PlanEntry): boolean => entry.madeBy === 'intervals'
+
+/** The collection's workout may replace the rider's: nothing there has been ridden or comes from intervals.icu. */
+export const canUseCollections = (placement: CollectionPlacement): boolean => isClash(placement) && !placement.isRidden && !placement.existing.some(fromIntervals)
 
 /** "You already have 2×20 Threshold here", or for a ridden day "You already rode … It stays." */
 export function clashNote(placement: CollectionPlacement): string {
   const names = placement.existing.map((entry) => entry.workout.name).join(', ')
-  return placement.isRidden ? `You already rode ${names} here. It stays.` : `You already have ${names} here`
+  if (placement.isRidden) return `You already rode ${names} here. It stays.`
+  return placement.existing.some(fromIntervals) ? `You already have ${names} here, from intervals.icu. It stays.` : `You already have ${names} here`
 }
 
 /**
  * Puts the placements on the Plan, one workout a day. A free day takes its workout. A clashing day keeps
- * the rider's unless `resolutions` says `useCollections` for it and none of what is there was ridden:
+ * the rider's unless `resolutions` says `useCollections` for it and none of what is there was ridden or comes from intervals.icu:
  * then the rider's workout there is removed and the collection's added. A day the call has already
  * filled is skipped.
  */
@@ -209,8 +213,8 @@ export function addPlacements(
     }
     const existing = entriesOn(current, placement.day)
     if (existing.length > 0) {
-      const ridden = existing.some((entry) => entry.rideId !== null && !deletedRides.has(entry.rideId))
-      if (resolutions[placement.day] !== 'useCollections' || ridden) continue
+      const kept = existing.some((entry) => (entry.rideId !== null && !deletedRides.has(entry.rideId)) || fromIntervals(entry))
+      if (resolutions[placement.day] !== 'useCollections' || kept) continue
       for (const entry of existing) {
         current = removeEntry(current, entry.id, options.at)
         replaced.push(entry)

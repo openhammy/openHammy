@@ -68,7 +68,8 @@ which syncs with it.
   Strava account (a Strava subscription is needed to create one). Rides upload from the server, with a
   note of what is waiting; see [strava.md](strava.md).
 - **intervals.icu, with your own account.** Each rider pastes their own intervals.icu API key. Rides upload
-  from the server like Strava's, and the rider's FTP and weight are sent too; see [intervals.md](intervals.md).
+  from the server like Strava's, the rider's FTP and weight are sent too, and planned workouts go both ways
+  between Plan and the intervals.icu calendar, each side editing what it made; see [intervals.md](intervals.md).
 - **Connect your own AI.** *Profile › Settings › AI connection* makes access tokens for AI apps on your own
   computer (Claude Code, Codex, Cursor, VS Code, Kimi Code, LM Studio and others), which can then read your
   rides (down to their samples), plan and workouts through an MCP server, add workouts, plan entries and

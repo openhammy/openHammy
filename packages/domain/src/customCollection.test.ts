@@ -630,6 +630,18 @@ describe('Custom collections', () => {
       expect(liveEntries(result)[0]!.id).toBe(ownEntry.id)
     })
 
+    it('a day with a workout from intervals.icu is never replaced, and the add does not fail on it', () => {
+      const { collection, all } = collectionOf(2)
+      const added = addToPlan([], planned(saved('own', 'Own')), day(1), 'own-entry')
+      const plan = [{ ...added.entry, madeBy: 'intervals' as const }]
+      const placements = must(customPlacements(collection, true, monday, [2, 4], plan, all))
+      expect(isClash(placements[0]!)).toBe(true)
+      expect(canUseCollections(placements[0]!)).toBe(false)
+      const result = put(plan, placements, { [day(1)]: 'useCollections' }).plan
+      expect(liveEntries(result).map((entry) => entry.id)).toContain('own-entry')
+      expect(liveEntries(result)).toHaveLength(2)
+    })
+
     // The Swift test sets a watch-sync switch (set to off) on the call. openHammy has no such switch (no
     // entry field and no option on `addPlacements`), so this ports the nearest behaviour: the one call applies to every entry it adds.
     it('the watch-sync switch applies to every entry it adds', () => {

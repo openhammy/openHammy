@@ -1,4 +1,4 @@
-import type { IntervalsStatus, IntervalsUpload, IntervalsUploadState } from '@openhammy/domain'
+import type { IntervalsStatus, IntervalsUpload, IntervalsUploadState, PlanSyncSkip } from '@openhammy/domain'
 import { HttpError } from '../http/client'
 import type { Http } from '../http'
 import { type IntervalsBackend, IntervalsBackendError } from './backend'
@@ -71,5 +71,13 @@ export class HttpIntervals implements IntervalsBackend {
 
   uploadRide(profileId: string, rideId: string): Promise<IntervalsUpload> {
     return asIntervals(async () => uploadOf((await this.http.client.request<{ upload: WireUpload }>('POST', `${profilePath(profileId)}/rides/${encodeURIComponent(rideId)}/upload`, timeZoneBody())).body.upload))
+  }
+
+  notSynced(profileId: string): Promise<PlanSyncSkip[]> {
+    return asIntervals(async () => (await this.http.client.get<{ not_synced: PlanSyncSkip[] }>(`${profilePath(profileId)}/plan`)).body.not_synced)
+  }
+
+  async syncPlan(profileId: string): Promise<void> {
+    await asIntervals(() => this.http.client.request('POST', `${profilePath(profileId)}/plan/sync`, {}))
   }
 }

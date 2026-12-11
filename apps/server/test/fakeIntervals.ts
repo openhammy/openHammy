@@ -25,11 +25,25 @@ export class FakeIntervals {
   refuseBodyWith: number | null = null
   /** Runs while an FTP write is in flight, before it is answered: the rider changing something meanwhile. */
   duringFtpWrite: (() => Promise<void>) | null = null
+  /** Runs while an event is being made, before it is answered: the rider changing the plan meanwhile. */
+  duringEventCreate: (() => Promise<void>) | null = null
+  /** Answer the next POST, PUT or DELETE of an event with this status, then answer normally: a listing still works. */
+  failNextEventWrite: number | null = null
   /** Fail every call without an answer, as when the network is down. */
   unreachable = false
   /** Answer the next upload with this status and message instead of taking the file. */
   rejectNextUpload: { status: number; message: string } | null = null
+  /** The rider's calendar, by event id. Events openHammy makes land here; a test adds the ones intervals.icu made. */
+  readonly events = new Map<number, Record<string, unknown>>()
   private nextActivity = 5000
+  private nextEvent = 9000
+
+  /** An event made on intervals.icu itself, such as a coach's or the rider's own: it has no openHammy external id. */
+  addEvent(event: Record<string, unknown>): number {
+    const id = this.nextEvent++
+    this.events.set(id, { id, category: 'WORKOUT', type: 'Ride', ...event })
+    return id
+  }
 
   /** Takes a key back, as when the rider deletes it in their settings. */
   revoke(key: string): void {
@@ -80,6 +94,37 @@ export class FakeIntervals {
       const id = `i${this.nextActivity++}`
       this.activities.set(hash, id)
       return json(201, { icu_athlete_id: athlete.id, activities: [{ id }] })
+    }
+    const eventPath = /^\/api\/v1\/athlete\/0\/events(?:\/(\d+))?$/u.exec(url.pathname)
+    if (eventPath !== null) {
+      const id = eventPath[1] === undefined ? null : Number(eventPath[1])
+      if (id === null && request.method === 'GET') {
+        const [oldest, newest] = [url.searchParams.get('oldest') ?? '', url.searchParams.get('newest') ?? '']
+        const inside = [...this.events.values()].filter((event) => String(event['start_date_local']).slice(0, 10) >= oldest && String(event['start_date_local']).slice(0, 10) <= newest)
+        return new Response(JSON.stringify(inside), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }
+      if (this.failNextEventWrite !== null && request.method !== 'GET') {
+        const status = this.failNextEventWrite
+        this.failNextEventWrite = null
+        return json(status, { error: 'down' })
+      }
+      if (id === null && request.method === 'POST') {
+        await this.duringEventCreate?.()
+        const made = this.nextEvent++
+        this.events.set(made, { ...body, id: made })
+        return json(201, { ...body, id: made })
+      }
+      const held = id === null ? undefined : this.events.get(id)
+      if (id !== null && held === undefined) return json(404, { error: 'Not Found' })
+      if (id !== null && request.method === 'GET') return json(200, held)
+      if (id !== null && request.method === 'PUT') {
+        this.events.set(id, { ...held, ...body, id })
+        return json(200, this.events.get(id))
+      }
+      if (id !== null && request.method === 'DELETE') {
+        this.events.delete(id)
+        return json(200, {})
+      }
     }
     if (request.method === 'PUT' && this.refuseBodyWith !== null) return json(this.refuseBodyWith, { error: 'Not accepted' })
     if (request.method === 'PUT' && url.pathname === '/api/v1/athlete/0/sport-settings/Ride') {

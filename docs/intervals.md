@@ -1,6 +1,7 @@
 # intervals.icu
 
-openHammy can send your rides, and your FTP and weight, to [intervals.icu](https://intervals.icu).
+openHammy can send your rides, and your FTP and weight, to [intervals.icu](https://intervals.icu), and keep
+your Plan and your intervals.icu calendar together.
 Each rider connects **their own intervals.icu account** with their own API key. openHammy does not
 ship with an intervals.icu app, and nobody has to apply to intervals.icu for one.
 
@@ -35,18 +36,48 @@ a new one in Developer Settings.
   and not again when nothing changed. An indoor FTP you type on intervals.icu is replaced at openHammy's
   next change; openHammy is the source.
 
-Nothing is read back from intervals.icu except your name when you connect, and the answer to each upload.
+Rides, FTP and weight only go one way: nothing is read back except your name when you connect and the
+answer to each upload.
+
+## Planned workouts
+
+Your Plan and your intervals.icu calendar go both ways, and **each side edits what it made**.
+
+- **From openHammy to intervals.icu.** A workout you plan (or an AI app plans for you) on a day from the day
+  you connected becomes an indoor workout on that day of your calendar, with its steps as a FIT workout and
+  an `external_id` of `openhammy-plan-<entry id>`. Moving it in openHammy moves the event, and removing it
+  deletes the event. A workout you have ridden stays on your calendar. A ride linked to its Plan entry uploads with
+  `paired_event_id`, so intervals.icu shows how it matched the plan; openHammy does not link rides to entries
+  yet, so for now rides upload without a pairing.
+- **From intervals.icu to openHammy.** The server reads your calendar's workouts from a week back to four
+  weeks ahead every 15 minutes, and when you open Plan. Each ride workout that has steps openHammy can ride
+  appears in Plan marked **intervals.icu**. You can ride it, but openHammy does not move or delete it: do that
+  on intervals.icu, and the change arrives at the next read. A workout you have ridden stays as it was ridden.
+- **Not imported.** Workouts openHammy cannot ride (a run, a workout with no steps, or steps with a target
+  it cannot ride, such as pace) are listed under **Plan** with the reason, and not imported. A workout openHammy
+  cannot turn into a file is listed the same way and is sent when you change it.
+- **The owner rule.** An event openHammy made is never read back as a second workout. If you edit it on
+  intervals.icu, openHammy's next change to that workout overwrites your edit. If you delete it on intervals.icu,
+  it stays deleted there: openHammy keeps its own entry and stops sending it.
+- **Disconnecting** takes the workouts read from intervals.icu out of Plan, except ones you rode, which stay
+  as your own. Events openHammy made stay on intervals.icu; after you connect again, openHammy finds them by
+  their mark and updates them rather than making a second one.
+
+The plan sync uses the same API key and needs nothing more from you.
 
 ## If it stops
 
-- **intervals.icu cannot be reached or answers with an error.** The ride waits and the server tries
+- **intervals.icu cannot be reached or answers with an error.** The ride (or the plan sync) waits and the server tries
   again after 15 seconds, then 30, 60 and so on, up to an hour. When intervals.icu says to wait (a 429 with
   a Retry-After), the server waits at least that long.
 - **intervals.icu refused the file.** The ride shows its reason and **Retry**.
 - **The key stopped working** (you generated a new one, or deleted it). The connection is dropped, the
   waiting rides are held, and the ride pages say **Reconnect intervals.icu to upload**. Paste the new key
   in Profile and they go. The same goes when the key is refused while sending your FTP or weight with no ride
-  waiting: Profile says to connect again, and new rides are held and go up when you do.
+  waiting: Profile says to connect again, and new rides are held and go up when you do. The workouts
+  already read from intervals.icu stay in Plan, and you can still ride them, until you connect again or press
+  **Disconnect** beside the message. Disconnect takes them out of Plan, except ones you rode, which stay as your
+  own, and ends the wait of any held rides.
 - **intervals.icu refused your FTP or weight.** It is not sent again until the value changes, and the server
   log says which one and the status.
 

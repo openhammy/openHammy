@@ -404,4 +404,41 @@ export const MIGRATIONS: readonly Migration[] = [
       CREATE INDEX intervals_uploads_due ON intervals_uploads (next_attempt_at) WHERE next_attempt_at IS NOT NULL;
     `,
   },
+  {
+    id: '0009_intervals_plan',
+    sql: `
+      -- When a rider's planned workouts are next compared with their intervals.icu calendar, and how many
+      -- tries in a row failed.
+      ALTER TABLE intervals_connection ADD COLUMN plan_next_at TEXT;
+      ALTER TABLE intervals_connection ADD COLUMN plan_attempts INTEGER NOT NULL DEFAULT 0;
+
+      -- Which intervals.icu event stands for which Plan entry. origin 'push': openHammy made the event from its
+      -- entry; 'pull': an event from intervals.icu became the entry. sent_key says what was last put in place
+      -- (the day and workout), so an unchanged entry is not sent again. state: 'synced'; 'detached' (the event
+      -- was deleted on intervals.icu: openHammy keeps its entry and sends no more for it); 'failed' (the entry
+      -- could not be sent as it is: it is tried again when it changes).
+      CREATE TABLE intervals_events (
+        profile_id TEXT NOT NULL REFERENCES profiles (id) ON DELETE CASCADE,
+        entry_id   TEXT NOT NULL,
+        event_id   TEXT,
+        origin     TEXT NOT NULL CHECK (origin IN ('push', 'pull')),
+        state      TEXT NOT NULL CHECK (state IN ('synced', 'detached', 'failed')),
+        sent_key   TEXT,
+        detail     TEXT,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (profile_id, entry_id)
+      ) STRICT, WITHOUT ROWID;
+      CREATE INDEX intervals_events_event ON intervals_events (profile_id, event_id);
+
+      -- Events on the calendar that openHammy read and could not ride, with the reason, for the list in Plan.
+      CREATE TABLE intervals_skipped (
+        profile_id TEXT NOT NULL REFERENCES profiles (id) ON DELETE CASCADE,
+        event_id   TEXT NOT NULL,
+        day        TEXT NOT NULL,
+        name       TEXT NOT NULL,
+        reason     TEXT NOT NULL,
+        PRIMARY KEY (profile_id, event_id)
+      ) STRICT, WITHOUT ROWID;
+    `,
+  },
 ]

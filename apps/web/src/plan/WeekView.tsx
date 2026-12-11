@@ -73,7 +73,7 @@ function WeekRow({
     <SwipeRow
       className={classes.filter(Boolean).join(' ')}
       title={item?.entry.workout.name ?? ''}
-      actions={item === null ? [] : entryActions(item.entry, row.isMovable, actions)}
+      actions={item === null ? [] : entryActions(item.entry, { canRide: row.canRide, canMove: row.isMovable }, actions)}
       data-day={day.day}
       data-state={item?.status.kind ?? 'rest'}
       draggable={row.isMovable}
@@ -120,7 +120,7 @@ function WeekRow({
             <StateBadge status={item.status} />
             <Chevron />
           </a>
-          <RowMenu entry={item.entry} canMove={row.isMovable} actions={actions} />
+          <RowMenu entry={item.entry} canRide={row.canRide} canMove={row.isMovable} actions={actions} />
         </>
       )}
     </SwipeRow>

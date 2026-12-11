@@ -22,6 +22,8 @@ export interface IntervalsReply {
   /** Seconds a Retry-After header asked to wait (a 429's way of saying when); null when there is none. */
   readonly retryAfterSeconds: number | null
   readonly body: Record<string, unknown>
+  /** What intervals.icu sent when it sent a list; empty otherwise. */
+  readonly items: readonly unknown[]
 }
 
 const TIMEOUT_MS = 20_000
@@ -61,7 +63,7 @@ export class IntervalsApi {
     } catch {
       // not JSON, or empty
     }
-    return { status: response.status, ok: response.ok, retryAfterSeconds: retryAfter(response.headers.get('retry-after')), body: isRecord(body) ? body : {} }
+    return { status: response.status, ok: response.ok, retryAfterSeconds: retryAfter(response.headers.get('retry-after')), body: isRecord(body) ? body : {}, items: Array.isArray(body) ? body : [] }
   }
 
   /** The athlete the key belongs to, or a failure: `rejected` for a key intervals.icu does not accept. */
@@ -74,8 +76,10 @@ export class IntervalsApi {
   }
 
   /** Sends a FIT file as an activity. `externalId` is what a later look at it can tell it by; the file's own hash is what removes a second send. */
-  upload(apiKey: string, file: { readonly bytes: Uint8Array; readonly name: string; readonly externalId: string }): Promise<IntervalsReply> {
+  upload(apiKey: string, file: { readonly bytes: Uint8Array; readonly name: string; readonly externalId: string; readonly pairedEventId?: string }): Promise<IntervalsReply> {
     const query = new URLSearchParams({ name: file.name.slice(0, 200), external_id: file.externalId, device_name: 'openHammy' })
+    // The planned workout the ride followed, so intervals.icu shows how the ride matched it.
+    if (file.pairedEventId !== undefined) query.set('paired_event_id', file.pairedEventId)
     const form = new FormData()
     form.set('file', new Blob([new Uint8Array(file.bytes)], { type: 'application/octet-stream' }), `${file.externalId}.fit`)
     return this.call(apiKey, `/athlete/0/activities?${query.toString()}`, { method: 'POST', body: form })
@@ -93,5 +97,27 @@ export class IntervalsApi {
   /** Sets the weight of one day (YYYY-MM-DD) in the wellness record; only that field changes. */
   setWeight(apiKey: string, date: string, kilograms: number): Promise<IntervalsReply> {
     return this.call(apiKey, `/athlete/0/wellness/${date}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ weight: kilograms }) })
+  }
+
+  /** The workout events of a calendar span (YYYY-MM-DD, both days included), each with its FIT workout file. */
+  workouts(apiKey: string, oldest: string, newest: string): Promise<IntervalsReply> {
+    const query = new URLSearchParams({ oldest, newest, category: 'WORKOUT', ext: 'fit' })
+    return this.call(apiKey, `/athlete/0/events?${query.toString()}`, {})
+  }
+
+  event(apiKey: string, eventId: string): Promise<IntervalsReply> {
+    return this.call(apiKey, `/athlete/0/events/${encodeURIComponent(eventId)}`, {})
+  }
+
+  createEvent(apiKey: string, event: Record<string, unknown>): Promise<IntervalsReply> {
+    return this.call(apiKey, '/athlete/0/events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(event) })
+  }
+
+  updateEvent(apiKey: string, eventId: string, event: Record<string, unknown>): Promise<IntervalsReply> {
+    return this.call(apiKey, `/athlete/0/events/${encodeURIComponent(eventId)}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(event) })
+  }
+
+  deleteEvent(apiKey: string, eventId: string): Promise<IntervalsReply> {
+    return this.call(apiKey, `/athlete/0/events/${encodeURIComponent(eventId)}`, { method: 'DELETE' })
   }
 }

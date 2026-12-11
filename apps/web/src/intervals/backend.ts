@@ -1,4 +1,4 @@
-import type { IntervalsStatus, IntervalsUpload } from '@openhammy/domain'
+import type { IntervalsStatus, IntervalsUpload, PlanSyncSkip } from '@openhammy/domain'
 
 /** What a failed call carries: a machine-readable code, never anything the rider typed. */
 export class IntervalsBackendError extends Error {
@@ -27,4 +27,8 @@ export interface IntervalsBackend {
   uploads(profileId: string): Promise<IntervalsUpload[]>
   /** Upload to intervals.icu, or Retry. */
   uploadRide(profileId: string, rideId: string): Promise<IntervalsUpload>
+  /** The planned workouts that did not cross between openHammy's Plan and the rider's calendar, with the reason. */
+  notSynced(profileId: string): Promise<PlanSyncSkip[]>
+  /** The Plan was opened: the server looks at the calendar now, not at its next turn. */
+  syncPlan(profileId: string): Promise<void>
 }

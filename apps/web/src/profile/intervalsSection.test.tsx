@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AppContext } from '../app-context'
 import { AccountStore } from '../auth/accountStore'
@@ -111,6 +111,16 @@ describe('intervals.icu on Profile', () => {
     await press('Disconnect', dialog)
     expect(await screen.findByText('Not connected')).toBeTruthy()
     expect(intervals.keys.has('rider-a')).toBe(false)
+  })
+
+  it('offers Disconnect beside the reconnect message, and lets go of the waiting state', async () => {
+    intervals.reconnect.add('rider-a')
+    await mount()
+    expect(screen.getByText(/stopped accepting your key/u)).toBeTruthy()
+    await press('Disconnect')
+    await press('Disconnect', screen.getByRole('alertdialog'))
+    await waitFor(() => expect(screen.queryByText(/stopped accepting your key/u)).toBeNull())
+    expect(intervals.calls.some((call) => call.startsWith('disconnect'))).toBe(true)
   })
 
   it('does not bring the old key back when the rider disconnects and the field returns', async () => {

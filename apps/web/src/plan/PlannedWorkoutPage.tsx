@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { type PlanDay, type PlanEntry, dayHeading, entryCaption, findEntry, isDeleted, libraryWorkoutOf, statusOf } from '@openhammy/domain'
+import { EDIT_ON_INTERVALS, type PlanDay, type PlanEntry, dayHeading, entryCaption, findEntry, isDeleted, libraryWorkoutOf, statusOf } from '@openhammy/domain'
 import { followInApp } from '../history/links'
 import { WorkoutDetail } from '../library/WorkoutDetail'
 import { navigate, ridePath } from '../router'
@@ -43,6 +43,7 @@ export function PlannedWorkoutPage({
   }
   const status = statusOf(entry, view.today, view.state.deletedRides)
   const workout = { ...libraryWorkoutOf(entry.workout, view.catalog), ...(entry.madeBy === 'ai' ? { madeBy: 'ai' as const } : {}) }
+  const fromIntervals = entry.madeBy === 'intervals'
   const caption = entryCaption(entry, view.today, view.state.deletedRides) ?? `${dayHeading(entry.day, false)} · Done`
   return (
     <>
@@ -63,19 +64,23 @@ export function PlannedWorkoutPage({
                 Open the ride
               </a>
             )}
-            {status.kind !== 'done' && (
+            {status.kind !== 'done' && !fromIntervals && (
               <button type="button" className="btn btn-primary" onClick={() => onMove(entry)}>
                 Move to…
               </button>
             )}
-            <button type="button" className="btn btn-soft danger" onClick={() => onDelete(entry)}>
-              Delete
-            </button>
+            {fromIntervals ? (
+              <p className="muted small">{EDIT_ON_INTERVALS}</p>
+            ) : (
+              <button type="button" className="btn btn-soft danger" onClick={() => onDelete(entry)}>
+                Delete
+              </button>
+            )}
           </>
         }
         extraMenu={[
-          ...(status.kind === 'done' ? [{ label: 'Open the ride', onSelect: () => navigate(ridePath(status.rideId)) }] : [{ label: 'Move to…', onSelect: () => onMove(entry) }]),
-          { label: 'Delete', destructive: true, onSelect: () => onDelete(entry) },
+          ...(status.kind === 'done' ? [{ label: 'Open the ride', onSelect: () => navigate(ridePath(status.rideId)) }] : fromIntervals ? [] : [{ label: 'Move to…', onSelect: () => onMove(entry) }]),
+          ...(fromIntervals ? [] : [{ label: 'Delete', destructive: true, onSelect: () => onDelete(entry) }]),
         ]}
         onAction={() => undefined}
       />

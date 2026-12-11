@@ -61,6 +61,7 @@ export function registerProfileRoutes(api: Hono<AppEnv>, services: Services): vo
   api.put('/profiles/:profile/plan-entries/:id', async (c) => {
     const profile = requireProfile(db, c.req.param('profile'))
     const outcome = pushPlanEntry(db, clock(), profile, c.req.param('id'), await readObject(c))
+    if (outcome.status === 'ok') services.intervals.planChanged(profile)
     return c.json(outcome, answer(outcome))
   })
 

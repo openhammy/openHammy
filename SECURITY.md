@@ -93,7 +93,7 @@ computer or reached over Tailscale. It is not meant to be put on the open intern
   once-a-day check for a new release on GitHub (on by default, and it can be turned off; it sends nothing
   about the household) and, once a rider connects, the
   server's calls to the Strava app you create yourself (connecting, uploading rides, disconnecting) and to
-  the rider's own intervals.icu account (checking their key, uploading rides, sending FTP and weight).
+  the rider's own intervals.icu account (checking their key, uploading rides, sending FTP and weight, and making, moving, deleting and reading their calendar's planned workouts).
   The browser never talks to Strava or intervals.icu and is never sent a token, the client secret or an API key.
 - **Forgotten password.** It is reset by a command run on the host computer. There is no email and no
   recovery link.

@@ -1,4 +1,4 @@
-import type { IntervalsStatus, IntervalsUpload } from '@openhammy/domain'
+import type { IntervalsStatus, IntervalsUpload, PlanSyncSkip } from '@openhammy/domain'
 import { type IntervalsBackend, IntervalsBackendError } from './backend'
 
 /**
@@ -17,6 +17,8 @@ export class FakeIntervals implements IntervalsBackend {
   failNext = new Map<string, IntervalsBackendError>()
   /** What `uploadRide` leaves a ride as. */
   uploadResult: Partial<IntervalsUpload> = { state: 'queued' }
+  /** What the Plan lists as not crossed, by profile id. */
+  skipped = new Map<string, PlanSyncSkip[]>()
   /** The name intervals.icu gives the athlete a key belongs to. */
   athleteName = 'Ada Rider'
 
@@ -67,5 +69,15 @@ export class FakeIntervals implements IntervalsBackend {
     const upload: IntervalsUpload = { rideId, state: 'queued', activityId: null, attempts: 0, nextAttemptAt: null, detail: null, ...this.uploadResult }
     this.uploadsByProfile.set(profileId, [...(this.uploadsByProfile.get(profileId) ?? []).filter((candidate) => candidate.rideId !== rideId), upload])
     return Promise.resolve(upload)
+  }
+
+  notSynced(profileId: string): Promise<PlanSyncSkip[]> {
+    this.record(`notSynced ${profileId}`)
+    return Promise.resolve([...(this.skipped.get(profileId) ?? [])])
+  }
+
+  syncPlan(profileId: string): Promise<void> {
+    this.record(`syncPlan ${profileId}`)
+    return Promise.resolve()
   }
 }

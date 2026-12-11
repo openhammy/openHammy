@@ -106,7 +106,14 @@ export function IntervalsSection({ rider }: { rider: Rider }) {
         </>
       ) : (
         <form className="dialog-form" onSubmit={(event) => void connect(event)} noValidate>
-          {status.reconnectNeeded && <p className="form-error">intervals.icu stopped accepting your key. Connect again to upload the waiting rides.</p>}
+          {status.reconnectNeeded && (
+            <>
+              <p className="form-error">intervals.icu stopped accepting your key. Connect again to upload the waiting rides.</p>
+              <button type="button" className="btn btn-soft btn-small self-start" disabled={busy} onClick={() => setConfirming(true)}>
+                Disconnect
+              </button>
+            </>
+          )}
           <p className="muted">
             Bring your own intervals.icu account. On intervals.icu open{' '}
             <a href={INTERVALS_SETTINGS_URL} target="_blank" rel="noopener noreferrer">
@@ -155,7 +162,7 @@ export function IntervalsSection({ rider }: { rider: Rider }) {
             })
           }
         >
-          <p>openHammy forgets your key and stops uploading. Activities already on intervals.icu stay. To end the key itself, generate a new one in intervals.icu’s Developer Settings.</p>
+          <p>openHammy forgets your key and stops uploading. Workouts read from intervals.icu leave Plan, except ones you rode, and rides still waiting to upload stop waiting. Activities already on intervals.icu stay. To end the key itself, generate a new one in intervals.icu’s Developer Settings.</p>
           {error !== null && <p className="form-error">{error}</p>}
         </Alert>
       )}

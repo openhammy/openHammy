@@ -218,7 +218,7 @@ openHammy made: `POST /api/v1/athlete/0/events` for a new one from the connectio
 `indoor`, `external_id=openhammy-plan-<entry id>`, the FIT workout in `file_contents_base64`), `PUT …/events/<id>`
 when its day or workout changed, `DELETE` when it was removed. The event id is kept in `intervals_events`, so
 this works with an API key. A `404` on a change means the event was deleted on intervals.icu: the entry is kept
-and not sent again. A ridden entry's event is left alone, and the ride's upload carries `paired_event_id`.
+and not sent again. A ridden entry's event is left alone. The ride's upload carries `paired_event_id` when the ride is linked to the entry (`ride_id`); no client sets that link yet.
 Then it reads `GET /api/v1/athlete/0/events?category=WORKOUT&ext=fit` from seven days back to 28 ahead, skips
 events openHammy made (by id or by an `openhammy-` `external_id`), converts each FIT workout with the importer
 and writes it as a plan entry with `made_by = 'intervals'` (id `intervals-<event id>`), keeping the ones it

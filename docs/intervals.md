@@ -47,7 +47,8 @@ Your Plan and your intervals.icu calendar go both ways, and **each side edits wh
   you connected becomes an indoor workout on that day of your calendar, with its steps as a FIT workout and
   an `external_id` of `openhammy-plan-<entry id>`. Moving it in openHammy moves the event, and removing it
   deletes the event. A workout you have ridden stays on your calendar, and the ride you upload carries
-  `paired_event_id`, so intervals.icu shows how the ride matched the plan.
+  `paired_event_id`, so intervals.icu shows how the ride matched the plan. Pairing happens once a ride is
+  linked to its Plan entry, which openHammy does not do yet; until then rides upload without a pairing.
 - **From intervals.icu to openHammy.** The server reads your calendar's workouts from a week back to four
   weeks ahead every 15 minutes, and when you open Plan. Each ride workout that has steps openHammy can ride
   appears in Plan marked **intervals.icu**. You can ride it, but openHammy does not move or delete it: do that
@@ -73,7 +74,10 @@ The plan sync uses the same API key and needs nothing more from you.
 - **The key stopped working** (you generated a new one, or deleted it). The connection is dropped, the
   waiting rides are held, and the ride pages say **Reconnect intervals.icu to upload**. Paste the new key
   in Profile and they go. The same goes when the key is refused while sending your FTP or weight with no ride
-  waiting: Profile says to connect again, and new rides are held and go up when you do.
+  waiting: Profile says to connect again, and new rides are held and go up when you do. The workouts
+  already read from intervals.icu stay in Plan, and you can still ride them, until you connect again or press
+  **Disconnect** beside the message. Disconnect takes them out of Plan, except ones you rode, which stay as your
+  own, and ends the wait of any held rides.
 - **intervals.icu refused your FTP or weight.** It is not sent again until the value changes, and the server
   log says which one and the status.
 

@@ -366,6 +366,19 @@ describe('each side edits what it made', () => {
     expect(h.intervals.to('PUT', `/athlete/0/events/${id}`)).toHaveLength(1)
   })
 
+  it('keeps what intervals.icu made when the key stops working, and lets go of it when the rider then disconnects', async () => {
+    const { h, rider, sync, later, entries } = await connected()
+    const event = h.intervals.addEvent({ name: 'Coach ride', start_date_local: '2026-11-11T00:00:00', workout_file_base64: coachedFit() })
+    await sync()
+    h.intervals.revoke(KEY)
+    await later(900)
+    expect((await h.as('GET', `/api/intervals/profiles/${rider}`)).body).toMatchObject({ connected: false, reconnect_needed: true })
+    expect((await entries()).find((entry) => entry['id'] === `intervals-${event}`)).toMatchObject({ made_by: 'intervals', deleted_at: null })
+    expect((await h.as('DELETE', `/api/intervals/profiles/${rider}/connection`)).status).toBe(200)
+    expect((await entries()).find((entry) => entry['id'] === `intervals-${event}`)).toMatchObject({ deleted_at: expect.any(String) })
+    expect((await h.as('GET', `/api/intervals/profiles/${rider}`)).body).toMatchObject({ reconnect_needed: false })
+  })
+
   it('lets go of what intervals.icu made when the rider disconnects, keeping a ridden one as their own', async () => {
     const { h, rider, sync, entries } = await connected()
     const kept = h.intervals.addEvent({ name: 'Ridden one', start_date_local: '2026-11-11T00:00:00', workout_file_base64: coachedFit() })

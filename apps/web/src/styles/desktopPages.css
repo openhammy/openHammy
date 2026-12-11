@@ -415,7 +415,7 @@
     margin-top: -12px;
   }
 
-  html[data-platform='web'] .inspector-pane :is(.commit-field, .kind-field, .repeat-field) {
+  html[data-platform='web'] .inspector-pane :is(.commit-field, .kind-field, .free-field, .repeat-field) {
     flex-flow: row wrap;
     align-items: center;
     justify-content: space-between;

@@ -17,6 +17,12 @@ export interface SteadyStep {
   readonly target: number
   readonly cadence?: Cadence
   readonly name?: string
+  /**
+   * A free ride block: the trainer leaves ERG and the rider sets the resistance with virtual gears.
+   * `target` is then the aim shown and counted in planned TSS and IF, never held. Only a steady step
+   * can be free, and `false` is never stored: the key is absent or true.
+   */
+  readonly free?: true
 }
 
 export interface RampStep {
@@ -76,7 +82,7 @@ export function makeWorkout(
   return { schemaVersion: 1, structure: { targetMode, tolerance, steps } }
 }
 
-export const steady = (seconds: number, target: number, extra: { cadence?: Cadence; name?: string } = {}): SteadyStep => ({
+export const steady = (seconds: number, target: number, extra: { cadence?: Cadence; name?: string; free?: true } = {}): SteadyStep => ({
   type: 'steady',
   seconds,
   target,
@@ -95,6 +101,16 @@ export const repeat = (times: number, steps: readonly Step[]): RepeatStep => ({ 
 /** The rider's name for a steady step or a ramp; undefined for an unnamed step and for a repeat. */
 export function stepName(step: Step): string | undefined {
   return step.type === 'repeat' ? undefined : step.name
+}
+
+/** Whether a step is a free ride block; only a steady step can be. */
+export const isFreeStep = (step: Step): boolean => step.type === 'steady' && step.free === true
+
+/** The step as a free ride block, or as an ordinary one; a ramp and a repeat are unchanged. */
+export function freed(step: Step, free: boolean): Step {
+  if (step.type !== 'steady') return step
+  const { free: _old, ...rest } = step
+  return free ? { ...rest, free: true } : rest
 }
 
 /** The step under `name`, trimmed; a blank name removes it. A repeat has no name. */
@@ -128,6 +144,12 @@ function readName(value: unknown): string | undefined {
   return value
 }
 
+function readFree(value: unknown): boolean {
+  if (value === undefined || value === null) return false
+  if (typeof value !== 'boolean') throw new WorkoutError('invalidStructure')
+  return value
+}
+
 function readStep(value: unknown): Step {
   if (!isRecord(value)) throw new WorkoutError('invalidStructure')
   const cadence = readCadence(value.cadence)
@@ -135,7 +157,13 @@ function readStep(value: unknown): Step {
   const extra = { ...(cadence === undefined ? {} : { cadence }), ...(name === undefined ? {} : { name }) }
   switch (value.type) {
     case 'steady':
-      return { type: 'steady', seconds: readNumber(value.seconds), target: readNumber(value.target), ...extra }
+      return {
+        type: 'steady',
+        seconds: readNumber(value.seconds),
+        target: readNumber(value.target),
+        ...extra,
+        ...(readFree(value.free) ? { free: true as const } : {}),
+      }
     case 'ramp':
       return {
         type: 'ramp',
@@ -181,6 +209,7 @@ function writeStep(step: Step): Record<string, unknown> {
         target: step.target,
         ...(step.cadence === undefined ? {} : { cadence: step.cadence }),
         ...(step.name === undefined ? {} : { name: step.name }),
+        ...(step.free === true ? { free: true } : {}),
       }
     case 'ramp':
       return {
@@ -220,6 +249,8 @@ export interface FlatStep {
   readonly startSeconds: number
   readonly seconds: number
   readonly target: FlatTarget
+  /** A free ride block: the rider sets the resistance and the target is only an aim. */
+  readonly free?: true
 }
 
 export const endSeconds = (step: FlatStep): number => step.startSeconds + step.seconds
@@ -253,7 +284,7 @@ export function flatten(workout: Workout): FlattenedWorkout {
   const leaves: FlatStep[] = []
   let elapsed = 0
 
-  const append = (target: FlatTarget, seconds: number, cadence: Cadence | undefined, path: readonly number[]): void => {
+  const append = (target: FlatTarget, seconds: number, cadence: Cadence | undefined, path: readonly number[], free = false): void => {
     if (!Number.isFinite(seconds) || seconds <= 0) throw new WorkoutError('invalidDuration')
     checkCadence(cadence)
     const values = target.kind === 'steady' ? [target.value] : [target.from, target.to]
@@ -261,7 +292,7 @@ export function flatten(workout: Workout): FlattenedWorkout {
     const end = elapsed + seconds
     if (!Number.isFinite(end) || !(end > elapsed)) throw new WorkoutError('arithmeticOverflow')
     if (leaves.length >= expansionGuard) throw new WorkoutError('invalidStructure')
-    leaves.push({ sourcePath: path, startSeconds: elapsed, seconds, target })
+    leaves.push({ sourcePath: path, startSeconds: elapsed, seconds, target, ...(free ? { free: true as const } : {}) })
     elapsed = end
   }
 
@@ -271,7 +302,7 @@ export function flatten(workout: Workout): FlattenedWorkout {
       const childPath = [...path, index]
       switch (step.type) {
         case 'steady':
-          append({ kind: 'steady', value: step.target }, step.seconds, step.cadence, childPath)
+          append({ kind: 'steady', value: step.target }, step.seconds, step.cadence, childPath, step.free === true)
           break
         case 'ramp':
           append({ kind: 'ramp', from: step.from, to: step.to }, step.seconds, step.cadence, childPath)
@@ -303,7 +334,7 @@ export function laidOut(flat: FlattenedWorkout, indices: readonly number[]): Fla
   let start = 0
   return indices.map((index) => {
     const step = flat.steps[index]!
-    const placed: FlatStep = { sourcePath: step.sourcePath, startSeconds: start, seconds: step.seconds, target: step.target }
+    const placed: FlatStep = { ...step, startSeconds: start }
     start += step.seconds
     return placed
   })

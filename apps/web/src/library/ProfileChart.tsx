@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { type ProfileSegment, clock, zoneName } from '@openhammy/domain'
 
 /** A zone's fill: the app's zone colour, or neutral where the zone isn't known. */
@@ -72,6 +73,7 @@ export function ProfileChart({
   onSelect,
   describe,
 }: ProfileChartProps) {
+  const hatch = `hatch-${useId().replace(/:/g, '')}`
   const total = segments.reduce((end, segment) => Math.max(end, segment.start + segment.duration), 0) || 1
   const top = ceiling ?? chartCeiling(segments)
   const y = (intensity: number): number => 100 - (Math.min(Math.max(intensity, 0), top) / top) * 100
@@ -86,6 +88,11 @@ export function ProfileChart({
     <div className="chart">
       <div className={`chart-plot${onSelect ? ' interactive' : ''}`} style={{ height }} role={decorative ? undefined : 'img'} aria-label={decorative ? undefined : label} aria-hidden={decorative ? true : undefined}>
         <svg viewBox={`0 0 ${width} 100`} preserveAspectRatio="none" aria-hidden="true">
+          <defs>
+            <pattern id={hatch} width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <rect width="6" height="14" fill="var(--inset)" opacity="0.7" />
+            </pattern>
+          </defs>
           {segments.map((segment, index) => {
             const left = x(segment.start) + gap / 2
             const right = x(segment.start + segment.duration) - gap / 2
@@ -93,15 +100,17 @@ export function ProfileChart({
             const d = `M${left} 100 L${left} ${y(segment.startIntensity)} L${edge} ${y(segment.endIntensity)} L${edge} 100 Z`
             const selected = isSelected?.(index) === true
             return (
-              <path
-                key={index}
-                d={d}
-                fill={zoneFill(segment.zone)}
-                className={selected ? 'block selected' : 'block'}
-                onClick={onSelect ? () => onSelect(index) : undefined}
-              >
-                {describe ? <title>{describe(index)}</title> : null}
-              </path>
+              <g key={index}>
+                <path
+                  d={d}
+                  fill={zoneFill(segment.zone)}
+                  className={selected ? 'block selected' : 'block'}
+                  onClick={onSelect ? () => onSelect(index) : undefined}
+                >
+                  {describe ? <title>{describe(index)}</title> : null}
+                </path>
+                {segment.free === true && <path d={d} fill={`url(#${hatch})`} pointerEvents="none" data-free="true" />}
+              </g>
             )
           })}
         </svg>

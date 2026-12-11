@@ -416,6 +416,8 @@ export interface RideBoardMessageInputs {
   readonly freeEffort?: FreeEffortReleaseState
   /** The ride is a free ride: no test is waiting on the release. */
   readonly freeRide?: boolean
+  /** The step is a free ride block: no test is waiting on the release either. */
+  readonly freeBlock?: boolean
   readonly trainerRange?: PowerRange | null
   /** The workout's current target in watts. */
   readonly target?: number | null
@@ -431,14 +433,14 @@ const message = (text: string, tone: Tone, identifier: string | null = null): Ri
 
 /** The footnotes, in the order the screen lists them. */
 export function rideBoardMessages(inputs: RideBoardMessageInputs): RideBoardMessage[] {
-  const { controlFailure = null, controlsResistance = false, inFreeEffort = false, freeEffort = 'idle', freeRide = false } = inputs
+  const { controlFailure = null, controlsResistance = false, inFreeEffort = false, freeEffort = 'idle', freeRide = false, freeBlock = false } = inputs
   const { trainerRange = null, target = null, requested = null, error = null, recordingFailure = null } = inputs
   const messages: RideBoardMessage[] = []
   if (controlFailure !== null && controlsResistance) messages.push(message(controlFailure, 'danger'))
   if (inFreeEffort && freeEffort === 'failed') {
     messages.push(
       message(
-        freeRide
+        freeRide || freeBlock
           ? "The trainer didn't release resistance, so it may still hold an earlier ERG target."
           : "The trainer didn't release resistance for this effort, so it may still hold an earlier ERG target. This test won't suggest an FTP.",
         'danger',

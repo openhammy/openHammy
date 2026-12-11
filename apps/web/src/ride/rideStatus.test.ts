@@ -328,6 +328,14 @@ describe('RideStatusTests', () => {
     }
   })
 
+  // Intent: a free ride block of a structured workout is a free ride in words (the rider shifts gears), not a test's free effort.
+  it('aFreeRideBlockTellsTheRiderToShiftGearsAndAnUnreleasedOneDoesNotMentionATest', () => {
+    const released = rideStatusOf({ ...inputs({ freeEffort: 'released', power: 180 }), freeBlock: true })
+    expect([released.chip.word, released.card.title]).toStrictEqual(['Free ride', 'Free ride'])
+    expect(released.card.body).toBe('You set the resistance. Shift gears to make it easier or harder.')
+    expect(rideStatusOf({ ...inputs({ freeEffort: 'failed' }), freeBlock: true }).card.body).toBe('Resistance not released.')
+  })
+
   // MARK: Power against the target
 
   it('thePowerLineComparesTheThreeSecondPowerWithTheBand', () => {

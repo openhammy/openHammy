@@ -6,7 +6,7 @@
 import { clampedDuration, nudgedTarget, settingSeconds, settingTarget, switchingKind, targetRange, targetWatts } from './editorValues'
 import { roundHalfAway } from './format'
 import { cogganUpperPercents, zoneCount, zoneForRatio, zoneName, zonePercentRange } from './powerZones'
-import type { Step } from './workout'
+import { type Step, freed, isFreeStep } from './workout'
 
 /**
  * The target a zone key sets, as a share of FTP: the middle of the zone, rounded to the nearest 5%.
@@ -102,6 +102,15 @@ export function addStepForm(step: Step = defaultStep): AddStepForm {
 }
 
 export const formIsRamp = (form: AddStepForm): boolean => form.step.type === 'ramp'
+
+export const formIsFree = (form: AddStepForm): boolean => isFreeStep(form.step)
+
+/** A free ride block (a steady step whose resistance is the rider's, the target its aim), or an ordinary step again. A ramp becomes steady first. */
+export function formSetFree(form: AddStepForm, free: boolean): AddStepForm {
+  if (!free) return { step: freed(form.step, false) }
+  const steady = form.step.type === 'ramp' ? (switchingKind(form.step, false) ?? form.step) : form.step
+  return { step: freed(steady, true) }
+}
 
 export const formSeconds = (form: AddStepForm): number => (form.step.type === 'repeat' ? 0 : form.step.seconds)
 

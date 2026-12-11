@@ -181,7 +181,8 @@ export function StepList({
     const isPicked = picking?.picked.has(id) === true
     const selected = picking === null ? draft.selection !== null && samePath(draft.selection, row.path) : isPicked
     const title = isRepeat ? `Repeat ×${step.times}` : (step.name ?? (outline === undefined ? 'Step' : roleTitle(outline)))
-    const detail = isRepeat ? null : outline === undefined ? null : targetLine(outline)
+    const aim = isRepeat || outline === undefined ? null : targetLine(outline)
+    const detail = aim !== null && outline?.free === true ? `aim ${aim}` : aim
     const zone = outline?.target?.endZone ?? null
     return (
       <li

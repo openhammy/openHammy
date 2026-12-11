@@ -8,7 +8,9 @@ import {
   durationRange,
   durationText,
   formApply,
+  formIsFree,
   formIsRamp,
+  formSetFree,
   formNudgeTarget,
   formSeconds,
   formSetRamp,
@@ -152,6 +154,7 @@ export function AddStepPanel({
   const [typing, setTyping] = useState(false)
   const wraps = canWrap && repeat?.wrapsSelected === true
   const ramp = formIsRamp(form)
+  const free = formIsFree(form)
   const seconds = formSeconds(form)
   const aimed = aimTarget(form.step) ?? 0
   const prefix = repeat === undefined ? 'add-step' : 'add-repeat'
@@ -196,9 +199,10 @@ export function AddStepPanel({
               segments={[
                 { value: 'steady', label: 'Steady' },
                 { value: 'ramp', label: 'Ramp' },
+                { value: 'free', label: 'Free ride' },
               ]}
-              value={ramp ? 'ramp' : 'steady'}
-              onChange={(kind) => onForm(formSetRamp(form, kind === 'ramp'))}
+              value={ramp ? 'ramp' : free ? 'free' : 'steady'}
+              onChange={(kind) => onForm(kind === 'free' ? formSetFree(form, true) : formSetFree(formSetRamp(form, kind === 'ramp'), false))}
             />
             <div className="add-group">
               <div className="add-row-line">
@@ -212,13 +216,13 @@ export function AddStepPanel({
             </div>
             <div className="add-group">
               <div className="add-row-line">
-                <span className="section-label">{ramp ? 'Zone · ramp ends in it' : 'Zone'}</span>
+                <span className="section-label">{ramp ? 'Zone · ramp ends in it' : free ? 'Aim · zone' : 'Zone'}</span>
                 <span className="muted small">{zoneRowTitle(formZone(form))}</span>
               </div>
               <ZoneKeys selected={formZone(form)} ftpWatts={ftpWatts} onChoose={(zone) => onForm(formSetZone(form, zone))} />
             </div>
             <FineTune
-              label={ramp ? 'End' : 'Target'}
+              label={ramp ? 'End' : free ? 'Aim' : 'Target'}
               value={formTargetText(form)}
               watts={formWattsText(form, ftpWatts)}
               canDecrease={aimed > targetRange.min}
@@ -232,7 +236,7 @@ export function AddStepPanel({
                 key={formTargetField(form)}
                 step={form.step as Step}
                 field={formTargetField(form)}
-                title={ramp ? 'End' : 'Target'}
+                title={ramp ? 'End' : free ? 'Aim' : 'Target'}
                 ftpWatts={ftpWatts}
                 onSet={(target) => apply({ kind: 'target', target })}
               />

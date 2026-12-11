@@ -188,6 +188,17 @@ describe('FitWorkoutEncoder', () => {
     expect(step.has(19)).toBe(false) // no cadence
   })
 
+  it('aFreeRideBlockIsATimeStepWithAnOpenTargetAndNoPowerBand', () => {
+    const file = new FitFile(encode([steady(300, 0.9), steady(600, 0.9, { free: true })]))
+    const [ordinary, free] = file.of(27)
+    expect(ordinary!.uint(3)).toBe(4) // power
+    expect(free!.uint(1)).toBe(0) // time
+    expect(free!.uint(2)).toBe(600_000)
+    expect(free!.uint(3)).toBe(2) // open
+    expect(free!.has(5)).toBe(false)
+    expect(free!.has(6)).toBe(false)
+  })
+
   it('theBandFollowsTheWorkoutsToleranceAndStaysInsideTheCustomValueRange', () => {
     const tight = new FitFile(encode([steady(60, 1)], 'T', { tolerance: 0 })).of(27)[0]!
     expect([tight.uint(5), tight.uint(6)]).toEqual([100, 100])

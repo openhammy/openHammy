@@ -1,9 +1,9 @@
 import { mkdirSync } from 'node:fs'
-import { type Browser, chromium } from 'playwright-core'
+import { type Browser, type Page, chromium } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { type FakeIntervalsHost, startFakeIntervals } from './fakeIntervalsHost'
 import { type RunningServer, startBuiltServer } from './server'
-import { WORKOUT, newRidingContext, planAhead, seedRidingHousehold } from './rideRoom'
+import { WORKOUT, newRidingContext, planAhead, rideAFewSeconds, seedRidingHousehold } from './rideRoom'
 import { waitForWrites, watchForProblems } from './watch'
 
 // Planned workouts both ways between Plan and an intervals.icu calendar (the stand-in behind a real port):
@@ -40,6 +40,23 @@ const dateAt = (offset: number): string => {
   return date.toLocaleDateString('en-CA')
 }
 
+
+/** Changes a plan entry the way the app's own client writes it: the whole entry again, on its current revision. */
+async function changeEntry(page: Page, entryId: string, overrides: Record<string, unknown>): Promise<void> {
+  await page.evaluate(
+    async ({ entryId, overrides }) => {
+      const profiles = (await (await fetch('/api/profiles')).json()) as { profiles: { id: string }[] }
+      const profile = profiles.profiles[0]!.id
+      const changes = (await (await fetch(`/api/profiles/${profile}/changes?limit=500`)).json()) as { changes: Record<string, unknown>[] }
+      const current = changes.changes.find((item) => item['kind'] === 'plan_entry' && item['id'] === entryId)!
+      const { kind: _kind, id: _id, seq: _seq, updated_at: _updated, created_at: _created, revision, deleted_at: _deleted, made_by: _by, ...rest } = current
+      const response = await fetch(`/api/profiles/${profile}/plan-entries/${entryId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...rest, base_revision: revision, deleted: false, ...overrides }) })
+      if (!response.ok) throw new Error(`plan entry: ${response.status}`)
+    },
+    { entryId, overrides },
+  )
+}
+
 describe('planned workouts and intervals.icu', () => {
   it('sends the planned workout to the calendar as an event of its own after the rider connects', async () => {
     session = await seedRidingHousehold(browser, server)
@@ -70,20 +87,7 @@ describe('planned workouts and intervals.icu', () => {
     const made = intervals.intervals.to('POST', '/athlete/0/events')[1]!
     const entryId = String(made.json!['external_id']).slice('openhammy-plan-'.length)
     const eventId = [...intervals.intervals.events.keys()][1]!
-    const change = async (overrides: Record<string, unknown>): Promise<void> => {
-      await page.evaluate(
-        async ({ entryId, overrides }) => {
-          const profiles = (await (await fetch('/api/profiles')).json()) as { profiles: { id: string }[] }
-          const profile = profiles.profiles[0]!.id
-          const changes = (await (await fetch(`/api/profiles/${profile}/changes?limit=500`)).json()) as { changes: Record<string, unknown>[] }
-          const current = changes.changes.find((item) => item['kind'] === 'plan_entry' && item['id'] === entryId)!
-          const { kind: _kind, id: _id, seq: _seq, updated_at: _updated, created_at: _created, revision, deleted_at: _deleted, made_by: _by, ...rest } = current
-          const response = await fetch(`/api/profiles/${profile}/plan-entries/${entryId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...rest, base_revision: revision, deleted: false, ...overrides }) })
-          if (!response.ok) throw new Error(`plan entry: ${response.status}`)
-        },
-        { entryId, overrides },
-      )
-    }
+    const change = (overrides: Record<string, unknown>): Promise<void> => changeEntry(page, entryId, overrides)
     await change({ day: dateAt(2) })
     await expect.poll(() => intervals.intervals.to('PUT', `/athlete/0/events/${eventId}`).length, { message: 'the move did not reach the calendar', timeout: 30_000 }).toBe(1)
     expect(intervals.intervals.events.get(eventId)).toMatchObject({ start_date_local: `${dateAt(2)}T00:00:00` })
@@ -91,6 +95,41 @@ describe('planned workouts and intervals.icu', () => {
     await expect.poll(() => intervals.intervals.to('DELETE', `/athlete/0/events/${eventId}`).length, { message: 'the removal did not reach the calendar', timeout: 30_000 }).toBe(1)
     expect(intervals.intervals.events.has(eventId)).toBe(false)
     expect(intervals.intervals.to('POST', '/athlete/0/events')).toHaveLength(2)
+    await context.close()
+    expect(problems.list).toEqual([])
+  })
+
+  it('never reads back an event it made, overwrites an edit made there, and sends nothing more once the event is deleted there', async () => {
+    const context = await newRidingContext(browser, server, session, desktop)
+    const problems = await watchForProblems(context, server.origin)
+    const page = await context.newPage()
+    await page.goto('/plan')
+    await planAhead(page, 'Third spin', 4)
+    await expect.poll(() => intervals.intervals.to('POST', '/athlete/0/events').length, { timeout: 30_000 }).toBe(3)
+    const made = intervals.intervals.to('POST', '/athlete/0/events')[2]!
+    const entryId = String(made.json!['external_id']).slice('openhammy-plan-'.length)
+    const eventId = [...intervals.intervals.events.keys()][1]!
+    intervals.intervals.events.get(eventId)!['name'] = 'Edited on intervals.icu'
+    // Opening Plan asks the server to read the calendar now; the edited event must not come back as a workout.
+    const reads = intervals.intervals.to('GET', '/athlete/0/events').length
+    await page.evaluate(async () => {
+      const profiles = (await (await fetch('/api/profiles')).json()) as { profiles: { id: string }[] }
+      await fetch(`/api/intervals/profiles/${profiles.profiles[0]!.id}/plan/sync`, { method: 'POST' })
+    })
+    await expect.poll(() => intervals.intervals.to('GET', '/athlete/0/events').length, { timeout: 30_000 }).toBeGreaterThan(reads)
+    await page.waitForTimeout(2000)
+    expect(await page.getByText('Edited on intervals.icu').count()).toBe(0)
+    await changeEntry(page, entryId, { day: dateAt(3) })
+    await expect.poll(() => intervals.intervals.to('PUT', `/athlete/0/events/${eventId}`).length, { timeout: 30_000 }).toBe(1)
+    expect(intervals.intervals.events.get(eventId)).toMatchObject({ name: 'Third spin', start_date_local: `${dateAt(3)}T00:00:00` })
+
+    intervals.intervals.events.delete(eventId)
+    await changeEntry(page, entryId, { day: dateAt(2) })
+    await expect.poll(() => intervals.intervals.to('PUT', `/athlete/0/events/${eventId}`).length, { timeout: 30_000 }).toBe(2)
+    await changeEntry(page, entryId, { day: dateAt(3) })
+    await page.waitForTimeout(8000)
+    expect(intervals.intervals.to('PUT', `/athlete/0/events/${eventId}`)).toHaveLength(2)
+    expect(intervals.intervals.to('POST', '/athlete/0/events')).toHaveLength(3)
     await context.close()
     expect(problems.list).toEqual([])
   })
@@ -118,6 +157,35 @@ describe('planned workouts and intervals.icu', () => {
     if (PICTURES !== undefined) await page.screenshot({ path: `${PICTURES}/plan-screen.png` })
     await context.close()
     expect(problems.list).toEqual([])
+  })
+
+  it('uploads a ride of a planned workout with the event it followed once the ride is linked to the entry', async () => {
+    const context = await newRidingContext(browser, server, session, desktop)
+    const page = await context.newPage()
+    await page.goto('/')
+    await page.getByTestId('today-planned').waitFor()
+    const first = intervals.intervals.to('POST', '/athlete/0/events')[0]!
+    const entryId = String(first.json!['external_id']).slice('openhammy-plan-'.length)
+    const eventId = String([...intervals.intervals.events.keys()][0])
+    // The calendar is down while the ride is saved, so its upload waits; the link is made meanwhile, as a client of the plan API would.
+    intervals.intervals.failWith = 503
+    await rideAFewSeconds(page)
+    await page.getByTestId('completion-screen').getByTestId('completion-done').click()
+    const rideId = await page.evaluate(async () => {
+      const profiles = (await (await fetch('/api/profiles')).json()) as { profiles: { id: string }[] }
+      for (let attempt = 0; attempt < 60; attempt += 1) {
+        const changes = (await (await fetch(`/api/profiles/${profiles.profiles[0]!.id}/changes?limit=500`)).json()) as { changes: Record<string, unknown>[] }
+        const ride = changes.changes.find((item) => item['kind'] === 'ride')
+        if (ride !== undefined) return String(ride['id'])
+        await new Promise((resolve) => setTimeout(resolve, 500))
+      }
+      throw new Error('the ride did not reach the server')
+    })
+    await changeEntry(page, entryId, { ride_id: rideId })
+    intervals.intervals.failWith = null
+    await expect.poll(() => intervals.intervals.to('POST', '/athlete/0/activities').some((request) => request.query.get('paired_event_id') !== null), { message: 'the ride did not upload with its event', timeout: 90_000 }).toBe(true)
+    expect(intervals.intervals.to('POST', '/athlete/0/activities').at(-1)!.query.get('paired_event_id')).toBe(eventId)
+    await context.close()
   })
 
   it('keeps the coach’s workout when the key stops working and offers Disconnect, which lets it go', async () => {

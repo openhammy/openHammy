@@ -618,8 +618,9 @@ describe('The Library, a workout, the editor and the Plan in each look', () => {
         await shot('plan-week')
         if (wide) {
           // Choosing another day in the strip: its card shows, and the pane follows to its workout.
+          // Not a fixed weekday: on that weekday it is today, already chosen, and the address would not change.
           const strip = page.getByRole('list', { name: 'Days of the week' })
-          await strip.getByRole('button', { name: /^Friday,/u }).click()
+          await strip.locator('li:not([data-today]) button').first().click()
           await page.waitForURL((url) => url.searchParams.has('entry') || url.searchParams.has('day'))
           await page.getByTestId('plan-day-rest').or(page.getByTestId('plan-day-card')).first().waitFor()
           await strip.locator('li[data-today] button').click()

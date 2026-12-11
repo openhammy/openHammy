@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { EDIT_ON_INTERVALS, type PlanDay, type PlanEntry, dayHeading, entryCaption, findEntry, isDeleted, libraryWorkoutOf, statusOf } from '@openhammy/domain'
 import { followInApp } from '../history/links'
+import { exportWorkoutAsFit } from '../library/exportFit'
 import { WorkoutDetail } from '../library/WorkoutDetail'
 import { navigate, ridePath } from '../router'
 import { BackButton } from '../nav/NavContext'
@@ -29,6 +30,7 @@ export function PlannedWorkoutPage({
   back?: ReactNode
 }) {
   const entry = findEntry(view.state.plan, entryId)
+  const [exportNote, setExportNote] = useState<string | null>(null)
   const back = embedded ? ownBack : <BackButton to={entry === undefined ? planPath() : backTo(entry.day)}>Plan</BackButton>
   if (entry === undefined || isDeleted(entry)) {
     return (
@@ -83,7 +85,13 @@ export function PlannedWorkoutPage({
           ...(fromIntervals ? [] : [{ label: 'Delete', destructive: true, onSelect: () => onDelete(entry) }]),
         ]}
         onAction={() => undefined}
+        onExport={() => void exportWorkoutAsFit(workout, view.library.ftpWatts).then((outcome) => setExportNote(outcome.message))}
       />
+      {exportNote !== null && (
+        <p className="muted small" role="status" data-testid="plan-export-note">
+          {exportNote}
+        </p>
+      )}
     </>
   )
 }

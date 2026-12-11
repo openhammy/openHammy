@@ -90,6 +90,7 @@ export function IntervalsSection({ rider }: { rider: Rider }) {
       {status.connected ? (
         <>
           <p className="muted">New rides upload automatically; older rides have Upload to intervals.icu on their page. Your FTP and weight are sent too, as the indoor FTP and the weight of the day.</p>
+          <Footnote>To get planned workouts onto a watch or bike computer, turn on Upload planned workouts in intervals.icu’s settings for your device. Without intervals.icu, export a workout as a FIT file from its ⋯ menu in Plan.</Footnote>
           {waiting > 0 && (
             <p className="muted" data-testid="intervals-waiting">
               {waiting === 1 ? '1 ride is waiting to upload.' : `${waiting} rides are waiting to upload.`}

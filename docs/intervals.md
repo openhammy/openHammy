@@ -63,7 +63,8 @@ Your Plan and your intervals.icu calendar go both ways, and **each side edits wh
   as your own. Events openHammy made stay on intervals.icu; after you connect again, openHammy finds them by
   their mark and updates them rather than making a second one.
 
-The plan sync uses the same API key and needs nothing more from you.
+The plan sync uses the same API key and needs nothing more from you. To get these workouts onto a Garmin
+watch or bike computer, see [watch.md](watch.md).
 
 ## If it stops
 

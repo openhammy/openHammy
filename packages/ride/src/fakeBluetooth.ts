@@ -472,6 +472,8 @@ export class FakeTrainer extends FakeDevice {
   /** What the trainer answers; change a field to change the answer from the next write on. */
   readonly script: SimulatedTrainerScript
   unresponsive: boolean
+  /** The speed and cadence its Indoor Bike Data reports; unset, the packets carry power only, as the ported trainer's do. */
+  motion: { speedKmh: number; cadenceRpm: number } | undefined
   private readonly bikeData: FakeCharacteristic | undefined
   private readonly powerMeter: FakeCharacteristic | undefined
   private readonly controlPoint: FakeCharacteristic | undefined
@@ -555,9 +557,18 @@ export class FakeTrainer extends FakeDevice {
     this.status?.notify([0xff])
   }
 
+  /** Indoor Bike Data with speed (0.01 km/h), cadence (0.5 rpm) and power, once `motion` is set; power only before. */
+  private bikeDataPacket(): number[] {
+    if (this.motion === undefined) return this.simulated.powerPacket()
+    const speed = Math.round(this.motion.speedKmh * 100)
+    const cadence = Math.round(this.motion.cadenceRpm * 2)
+    const watts = this.simulated.watts
+    return [0x44, 0, speed & 0xff, speed >> 8, cadence & 0xff, cadence >> 8, watts & 0xff, watts >> 8]
+  }
+
   /** An Indoor Bike Data packet of the scripted power (and a Cycling Power one, where it offers that). */
   emitMeasurement(): void {
-    this.bikeData?.notify(this.simulated.powerPacket())
+    this.bikeData?.notify(this.bikeDataPacket())
     const watts = this.simulated.watts
     this.powerMeter?.notify([0, 0, watts & 0xff, watts >> 8])
   }

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { type LibraryWorkout, dayDate, nextEntry, profileOf } from '@openhammy/domain'
+import { type LibraryWorkout, dayDate, isFreeRide, nextEntry, profileOf } from '@openhammy/domain'
 import { zoneCount, zoneNames, zonePercentText } from '@openhammy/domain/powerZones'
 import { zoneShares } from '@openhammy/domain/rideChart'
 import type { SpanResult as ChartSpan } from '@openhammy/domain/rideRows'
@@ -43,6 +43,8 @@ function startedLine(startedAt: Date): string {
 }
 
 function planOf(workout: LibraryWorkout): ReturnType<typeof profileOf> | undefined {
+  // A free ride has no plan to measure the ride against, so Completion draws no ring and no share of it.
+  if (isFreeRide(workout)) return undefined
   try {
     return profileOf(workout)
   } catch {
@@ -97,6 +99,8 @@ export function CompletionScreen({ host, completion, riderId }: { host: RideHost
   const id = useModalDialog(dialog, panel, 'panel', close)
   useSheetHistory(id, close)
 
+  // A free ride has no intervals or plan: Completion shows its figures and chart, with no ring or interval table.
+  const freeRide = isFreeRide(completion.workout)
   const title = ending === 'completed' ? 'Ride complete' : 'Ride ended'
   const shares = zoneShares(zones)
   const blocker = fitBlocker(record)
@@ -193,7 +197,7 @@ export function CompletionScreen({ host, completion, riderId }: { host: RideHost
 
               <section aria-labelledby="chart-title">
                 <div className={styles.deskHead}>
-                  <h3 id="chart-title">Power vs target</h3>
+                  <h3 id="chart-title">{freeRide ? 'Power' : 'Power vs target'}</h3>
                   <p>
                     {tiles
                       .filter((each) => asides.includes(each.id))
@@ -214,12 +218,14 @@ export function CompletionScreen({ host, completion, riderId }: { host: RideHost
                 <SpanLegend results={results} />
               </section>
 
-              <section aria-labelledby="intervals-title">
-                <div className={styles.deskHead}>
-                  <h3 id="intervals-title">Intervals</h3>
-                </div>
-                <IntervalTable steps={results.steps} />
-              </section>
+              {!freeRide && (
+                <section aria-labelledby="intervals-title">
+                  <div className={styles.deskHead}>
+                    <h3 id="intervals-title">Intervals</h3>
+                  </div>
+                  <IntervalTable steps={results.steps} />
+                </section>
+              )}
             </div>
 
             <aside className={styles.rail} aria-label="Zones and what is next">
@@ -261,7 +267,7 @@ export function CompletionScreen({ host, completion, riderId }: { host: RideHost
         <div ref={panel} className={styles.panel} tabIndex={-1}>
           <div className={styles.scroll}>
             <header className={styles.head}>
-              <Ring completion={shape} />
+              {!freeRide && <Ring completion={shape} />}
               <div>
                 <h2 id="completion-title" className={styles.title}>
                   {title}
@@ -301,7 +307,7 @@ export function CompletionScreen({ host, completion, riderId }: { host: RideHost
             </section>
 
             <section className={styles.card} aria-labelledby="chart-title">
-              <h3 id="chart-title">Power vs target</h3>
+              <h3 id="chart-title">{freeRide ? 'Power' : 'Power vs target'}</h3>
               <PowerChart completion={shape} />
               <SpanLegend results={results} />
             </section>
@@ -331,10 +337,12 @@ export function CompletionScreen({ host, completion, riderId }: { host: RideHost
               )}
             </section>
 
-            <section className={styles.card} aria-labelledby="intervals-title">
-              <h3 id="intervals-title">Intervals</h3>
-              <Intervals steps={results.steps} />
-            </section>
+            {!freeRide && (
+              <section className={styles.card} aria-labelledby="intervals-title">
+                <h3 id="intervals-title">Intervals</h3>
+                <Intervals steps={results.steps} />
+              </section>
+            )}
           </div>
 
           <div className={styles.footer}>
@@ -373,7 +381,7 @@ export function CompletionScreen({ host, completion, riderId }: { host: RideHost
             <button type="button" className={styles.heroAction} onClick={download} disabled={blocker !== undefined} aria-label="Download FIT file" data-testid="completion-fit">
               <RideIcon name="download" size={16} /> FIT file
             </button>
-            <Ring completion={shape} />
+            {!freeRide && <Ring completion={shape} />}
             <h2 id="completion-title" className={styles.title}>
               {title}
             </h2>
@@ -407,7 +415,7 @@ export function CompletionScreen({ host, completion, riderId }: { host: RideHost
             {shape.intensity?.changed === true && <p className={styles.line}>Ridden at {percentText(shape.intensity.atEnd)} intensity at the end.</p>}
 
             <section className={styles.card} aria-labelledby="chart-title">
-              <h3 id="chart-title">Power vs target</h3>
+              <h3 id="chart-title">{freeRide ? 'Power' : 'Power vs target'}</h3>
               <PowerChart completion={shape} />
               <SpanLegend results={results} />
             </section>
@@ -441,10 +449,12 @@ export function CompletionScreen({ host, completion, riderId }: { host: RideHost
               )}
             </section>
 
-            <section className={styles.card} aria-labelledby="intervals-title">
-              <h3 id="intervals-title">Intervals</h3>
-              <Intervals steps={results.steps} />
-            </section>
+            {!freeRide && (
+              <section className={styles.card} aria-labelledby="intervals-title">
+                <h3 id="intervals-title">Intervals</h3>
+                <Intervals steps={results.steps} />
+              </section>
+            )}
           </div>
         </div>
 

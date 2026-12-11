@@ -152,7 +152,7 @@ export function parseRideListItem(row: unknown): RideListItem {
   const schemaVersion = finite(row['schema_version'])
   if (schemaVersion === null || schemaVersion > rideSchemaVersion) throw new RowError()
   const ftpWatts = finite(row['ftp_watts'])
-  // Only a schema 2 row may have no FTP (the Ramp Test ridden before one was entered).
+  // Only a schema 2 row may have no FTP (the Ramp Test or a free ride ridden before one was entered).
   if (ftpWatts === null && schemaVersion < 2) throw new RowError()
   const ending = row['ending']
   if (ending !== 'completed' && ending !== 'ended_early' && ending !== 'interrupted') throw new RowError()

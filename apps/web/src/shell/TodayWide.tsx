@@ -32,6 +32,7 @@ import {
   weeksLoad,
   type WeekLoad,
   type FtpEntry,
+  freeRideWorkout,
 } from '@openhammy/domain'
 import type { RideListItem } from '@openhammy/domain/rideRows'
 import { partWord, rideTitle, rowSubtitle } from '@openhammy/domain/rideWording'
@@ -127,6 +128,11 @@ function Hero({ rider, view, upNext, note }: { rider: Rider; view: PlanView; upN
             </Link>
           )}
           {workout !== null && upNext !== undefined && <MoreMenu entry={upNext} name={workout.name} />}
+          {launch !== null && (
+            <button type="button" className="ph-ride ph-ride-quiet" onClick={() => launch(freeRideWorkout)} data-testid="today-free-ride">
+              Free ride
+            </button>
+          )}
         </div>
         <p className="tw-hero-status">
           <span>{trainer ?? (workout !== null && ftp === null ? 'No FTP yet' : '')}</span>

@@ -1,7 +1,7 @@
 // Test support for the ride screens: a ride made of a real workout clock but no Bluetooth, no timers and
 // no journal. Nothing in the app imports it.
 import { type LibraryWorkout, makeWorkout, profileOf, steady } from '@openhammy/domain'
-import { Signal } from '@openhammy/ride/engine'
+import { type GearState, Signal } from '@openhammy/ride/engine'
 import { HeartRateTrace } from '@openhammy/ride/heartRateTrace'
 import { ErgRideControl, FreeEffortRelease } from '@openhammy/ride/erg'
 import type { Capabilities, FreeRideRelease } from '@openhammy/ride/ftms'
@@ -122,10 +122,13 @@ export class FakeRideEngine implements RideEngineView {
   freeEffortRelease = new FreeEffortRelease()
   energy: { kilocalories: number | undefined } = { kilocalories: undefined }
   heartRateTrace = new HeartRateTrace()
+  powerTrace: number[] = []
   controlsResistance = true
   waitingForPedalling = false
   inFreeEffort = false
   coolDownStep: number | undefined = undefined
+  gearState: GearState | undefined = undefined
+  readonly shifts: number[] = []
   enteredSteps: number[] = [0]
   started = false
   ended = false
@@ -155,6 +158,13 @@ export class FakeRideEngine implements RideEngineView {
   perform(action: (driver: ReadOnlyRideDriver) => RideSnapshot): void {
     this.snapshot = action(this.driver)
     this.performed.push(this.performed.length)
+    this.changes.send()
+  }
+  shiftGear(delta: number): void {
+    this.shifts.push(delta)
+    if (this.gearState === undefined) return
+    const gear = Math.min(this.gearState.count, Math.max(1, this.gearState.gear + delta))
+    this.gearState = { ...this.gearState, gear, canShiftDown: gear > 1, canShiftUp: gear < this.gearState.count }
     this.changes.send()
   }
   startCoolDown(): void {

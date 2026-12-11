@@ -7,6 +7,7 @@ clock is a number or an injected scheduler, and that adapter does the I/O and dr
 | Module | What it holds | Swift source (ported one to one) |
 |---|---|---|
 | `src/sensors.ts` | Bluetooth measurement parsing (Indoor Bike Data, Heart Rate, Cycling Power, CSC), `SensorObservationBuffer`, `SensorConnectionLifecycle`, `SensorPairing`, and the adapter's pure policy: role routing, FTMS-versus-Cycling-Power dedupe, the 12 s connect timeout, the 3 s reconnect | `BluetoothMeasurements`, `SensorObservationBuffer`, `SensorConnectionLifecycle`, `SensorPairing`, `App/BluetoothSensors.swift` |
+| `src/gears.ts` | Virtual gears for a free ride: Zwift's 24 ratios, the road steepness that matches a gear at the trainer's real speed, the steepness-only and resistance-level fallbacks, and `GearControl` (the rider's gear and when to send it) | none (new in openHammy) |
 | `src/ftms.ts` | The FTMS wire contract, `Capabilities`, `TrainerCapabilityStore`, and `TrainerControlSession`: one command in flight, 5 s timeout, clamping and quantising, retries in place | `FTMSControl`, `TrainerCapabilityStore`, `TrainerControlSession` |
 | `src/simulatedTrainer.ts` | A scripted FTMS trainer (control point responses, coast, stall and pedal packets) for tests and the browser fake | Mirrors the scripted trainer of the iOS test builds |
 | `src/debugSimulatedTrainer.ts` | A scripted transport that drives the ERG planner and the workout runtime together: the caller advances the clock and supplies observations and command outcomes. For tests and demos | `DebugSimulatedTrainer` (DEBUG-only there) |
@@ -57,7 +58,7 @@ are the sync client's server page. `sensorPolicy.test.ts`,
 `simulatedTrainer.test.ts`, `ergSession.test.ts`, `engineSession.test.ts` (the engine over a real
 `TrainerControlSession`), `engineLoop.test.ts` (the event loop that replaces Combine and
 Dispatch), `indexedDbStorage.test.ts` (the journal's storage contract, in memory and over IndexedDB),
-`journalRecording.test.ts` (the recorder-to-journal bridge) and `fitWorkout.test.ts` (the workout encoder: a second reader of the format, and every curated and test workout through the importer) cover code that had no Swift test of
+`gears.test.ts` (virtual gears), `journalRecording.test.ts` (the recorder-to-journal bridge) and `fitWorkout.test.ts` (the workout encoder: a second reader of the format, and every curated and test workout through the importer) cover code that had no Swift test of
 its own.
 
 `rideEngineReplay.test.ts` is the second kind of check on the engine: 36 rides the Swift `RideEngine`

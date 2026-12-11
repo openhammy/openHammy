@@ -107,6 +107,7 @@ export function RideChart({ bins, spans, compact = false, height: ownHeight }: {
 
   const powerRuns = runsOf(bins.map((bin) => bin.power), center, yPower)
   const heartRuns = runsOf(bins.map((bin) => bin.heartRate), center, yHeart)
+  const hasTarget = bins.some((each) => each.target !== null)
   const targetRuns = runsOf(bins.map((bin) => bin.target), (index) => x(index * binSeconds), yPower)
   const yTicks = [0, 0.25, 0.5, 0.75, 1].map((share) => Math.round(model.top * share))
   const xStep = timeStep(total)
@@ -133,7 +134,7 @@ export function RideChart({ bins, spans, compact = false, height: ownHeight }: {
     <div className={compact ? 'ride-chart compact' : 'ride-chart'} ref={ref}>
       <div className="chart-key" aria-hidden="true">
         <span className="key-power">Power</span>
-        <span className="key-target">Target</span>
+        {hasTarget && <span className="key-target">Target</span>}
         {model.hasHeartRate && <span className="key-heart">Heart rate</span>}
       </div>
       <p className="chart-readout" id={readoutId} data-testid="chart-readout" aria-live="polite">
@@ -145,7 +146,7 @@ export function RideChart({ bins, spans, compact = false, height: ownHeight }: {
               {clock(bin.time)}–{clock(bin.time + binSeconds)}
             </b>
             <span>Power {bin.power === null ? 'no reading' : powerText(bin.power)}</span>
-            <span>Target {bin.target === null ? 'none' : powerText(bin.target)}</span>
+            {hasTarget && <span>Target {bin.target === null ? 'none' : powerText(bin.target)}</span>}
             {model.hasHeartRate && <span>Heart rate {bin.heartRate === null ? 'no reading' : `${roundedWhole(bin.heartRate)} bpm`}</span>}
           </>
         )}

@@ -2,10 +2,10 @@
 // the verdict they add up to. Ported from the Swift PreflightChecks. They are recomputed whenever a
 // device, the FTP or the rider changes, so the rider never has to refresh them.
 //
-// Only a missing trainer, a missing FTP (except for a test that rides without one) and a trainer that
+// Only a missing trainer, a missing FTP (except for the Ramp Test and a free ride, which ride without one) and a trainer that
 // can't release a free effort block the start. Everything else is a note or optional.
 
-import { type FtpTestKind, type Workout, flatten, plannedMetricsOf, roundHalfAway } from '@openhammy/domain'
+import { type FtpTestKind, type Workout, flatten, freeRideId, plannedMetricsOf, roundHalfAway } from '@openhammy/domain'
 
 /** A device as pairing knows it. */
 export type Device =
@@ -86,7 +86,7 @@ export type FtpCheck =
   | { readonly kind: 'ready'; readonly ftp: FtpCondition }
   /** None entered, and this workout needs one. */
   | { readonly kind: 'missing' }
-  /** None entered, and this workout rides without one (the Ramp Test). */
+  /** None entered, and this workout rides without one (the Ramp Test or a free ride). */
   | { readonly kind: 'notNeeded' }
 
 export type HeartRateCheck =
@@ -229,6 +229,8 @@ function targetsAbove(workout: Workout, ftpWatts: number | null, maximumWatts: n
  */
 export function preflightChecks(workout: Workout, workoutId: string, conditions: Conditions): PreflightChecks {
   const test = ftpTestOfWorkoutId(workoutId)
+  // A free ride has no targets: it needs no FTP, and its effort is one free effort the trainer must release.
+  const freeRide = workoutId === freeRideId
   const checks: Check[] = []
 
   const trainer = conditions.trainer
@@ -244,10 +246,10 @@ export function preflightChecks(workout: Workout, workoutId: string, conditions:
       break
   }
   // Same rule as the ride itself: known from the trainer's reported capabilities.
-  if (hasFreeEffort(test, workout) && !conditions.trainerReleasesFreeEffort) checks.push({ kind: 'freeEffortRelease' })
+  if ((freeRide || hasFreeEffort(test, workout)) && !conditions.trainerReleasesFreeEffort) checks.push({ kind: 'freeEffortRelease' })
 
   if (conditions.ftp !== null) checks.push({ kind: 'ftp', ftp: { kind: 'ready', ftp: conditions.ftp } })
-  else checks.push({ kind: 'ftp', ftp: { kind: ridesWithoutFtp(test) ? 'notNeeded' : 'missing' } })
+  else checks.push({ kind: 'ftp', ftp: { kind: freeRide || ridesWithoutFtp(test) ? 'notNeeded' : 'missing' } })
 
   const strap = conditions.heartRate
   switch (strap.kind) {
@@ -264,7 +266,7 @@ export function preflightChecks(workout: Workout, workoutId: string, conditions:
 
   // An open-ended test lists targets up to its ceiling, far above any trainer: counting those above the
   // trainer's maximum would flag every trainer for steps no rider reaches.
-  if (!isOpenEnded(test) && conditions.trainerMaximumWatts !== null) {
+  if (!freeRide && !isOpenEnded(test) && conditions.trainerMaximumWatts !== null) {
     const count = targetsAbove(workout, conditions.ftp?.watts ?? null, conditions.trainerMaximumWatts)
     if (count !== null && count > 0) checks.push({ kind: 'targetsAboveTrainerMax', count, maximumWatts: conditions.trainerMaximumWatts })
   }

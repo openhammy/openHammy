@@ -78,6 +78,15 @@
   -webkit-touch-callout: none;
 }
 
+.ph-row-button {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
 .ph-row + .ph-row::before,
 .ph-ride-row + .ph-ride-row::before {
   content: '';

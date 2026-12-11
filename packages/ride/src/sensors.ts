@@ -11,6 +11,11 @@ export interface SensorReadings {
   power?: number
   cadence?: number
   heartRate?: number
+  /**
+   * The trainer's own speed in m/s, from Indoor Bike Data. Read live by the virtual gears; never
+   * recorded with the ride.
+   */
+  speed?: number
 }
 
 /** `SensorReadings` without keys for the values that are `undefined`. */
@@ -18,8 +23,10 @@ export function sensorReadings(values: {
   power?: number | undefined
   cadence?: number | undefined
   heartRate?: number | undefined
+  speed?: number | undefined
 }): SensorReadings {
   const readings: SensorReadings = {}
+  if (values.speed !== undefined) readings.speed = values.speed
   if (values.power !== undefined) readings.power = values.power
   if (values.cadence !== undefined) readings.cadence = values.cadence
   if (values.heartRate !== undefined) readings.heartRate = values.heartRate
@@ -91,6 +98,16 @@ function indoorBike(data: ArrayLike<number>): SensorReadings {
   if ((flags & 2048) !== 0) b.skip(2)
   if ((flags & 4096) !== 0) b.skip(2)
   return reading
+}
+
+/**
+ * The trainer's instantaneous speed in m/s from Indoor Bike Data: uint16 in 0.01 km/h, present when
+ * the "more data" flag bit is clear. Kept apart from `indoorBike` so the ported readings stay as they were.
+ */
+function indoorBikeSpeed(data: ArrayLike<number>): number | undefined {
+  const b = new Bytes(data)
+  const flags = b.number(2)
+  return (flags & 1) === 0 ? b.number(2) / 100 / 3.6 : undefined
 }
 
 function heartRate(data: ArrayLike<number>): number | undefined {
@@ -227,7 +244,7 @@ export class CrankCadence {
  * Bounds-checked little-endian Bluetooth SIG measurement decoding. Malformed packets are
  * rejected in full, rather than publishing a partially decoded observation.
  */
-export const BluetoothMeasurements = { indoorBike, heartRate, CyclingPower, CrankCadence }
+export const BluetoothMeasurements = { indoorBike, indoorBikeSpeed, heartRate, CyclingPower, CrankCadence }
 
 /** Where the cadence on display and in the recording comes from. */
 export type CadenceSource = 'sensor' | 'trainer'
@@ -237,7 +254,7 @@ interface Observation {
   time: number
 }
 
-type ObservationKey = 'power' | 'cadence' | 'heartRate' | 'sensorCadence'
+type ObservationKey = 'power' | 'cadence' | 'heartRate' | 'sensorCadence' | 'speed'
 
 /** How long a reading counts as current, and the window the displayed power is averaged over. */
 const freshSeconds = 3
@@ -268,6 +285,7 @@ export class SensorObservationBuffer {
       this.values.set('cadence', { number: readings.cadence, time })
       this.pending.cadence = readings.cadence
     }
+    if (readings.speed !== undefined) this.values.set('speed', { number: readings.speed, time })
     if (readings.heartRate !== undefined) {
       this.values.set('heartRate', { number: readings.heartRate, time })
       this.pending.heartRate = readings.heartRate
@@ -301,6 +319,7 @@ export class SensorObservationBuffer {
       power,
       cadence: this.fresh('sensorCadence', time) ?? this.fresh('cadence', time),
       heartRate: this.fresh('heartRate', time),
+      speed: this.fresh('speed', time),
     })
   }
 
@@ -330,6 +349,7 @@ export class SensorObservationBuffer {
     this.values.delete('power')
     this.powerWindow = []
     this.values.delete('cadence')
+    this.values.delete('speed')
     delete this.pending.power
     delete this.pending.cadence
   }
@@ -731,6 +751,8 @@ export class SensorStreams {
           const value = BluetoothMeasurements.indoorBike(data)
           if (value.power !== undefined) this.fitnessMachinePowerTime = now
           if (value.cadence !== undefined) this.fitnessMachineCadenceTime = now
+          const speed = BluetoothMeasurements.indoorBikeSpeed(data)
+          if (speed !== undefined) this.buffer.receive({ speed }, now)
           return this.receiveTrainer(value, now)
         }
         case 'cyclingPower': {

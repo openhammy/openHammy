@@ -35,6 +35,12 @@ which syncs with it.
 - The built-in FTP tests can be ridden from the Library (the Ramp Test even before you know your FTP):
   afterwards Completion suggests an FTP, and you accept or dismiss it. Accepting adds a dated FTP entry;
   your answer is kept in your account, so the suggestion is not offered again on another device.
+- **Free ride** (Today and the Library): ride with no plan and no FTP until you press End. You set the
+  resistance with virtual gears: "Gear n of 24" with the − and + buttons, the left and right arrow keys
+  or Page Up and Page Down. The gears are Zwift's 24 ratios when the trainer reports speed and cadence,
+  and plain road steepness when it does not. A resistance-only trainer maps the gears onto its levels. A
+  trainer openHammy can only read starts the ride with no gears, and tells you to use the bike's own.
+  The ride is saved as a finished "Free ride", with its power drawn as a line.
 - Riding is new: a full workout has been ridden on a real trainer in Chrome on a Mac, and other browsers
   and trainers are not confirmed yet. See [devices.md](devices.md) for which browsers can ride, and
   [bluetooth.md](bluetooth.md) if a trainer does not connect.

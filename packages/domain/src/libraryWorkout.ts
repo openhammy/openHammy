@@ -44,6 +44,30 @@ export const effortEnd = 1 + ftpRampStepCount
 /** What the open-ended test's steps do, for a row in Structure and for VoiceOver. */
 export const riseDescription = `+${roundHalfAway(ftpRampStepShare * 100)}% of FTP every minute`
 
+export const freeRideId = 'free-ride'
+export const freeRideName = 'Free ride'
+/** The clock under a free ride: long enough that nobody reaches its end; the rider ends it. */
+const freeRideSeconds = 12 * 3600
+
+/**
+ * An open-ended ride with no targets, FTP or structure: the rider sets the resistance with virtual
+ * gears until they end it. It is one free effort, so it uses the same release from ERG as the
+ * 20-minute test's effort.
+ */
+export const freeRideWorkout: LibraryWorkout = {
+  id: freeRideId,
+  name: freeRideName,
+  focus: 'Free ride',
+  detail: 'Ride as long as you like and shift the gears yourself.',
+  // Absolute watts, so the clock needs no FTP; the target is never shown or recorded.
+  document: makeWorkout([steady(freeRideSeconds, 1)], 'absolute'),
+  test: null,
+  openEnded: true,
+  curated: true,
+}
+
+export const isFreeRide = (workout: Pick<LibraryWorkout, 'id'>): boolean => workout.id === freeRideId
+
 export interface LibraryWorkout {
   readonly id: string
   readonly name: string
@@ -255,9 +279,11 @@ export function isFreeEffort(workout: LibraryWorkout, row: OutlineRow): boolean 
 
 /**
  * The flattened steps whose resistance is the rider's (`LibraryWorkout.freeEffortSteps`): the
- * 20-minute test's effort, which is the top-level step 3. Empty for every other workout.
+ * 20-minute test's effort, which is the top-level step 3, and the whole free ride. Empty for every
+ * other workout.
  */
 export function freeEffortSteps(workout: LibraryWorkout): ReadonlySet<number> {
+  if (isFreeRide(workout)) return new Set([0])
   if (workout.test !== 'twentyMinute') return new Set()
   const steps = profileOf(workout).steps
   return new Set(steps.flatMap((step, index) => (step.sourcePath.length === 1 && step.sourcePath[0] === 3 ? [index] : [])))

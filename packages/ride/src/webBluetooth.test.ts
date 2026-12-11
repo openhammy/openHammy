@@ -195,7 +195,7 @@ describe('pairing and connecting', () => {
     expect(rig.sensors.trainerConnected).toBe(true)
     expect(rig.sensors.pairedName('trainer')).toBe('Scripted trainer')
     expect(rig.sensors.capabilities.range).toStrictEqual({ minimum: 30, maximum: 600, increment: 1 })
-    expect(rig.sensors.capabilities.resistance).toStrictEqual({ lowest: 0 })
+    expect(rig.sensors.capabilities.resistance).toStrictEqual({ lowest: 0, highest: 255, increment: 10 })
     expect(rig.sensors.capabilities.features?.targets).toBe(0x200c)
   })
 

@@ -72,6 +72,7 @@ export function RideScreen({ host, ride }: { host: RideHost; ride: ActiveRide })
     if (state === null) return
     engine.perform((driver) => applyControl(command, driver, state))
   }
+  const shift = (delta: number): void => engine.shiftGear(delta)
   const extend = (): void => engine.perform((driver) => driver.extend(60))
   const skip = (): void => {
     vibrateForHold()
@@ -89,10 +90,15 @@ export function RideScreen({ host, ride }: { host: RideHost; ride: ActiveRide })
     if (event.key === ' ' && target.closest('button') === null && model.controls.pause.enabled) {
       event.preventDefault()
       run('pauseOrResume')
-    } else if (event.key === 'ArrowLeft' && model.controls.decrease) {
+    } else if (model.gears !== null && gearKeyDelta(event.key) !== 0) {
+      // A presentation remote sends Page Up and Page Down: back is easier, forward harder, as the arrows are.
+      event.preventDefault()
+      const delta = gearKeyDelta(event.key)
+      if (delta < 0 ? model.gears.easier : model.gears.harder) shift(delta)
+    } else if (model.gears === null && event.key === 'ArrowLeft' && model.controls.decrease) {
       event.preventDefault()
       run('decreaseIntensity')
-    } else if (event.key === 'ArrowRight' && model.controls.increase) {
+    } else if (model.gears === null && event.key === 'ArrowRight' && model.controls.increase) {
       event.preventDefault()
       run('increaseIntensity')
     } else if (event.key === '.' && (event.metaKey || event.ctrlKey)) {
@@ -104,7 +110,7 @@ export function RideScreen({ host, ride }: { host: RideHost; ride: ActiveRide })
   return (
     <dialog ref={dialog} className={`${styles.root} ride-surface`} aria-modal="true" aria-labelledby={titleId} onKeyDown={onKey} data-desktop={desktop ? '' : undefined} data-phone={phone && !desktop ? '' : undefined} data-testid="ride-screen">
       {desktop ? (
-        <DesktopRide panel={panel} titleId={titleId} name={request.workout.name} engine={engine} sensors={sensors} model={model} run={run} extend={extend} skip={skip} end={end} onMinimise={() => host.minimise()} />
+        <DesktopRide panel={panel} titleId={titleId} name={request.workout.name} engine={engine} sensors={sensors} model={model} run={run} shift={shift} extend={extend} skip={skip} end={end} onMinimise={() => host.minimise()} />
       ) : (
       <div ref={panel} className={styles.panel} tabIndex={-1}>
         <Grabber onMinimise={() => host.minimise()} />
@@ -138,10 +144,12 @@ export function RideScreen({ host, ride }: { host: RideHost; ride: ActiveRide })
                 )}
               </div>
               <LivePower model={model} />
-              <div className={styles.pair}>
-                <TargetTile model={model} />
-                <LeftInStepTile model={model} />
-              </div>
+              {!model.freeRide && (
+                <div className={styles.pair}>
+                  <TargetTile model={model} />
+                  <LeftInStepTile model={model} />
+                </div>
+              )}
             </section>
             <section className={styles.secondary} aria-label="Status">
               <StateCard status={model.status} />
@@ -164,7 +172,7 @@ export function RideScreen({ host, ride }: { host: RideHost; ride: ActiveRide })
                   ))}
                 </ul>
               )}
-              {!pinned && <Timeline model={model} />}
+              {!pinned && (model.freeRide ? <PowerLine model={model} /> : <Timeline model={model} />)}
             </section>
           </div>
         </div>
@@ -172,10 +180,10 @@ export function RideScreen({ host, ride }: { host: RideHost; ride: ActiveRide })
         {/* On a phone held upright, the profile is pinned between the board and the controls, so it is on screen whatever the board's height. */}
         {pinned && (
           <div className={styles.pinned}>
-            <Timeline model={model} />
+            {model.freeRide ? <PowerLine model={model} /> : <Timeline model={model} />}
           </div>
         )}
-        <Controls model={model} run={run} extend={extend} skip={skip} />
+        <Controls model={model} run={run} shift={shift} extend={extend} skip={skip} />
       </div>
       )}
 
@@ -199,6 +207,7 @@ function DesktopRide({
   sensors,
   model,
   run,
+  shift,
   extend,
   skip,
   end,
@@ -211,6 +220,7 @@ function DesktopRide({
   sensors: RideSensorsView
   model: RideModel
   run: (command: RideControlCommand) => void
+  shift: (delta: number) => void
   extend: () => void
   skip: () => void
   end: () => void
@@ -277,25 +287,34 @@ function DesktopRide({
             )}
           </section>
           <section className={styles.deskRight} aria-label="Status">
-            <div className={styles.pair}>
-              <TargetTile model={model} />
-              <LeftInStepTile model={model} />
-            </div>
+            {!model.freeRide && (
+              <div className={styles.pair}>
+                <TargetTile model={model} />
+                <LeftInStepTile model={model} />
+              </div>
+            )}
             <SensorTiles model={model} />
           </section>
         </div>
 
         <section className={styles.deskProfile} aria-labelledby={`${titleId}-profile`}>
           <h3 id={`${titleId}-profile`} className={styles.deskLabel}>
-            Workout profile
+            {model.freeRide ? 'Power' : 'Workout profile'}
           </h3>
-          <Timeline model={model} axis ftpWatts={engine.ftp?.watts ?? null} />
+          {model.freeRide ? <PowerLine model={model} /> : <Timeline model={model} axis ftpWatts={engine.ftp?.watts ?? null} />}
         </section>
 
-        <Controls model={model} run={run} extend={extend} skip={skip} />
+        <Controls model={model} run={run} shift={shift} extend={extend} skip={skip} />
       </div>
     </div>
   )
+}
+
+/** The gear a key shifts to: ← and Page Up are easier, → and Page Down harder; 0 for any other key. */
+function gearKeyDelta(key: string): number {
+  if (key === 'ArrowLeft' || key === 'PageUp') return -1
+  if (key === 'ArrowRight' || key === 'PageDown') return 1
+  return 0
 }
 
 /** The grabber above the top bar: a drag down on it puts the ride away, as a sheet closes. */
@@ -524,6 +543,24 @@ function SensorRow({ label, short, value, unit, note }: { label: string; short?:
   )
 }
 
+/** A free ride has no profile: the power read so far is drawn in its place, the highest reading just under the top. */
+function PowerLine({ model }: { model: RideModel }) {
+  const watts = model.powerTrace
+  const step = Math.max(1, Math.ceil(watts.length / 400))
+  const points = watts.filter((_, index) => index % step === 0)
+  const top = Math.max(100, ...points) * 1.1
+  const path = points.map((value, index) => `${index === 0 ? 'M' : 'L'}${points.length > 1 ? (index / (points.length - 1)) * 1000 : 0} ${100 - (value / top) * 100}`).join(' ')
+  return (
+    <div className={styles.timeline}>
+      <div className={styles.timelinePlot} role="img" aria-label={points.length === 0 ? 'Power so far' : `Power so far, up to ${Math.round(top / 1.1)} watts`} data-testid="ride-power-line">
+        <svg viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true">
+          {points.length > 1 && <path d={path} fill="none" stroke="var(--accent)" strokeWidth={2} vectorEffect="non-scaling-stroke" />}
+        </svg>
+      </div>
+    </div>
+  )
+}
+
 /**
  * The whole workout to scale, a block per step in the colour of its zone, with a playhead. A tap on a step still to come names it.
  * With `axis` (a computer) it also has a time axis under it, the FTP as a dashed line and what is still ahead drawn lighter.
@@ -608,11 +645,26 @@ function axisTicks(total: number): number[] {
   return ticks
 }
 
-/** The controls in the bottom reach zone: intensity − and +, Pause, +1:00 and a hold to Skip. */
-function Controls({ model, run, extend, skip }: { model: RideModel; run: (command: RideControlCommand) => void; extend: () => void; skip: () => void }) {
-  const { controls } = model
+/** The controls in the bottom reach zone: intensity − and + (gears in a free ride, none when they cannot shift), Pause, +1:00 and a hold to Skip. */
+function Controls({ model, run, shift, extend, skip }: { model: RideModel; run: (command: RideControlCommand) => void; shift: (delta: number) => void; extend: () => void; skip: () => void }) {
+  const { controls, gears } = model
   return (
     <div className={styles.controls}>
+      {gears !== null ? (
+        <div className={styles.intensityRow}>
+          <button type="button" className={styles.control} aria-label="Shift to an easier gear" disabled={!gears.easier} onClick={() => shift(-1)} data-testid="ride-gear-down">
+            <RideIcon name="minus" size={26} strokeWidth={2.4} />
+          </button>
+          <div className={styles.intensity} role="group" aria-label="Gear">
+            <span className={styles.intensityValue} data-testid="ride-gear">
+              {gears.text}
+            </span>
+          </div>
+          <button type="button" className={styles.control} aria-label="Shift to a harder gear" disabled={!gears.harder} onClick={() => shift(1)} data-testid="ride-gear-up">
+            <RideIcon name="plus" size={26} strokeWidth={2.4} />
+          </button>
+        </div>
+      ) : model.freeRide ? null : (
       <div className={styles.intensityRow}>
         <button type="button" className={styles.control} aria-label="Decrease intensity" disabled={!controls.decrease} onClick={() => run('decreaseIntensity')} data-testid="ride-intensity-down">
           <RideIcon name="minus" size={26} strokeWidth={2.4} />
@@ -627,6 +679,7 @@ function Controls({ model, run, extend, skip }: { model: RideModel; run: (comman
           <RideIcon name="plus" size={26} strokeWidth={2.4} />
         </button>
       </div>
+      )}
       <div className={styles.actionRow}>
         <button type="button" className={styles.control} disabled={!controls.pause.enabled} onClick={() => run('pauseOrResume')} data-testid="ride-pause">
           <span className={styles.controlLabel}>
@@ -634,10 +687,12 @@ function Controls({ model, run, extend, skip }: { model: RideModel; run: (comman
             <span>{controls.pause.paused ? 'Resume' : 'Pause'}</span>
           </span>
         </button>
-        <button type="button" className={styles.control} disabled={!controls.extend} onClick={extend} aria-label="Add one minute to this step" data-testid="ride-extend">
-          <span className={styles.controlLabel}>+1:00</span>
-        </button>
-        <HoldButton title="Skip" subtitle="hold" hint="Hold to skip" icon={<RideIcon name="skip" size={22} />} disabled={!controls.skip} onHold={skip} />
+        {!model.freeRide && (
+          <button type="button" className={styles.control} disabled={!controls.extend} onClick={extend} aria-label="Add one minute to this step" data-testid="ride-extend">
+            <span className={styles.controlLabel}>+1:00</span>
+          </button>
+        )}
+        {!model.freeRide && <HoldButton title="Skip" subtitle="hold" hint="Hold to skip" icon={<RideIcon name="skip" size={22} />} disabled={!controls.skip} onHold={skip} />}
       </div>
     </div>
   )

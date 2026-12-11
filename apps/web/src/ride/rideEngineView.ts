@@ -6,7 +6,7 @@ import type { LibraryWorkout } from '@openhammy/domain/libraryWorkout'
 import type { RideEnergy } from '@openhammy/ride/energy'
 import type { FreeEffortRelease, ErgRideControl } from '@openhammy/ride/erg'
 import type { HeartRateTrace } from '@openhammy/ride/heartRateTrace'
-import type { Signal, RideFtp } from '@openhammy/ride/engine'
+import type { GearState, Signal, RideFtp } from '@openhammy/ride/engine'
 import type { Capabilities } from '@openhammy/ride/ftms'
 import type { RideRecorder, RideSource } from '@openhammy/ride/recorder'
 import type { ReadOnlyRideDriver, RideSnapshot } from '@openhammy/ride/runtime'
@@ -41,13 +41,19 @@ export interface RideEngineView {
   readonly energy: Pick<RideEnergy, 'kilocalories'>
   /** The heart rate read so far, for the line over the profile. */
   readonly heartRateTrace: HeartRateTrace
+  /** The power read each second so far, for a free ride's line. */
+  readonly powerTrace: readonly number[]
   readonly controlsResistance: boolean
   readonly waitingForPedalling: boolean
   readonly inFreeEffort: boolean
   readonly coolDownStep: number | undefined
+  /** The virtual gear, while the rider sets the resistance and can shift; undefined otherwise. */
+  readonly gearState: GearState | undefined
   readonly enteredSteps: number[]
   /** Runs one of the rider's actions on the workout (pause, skip, extend, intensity…). */
   perform(action: (driver: ReadOnlyRideDriver) => RideSnapshot): void
+  /** Shifts virtual gears: negative is easier, positive harder. */
+  shiftGear(delta: number): void
   startCoolDown(): void
   /** Saves the ride so far and releases the trainer. */
   savePartialRide(): void

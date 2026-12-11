@@ -290,6 +290,16 @@ describe('a ride', () => {
     expect(within(screen.getByTestId('interval-1')).getByText('In band').nextSibling!.textContent).toMatch(/^\d+%$/u)
   })
 
+  it('shows a free ride as a power chart with no intervals and no target', async () => {
+    addRide(history, 'structured-intervals', { id: 'r1', startedAt: started, patch: { workout_id: 'free-ride', workout_name: 'Free ride' } })
+    await showRide('r1')
+    await screen.findByTestId('ride-chart')
+    expect(screen.queryByTestId('interval-0')).toBeNull()
+    expect(screen.queryByText('Intervals')).toBeNull()
+    expect(screen.getByRole('heading', { name: 'Power' })).toBeTruthy()
+    expect(screen.queryByText('Power vs target')).toBeNull()
+  })
+
   it('shows what the rider decided about an FTP test, and nothing for a ride that was not a test', async () => {
     addRide(history, 'ramp-without-ftp', { id: 'r3', startedAt: started })
     history.decisions.set(`${profileId}/r3`, { choice: 'accepted', watts: 231, decidedAt: new Date(2026, 8, 24, 19, 0) })

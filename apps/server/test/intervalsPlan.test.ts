@@ -446,6 +446,20 @@ describe('pairing a ride with its planned workout', () => {
     expect(h.intervals.to('POST', '/athlete/0/activities')[0]!.query.get('paired_event_id')).toBe(String(id))
   })
 
+  it('pairs a ride uploaded with the entry it was ridden from, which the ride itself links', async () => {
+    const { h, rider, put, sync, entries } = await connected()
+    await put('p1')
+    await sync()
+    const [id] = [...h.intervals.events.keys()]
+    h.clock.advance(60_000)
+    const samples = samplesObject()
+    await h.call('PUT', `/api/profiles/${rider}/rides/${RIDE}/samples`, { cookie: h.cookie, bytes: samples, headers: { 'x-content-sha256': sha(samples) } })
+    expect((await h.as('PUT', `/api/profiles/${rider}/rides/${RIDE}`, rideRow(samples, { started_at: '2026-11-08T10:30:00.000000Z', plan_entry_id: 'p1' }))).status).toBe(200)
+    await sync()
+    expect(h.intervals.to('POST', '/athlete/0/activities')[0]!.query.get('paired_event_id')).toBe(String(id))
+    expect((await entries()).find((entry) => entry['id'] === 'p1')).toMatchObject({ ride_id: RIDE })
+  })
+
   it('pairs a ride of an entry read from intervals.icu too', async () => {
     const { h, rider, sync, entries } = await connected()
     const id = h.intervals.addEvent({ name: 'Coach threshold', start_date_local: '2026-11-11T00:00:00', workout_file_base64: coachedFit() })

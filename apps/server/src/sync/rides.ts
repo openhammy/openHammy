@@ -5,6 +5,7 @@ import { type Db, nextSeq } from '../db'
 import { ApiError, badRequest, conflict, notFound } from '../errors'
 import { timestamp } from '../time'
 import { type Json, ID_PATTERN, documentText, finite, integer, isRecord, moment, optionalText } from '../validate'
+import { linkRideToEntry } from './documents'
 import type { RideDb } from './rows'
 
 /** The most new rides the house takes in 24 hours, and the most new samples objects. */
@@ -188,10 +189,12 @@ const newRidesToday = (db: Db, now: Date): number =>
 /**
  * Stores a ride's row, after its samples. The ride is immutable: the same ride again changes nothing,
  * a different one under the same id is a conflict, and a ride the rider deleted stays deleted. A row
- * that names samples the server doesn't have is refused, so the browser uploads them first.
+ * that names samples the server doesn't have is refused, so the browser uploads them first. A row that
+ * names the plan entry it was ridden from (`plan_entry_id`) links that entry to the new ride.
  */
 export function putRide(db: Db, now: Date, profileId: string, rideId: string, body: Json): RideOutcome {
   const ride = readRide(body, rideId)
+  const planEntryId = optionalText(body, 'plan_entry_id', { max: 64, pattern: ID_PATTERN })
   return db
     .transaction((): RideOutcome => {
       const existing = db.prepare('SELECT * FROM rides WHERE profile_id = ? AND id = ?').get(profileId, rideId) as RideDb | undefined
@@ -214,6 +217,7 @@ export function putRide(db: Db, now: Date, profileId: string, rideId: string, bo
          VALUES (@profile_id, @id, @started_at, @ftp_watts, @workout_id, @workout_name, @source, @planned_seconds, @tolerance, @ending, @duration_seconds, @summary, @step_results, @events,
            @sample_count, @samples_sha256, @samples_bytes, @schema_version, @calc_version, @created_at, NULL, @seq)`,
       ).run({ ...ride, profile_id: profileId, id: rideId, created_at: timestamp(now), seq: nextSeq(db) })
+      if (planEntryId !== null) linkRideToEntry(db, now, profileId, planEntryId, rideId)
       return { status: 'ok' }
     })
     .immediate()

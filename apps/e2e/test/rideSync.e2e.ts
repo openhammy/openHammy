@@ -1,7 +1,7 @@
 import { type Browser, type Page, chromium } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { type RunningServer, startBuiltServer } from './server'
-import { RIDER, WORKOUT, newRidingContext, openToday, rideAFewSeconds, ridesWaitingToUpload, seedRidingHousehold, settleUploads, shows } from './rideRoom'
+import { RIDER, WORKOUT, newRidingContext, openToday, planAndOpenToday, rideAFewSeconds, ridesWaitingToUpload, seedRidingHousehold, settleUploads, shows } from './rideRoom'
 import { type Problems, watchForProblems } from './watch'
 
 // Rides save, sync and show in History, against the built server: a short workout ridden over the fake
@@ -147,7 +147,7 @@ describe('rides save, sync and show in History', () => {
     const context = await newRidingContext(browser, server, session, desktop)
     const problems = await watchForProblems(context, server.origin)
     const page = await context.newPage()
-    await openToday(page)
+    await planAndOpenToday(page)
 
     // The server goes away mid-ride; the ride does not care.
     await rideAFewSeconds(page, 6, () => server.interrupt())
@@ -176,7 +176,7 @@ describe('rides save, sync and show in History', () => {
     const context = await newRidingContext(browser, server, session, desktop)
     const problems = await watchForProblems(context, server.origin)
     const page = await context.newPage()
-    await openToday(page)
+    await planAndOpenToday(page)
     await rideAFewSeconds(page, 6, () => server.interrupt())
     await page.getByTestId('completion-done').click()
     await expect.poll(() => ridesWaitingToUpload(page)).toBe(1)

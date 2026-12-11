@@ -3,13 +3,14 @@ import { type Browser, type Page, chromium } from 'playwright-core'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { type FakeIntervalsHost, startFakeIntervals } from './fakeIntervalsHost'
 import { type RunningServer, startBuiltServer } from './server'
-import { WORKOUT, newRidingContext, planAhead, rideAFewSeconds, seedRidingHousehold } from './rideRoom'
+import { WORKOUT, newRidingContext, planAhead, rideAFewSeconds, seedRidingHousehold, settleUploads } from './rideRoom'
 import { waitForWrites, watchForProblems } from './watch'
 
 // Planned workouts both ways between Plan and an intervals.icu calendar (the stand-in behind a real port):
 // what openHammy plans lands on the calendar, a coach's ride workout lands in Plan marked intervals.icu
-// without Move or Delete, a run is listed with its reason, and when the key stops working the rider can
-// let the coach's workouts go with Disconnect. Pictures go to the folder named by E2E_PICTURES, when set.
+// without Move or Delete, a run is listed with its reason, a ride of a planned workout is linked to its
+// entry and uploads with the event it followed, and when the key stops working the rider can let the
+// coach's workouts go with Disconnect. Pictures go to the folder named by E2E_PICTURES, when set.
 
 const KEY = 'abc12345key'
 const PICTURES = process.env['E2E_PICTURES']
@@ -167,33 +168,25 @@ describe('planned workouts and intervals.icu', () => {
     expect(problems.list).toEqual([])
   })
 
-  it('uploads a ride of a planned workout with the event it followed once the ride is linked to the entry', async () => {
+  it('links a ride of a planned workout to its entry as it uploads, so the entry is Done and the ride carries the event it followed', async () => {
     const context = await newRidingContext(browser, server, session, desktop)
+    const problems = await watchForProblems(context, server.origin)
     const page = await context.newPage()
     await page.goto('/')
     await page.getByTestId('today-planned').waitFor()
     const first = intervals.intervals.to('POST', '/athlete/0/events')[0]!
     const entryId = String(first.json!['external_id']).slice('openhammy-plan-'.length)
     const eventId = String([...intervals.intervals.events.keys()][0])
-    // The calendar is down while the ride is saved, so its upload waits; the link is made meanwhile, as a client of the plan API would.
-    intervals.intervals.failWith = 503
     await rideAFewSeconds(page)
     await page.getByTestId('completion-screen').getByTestId('completion-done').click()
-    const rideId = await page.evaluate(async () => {
-      const profiles = (await (await fetch('/api/profiles')).json()) as { profiles: { id: string }[] }
-      for (let attempt = 0; attempt < 60; attempt += 1) {
-        const changes = (await (await fetch(`/api/profiles/${profiles.profiles[0]!.id}/changes?limit=500`)).json()) as { changes: Record<string, unknown>[] }
-        const ride = changes.changes.find((item) => item['kind'] === 'ride')
-        if (ride !== undefined) return String(ride['id'])
-        await new Promise((resolve) => setTimeout(resolve, 500))
-      }
-      throw new Error('the ride did not reach the server')
-    })
-    await changeEntry(page, entryId, { ride_id: rideId })
-    intervals.intervals.failWith = null
-    await expect.poll(() => intervals.intervals.to('POST', '/athlete/0/activities').some((request) => request.query.get('paired_event_id') !== null), { message: 'the ride did not upload with its event', timeout: 90_000 }).toBe(true)
-    expect(intervals.intervals.to('POST', '/athlete/0/activities').at(-1)!.query.get('paired_event_id')).toBe(eventId)
+    await settleUploads(page, problems)
+    await expect.poll(() => intervals.intervals.to('POST', '/athlete/0/activities').length, { message: 'the ride did not upload', timeout: 90_000 }).toBe(1)
+    expect(intervals.intervals.to('POST', '/athlete/0/activities')[0]!.query.get('paired_event_id')).toBe(eventId)
+    await page.goto(`/plan/workout/${entryId}`)
+    await page.getByTestId('pinned-actions').getByRole('link', { name: 'Open the ride' }).waitFor()
+    if (PICTURES !== undefined) await page.screenshot({ path: `${PICTURES}/plan-ridden.png` })
     await context.close()
+    expect(problems.list).toEqual([])
   })
 
   it('keeps the coach’s workout when the key stops working and offers Disconnect, which lets it go', async () => {

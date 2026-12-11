@@ -236,6 +236,27 @@ export function pushPlanEntry(db: Db, now: Date, profileId: string, idValue: str
   }
 }
 
+/**
+ * Links a ride the server has just stored to the plan entry it was ridden from, which makes the entry
+ * Done. Called inside the ride's own transaction, so the link is there before anything reads the new
+ * ride (the intervals.icu upload pairs by it). Only a live entry of the same rider that has no ride, or
+ * only a ride the rider deleted, takes it: an entry ridden before keeps its first ride, as two devices'
+ * links are joined (`mergeEntries`), and a ride rides at most one live entry. An entry it can't link
+ * leaves the ride stored all the same. A new revision, so a device's write from before the link is a
+ * conflict that joins the link in rather than undoing it.
+ */
+export function linkRideToEntry(db: Db, now: Date, profileId: string, entryId: string, rideId: string): void {
+  const entry = db.prepare('SELECT ride_id, deleted_at FROM plan_entries WHERE profile_id = ? AND id = ?').get(profileId, entryId) as Pick<PlanEntryDb, 'ride_id' | 'deleted_at'> | undefined
+  if (entry === undefined || entry.deleted_at !== null) return
+  if (entry.ride_id !== null) {
+    const linked = db.prepare('SELECT deleted_at FROM rides WHERE profile_id = ? AND id = ?').get(profileId, entry.ride_id) as { deleted_at: string | null } | undefined
+    // A linked ride the server doesn't have yet (another device linked it before uploading it) counts as ridden.
+    if (linked === undefined || linked.deleted_at === null) return
+  }
+  if (db.prepare('SELECT 1 FROM plan_entries WHERE profile_id = ? AND ride_id = ? AND deleted_at IS NULL').get(profileId, rideId) !== undefined) return
+  db.prepare('UPDATE plan_entries SET ride_id = ?, revision = revision + 1, updated_at = ?, seq = ? WHERE profile_id = ? AND id = ?').run(rideId, timestamp(now), nextSeq(db), profileId, entryId)
+}
+
 // MARK: Custom collections
 
 interface CollectionContent {

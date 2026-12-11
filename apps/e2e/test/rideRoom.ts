@@ -91,6 +91,8 @@ export async function planAhead(page: Page, name: string, daysAhead: number): Pr
     async ({ name, document, daysAhead }) => {
       const send = async (path: string, body: unknown): Promise<void> => {
         const response = await fetch(path, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+        // Reading the answer to its end finishes the request, so going to another page right after doesn't abort it.
+        await response.text()
         if (!response.ok) throw new Error(`${path}: ${response.status}`)
       }
       const profiles = (await (await fetch('/api/profiles')).json()) as { profiles: { id: string }[] }
@@ -130,6 +132,16 @@ export async function openToday(page: Page): Promise<void> {
   const hero = page.getByTestId('today-planned').getByRole('heading', { level: 1, name: WORKOUT, exact: true })
   await greeting.or(hero).first().waitFor()
   await page.getByTestId('today-planned').waitFor()
+}
+
+/**
+ * Plans another Short Spin for today and opens Today on it. A ride of a planned workout links its entry
+ * and makes it Done, so each ride after a household's first needs an entry of its own.
+ */
+export async function planAndOpenToday(page: Page): Promise<void> {
+  await page.goto('/')
+  await planAhead(page, WORKOUT, 0)
+  await openToday(page)
 }
 
 /** Puts a trainer and a heart rate strap in the room; both stream, and the rider is not pedalling yet. */

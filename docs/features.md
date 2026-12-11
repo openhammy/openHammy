@@ -20,7 +20,7 @@ which syncs with it.
 ## Plan and History
 
 - **Plan.** Week and month views, adding workouts and collections (curated or your own) to days, planned
-  load.
+  load. A planned workout you ride is marked done once the ride reaches the server.
 - **History.** Rides with a power chart, details and weekly training load. A ride exported as a FIT file
   names openHammy and its version as its source.
 

@@ -1,6 +1,10 @@
-// A live check of the intervals.icu connection against a real account, run by hand: INTERVALS_KEY=<key> (INTERVALS_URL points a dry run at a stand-in) npx tsx scripts/check-intervals-live.mts
+// A live check of the intervals.icu connection against a real account, run by hand: INTERVALS_KEY=<key> npx tsx scripts/check-intervals-live.mts <new transcript file>
+// (INTERVALS_URL points a dry run at a stand-in). When the key comes from the app's secrets tool, the program's own output is private, so
+// every line is also written to the transcript file, which must not exist yet. The exit status is 0 only when the closing read-back
+// shows the earlier FTP and weight back and no test activity left.
 // It uploads one generated test ride twice, writes an indoor FTP and today's weight, then restores the earlier values and deletes
 // every test activity it made, and prints what stayed. Statuses and trimmed bodies are printed, never the key. Use a test account.
+import { appendFileSync, writeFileSync } from 'node:fs'
 import { IntervalsApi } from '../apps/server/src/intervals/api'
 import { encodeFitActivity } from '../packages/ride/src/fit'
 import { fitSample } from '../packages/ride/src/fitFixtures'
@@ -9,9 +13,17 @@ import { VERSION } from '../apps/server/src/version'
 
 const key = process.env['INTERVALS_KEY'] ?? ''
 if (key === '') throw new Error('no key')
+const transcript = process.argv[2] ?? ''
+if (transcript === '') throw new Error('name a new transcript file as the argument')
+// A new file only: this fails, with nothing sent, when it exists or cannot be made.
+writeFileSync(transcript, '', { flag: 'wx' })
 const base = process.env['INTERVALS_URL'] ?? 'https://intervals.icu'
 const api = new IntervalsApi(base)
-const say = (step: string, data: unknown): void => console.log(JSON.stringify({ step, data }).split(key).join('[key]').slice(0, 1500))
+const say = (step: string, data: unknown): void => {
+  const line = JSON.stringify({ step, data }).split(key).join('[key]').slice(0, 1500)
+  console.log(line)
+  appendFileSync(transcript, `${line}\n`)
+}
 // A call that never throws: no answer in 20 s, like IntervalsApi, counts as status 0, so one lost call cannot stop the cleanup.
 const raw = async (method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }> => {
   try {
@@ -131,6 +143,11 @@ try {
     const settings = await raw('GET', '/athlete/0/sport-settings')
     const wellness = await raw('GET', `/athlete/0/wellness/${today}`)
     const listed = await raw('GET', `/athlete/0/activities?oldest=${day}`)
+    const ftpBack = settings.status === 200 && (rideEntry(settings.body)?.['indoor_ftp'] ?? null) === previousFtp
+    const weightBack =
+      wellness.status === 404 ? previousWeight === null : wellness.status === 200 && ((wellness.body as Record<string, unknown>)['weight'] ?? null) === previousWeight
+    const none = listed.status === 200 && ours(listed.body).length === 0
+    if (!(ftpBack && weightBack && none)) process.exitCode = 1
     return {
       settingsStatus: settings.status,
       indoorFtp: settings.status === 200 ? (rideEntry(settings.body)?.['indoor_ftp'] ?? null) : 'unknown',

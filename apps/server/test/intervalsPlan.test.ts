@@ -193,6 +193,21 @@ describe('sending planned workouts to intervals.icu', () => {
     expect(h.intervals.events.size).toBe(1)
   })
 
+  it('keeps the entry and tries the same step again when intervals.icu answers a plan send with a 5xx', async () => {
+    const { h, put, sync, later, entries } = await connected()
+    await put('p1')
+    h.intervals.failNextEventWrite = 503
+    await sync()
+    expect(h.intervals.events.size).toBe(0)
+    expect(await entries()).toMatchObject([{ id: 'p1', made_by: null, deleted_at: null }])
+    await later(900)
+    expect(h.intervals.events.size).toBe(1)
+    expect([...h.intervals.events.values()].map((event) => event['external_id'])).toEqual(['openhammy-plan-p1'])
+    await later(900)
+    expect(h.intervals.events.size).toBe(1)
+    expect(await entries()).toMatchObject([{ id: 'p1', made_by: null, deleted_at: null }])
+  })
+
   it('drops the connection when intervals.icu stops accepting the key', async () => {
     const { h, rider, put, sync } = await connected()
     await put('p1')
@@ -377,6 +392,25 @@ describe('each side edits what it made', () => {
     expect((await h.as('DELETE', `/api/intervals/profiles/${rider}/connection`)).status).toBe(200)
     expect((await entries()).find((entry) => entry['id'] === `intervals-${event}`)).toMatchObject({ deleted_at: expect.any(String) })
     expect((await h.as('GET', `/api/intervals/profiles/${rider}`)).body).toMatchObject({ reconnect_needed: false })
+  })
+
+  it('keeps what intervals.icu made, locked, when the rider connects again after a dropped key, and follows the calendar from the next read', async () => {
+    const { h, rider, sync, later, entries } = await connected()
+    const event = h.intervals.addEvent({ name: 'Coach ride', start_date_local: '2026-11-11T00:00:00', workout_file_base64: coachedFit() })
+    await sync()
+    h.intervals.revoke(KEY)
+    await later(900)
+    expect((await h.as('GET', `/api/intervals/profiles/${rider}`)).body).toMatchObject({ reconnect_needed: true })
+
+    h.intervals.keys.set('newkey67890', { id: 'i1001', name: 'Ada Rider' })
+    expect((await h.as('PUT', `/api/intervals/profiles/${rider}/connection`, { api_key: 'newkey67890', time_zone: 'Europe/Berlin' })).status).toBe(200)
+    const pulled = (await entries()).find((entry) => entry['id'] === `intervals-${event}`)!
+    expect(pulled).toMatchObject({ made_by: 'intervals', deleted_at: null, day: '2026-11-11' })
+    expect((await h.as('PUT', `/api/profiles/${rider}/plan-entries/intervals-${event}`, { ...entryBody(), base_revision: pulled['revision'], day: '2026-11-12', workout_source: 'mine', workout_id: `intervals-${event}`, name: 'Coach ride', document: pulled['document'] })).status).toBe(403)
+
+    h.intervals.events.get(event)!['start_date_local'] = '2026-11-13T00:00:00'
+    await later(900)
+    expect((await entries()).find((entry) => entry['id'] === `intervals-${event}`)).toMatchObject({ made_by: 'intervals', day: '2026-11-13', deleted_at: null })
   })
 
   it('lets go of what intervals.icu made when the rider disconnects, keeping a ridden one as their own', async () => {

@@ -27,6 +27,8 @@ export class FakeIntervals {
   duringFtpWrite: (() => Promise<void>) | null = null
   /** Runs while an event is being made, before it is answered: the rider changing the plan meanwhile. */
   duringEventCreate: (() => Promise<void>) | null = null
+  /** Answer the next POST, PUT or DELETE of an event with this status, then answer normally: a listing still works. */
+  failNextEventWrite: number | null = null
   /** Fail every call without an answer, as when the network is down. */
   unreachable = false
   /** Answer the next upload with this status and message instead of taking the file. */
@@ -100,6 +102,11 @@ export class FakeIntervals {
         const [oldest, newest] = [url.searchParams.get('oldest') ?? '', url.searchParams.get('newest') ?? '']
         const inside = [...this.events.values()].filter((event) => String(event['start_date_local']).slice(0, 10) >= oldest && String(event['start_date_local']).slice(0, 10) <= newest)
         return new Response(JSON.stringify(inside), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }
+      if (this.failNextEventWrite !== null && request.method !== 'GET') {
+        const status = this.failNextEventWrite
+        this.failNextEventWrite = null
+        return json(status, { error: 'down' })
       }
       if (id === null && request.method === 'POST') {
         await this.duringEventCreate?.()

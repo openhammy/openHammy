@@ -9,6 +9,7 @@ import {
   type FakeCadenceSensor,
   FakeBluetooth,
   type FakeHeartRateStrap,
+  type FakeZwiftControllerOptions,
   type FakeTrainer,
   type FakeTrainerOptions,
 } from './fakeBluetooth'
@@ -68,7 +69,7 @@ class Rig {
     }
   }
 
-  async pair(role: 'trainer' | 'heartRate' | 'cadence' = 'trainer') {
+  async pair(role: 'trainer' | 'heartRate' | 'cadence' | 'shifter' = 'trainer') {
     const result = await this.sensors.pair(role)
     await this.settle()
     return result
@@ -877,5 +878,97 @@ describe('releasing, forgetting and the next visit', () => {
     expect(visit.capabilities).toStrictEqual({})
     await rig.settle()
     expect(visit.capabilities.range).toStrictEqual({ minimum: 30, maximum: 600, increment: 1 })
+  })
+})
+
+// Intent: a Zwift controller pairs where the trainer does and shifts the virtual gear once per
+// press (the approved plan's piece 3). Frames are in zwiftController.test.ts; these run the adapter.
+describe('a Zwift controller as a shifter', () => {
+  async function ride(options: FakeZwiftControllerOptions = {}) {
+    const rig = new Rig()
+    const controller = rig.fake.addZwiftController(options)
+    const presses: number[] = []
+    rig.sensors.shiftPresses.subscribe((delta) => presses.push(delta))
+    const result = await rig.pair('shifter')
+    await rig.settle()
+    return { rig, controller, presses, result }
+  }
+
+  it('asks the chooser for either Zwift service, and lets the page read the firmware', async () => {
+    const { rig } = await ride()
+    const [request] = rig.fake.requests
+    expect(request?.filters).toStrictEqual([
+      { services: ['0000fc82-0000-1000-8000-00805f9b34fb'] },
+      { services: ['00000001-19ca-4651-86e5-fa29dcdd09d1'] },
+    ])
+    expect(request?.optionalServices).toContain('0000180a-0000-1000-8000-00805f9b34fb')
+  })
+
+  it('does not offer a controller in the trainer chooser, or a trainer in the shifter chooser', async () => {
+    const rig = new Rig()
+    rig.fake.addZwiftController()
+    rig.fake.devices.splice(0, 1)
+    expect(await rig.pair('trainer')).toStrictEqual({ kind: 'cancelled' })
+    const bare = new Rig()
+    expect(await bare.pair('shifter')).toStrictEqual({ kind: 'cancelled' })
+  })
+
+  it.each(['click', 'play', 'ride'] as const)('sends RideOn and then shifts once per press of a %s', async (kind) => {
+    const { rig, controller, presses, result } = await ride({ kind, firmware: '1.1.0' })
+    expect(result).toMatchObject({ kind: 'paired' })
+    expect(controller.handshaken).toBe(true)
+    expect(rig.sensors.isConnected('shifter')).toBe(true)
+    expect(rig.sensors.stateOf('shifter')).toBe('Connected')
+    controller.press('harder')
+    controller.release()
+    controller.press('easier')
+    controller.release()
+    expect(presses).toStrictEqual([1, -1])
+  })
+
+  it('works on the older controllers that offer the vendor service', async () => {
+    const { controller, presses } = await ride({ customService: true })
+    controller.press('harder')
+    expect(presses).toStrictEqual([1])
+  })
+
+  it('sends no presses before the handshake and none after it is forgotten', async () => {
+    const { rig, controller, presses } = await ride()
+    await rig.sensors.unpair('shifter')
+    controller.press('harder')
+    expect(presses).toStrictEqual([])
+  })
+
+  it('says firmware 1.3 or newer needs the Zwift app, and 1.2 does not', async () => {
+    const newer = await ride({ firmware: '1.3.1' })
+    expect(newer.rig.sensors.shifterFirmware).toBe('1.3.1')
+    expect(newer.rig.sensors.shifterNote).toBe('Needs the Zwift app to connect it about once a day')
+    const older = await ride({ firmware: '1.2.0' })
+    expect(older.rig.sensors.shifterNote).toBeUndefined()
+  })
+
+  it('says why a locked controller is not connected, without ending the ride or retrying in a loop', async () => {
+    const { rig, controller } = await ride({ firmware: '1.3.0', locked: true })
+    expect(rig.sensors.isConnected('shifter')).toBe(false)
+    expect(rig.sensors.stateOf('shifter')).toBe('Disconnected · Needs the Zwift app to connect it about once a day')
+    expect(controller.connectAttempts).toBe(1)
+  })
+
+  it('keeps the trainer connected when the controller is lost, and shifts again after it reconnects', async () => {
+    const rig = new Rig()
+    const controller = rig.fake.addZwiftController()
+    const presses: number[] = []
+    rig.sensors.shiftPresses.subscribe((delta) => presses.push(delta))
+    await rig.pair('trainer')
+    await rig.pair('shifter')
+    await rig.settle()
+    controller.dropout()
+    await rig.settle()
+    expect(rig.sensors.trainerConnected).toBe(true)
+    expect(rig.sensors.isConnected('shifter')).toBe(false)
+    await rig.advance(4)
+    expect(rig.sensors.isConnected('shifter')).toBe(true)
+    controller.press('harder')
+    expect(presses).toStrictEqual([1])
   })
 })

@@ -1,5 +1,5 @@
 import { type Browser, chromium } from 'playwright-core'
-import type { FakeTrainer } from '@openhammy/ride/fakeBluetooth'
+import type { FakeTrainer, FakeZwiftController } from '@openhammy/ride/fakeBluetooth'
 import { gradeForGear, nearestGear, realRatio } from '@openhammy/ride/gears'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { type RunningServer, startBuiltServer } from './server'
@@ -86,6 +86,65 @@ describe('riding a free ride', () => {
     await settleUploads(page, problems)
     expect(problems.list).toEqual([])
     await context.close()
+  })
+
+  it('shifts a gear for each press of a paired Zwift controller', async () => {
+    const bare = await startBuiltServer()
+    try {
+      const session = await seedRidingHousehold(browser, bare)
+      const context = await newRidingContext(browser, bare, session, {
+        viewport: { width: 1280, height: 900 },
+      })
+      const problems = await watchForProblems(context, bare.origin)
+      const page = await context.newPage()
+      await openToday(page)
+      await fillRoom(page)
+      await page.evaluate(() => {
+        const bridge = (globalThis as unknown as { openhammyBluetooth: { fake: import('@openhammy/ride/fakeBluetooth').FakeBluetooth; controller?: FakeZwiftController } }).openhammyBluetooth
+        bridge.controller = bridge.fake.addZwiftController({ kind: 'ride', firmware: '1.3.0', name: 'Zwift Ride' })
+      })
+      await page.getByTestId('today-free-ride').click()
+      const preflight = page.getByRole('dialog', { name: 'Ready to ride?' })
+      await preflight.waitFor()
+      await preflight.getByRole('button', { name: 'Pair trainer' }).click()
+      await shows(preflight.getByTestId('preflight-trainer'), 'connected')
+      await preflight.getByRole('button', { name: 'Pair Zwift shifter' }).click()
+      await shows(preflight.getByTestId('preflight-shifter'), 'Zwift Ride connected · Needs the Zwift app to connect it about once a day')
+      await preflight.getByRole('button', { name: 'Start workout' }).click()
+      const ride = page.getByTestId('ride-screen')
+      await ride.waitFor()
+      await pedal(page, 'pedal')
+      await showsExactly(ride.getByTestId('ride-gear'), 'Gear 4 of 24', 15_000)
+
+      const hold = (button: 'easier' | 'harder' | 'release'): Promise<void> =>
+        page.evaluate((next) => {
+          const { controller } = (globalThis as unknown as { openhammyBluetooth: { controller: FakeZwiftController } }).openhammyBluetooth
+          if (next === 'release') controller.release()
+          else controller.press(next)
+        }, button)
+      // The controller repeats a held button's message three times: one press is one gear.
+      await hold('harder')
+      await showsExactly(ride.getByTestId('ride-gear'), 'Gear 5 of 24')
+      await hold('release')
+      await hold('harder')
+      await showsExactly(ride.getByTestId('ride-gear'), 'Gear 6 of 24')
+      await hold('release')
+      await hold('easier')
+      await showsExactly(ride.getByTestId('ride-gear'), 'Gear 5 of 24')
+      await hold('release')
+      await page.waitForTimeout(500)
+      await showsExactly(ride.getByTestId('ride-gear'), 'Gear 5 of 24')
+
+      await ride.getByTestId('ride-end').click()
+      await page.getByRole('dialog', { name: 'End the ride?' }).getByRole('button', { name: 'End and save' }).click()
+      await page.getByTestId('completion-screen').waitFor()
+      await page.getByTestId('completion-done').click()
+      await settleUploads(page, problems)
+      expect(problems.list).toEqual([])
+      await context.close()
+    } finally {
+      await bare.stop()
+    }
   })
 
   it('rides a free ride in a household that has no FTP', async () => {

@@ -126,6 +126,32 @@ export function rowOf(check: Check, devices: Devices = noDevices, now: Date = ne
           }
       }
     }
+    case 'shifter': {
+      const shifter = check.shifter
+      switch (shifter.kind) {
+        case 'ready':
+          return {
+            title: 'Shifter',
+            detail: shifter.note === null ? `${shifter.name} connected · shifts your gear` : `${shifter.name} connected · ${shifter.note}`,
+            action: null,
+            identifier: 'preflight-shifter',
+          }
+        case 'notPaired':
+          return {
+            title: 'Shifter',
+            detail: 'Zwift Click, Play or Ride. Optional: the screen and the arrow keys shift too.',
+            action: act('pair', 'Pair', 'Pair Zwift shifter'),
+            identifier: 'preflight-shifter',
+          }
+        case 'notConnected':
+          return {
+            title: 'Shifter',
+            detail: `${shifter.name} not connected${shifter.note === null ? '' : ` · ${shifter.note}`}. Optional.`,
+            action: act('connect', 'Connect', 'Connect Zwift shifter'),
+            identifier: 'preflight-shifter',
+          }
+      }
+    }
     case 'targetsAboveTrainerMax': {
       const watts = Math.trunc(check.maximumWatts)
       return {

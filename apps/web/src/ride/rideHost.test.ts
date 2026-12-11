@@ -316,6 +316,30 @@ describe('RideHost: the ride', () => {
   })
 })
 
+// Intent: a press on a paired Zwift controller shifts the ride's gear once, as the screen's buttons do.
+describe('RideHost: a Zwift controller', () => {
+  it('shifts the gear of the ride in progress, one step per press, and stops when the ride ends', () => {
+    const { host, sensors, engines } = setup()
+    host.openPreflight(request())
+    host.start(ftp, figures)
+    const { engine } = engines[0]!
+    sensors.shiftPresses.send(1)
+    sensors.shiftPresses.send(1)
+    sensors.shiftPresses.send(-1)
+    expect(engine.shifts).toStrictEqual([1, 1, -1])
+    host.end()
+    sensors.shiftPresses.send(1)
+    expect(engine.shifts).toStrictEqual([1, 1, -1])
+  })
+
+  it('does nothing before a ride starts', () => {
+    const { host, sensors } = setup()
+    host.openPreflight(request())
+    sensors.shiftPresses.send(1)
+    expect(host.getState().ride).toBeNull()
+  })
+})
+
 describe('RideHost: an interrupted ride', () => {
   async function interrupted(storage: MemoryJournalStorage, id: string, name = 'Short Spin'): Promise<void> {
     const journal = await RideJournal.create(storage, {

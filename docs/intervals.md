@@ -59,7 +59,8 @@ Your Plan and your intervals.icu calendar go both ways, and **each side edits wh
   intervals.icu, openHammy's next change to that workout overwrites your edit. If you delete it on intervals.icu,
   it stays deleted there: openHammy keeps its own entry and stops sending it.
 - **Disconnecting** takes the workouts read from intervals.icu out of Plan, except ones you rode, which stay
-  as your own. Events openHammy made stay on intervals.icu.
+  as your own. Events openHammy made stay on intervals.icu; after you connect again, openHammy finds them by
+  their mark among the days it reads and updates them rather than making a second one.
 
 The plan sync uses the same API key and needs nothing more from you.
 

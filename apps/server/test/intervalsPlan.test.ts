@@ -1,6 +1,6 @@
 import { makeWorkout, steady } from '@openhammy/domain'
 import { encodeFitWorkout } from '@openhammy/ride/fitWorkout'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { signedInHarness, workoutDocument } from './helpers'
 import { RIDE, rideRow, samplesObject, sha } from './rideFixtures'
 
@@ -73,11 +73,13 @@ describe('sending planned workouts to intervals.icu', () => {
     await sync()
     expect(h.intervals.to('POST', '/athlete/0/events').map((request) => request.json!['external_id'])).toEqual(['openhammy-plan-p1'])
 
+    const [id] = [...h.intervals.events.keys()]
     await put('p1', { base_revision: 1, ride_id: RIDE })
     await put('p1', { base_revision: 2, ride_id: RIDE, day: '2026-11-11', deleted: true })
     await sync()
     expect(h.intervals.events.size).toBe(1)
-    expect(h.intervals.to('PUT', '/athlete/0/events')).toHaveLength(0)
+    expect(h.intervals.to('PUT', `/athlete/0/events/${id}`)).toHaveLength(0)
+    expect(h.intervals.to('DELETE', `/athlete/0/events/${id}`)).toHaveLength(0)
   })
 
   it('names an entry whose workout cannot be a file, and sends it once it changes', async () => {
@@ -95,6 +97,73 @@ describe('sending planned workouts to intervals.icu', () => {
     await sync()
     expect(h.intervals.to('POST', '/athlete/0/events')).toHaveLength(1)
     expect(await notSynced()).toEqual([])
+  })
+
+  it('keeps the event of an entry whose changed workout cannot be a file, and deletes it when the entry is removed', async () => {
+    const { h, put, sync, notSynced } = await connected()
+    const tooMany = { schemaVersion: 1, structure: { targetMode: 'relative', tolerance: 0.05, steps: [{ type: 'repeat', times: 51, steps: [{ type: 'steady', seconds: 60, target: 0.6 }] }] } }
+    await put('p1')
+    await sync()
+    const [id] = [...h.intervals.events.keys()]
+    await put('p1', { base_revision: 1, document: tooMany })
+    await sync()
+    await sync()
+    expect(await notSynced()).toHaveLength(1)
+    expect(h.intervals.to('PUT', `/athlete/0/events/${id}`)).toHaveLength(0)
+
+    await put('p1', { base_revision: 2, document: workoutDocument(900) })
+    await sync()
+    expect(h.intervals.to('PUT', `/athlete/0/events/${id}`)).toHaveLength(1)
+    expect(h.intervals.to('POST', '/athlete/0/events')).toHaveLength(1)
+
+    await put('p1', { base_revision: 3, document: tooMany })
+    await sync()
+    await put('p1', { base_revision: 4, document: tooMany, deleted: true })
+    await sync()
+    expect(h.intervals.to('DELETE', `/athlete/0/events/${id}`)).toHaveLength(1)
+    expect(h.intervals.events.size).toBe(0)
+  })
+
+  it('takes up an event it made before a reconnect instead of making a second one', async () => {
+    const { h, rider, put, sync } = await connected()
+    await put('p1')
+    await sync()
+    const [id] = [...h.intervals.events.keys()]
+    expect((await h.as('DELETE', `/api/intervals/profiles/${rider}/connection`)).status).toBe(200)
+    expect((await h.as('PUT', `/api/intervals/profiles/${rider}/connection`, { api_key: KEY, time_zone: 'Europe/Berlin' })).status).toBe(200)
+    await sync()
+    expect(h.intervals.to('POST', '/athlete/0/events')).toHaveLength(1)
+    expect(h.intervals.to('PUT', `/athlete/0/events/${id}`)).toHaveLength(1)
+    expect(h.intervals.events.size).toBe(1)
+    await sync()
+    expect(h.intervals.to('PUT', `/athlete/0/events/${id}`)).toHaveLength(1)
+  })
+
+  it('looks at the plan again at once when it changed while a pass was sending', async () => {
+    const { h, put, sync } = await connected()
+    await put('p1')
+    let once = true
+    h.intervals.duringEventCreate = async () => {
+      if (!once) return
+      once = false
+      await put('p2', { workout_id: 'second' })
+    }
+    await sync()
+    expect(h.intervals.to('POST', '/athlete/0/events').map((request) => request.json!['external_id'])).toEqual(['openhammy-plan-p1'])
+    await sync()
+    expect(h.intervals.to('POST', '/athlete/0/events').map((request) => request.json!['external_id'])).toEqual(['openhammy-plan-p1', 'openhammy-plan-p2'])
+  })
+
+  it('waits before trying again after a fault that is not an intervals.icu answer', async () => {
+    const { h, sync, later } = await connected()
+    const reading = vi.spyOn(h.intervalsService['api'], 'workouts').mockRejectedValue(new Error('unexpected'))
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    await sync()
+    await sync()
+    expect(reading).toHaveBeenCalledTimes(1)
+    await later(16)
+    expect(reading).toHaveBeenCalledTimes(2)
+    quiet.mockRestore()
   })
 
   it('waits out a 429 and tries the same step again, without making a second event', async () => {
@@ -165,6 +234,8 @@ describe('reading the calendar into the plan', () => {
       ['Ride by feel', 'It has no steps to ride'],
       ['Broken', expect.stringMatching(/FIT/u)],
     ])
+    const stored = h.db.prepare('SELECT event_id FROM intervals_skipped ORDER BY event_id').all() as { event_id: string }[]
+    expect(stored.map((row) => row.event_id)).toEqual([...h.intervals.events.keys()].map(String).sort())
   })
 
   it('does not read again within fifteen minutes, but reads when the Plan is opened', async () => {

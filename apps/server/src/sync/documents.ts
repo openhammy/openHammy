@@ -151,7 +151,7 @@ function isUniqueViolation(error: unknown): boolean {
  * `push_plan_entry`: the whole entry is sent each time, a removal included (`deleted`, with the
  * content kept). A ride rides at most one live entry; a second one is refused as `ride_already_planned`.
  * `madeBy` is only ever given by the AI connection or the intervals.icu sync, for an entry it creates; it is stored with a new row
- * and never changed afterwards. `bySync` is the intervals.icu sync changing an entry it made.
+ * and changed only when the rider disconnects intervals.icu, which makes what was ridden their own. `bySync` is the intervals.icu sync changing an entry it made.
  */
 export function pushPlanEntry(db: Db, now: Date, profileId: string, idValue: string | undefined, body: Json, madeBy: 'ai' | 'intervals' | null = null, bySync = false): PushOutcome<ReturnType<typeof wirePlanEntry>> {
   const id = idParam(idValue)

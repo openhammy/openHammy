@@ -11,6 +11,7 @@ import { FakeLibrary } from '../library/fakeLibrary'
 import { LibraryProvider } from '../library/LibraryProvider'
 import { FakePlan } from './fakePlan'
 import { PlanPage } from './PlanPage'
+import { RideLauncherProvider } from '../ride/RideProvider'
 import { seedEntry } from './testPlan'
 import { PlanTestProviders } from './testProviders'
 
@@ -31,7 +32,9 @@ function showPlan() {
   return render(
     <PlanTestProviders plan={plan} history={new FakeHistory()} intervals={intervals}>
       <LibraryProvider services={{ backend: library, loadCatalog: () => Promise.resolve(catalog) }}>
-        <PlanPage rider={rider} now={now} />
+        <RideLauncherProvider launch={() => undefined}>
+          <PlanPage rider={rider} now={now} />
+        </RideLauncherProvider>
       </LibraryProvider>
     </PlanTestProviders>,
   )
@@ -63,6 +66,7 @@ describe('a workout read from intervals.icu', () => {
     await click(within(rowOn('2026-10-16')).getByRole('button', { name: `Actions for ${rec.name}` }))
     expect(screen.queryByRole('menuitem', { name: 'Delete' })).toBeNull()
     expect(screen.queryByRole('menuitem', { name: 'Move to…' })).toBeNull()
+    expect(screen.getByRole('menuitem', { name: 'Ride' })).toBeTruthy()
 
     await click(within(rowOn('2026-10-16')).getByRole('link'))
     await screen.findByRole('heading', { name: rec.name })

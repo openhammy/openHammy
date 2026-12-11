@@ -25,6 +25,8 @@ export class FakeIntervals {
   refuseBodyWith: number | null = null
   /** Runs while an FTP write is in flight, before it is answered: the rider changing something meanwhile. */
   duringFtpWrite: (() => Promise<void>) | null = null
+  /** Runs while an event is being made, before it is answered: the rider changing the plan meanwhile. */
+  duringEventCreate: (() => Promise<void>) | null = null
   /** Fail every call without an answer, as when the network is down. */
   unreachable = false
   /** Answer the next upload with this status and message instead of taking the file. */
@@ -100,6 +102,7 @@ export class FakeIntervals {
         return new Response(JSON.stringify(inside), { status: 200, headers: { 'Content-Type': 'application/json' } })
       }
       if (id === null && request.method === 'POST') {
+        await this.duringEventCreate?.()
         const made = this.nextEvent++
         this.events.set(made, { ...body, id: made })
         return json(201, { ...body, id: made })

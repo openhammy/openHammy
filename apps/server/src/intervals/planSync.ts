@@ -81,7 +81,8 @@ const dayOf = (at: Date, timeZone: string | null): string => {
 export async function syncPlan(context: PlanSyncContext): Promise<PlanSyncOutcome> {
   const run = new Pass(context)
   try {
-    await run.send()
+    await run.list()
+    if (run.outcome.result === 'done') await run.send()
     if (run.outcome.result === 'done') await run.read()
   } catch (error) {
     if (!(error instanceof IntervalsFailure)) throw error
@@ -94,6 +95,12 @@ class Pass {
   outcome: PlanSyncOutcome = { result: 'done', waitAtLeast: 0 }
   private readonly at: string
   private readonly today: string
+  /** The calendar's events from the days read, listed before anything is sent. */
+  private events: Record<string, unknown>[] = []
+  /** The events openHammy made that are on the calendar, by external id: one made before and forgotten (a reconnect, a lost reply) is taken up again, not made twice. */
+  private readonly madeByUs = new Map<string, string>()
+  /** Events made or changed in this pass, which the list read before it does not show. */
+  private readonly touched = new Set<string>()
 
   constructor(private readonly c: PlanSyncContext) {
     this.at = timestamp(c.now)
@@ -134,6 +141,23 @@ class Pass {
     this.c.db.prepare('DELETE FROM intervals_events WHERE profile_id = ? AND entry_id = ?').run(this.c.profileId, entryId)
   }
 
+  private oldest = ''
+  private newest = ''
+
+  /** Lists the calendar, the one read this pass works from. */
+  async list(): Promise<void> {
+    this.oldest = addDays(this.today, -INTERVALS_PLAN_DAYS_BACK)
+    this.newest = addDays(this.today, INTERVALS_PLAN_DAYS_AHEAD)
+    const reply = await this.c.api.workouts(this.c.apiKey, this.oldest, this.newest)
+    if (this.halts(reply)) return
+    if (!reply.ok) return this.stop('retry', 0)
+    this.events = reply.items.filter(isRecord)
+    for (const event of this.events) {
+      const external = event['external_id']
+      if (event['id'] !== undefined && typeof external === 'string' && isOpenHammyEventId(external)) this.madeByUs.set(external, String(event['id']))
+    }
+  }
+
   // MARK: Sending
 
   /** Makes the calendar match the entries openHammy made. */
@@ -152,7 +176,7 @@ class Pass {
       if (action === 'none') continue
       if (action === 'delete') {
         if (await this.remove(row, held!)) return
-      } else if (await this.put(row, key, action === 'create' ? null : held!.event_id)) return
+      } else if (await this.put(row, key, action === 'create' ? (this.madeByUs.get(intervalsPlanExternalId(row.id)) ?? null) : held!.event_id)) return
     }
   }
 
@@ -185,7 +209,7 @@ class Pass {
   private async put(row: PlanEntryDb, key: string, eventId: string | null): Promise<boolean> {
     const made = this.eventOf(row)
     if ('problem' in made) {
-      this.record(row.id, 'push', 'failed', null, key, made.problem)
+      this.record(row.id, 'push', 'failed', eventId, key, made.problem)
       return false
     }
     const reply = eventId === null ? await this.c.api.createEvent(this.c.apiKey, made.event) : await this.c.api.updateEvent(this.c.apiKey, eventId, made.event)
@@ -201,6 +225,7 @@ class Pass {
     }
     const id = reply.body['id']
     const known = typeof id === 'string' || typeof id === 'number' ? String(id) : eventId
+    if (known !== null) this.touched.add(known)
     if (known === null) this.record(row.id, 'push', 'failed', null, key, 'intervals.icu gave no event id')
     else this.record(row.id, 'push', 'synced', known, key)
     return false
@@ -217,27 +242,21 @@ class Pass {
 
   // MARK: Reading
 
-  private readonly skipped: PlanSyncSkip[] = []
+  private readonly skipped: { eventId: string; skip: PlanSyncSkip }[] = []
 
   /** Reads the calendar and makes the entries intervals.icu made match it. */
   async read(): Promise<void> {
-    const { db, profileId, api, apiKey } = this.c
-    const oldest = addDays(this.today, -INTERVALS_PLAN_DAYS_BACK)
-    const newest = addDays(this.today, INTERVALS_PLAN_DAYS_AHEAD)
-    const reply = await api.workouts(apiKey, oldest, newest)
-    if (this.halts(reply)) return
-    if (!reply.ok) return this.stop('retry', 0)
-
-    const events = reply.items.filter(isRecord)
-    const present = new Set<string>()
+    const { db, profileId } = this.c
+    const { oldest, newest } = this
+    const present = new Set<string>(this.touched)
     const rideable = new Set<string>()
     const ours = new Set((db.prepare("SELECT event_id FROM intervals_events WHERE profile_id = ? AND origin = 'push' AND event_id IS NOT NULL").all(profileId) as { event_id: string }[]).map((row) => row.event_id))
-    for (const event of events) {
+    for (const event of this.events) {
       const eventId = event['id'] === undefined ? '' : String(event['id'])
       if (eventId === '') continue
       present.add(eventId)
       if (ours.has(eventId) || isOpenHammyEventId(event['external_id'])) continue
-      const imported = this.convert(event)
+      const imported = this.convert(eventId, event)
       if (imported === null) continue
       rideable.add(eventId)
       this.take(eventId, imported)
@@ -247,18 +266,18 @@ class Pass {
     db.transaction(() => {
       db.prepare('DELETE FROM intervals_skipped WHERE profile_id = ?').run(profileId)
       const insert = db.prepare('INSERT OR REPLACE INTO intervals_skipped (profile_id, event_id, day, name, reason) VALUES (?, ?, ?, ?, ?)')
-      for (const [index, skip] of this.skipped.entries()) insert.run(profileId, String(index), skip.day, skip.name, skip.reason)
+      for (const { eventId, skip } of this.skipped) insert.run(profileId, eventId, skip.day, skip.name, skip.reason)
     })()
   }
 
   /** The workout an event stands for, or null (after noting why) when openHammy can't ride it. */
-  private convert(event: Record<string, unknown>): { name: string; day: string; document: string } | null {
+  private convert(eventId: string, event: Record<string, unknown>): { name: string; day: string; document: string } | null {
     const startDate = typeof event['start_date_local'] === 'string' ? event['start_date_local'].slice(0, 10) : ''
     const day = /^\d{4}-\d{2}-\d{2}$/u.test(startDate) ? startDate : this.today
     const eventName = typeof event['name'] === 'string' && event['name'].trim() !== '' ? event['name'] : null
     const name = importedWorkoutName(eventName, 'Workout from intervals.icu')
     const skip = (reason: string): null => {
-      this.skipped.push({ direction: 'in', day, name, reason })
+      this.skipped.push({ eventId, skip: { direction: 'in', day, name, reason } })
       return null
     }
     const workout = isRecord(event['workout']) ? event['workout'] : {}

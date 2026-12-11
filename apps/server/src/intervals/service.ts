@@ -7,7 +7,7 @@ import { wireDetails } from '../sync/rows'
 import { timestamp } from '../time'
 import type { Clock } from '../time'
 import { type IntervalsReply, IntervalsApi, IntervalsFailure } from './api'
-import { releasePulledEntries, sendSkips, syncPlan } from './planSync'
+import { type PlanSyncOutcome, releasePulledEntries, sendSkips, syncPlan } from './planSync'
 
 interface ConnectionDb {
   profile_id: string
@@ -351,31 +351,38 @@ export class IntervalsService {
     return [...sendSkips(this.db, profileId), ...incoming]
   }
 
-  /** The Plan was opened, or the rider asked: read the calendar now rather than at the next turn. */
-  syncPlanNow(profileId: string): void {
-    this.planChanged(profileId)
-  }
-
   private async syncPlanOf(profileId: string): Promise<void> {
     const connection = this.connection(profileId)
     if (connection === undefined || connection.plan_next_at === null) return
-    const outcome = await syncPlan({
-      db: this.db,
-      api: this.api,
-      now: this.clock(),
-      profileId,
-      apiKey: connection.api_key,
-      timeZone: connection.time_zone,
-      connectedAt: connection.connected_at,
-      ftp: this.bodyNow(profileId).ftp,
-    })
+    // planChanged does not wait for the rider's lock. Until the pass ends, plan_next_at holds a marker no change can equal: a change made meanwhile replaces it, and the plan stays due then.
+    const marker = timestamp(new Date(this.clock().getTime() + PLAN_READ_INTERVAL_SECONDS * 1000))
+    this.db.prepare('UPDATE intervals_connection SET plan_next_at = ? WHERE profile_id = ?').run(marker, profileId)
+    let outcome: PlanSyncOutcome
+    try {
+      outcome = await syncPlan({
+        db: this.db,
+        api: this.api,
+        now: this.clock(),
+        profileId,
+        apiKey: connection.api_key,
+        timeZone: connection.time_zone,
+        connectedAt: connection.connected_at,
+        ftp: this.bodyNow(profileId).ftp,
+      })
+    } catch (error) {
+      // Not an intervals.icu answer: wait as for one, so a fault in the data never repeats at the worker's pace.
+      console.error('openHammy: an intervals.icu plan sync failed unexpectedly', error instanceof Error ? error.name : 'unknown')
+      outcome = { result: 'retry', waitAtLeast: 0 }
+    }
     if (outcome.result === 'dropped') return this.dropConnection(profileId)
+    const changedMeanwhile = this.connection(profileId)?.plan_next_at !== marker
     const retry = outcome.result === 'retry'
-    const attempts = retry ? connection.plan_attempts + 1 : 0
+    const attempts = retry && !changedMeanwhile ? connection.plan_attempts + 1 : 0
     const wait = retry ? Math.max(retryDelaySeconds(attempts), Math.min(outcome.waitAtLeast, MAX_RETRY_AFTER_SECONDS)) : PLAN_READ_INTERVAL_SECONDS
+    const next = changedMeanwhile ? null : timestamp(new Date(this.clock().getTime() + wait * 1000))
     this.db
-      .prepare('UPDATE intervals_connection SET plan_next_at = ?, plan_attempts = ?, updated_at = ? WHERE profile_id = ?')
-      .run(timestamp(new Date(this.clock().getTime() + wait * 1000)), attempts, timestamp(this.clock()), profileId)
+      .prepare('UPDATE intervals_connection SET plan_next_at = COALESCE(?, plan_next_at), plan_attempts = ?, updated_at = ? WHERE profile_id = ?')
+      .run(next, attempts, timestamp(this.clock()), profileId)
   }
 
   // MARK: The worker

@@ -97,8 +97,10 @@ export interface PlanRow {
   /** Null on a rest day. */
   readonly item: PlanItem | null
   readonly id: string
-  /** A workout still to ride can be dragged to another day; a rest day or a ridden workout can't. */
+  /** A workout openHammy owns and has still to ride can be dragged to another day; a rest day, a ridden workout or one from intervals.icu can't. */
   readonly isMovable: boolean
+  /** A workout still to ride can be ridden, whoever made it; the ones intervals.icu made can't be moved or swapped but can be ridden. */
+  readonly canRide: boolean
   /** A ridden workout opens its ride; any other workout, still to ride or Missed, its detail; a rest day the picker. */
   readonly action: PlanAction
 }
@@ -155,7 +157,7 @@ function rowFor(day: PlanDayModel, item: PlanItem | null): PlanRow {
       : item.status.kind === 'done'
         ? { kind: 'openRide', rideId: item.status.rideId }
         : { kind: 'openWorkout', entryId: item.entry.id }
-  return { day, item, id: item?.entry.id ?? `rest-${day.day}`, isMovable: item !== null && item.status.kind !== 'done' && item.entry.madeBy !== 'intervals', action }
+  return { day, item, id: item?.entry.id ?? `rest-${day.day}`, isMovable: item !== null && item.status.kind !== 'done' && item.entry.madeBy !== 'intervals', canRide: item !== null && item.status.kind !== 'done', action }
 }
 
 /** One week of a rider's plan (Monday to Sunday) as the Plan page and Today show it: each day with its entries and their state, and the week's load. */

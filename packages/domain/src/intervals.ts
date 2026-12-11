@@ -119,7 +119,7 @@ export interface SentEvent {
   readonly sentKey: string | null
   /** The event was deleted on intervals.icu: openHammy keeps its entry and sends nothing more for it. */
   readonly detached: boolean
-  /** The entry could not be turned into a file for this key. */
+  /** intervals.icu refused this key of the entry, or it could not be turned into a file: it is not sent again until the entry changes. */
   readonly failedKey: string | null
 }
 
@@ -132,7 +132,8 @@ export function planSendAction(entry: SendableEntry, sent: SentEvent | null, con
   if (sent === null) return entry.removed || entry.ridden || entry.day < connectedDay ? 'none' : 'create'
   if (sent.detached || entry.ridden) return 'none'
   if (entry.removed) return sent.hasEvent ? 'delete' : 'none'
-  if (!sent.hasEvent) return sent.failedKey === entry.key ? 'none' : 'create'
+  if (sent.failedKey === entry.key) return 'none'
+  if (!sent.hasEvent) return 'create'
   return sent.sentKey === entry.key ? 'none' : 'update'
 }
 

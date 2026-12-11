@@ -160,13 +160,13 @@ function EntryCard({ row, view, actions, column }: { row: PlanRow; view: PlanVie
         <ProfileChart segments={segments} label="Workout profile" decorative height={68} ceiling={previewCeiling(segments, ftp)} ftpWatts={ftp} showFtpLine={ftp !== null} gap={6} />
       </div>
       <div className="ph-card-actions">
+        {row.canRide && ride !== undefined && (
+          <button type="button" className="ph-pill primary" onClick={() => ride(entry)}>
+            Ride
+          </button>
+        )}
         {row.isMovable ? (
           <>
-            {ride !== undefined && (
-              <button type="button" className="ph-pill primary" onClick={() => ride(entry)}>
-                Ride
-              </button>
-            )}
             <button type="button" className="ph-pill" onClick={() => actions.move(entry)} aria-label={`Move ${entry.workout.name}`}>
               Move
             </button>
@@ -176,7 +176,7 @@ function EntryCard({ row, view, actions, column }: { row: PlanRow; view: PlanVie
           </>
         ) : (
           path !== null && (
-            <a className="ph-pill primary" href={path} onClick={(event) => followInApp(event, path, open)}>
+            <a className={row.canRide && ride !== undefined ? 'ph-pill' : 'ph-pill primary'} href={path} onClick={(event) => followInApp(event, path, open)}>
               {row.action.kind === 'openRide' ? 'Open the ride' : 'Details'}
             </a>
           )
@@ -333,7 +333,7 @@ export function PlanPhoneWeek({ view, day, actions, column }: { view: PlanView; 
                     event.dataTransfer.effectAllowed = 'move'
                   }}
                   title={entry.workout.name}
-                  actions={entryActions(entry, true, actions)}
+                  actions={entryActions(entry, { canRide: true, canMove: entry.madeBy !== 'intervals' }, actions)}
                 >
                   <span className="ph-date" aria-hidden="true">
                     <small>{weekdaysShort[date.getDay()]}</small>

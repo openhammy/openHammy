@@ -61,14 +61,14 @@ describe('Ride on a Plan row', () => {
   it('is the first action of a workout still to ride, in its swipe and its ⋯ menu', () => {
     const ride = vi.fn()
     const actions: EntryActions = { ride, move: noop, remove: noop }
-    const labels = entryActions(entry, true, actions).map((action) => action.label)
+    const labels = entryActions(entry, { canRide: true, canMove: true }, actions).map((action) => action.label)
     expect(labels).toStrictEqual(['Ride', 'Move', 'Delete'])
-    entryActions(entry, true, actions)[0]!.onSelect()
+    entryActions(entry, { canRide: true, canMove: true }, actions)[0]!.onSelect()
     expect(ride).toHaveBeenCalledWith(entry)
   })
 
   it('is not an action of a workout that has been ridden, or where riding isn’t offered', () => {
-    expect(entryActions(entry, false, { ride: vi.fn(), move: noop, remove: noop }).map((action) => action.label)).toStrictEqual(['Delete'])
-    expect(entryActions(entry, true, { move: noop, remove: noop }).map((action) => action.label)).toStrictEqual(['Move', 'Delete'])
+    expect(entryActions(entry, { canRide: false, canMove: false }, { ride: vi.fn(), move: noop, remove: noop }).map((action) => action.label)).toStrictEqual(['Delete'])
+    expect(entryActions(entry, { canRide: true, canMove: true }, { move: noop, remove: noop }).map((action) => action.label)).toStrictEqual(['Move', 'Delete'])
   })
 })

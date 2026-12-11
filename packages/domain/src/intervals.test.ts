@@ -70,6 +70,9 @@ describe('which side edits a planned workout', () => {
     ['has nothing to delete for an entry that never got an event', entry({ removed: true }), sent({ hasEvent: false, sentKey: null }), 'none'],
     ['tries an entry that failed again only when it changed', entry({ key: 'k2' }), sent({ hasEvent: false, sentKey: null, failedKey: 'k1' }), 'create'],
     ['does not retry an entry that failed and did not change', entry(), sent({ hasEvent: false, sentKey: null, failedKey: 'k1' }), 'none'],
+    ['does not resend a change intervals.icu refused for an entry with an event', entry({ key: 'k2' }), sent({ sentKey: null, failedKey: 'k2' }), 'none'],
+    ['updates the event of a refused entry once it changes again', entry({ key: 'k3' }), sent({ sentKey: null, failedKey: 'k2' }), 'update'],
+    ['deletes the event of a refused entry that is removed', entry({ key: 'k2', removed: true }), sent({ sentKey: null, failedKey: 'k2' }), 'delete'],
   ] as const)('%s', (_, planned, state, action) => {
     expect(planSendAction(planned, state, connectedDay)).toBe(action)
   })

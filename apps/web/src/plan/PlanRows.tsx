@@ -98,11 +98,17 @@ export interface EntryActions {
   readonly remove: (entry: PlanEntry) => void
 }
 
+/** What a row's workout offers: a workout from intervals.icu can be ridden but not moved or deleted. */
+export interface EntryAbilities {
+  readonly canRide: boolean
+  readonly canMove: boolean
+}
+
 /** A workout's actions, for its swipe and its ⋯: Ride and Move while it is still to ride, and Delete. */
-export function entryActions(entry: PlanEntry, canMove: boolean, actions: EntryActions): SwipeAction[] {
+export function entryActions(entry: PlanEntry, { canRide, canMove }: EntryAbilities, actions: EntryActions): SwipeAction[] {
   const ride = actions.ride
   return [
-    ...(canMove && ride !== undefined ? [{ label: 'Ride', onSelect: () => ride(entry) }] : []),
+    ...(canRide && ride !== undefined ? [{ label: 'Ride', onSelect: () => ride(entry) }] : []),
     ...(canMove ? [{ label: 'Move', onSelect: () => actions.move(entry) }] : []),
     ...(entry.madeBy === 'intervals' ? [] : [{ label: 'Delete', destructive: true, onSelect: () => actions.remove(entry) }]),
   ]
@@ -164,7 +170,7 @@ export function RestButton({ day, onAdd }: { day: PlanDay; onAdd: (day: PlanDay)
 }
 
 /** The ⋯ of a workout row: Ride and Move to… while it is still to ride, and Delete. */
-export function RowMenu({ entry, canMove, actions }: { entry: PlanEntry; canMove: boolean; actions: EntryActions }) {
+export function RowMenu({ entry, canRide, canMove, actions }: EntryAbilities & { entry: PlanEntry; actions: EntryActions }) {
   const name = entry.workout.name
   return (
     <Menu
@@ -173,7 +179,7 @@ export function RowMenu({ entry, canMove, actions }: { entry: PlanEntry; canMove
       triggerClassName="row-more"
       align="end"
       items={[
-        ...(canMove && actions.ride !== undefined ? [{ label: 'Ride', onSelect: () => actions.ride?.(entry) }] : []),
+        ...(canRide && actions.ride !== undefined ? [{ label: 'Ride', onSelect: () => actions.ride?.(entry) }] : []),
         ...(canMove ? [{ label: 'Move to…', onSelect: () => actions.move(entry) }] : []),
         ...(entry.madeBy === 'intervals' ? [] : [{ label: 'Delete', destructive: true, onSelect: () => actions.remove(entry) }]),
       ]}

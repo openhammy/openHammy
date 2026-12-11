@@ -55,7 +55,7 @@ export function registerIntervalsRoutes(api: Hono<AppEnv>, services: Services): 
 
   // The Plan was opened: look at the calendar now instead of at the next turn.
   api.post('/intervals/profiles/:profile/plan/sync', (c) => {
-    intervals.syncPlanNow(requireProfile(db, c.req.param('profile')))
+    intervals.planChanged(requireProfile(db, c.req.param('profile')))
     return c.body(null, 204)
   })
 }

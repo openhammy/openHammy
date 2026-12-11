@@ -1268,7 +1268,20 @@ html[data-platform='android'] .stat dd {
   gap: 4px;
 }
 
+.free-field {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px var(--space-s);
+}
+
+.free-field > p {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
 .kind-field > span,
+.free-field > span,
 .commit-field label {
   font-size: 13px;
   font-weight: 600;

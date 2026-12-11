@@ -87,6 +87,8 @@ const fit = {
   subSportIndoorCycling: 6,
   durationTime: 0,
   durationRepeatUntilStepsComplete: 6,
+  /** An open target: the device holds nothing, as in a free ride block. */
+  targetOpen: 2,
   targetPower: 4,
   targetCadence: 3,
   intensityActive: 0,
@@ -122,6 +124,8 @@ interface Slice {
   readonly cadence: Cadence | undefined
   readonly name: string | undefined
   readonly intensity: number
+  /** A free ride block: written with an open target, because the rider sets the resistance. */
+  readonly free?: true
 }
 
 type Node = { readonly kind: 'step'; readonly slice: Slice } | { readonly kind: 'repeat'; readonly times: number; readonly children: readonly Node[] }
@@ -155,7 +159,7 @@ function nodesOf(steps: readonly Step[], relative: boolean, ftpWatts: number | n
     const position = depth === 0 && index === 0 ? 'first' : depth === 0 && index === steps.length - 1 ? 'last' : 'middle'
     switch (step.type) {
       case 'steady':
-        return [{ kind: 'step', slice: { seconds: step.seconds, target: step.target, cadence: step.cadence, name: step.name, intensity: intensityOf(share(step.target, relative, ftpWatts), position) } }]
+        return [{ kind: 'step', slice: { seconds: step.seconds, target: step.target, cadence: step.cadence, name: step.name, intensity: intensityOf(share(step.target, relative, ftpWatts), position), ...(step.free === true ? { free: true as const } : {}) } }]
       case 'ramp': {
         const slices = rampSlices(step.seconds, step.from, step.to)
         const mean = share((step.from + step.to) / 2, relative, ftpWatts)
@@ -269,7 +273,7 @@ export function encodeFitWorkout(workout: ExportableWorkout, options: FitWorkout
 }
 
 function stepFields(index: number, slice: Slice, relative: boolean, tolerance: number): (FitField | undefined)[] {
-  const power = powerBand(slice.target, relative, tolerance)
+  const power = slice.free === true ? undefined : powerBand(slice.target, relative, tolerance)
   const milliseconds = Math.round(slice.seconds * 1_000)
   if (!(milliseconds > 0) || milliseconds > maxUint32 - 1) throw new FitWorkoutFailure('invalidWorkout')
   const cadence = slice.cadence === undefined ? undefined : cadenceBand(slice.cadence)
@@ -279,10 +283,14 @@ function stepFields(index: number, slice: Slice, relative: boolean, tolerance: n
     name === undefined || name === '' ? undefined : field.string(0, name, 32),
     field.enumeration(1, fit.durationTime),
     field.uint32(2, milliseconds),
-    field.enumeration(3, fit.targetPower),
-    field.uint32(4, 0), // 0: the target is the custom range below
-    field.uint32(5, power.low),
-    field.uint32(6, power.high),
+    ...(power === undefined
+      ? [field.enumeration(3, fit.targetOpen), field.uint32(4, 0)]
+      : [
+          field.enumeration(3, fit.targetPower),
+          field.uint32(4, 0), // 0: the target is the custom range below
+          field.uint32(5, power.low),
+          field.uint32(6, power.high),
+        ]),
     field.enumeration(7, slice.intensity),
     ...(cadence === undefined
       ? []

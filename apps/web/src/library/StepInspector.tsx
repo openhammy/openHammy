@@ -6,6 +6,7 @@ import {
   aimTarget,
   aiming,
   durationRange,
+  freed,
   durationText,
   nudgedDuration,
   nudgedTarget,
@@ -24,6 +25,7 @@ import {
   roleTitle,
 } from '@openhammy/domain'
 import { SegmentedControl } from '../ui/controls/SegmentedControl'
+import { Switch } from '../ui/controls/Switch'
 import { Icon } from '../ui/Icon'
 import { ZoneKeys } from './AddStep'
 import { CommitField } from './fields'
@@ -178,6 +180,13 @@ export function StepInspector({
               }}
             />
           </div>
+          {step.type === 'steady' && (
+            <div className="free-field">
+              <span id={`free-${stepId}`}>Free ride</span>
+              <Switch label="Free ride" checked={step.free === true} onChange={(on) => onChange((copy) => void copy.replaceSelected(freed(step, on)))} />
+              <p className="muted small">You set the resistance with the virtual gears. The target is only an aim.</p>
+            </div>
+          )}
           <div className="duration-field">
             <CommitField
               key={`duration-${stepId}`}
@@ -212,7 +221,7 @@ export function StepInspector({
               key={`target-${stepId}`}
               step={step}
               field="target"
-              title="Target"
+              title={step.free === true ? 'Aim' : 'Target'}
               ftpWatts={ftpWatts}
               onSet={(target, session) => set(settingTarget(step, target, 'target'), session)}
             />

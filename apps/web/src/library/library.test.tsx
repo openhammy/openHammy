@@ -566,6 +566,43 @@ describe('adding steps and setting several together', () => {
     expect(targetsOf(panel)).toEqual(['51% · 134 W', '66% · 173 W'])
   })
 
+  // Intent: free ride blocks (OPEN-28 piece 2): Add step › Free ride, a switch on a steady step, and bulk edit.
+  it('adds a free ride block from Add step, worded as a free ride with its aim', async () => {
+    const panel = await open()
+    await click(panel.getByRole('button', { name: 'Add step' }))
+    await click(addPanel().getByRole('radio', { name: 'Free ride' }))
+    await click(addPanel().getByRole('button', { name: /^Zone 4, Threshold/u }))
+    await click(screen.getByTestId('add-step-add'))
+    expect(stepRows(panel).map((row) => row.querySelector('.step-text b')?.textContent)).toEqual(['Warm-up · Z1', 'Free ride'])
+    expect(targetsOf(panel)).toEqual(['50% · 131 W', 'aim 100% · 262 W'])
+  })
+
+  it('switches a steady step to a free ride and back, and a ramp has no switch', async () => {
+    const panel = await open()
+    await click(stepRows(panel)[0]!)
+    const inspector = within(panel.getByRole('region', { name: 'Step details' }))
+    await click(inspector.getByRole('switch', { name: 'Free ride' }))
+    expect(targetsOf(panel)).toEqual(['aim 50% · 131 W'])
+    await click(inspector.getByRole('switch', { name: 'Free ride' }))
+    expect(targetsOf(panel)).toEqual(['50% · 131 W'])
+    await click(inspector.getByRole('switch', { name: 'Free ride' }))
+    await click(inspector.getByRole('radio', { name: 'Ramp' }))
+    expect(inspector.queryByRole('switch', { name: 'Free ride' })).toBeNull()
+    expect(targetsOf(panel)[0]).not.toContain('aim')
+  })
+
+  it('makes several picked steps free rides as one change that one Undo puts back', async () => {
+    const panel = await open()
+    await addFromPanel(panel)
+    await click(panel.getByTestId('editor-select'))
+    await click(stepRows(panel)[0]!)
+    await click(stepRows(panel)[1]!)
+    await click(within(screen.getByTestId('bulk-panel')).getByRole('switch', { name: 'Free ride' }))
+    expect(targetsOf(panel)).toEqual(['aim 50% · 131 W', 'aim 65% · 170 W'])
+    await click(panel.getByRole('button', { name: 'Undo' }))
+    expect(targetsOf(panel)).toEqual(['50% · 131 W', '65% · 170 W'])
+  })
+
   it('does not pick a repeat, and leaves Select when Add step is pressed', async () => {
     const panel = await open()
     await addFromPanel(panel, 'Add repeat')

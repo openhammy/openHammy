@@ -13,6 +13,7 @@ import {
   type Step,
   type Workout,
   flatten,
+  isFreeStep,
   laidOut,
   makeWorkout,
   steady,
@@ -164,6 +165,8 @@ export interface ProfileSegment {
   readonly endIntensity: number
   /** Null where the zone isn't known (fixed watts without an FTP). */
   readonly zone: number | null
+  /** A free ride block: drawn hatched, since the rider sets the resistance. */
+  readonly free?: true
 }
 
 /** How the chart turns targets into its intensities, where 1 is the FTP line. */
@@ -197,6 +200,7 @@ export function chartSegments(workout: LibraryWorkout, ftpWatts: number | null):
       startIntensity: start,
       endIntensity: end,
       zone: scale.knowsFTP ? zoneForRatio((start + end) / 2) : null,
+      ...(step.free === true ? { free: true as const } : {}),
     }
   })
 }
@@ -211,6 +215,7 @@ export function relativeSegments(flat: FlattenedWorkout): ProfileSegment[] {
       startIntensity: from,
       endIntensity: to,
       zone: zoneForRatio((from + to) / 2),
+      ...(step.free === true ? { free: true as const } : {}),
     }
   })
 }
@@ -272,21 +277,40 @@ export function structureItems(workout: LibraryWorkout, rows: readonly OutlineRo
 /** "Then +4% of FTP every minute": the open-ended test's line for the rest of its rise. */
 export const openEndedTitle = `Then ${riseDescription}`
 
-/** Whether the row is a test's free effort (the 20-minute test's effort), where the resistance is the rider's. */
+/** Whether the row is a free effort, where the resistance is the rider's: a free ride block, or the 20-minute test's effort. */
 export function isFreeEffort(workout: LibraryWorkout, row: OutlineRow): boolean {
+  return row.free === true || isTestEffort(workout, row)
+}
+
+function isTestEffort(workout: LibraryWorkout, row: OutlineRow): boolean {
   return rowDepth(row) === 0 && workout.test === 'twentyMinute' && row.path[0] === 3
 }
 
 /**
  * The flattened steps whose resistance is the rider's (`LibraryWorkout.freeEffortSteps`): the
- * 20-minute test's effort, which is the top-level step 3, and the whole free ride. Empty for every
- * other workout.
+ * 20-minute test's effort, which is the top-level step 3, the whole free ride, and every free ride
+ * block of a structured workout. Empty for a workout with none.
  */
 export function freeEffortSteps(workout: LibraryWorkout): ReadonlySet<number> {
   if (isFreeRide(workout)) return new Set([0])
-  if (workout.test !== 'twentyMinute') return new Set()
+  // A document with no free block and no test effort is not flattened here: a workout that cannot be ridden is refused elsewhere.
+  if (workout.test !== 'twentyMinute' && !hasFreeBlock(workout.document.structure.steps)) return new Set()
   const steps = profileOf(workout).steps
-  return new Set(steps.flatMap((step, index) => (step.sourcePath.length === 1 && step.sourcePath[0] === 3 ? [index] : [])))
+  const testEffort = (step: FlatStep): boolean => workout.test === 'twentyMinute' && step.sourcePath.length === 1 && step.sourcePath[0] === 3
+  return new Set(steps.flatMap((step, index) => (step.free === true || testEffort(step) ? [index] : [])))
+}
+
+const hasFreeBlock = (steps: readonly Step[]): boolean => steps.some((step) => (step.type === 'repeat' ? hasFreeBlock(step.steps) : isFreeStep(step)))
+
+/** A free ride block's title in a structure list: "Free ride", or "Free effort" for the 20-minute test's effort. */
+export const freeRowTitle = (row: OutlineRow): string => (row.free === true ? 'Free ride' : 'Free effort')
+
+/** What a free row says beside its title: "aim 150 W" (or "aim 82%" without an FTP) for a free ride block, "Resistance is yours" for a test's effort. */
+export function freeRowDetail(row: OutlineRow): string {
+  if (row.free !== true) return 'Resistance is yours'
+  const t = row.target
+  if (t?.startWatts != null) return `aim ${t.startWatts} W`
+  return t?.startPercent != null ? `aim ${t.startPercent}%` : 'Resistance is yours'
 }
 
 /**

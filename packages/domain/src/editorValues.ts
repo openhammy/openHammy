@@ -119,7 +119,7 @@ export function settingTarget(step: Step, target: number, field: TargetField): S
 /** The step as the other kind: a steady step becomes a ramp up to its target from 20% below (never under the lowest target), a ramp a steady step at its end target. Null when it already is that kind, or is a repeat. */
 export function switchingKind(step: Step, toRamp: boolean): Step | null {
   if (step.type === 'steady' && toRamp) {
-    const { target, type: _type, ...rest } = step
+    const { target, type: _type, free: _free, ...rest } = step
     return { ...rest, type: 'ramp', from: Math.max(targetRange.min, target - 0.2), to: target }
   }
   if (step.type === 'ramp' && !toRamp) {

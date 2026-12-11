@@ -94,6 +94,8 @@ export function rideModelOf(engine: RideEngineView, sensors: RideSensorsView, fi
   const freeRide = isFreeRide(engine.workout)
   // A free ride on a trainer that only reads has nothing to release, so it reads as an ordinary ride without targets.
   const inFreeEffort = engine.inFreeEffort && (engine.controlsResistance || !freeRide)
+  // A free ride block in a structured workout: not the whole free ride, and not the 20-minute test's effort.
+  const freeBlock = !freeRide && inFreeEffort && engine.workout.test !== 'twentyMinute'
   const gearState = engine.gearState
   const gears: GearControls | null =
     gearState === undefined || waiting || state?.completed === true
@@ -105,6 +107,7 @@ export function rideModelOf(engine: RideEngineView, sensors: RideSensorsView, fi
     waitingForPedalling: waiting,
     inFreeEffort,
     freeRide,
+    freeBlock,
     freeEffort: engine.freeEffortRelease.state,
     trainerConnected: sensors.trainerConnected,
     controlFailed: controlFailure !== undefined,
@@ -152,6 +155,7 @@ export function rideModelOf(engine: RideEngineView, sensors: RideSensorsView, fi
       controlsResistance: engine.controlsResistance,
       inFreeEffort,
       freeRide,
+      freeBlock,
       freeEffort: engine.freeEffortRelease.state,
       trainerRange: sensors.capabilities.range ?? null,
       target: freeRide ? null : (state?.currentTarget?.watts ?? null),

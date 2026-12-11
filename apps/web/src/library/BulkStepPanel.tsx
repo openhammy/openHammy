@@ -6,6 +6,8 @@ import {
   durationChoices,
   durationRange,
   durationText,
+  freed,
+  isFreeStep,
   keying,
   nudgingTarget,
   parseDuration,
@@ -18,6 +20,7 @@ import {
   zoneForRatio,
   zoneKeyTarget,
 } from '@openhammy/domain'
+import { Switch } from '../ui/controls/Switch'
 import { DurationChips, FineTune, ZoneKeys } from './AddStep'
 import { CommitField } from './fields'
 
@@ -41,6 +44,8 @@ export function BulkStepPanel({ steps, ftpWatts, onEdit, onDone }: { steps: read
   const seconds = shared(lengths)
   const target = shared(targets)
   const none = steps.length === 0
+  const steady = steps.filter((step) => step.type === 'steady')
+  const allFree = steady.length > 0 && steady.every(isFreeStep)
   const label = none ? 'Tap steps to select them' : `Set ${steps.length} ${steps.length === 1 ? 'step' : 'steps'} to`
   return (
     <section className="bulk-panel" aria-label="Selected steps" data-testid="bulk-panel">
@@ -64,6 +69,12 @@ export function BulkStepPanel({ steps, ftpWatts, onEdit, onDone }: { steps: read
             />
           )}
         </div>
+        {steady.length > 0 && (
+          <div className="free-field">
+            <span>Free ride</span>
+            <Switch label="Free ride" checked={allFree} onChange={(on) => onEdit((step) => freed(step, on))} />
+          </div>
+        )}
         <FineTune
           label="Target"
           value={target === null ? 'Mixed' : `${roundHalfAway(target * 100)}%`}

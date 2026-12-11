@@ -7,6 +7,7 @@
 import catalogFile from '@openhammy/catalog/catalog.json'
 import { parseCatalog } from '@openhammy/domain/catalog'
 import { type LibraryWorkout, freeEffortSteps, freeRideWorkout } from '@openhammy/domain/libraryWorkout'
+import { makeWorkout, steady } from '@openhammy/domain/workout'
 import { describe, expect, it } from 'vitest'
 import { type RideTrainer, RideEngine, Signal } from './engine'
 import {
@@ -381,5 +382,71 @@ describe('virtual gears on a free ride', () => {
     rig.engine.savePartialRide()
     expect(rig.events).toContain('workoutCompleted')
     expect(rig.events).not.toContain('ended')
+  })
+})
+
+// Intent: a free ride block in a structured workout (OPEN-28 piece 2): ERG is released into the
+// rider's current gear while it runs, and comes back through the idle floor and the start ramp after.
+describe('a free ride block inside a structured workout', () => {
+  const workout: LibraryWorkout = {
+    id: 'with-free-block',
+    name: 'Endurance with a free block',
+    focus: 'Custom',
+    detail: '',
+    document: makeWorkout([steady(600, 0.6), steady(600, 0.6, { free: true }), steady(600, 0.6)]),
+    test: null,
+    openEnded: false,
+    curated: false,
+  }
+  const gearWrites = (rig: Rig): number[][] => rig.link.written.filter((bytes) => bytes[0] === 0x11)
+
+  it('treats only the flagged step as a free effort', () => {
+    expect([...freeEffortSteps(workout)]).toStrictEqual([1])
+  })
+
+  it('holds ERG before the block, releases into gears during it and brings back the floor and the ramp after it', () => {
+    const rig = new Rig(workout)
+    rig.pedal(12)
+    expect(rig.engine.inFreeEffort).toBe(false)
+    expect(rig.engine.gearState).toBeUndefined()
+    expect(rig.link.targetWrites.at(-1)).toBe(150)
+
+    rig.engine.perform((driver) => driver.skipTo(1))
+    rig.seconds(2)
+    expect(rig.engine.inFreeEffort).toBe(true)
+    expect(rig.engine.freeEffortRelease.state).toBe('released')
+    expect(gearWrites(rig)).toStrictEqual([[0x11, 0, 0, 0, 0, 0x28, 0x33]])
+    const writes = rig.link.targetWrites.length
+    rig.engine.shiftGear(1)
+    rig.seconds(1)
+    expect(rig.engine.gearState?.gear).toBe(5)
+    expect(gearWrites(rig)).toHaveLength(2)
+    expect(rig.link.targetWrites.length).toBe(writes)
+
+    const before = rig.link.targetWrites.length
+    rig.engine.perform((driver) => driver.skipTo(2))
+    rig.seconds(13)
+    expect(rig.engine.inFreeEffort).toBe(false)
+    const after = rig.link.targetWrites.slice(before)
+    expect(after[0]).toBe(40)
+    expect(after.at(-1)).toBe(150)
+    expect(after.every((watts, index) => index === 0 || watts >= (after[index - 1] as number))).toBe(true)
+    expect(rig.engine.freeEffortRelease.state).toBe('idle')
+  })
+
+  it('enters a second block in the gear the rider left in', () => {
+    const twice: LibraryWorkout = { ...workout, document: makeWorkout([steady(600, 0.6, { free: true }), steady(600, 0.6), steady(600, 0.6, { free: true })]) }
+    const rig = new Rig(twice)
+    rig.pedal(4)
+    rig.engine.shiftGear(2)
+    rig.seconds(1)
+    rig.engine.perform((driver) => driver.skipTo(1))
+    rig.seconds(14)
+    rig.engine.perform((driver) => driver.skipTo(2))
+    rig.seconds(3)
+    expect(rig.engine.inFreeEffort).toBe(true)
+    expect(rig.engine.gearState?.gear).toBe(6)
+    const last = gearWrites(rig).at(-1)
+    expect(last).not.toStrictEqual([0x11, 0, 0, 0, 0, 0x28, 0x33])
   })
 })

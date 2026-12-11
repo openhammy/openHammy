@@ -45,6 +45,12 @@ which syncs with it.
   hood (or the Click's minus) shifts easier, the right hood (or plus) harder, one gear per press. It is
   optional and works without the Zwift app or an account, but a controller on firmware 1.3 or newer needs
   the Zwift app to connect it about once a day. Losing the controller never stops a ride.
+- **Free ride blocks** in a workout: in the editor, Add step › Free ride, or the Free ride switch on a
+  steady step (also for several selected steps). While a block runs the trainer leaves ERG and you set
+  the resistance with the same virtual gears; the block's target is only an aim, counted in the planned
+  TSS and IF, and charts draw it hatched. Entering a block keeps your current gear; leaving it brings
+  back ERG through the idle floor and the start ramp. A FIT export writes the block with an open target.
+  The AI tools take `"free": true` on a steady step.
 - Riding is new: a full workout has been ridden on a real trainer in Chrome on a Mac, and other browsers
   and trainers are not confirmed yet. See [devices.md](devices.md) for which browsers can ride, and
   [bluetooth.md](bluetooth.md) if a trainer does not connect.

@@ -41,6 +41,8 @@ export interface OutlineRow {
   readonly isRamp: boolean
   /** The name the rider gave the step, if any; null for a repeat. */
   readonly name: string | null
+  /** A free ride block: the rider sets the resistance, and `target` is the aim shown. */
+  readonly free?: true
 }
 
 /** 0 for a top-level step, 1 inside a repeat, and so on. */
@@ -102,6 +104,7 @@ export function buildOutline(workout: Workout, ftpWatts: number | null): Outline
           },
           isRamp: false,
           name: stepName(step) ?? null,
+          ...(step.free === true ? { free: true as const } : {}),
         }
       }
       case 'ramp': {
@@ -169,6 +172,7 @@ export function buildOutline(workout: Workout, ftpWatts: number | null): Outline
 
 /** The title of a row the rider didn't name, from its place: "Warm-up ramp", "Steady · Z2", "Recovery · Z1", "Repeat ×6". */
 export function roleTitle(row: OutlineRow): string {
+  if (row.free === true) return 'Free ride'
   const zone = row.target?.endZone ?? null
   const withZone = (label: string): string => (zone === null ? label : `${label} · Z${zone}`)
   switch (row.role.kind) {

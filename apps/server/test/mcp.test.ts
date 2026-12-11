@@ -612,6 +612,20 @@ describe('/mcp: the tools that create', () => {
     expect(read.structuredContent.workout).toMatchObject({ source: 'mine', name: 'Sweet spot 4x8', target_mode: 'relative' })
   })
 
+  it('accepts "free": true on a steady step and keeps it in the stored document (a free ride block)', async () => {
+    const s = await setup()
+    const { ai } = await connected(s)
+    const steps = [{ type: 'steady', seconds: 600, target: 0.6 }, { type: 'steady', seconds: 600, target: 0.9, free: true, name: 'Pick your gear' }]
+    const made = await ai.tool('create_workout', { rider: 'Anna', id: 'ai-free-block', name: 'Free block', steps })
+    expect(made.isError).toBe(false)
+    expect(JSON.parse(workoutRow(s, s.anna, 'ai-free-block')!.document).structure.steps).toStrictEqual([
+      { type: 'steady', seconds: 600, target: 0.6 },
+      { type: 'steady', seconds: 600, target: 0.9, name: 'Pick your gear', free: true },
+    ])
+    const refused = await ai.tool('create_workout', { rider: 'Anna', id: 'ai-free-bad', name: 'Bad', steps: [{ type: 'steady', seconds: 600, target: 0.6, free: 'yes' }] })
+    expect(refused.isError).toBe(true)
+  })
+
   it('makes a workout without an id, for the only rider of a household, and defaults the focus', async () => {
     const h = await signedInHarness()
     const only = await h.rider('Solo')

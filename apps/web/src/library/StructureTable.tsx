@@ -1,4 +1,4 @@
-import { type LibraryWorkout, type OutlineRow, clock, isFreeEffort, openEndedTitle, repeatSummary, rowDepth, rowTitle, structureItems, targetShareText, targetWattsText, zoneName } from '@openhammy/domain'
+import { type LibraryWorkout, type OutlineRow, clock, freeRowDetail, freeRowTitle, isFreeEffort, openEndedTitle, repeatSummary, rowDepth, rowTitle, structureItems, targetShareText, targetWattsText, zoneName } from '@openhammy/domain'
 import { zoneFill } from './ProfileChart'
 
 const none = '–'
@@ -43,10 +43,10 @@ export function StructureTable({ workout, rows, ftpWatts, labelledBy }: { workou
             <tr key={row.path.join('.')} data-depth={rowDepth(row)} className={repeat ? 'repeat' : undefined}>
               <th scope="row" style={{ '--depth': rowDepth(row) } as React.CSSProperties}>
                 <i className="bar" style={{ background: row.target === null ? 'var(--label-3)' : zoneFill(zone) }} aria-hidden="true" />
-                {free ? 'Free effort' : rowTitle(row)}
+                {free ? freeRowTitle(row) : rowTitle(row)}
                 {zone !== null && !free && !repeat && <span className="sr-only"> {zoneName(zone)}</span>}
               </th>
-              <td className="dim">{free ? 'Resistance is yours' : repeat ? repeatSummary(rows, row) : (targetShareText(row) ?? none)}</td>
+              <td className="dim">{free ? freeRowDetail(row) : repeat ? repeatSummary(rows, row) : (targetShareText(row) ?? none)}</td>
               {withWatts && <td className="dim t">{free || repeat ? '' : (targetWattsText(row) ?? none)}</td>}
               <td className="num t">{clock(row.seconds)}</td>
             </tr>

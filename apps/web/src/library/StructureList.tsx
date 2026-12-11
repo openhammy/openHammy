@@ -1,4 +1,4 @@
-import { type LibraryWorkout, type OutlineRow, clock, isFreeEffort, openEndedTitle, rowDepth, rowTitle, structureItems, targetLine, zoneName } from '@openhammy/domain'
+import { type LibraryWorkout, type OutlineRow, clock, freeRowDetail, freeRowTitle, isFreeEffort, openEndedTitle, rowDepth, rowTitle, structureItems, targetLine, zoneName } from '@openhammy/domain'
 import { zoneFill } from './ProfileChart'
 
 /**
@@ -31,13 +31,13 @@ export function StructureList({ workout, rows, head = false }: { workout: Librar
           }
           const row = item.row
           const free = isFreeEffort(workout, row)
-          const detail = free ? 'Resistance is yours' : targetLine(row)
+          const detail = free ? freeRowDetail(row) : targetLine(row)
           const zone = row.target?.endZone ?? null
           return (
             <li key={row.path.join('.')} className="structure-row" style={{ '--depth': rowDepth(row) } as React.CSSProperties}>
               <span className="bar" style={{ background: row.target === null ? 'var(--label-3)' : zoneFill(zone) }} aria-hidden="true" />
               <span className="step-text">
-                <b>{free ? 'Free effort' : rowTitle(row)}</b>
+                <b>{free ? freeRowTitle(row) : rowTitle(row)}</b>
                 {detail !== null && <span>{detail}</span>}
                 {zone !== null && !free && row.role.kind !== 'repeat' && <span className="sr-only">{zoneName(zone)}</span>}
               </span>

@@ -221,7 +221,7 @@ Five more tools add things. They only add.
 
 | Tool | Adds |
 |---|---|
-| `create_workout` | A new workout under the rider's own workouts: a name, a focus, a few words about it and the steps (steady, ramp and repeat, with targets as a share of FTP). openHammy checks the steps the way its own editor does and refuses ones it could not ride, saying what to fix. |
+| `create_workout` | A new workout under the rider's own workouts: a name, a focus, a few words about it and the steps (steady, ramp and repeat, with targets as a share of FTP; a steady step may be `"free": true`, a free ride block where the rider sets the resistance and the target is only an aim). openHammy checks the steps the way its own editor does and refuses ones it could not ride, saying what to fix. |
 | `schedule_workout` | A plan entry for a rider on a day (from a week back to a year ahead), for a curated workout or one of the rider's own, one just made included. |
 | `plan_week` | Up to 100 plan entries in one call, on any days (not only one week), all or none. |
 | `create_collection` | A new custom collection under the rider's own collections: a name, an optional description and goal, and up to 100 workouts in order, each a library workout or one of the rider's own, one just made with `create_workout` included. openHammy checks it the way its own collection editor does. A collection is a list, not weeks: when you put it on your plan in the app, it is split into weeks to fit the days you train. |

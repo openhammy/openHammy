@@ -216,6 +216,7 @@ export const createWorkout = tool({
             times: { type: 'integer', minimum: 1, maximum: 50, description: 'For "repeat": how many times its steps run.' },
             steps: { type: 'array', items: { type: 'object' }, description: 'For "repeat": the steps it runs, in the same format.' },
             name: { type: 'string', maxLength: MAXIMUM_STEP_NAME, description: 'A name for a steady or ramp step, such as "Warm up".' },
+            free: { type: 'boolean', description: 'For "steady": true makes it a free ride block. The trainer leaves ERG and the rider sets the resistance with virtual gears; "target" is then only an aim, counted in the planned load. Leave it out for an ordinary step.' },
             cadence: { description: 'A cadence hint in rpm: one number, or {"min": n, "max": n}.' },
           },
           required: ['type'],

@@ -92,7 +92,7 @@ box("deck", (LW - 0.03, LD - 0.07, 0.001), (0, -0.01, 0.0135), dark, bevel=0)
 for r in range(5):
     for c in range(14):
         box("k", (0.0155, 0.0145, 0.0012), (-0.1 + c * 0.0155, -0.046 + r * 0.0165 + 0.012, 0.0148), dark, bevel=0.0004)
-box("pad", (0.1, 0.06, 0.0008), (0, -0.075, 0.0138), mat("pad", (0.08, 0.08, 0.085), 0.2, 0.7), bevel=0.001)
+box("pad", (0.1, 0.06, 0.0008), (0, -0.075, 0.0138), mat("pad", (0.02, 0.02, 0.022), 0.0, 0.95), bevel=0.001)
 hinge = (0, LD / 2 - 0.004, 0.013)
 bpy.ops.object.empty_add(location=hinge)
 lid_pivot = bpy.context.object

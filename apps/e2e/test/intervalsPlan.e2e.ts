@@ -34,7 +34,6 @@ afterAll(async () => {
 }, 180_000)
 
 const desktop = { viewport: { width: 1280, height: 900 } }
-const dayOffset = (): number => (new Date().getDay() === 0 ? -1 : 1)
 const dateAt = (offset: number): string => {
   const date = new Date()
   date.setDate(date.getDate() + offset)
@@ -145,7 +144,8 @@ describe('planned workouts and intervals.icu', () => {
 
   it('shows a coach’s ride workout in Plan marked intervals.icu, rideable but not movable, and lists a run with its reason', async () => {
     const fit = String(intervals.intervals.to('POST', '/athlete/0/events')[0]!.json!['file_contents_base64'])
-    const start = `${dateAt(dayOffset())}T00:00:00`
+    // Tomorrow, never a past day: Coming up lists only what is still to ride, and it reaches into next week on a Sunday.
+    const start = `${dateAt(1)}T00:00:00`
     intervals.intervals.addEvent({ name: 'Coach threshold', start_date_local: start, workout_file_base64: fit })
     intervals.intervals.addEvent({ name: 'Easy jog', type: 'Run', start_date_local: start, workout_file_base64: fit })
     const context = await newRidingContext(browser, server, session, desktop)

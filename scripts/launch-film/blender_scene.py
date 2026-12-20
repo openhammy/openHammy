@@ -184,7 +184,7 @@ spill = bpy.context.object
 spill.parent = lid_pivot
 spill.rotation_euler = (math.radians(-90), 0, 0)
 spill.data.shape, spill.data.size, spill.data.size_y = "RECTANGLE", SW, SH
-spill.data.energy = 0.8
+spill.data.energy = 0.25
 spill.data.color = (0.62, 0.7, 0.95)
 
 # ------------------------------------------------- handlebar and phone mount

@@ -6,6 +6,7 @@ to digital silence at 29.0 s (frame 696).
 import wave
 import numpy as np
 from common import OUT, FPS
+from timeline import new_of_old
 
 SR = 48000
 DUR = 34.5
@@ -44,7 +45,9 @@ def kick():
     t = tt(0.32)
     f = 45 + 110 * np.exp(-t * 30)
     ph = 2 * np.pi * np.cumsum(f) / SR
-    return np.sin(ph) * np.exp(-t * 9) * (1 - np.exp(-t * 900))
+    body = np.sin(ph) * np.exp(-t * 13) * (1 - np.exp(-t * 900))
+    click = fft_filter(rng.randn(len(t)), 2000, 6000) * np.exp(-t * 400) * 0.5
+    return body + click
 
 
 def clap():
@@ -77,7 +80,8 @@ def stab(freqs, dur=0.22):
 
 music = np.zeros((N, 2))
 BPM = 120
-GRID = 0.2
+GRID = 0.0
+KICK_IN = new_of_old(38) / FPS  # the kick enters with the wall
 beat = 60 / BPM
 nbar = int(DUR / (4 * beat)) + 1
 roots = [55.0, 55.0, 43.65, 49.0]  # A1 A1 F1 G1 : a four-bar loop
@@ -85,40 +89,41 @@ notes_pat = [1, 0, 1, 0, 1.5, 0, 2, 1]  # eighth-note steps as ratios, 0 = rest
 kick_s = kick()
 clap_s = clap()
 for bar in range(nbar):
-    t0 = bar * 4 * beat + GRID  # the grid sits 0.2 s off the cuts: the reference's cuts are not on its beats
+    t0 = bar * 4 * beat + GRID  # beats fall on multiples of 12 frames, where timeline.py puts every cut
     if t0 >= 29.0:
         break
     root = roots[bar % 4]
     full = t0 >= 8.0
-    intro = t0 < 38 / FPS
+    intro = t0 < KICK_IN
     # sub drone through the filtered intro, the bass thereafter
     if intro or t0 < 8.0:
         pass
     for step, r in enumerate(notes_pat):
         ts = t0 + step * beat / 2
         if r and ts >= 0:
-            amp = 0.5 if ts < 38 / FPS else 1.0
+            amp = 0.5 if ts < KICK_IN else 0.75
             put(music, bass(root * r, beat / 2 * 0.95), ts, amp * (0.8 if ts < 8 else 1.0))
     for b in range(4):
         tb = t0 + b * beat
-        if tb >= 38 / FPS:
+        if tb >= KICK_IN:
             put(music, kick_s, tb, 1.05)
         if b in (1, 3) and tb >= 8.0:
-            put(music, clap_s, tb, 0.55, pan=0.1)
-        if tb >= 38 / FPS:
-            put(music, hat(), tb + beat / 2, 0.35 if full else 0.2, pan=0.3 * (1 if b % 2 else -1))
+            put(music, clap_s, tb, 0.9, pan=0.1)
+        if tb >= KICK_IN:
+            for q in range(4):
+                put(music, hat(), tb + q * beat / 4, (0.55 if q == 2 else 0.28) * (1 if full else 0.7), pan=0.3 * (1 if q % 2 else -1))
     if full or t0 >= 3:
         am7 = [220.0, 261.63, 329.63, 392.0] if bar % 4 < 2 else ([174.61, 220.0, 261.63, 329.63] if bar % 4 == 2 else [196.0, 246.94, 293.66, 392.0])
         put(music, stab(am7), t0 + 1.5 * beat, 1.0, pan=-0.12)
         put(music, stab([f * 1.003 for f in am7]), t0 + 1.5 * beat, 0.8, pan=0.12)
 # sub weight under everything
-sub = np.sin(2 * np.pi * 55 * t_all) * 0.05 * (t_all > 38 / FPS)
+sub = np.sin(2 * np.pi * 55 * t_all) * 0.05 * (t_all > KICK_IN)
 music[:, 0] += sub
 music[:, 1] += sub
 
-# the pause drop: at least 12 dB under the still second (frames 502 to 533), back on 534
+# the pause drop: at least 12 dB under the still second, back on the Export cut
 g = np.ones(N)
-a, b = int(SR * 502 / FPS), int(SR * 534 / FPS)
+a, b = int(SR * new_of_old(502) / FPS), int(SR * new_of_old(534) / FPS)
 g[a:b] = 10 ** (-17 / 20)
 rmp = int(SR * 0.03)
 g[a - rmp:a] = np.linspace(1, g[a], rmp)
@@ -169,7 +174,7 @@ def thunk():
 
 
 def fb(f):
-    return f / FPS
+    return new_of_old(f) / FPS
 
 
 put(fx, whoosh(0.7), fb(38) - 0.05, 0.5)
@@ -194,12 +199,17 @@ for f_ in range(608, 617):
     put(fx, key(), fb(f_), 0.45)
 t = tt(0.9)
 hit = np.sin(2 * np.pi * (60 - 14 * t) * t) * np.exp(-t * 5) + noise_burst(0.9, 300, 6000, 9) * 0.4
-put(fx, hit, 27.958, 0.9)
+put(fx, hit, fb(671), 0.9)
 for k in range(11):  # the glitch layer: crushed stutters
     t0 = fb(685) + k * 0.042
     t = tt(0.04)
     seg = np.round(np.sin(2 * np.pi * rng.choice([330, 520, 880, 1250]) * t) * 4) / 4 * np.exp(-t * 20)
     put(fx, seg, t0, 0.35, pan=rng.uniform(-0.5, 0.5))
+
+for cut in (180, 192, 204, 240, 288, 408, 432, 540, 636):
+    t = tt(0.35)
+    boom = np.sin(2 * np.pi * (55 + 90 * np.exp(-t * 25)) * t) * np.exp(-t * 9) + noise_burst(0.35, 800, 9000, 22) * 0.5
+    put(fx, boom, cut / FPS, 0.6)
 
 mix = music * 0.42 + fx * 0.55
 mix[STOP:] = 0.0  # the music and every effect stop dead on the settle frame

@@ -46,7 +46,7 @@ def letter_slices(i):
     return out
 
 
-def wordmark(cv, f, q, seed, base=WHITE, alpha=1.0, dy=0.0, icon_alpha=None, glow=0.3):
+def wordmark(cv, f, q, seed, base=WHITE, alpha=1.0, dy=0.0, icon_alpha=None, glow=0.1):
     """The openHammy wordmark. q=1 is the clean name; q<1 shows interval blocks in zone colours."""
     left, isz, tx, xs, _ = wm_layout()
     cy = 540 + dy
@@ -122,7 +122,7 @@ def line_layout(words, size):
     return xs, left, tw
 
 
-def card(cv, s, f, start, cy=540, size=CARD, color=WHITE, alpha=1.0, glow=0.3, drift=True, dx=0.0, dy=0.0):
+def card(cv, s, f, start, cy=540, size=CARD, color=WHITE, alpha=1.0, glow=0.0, drift=True, dx=0.0, dy=0.0):
     sc = 1 + (0.01 * (f - start) / 24 if drift else 0)
     cv.text(s, size * sc, 960 + dx, cy + dy, color, alpha, glow)
 
@@ -584,9 +584,9 @@ def wordmark_close(cv, f):
         wordmark(cv, f, 1.0, 0, base=Z1, alpha=a, dy=rise, icon_alpha=a, glow=0.2)
     elif f < 685:
         base = Z1 + (WHITE - Z1) * prog(f, 678, 684)
-        wordmark(cv, f, 1.0, 0, base=base, glow=0.3)
+        wordmark(cv, f, 1.0, 0, base=base, glow=0.1)
     elif f < 696:
         wordmark(cv, f, 0.0, 100 + f, base=WHITE, glow=0.4)
     else:
-        wordmark(cv, f, 1.0, 0, base=WHITE, glow=0.3)
+        wordmark(cv, f, 1.0, 0, base=WHITE, glow=0.1)
     return cv.finish()

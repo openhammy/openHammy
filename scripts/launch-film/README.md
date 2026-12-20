@@ -8,7 +8,8 @@ unchanged icon `apps/web/brand/openhammy-logo.png`.
 | File | What it makes |
 |---|---|
 | `common.py`, `scenes.py`, `render.py` | Every 2D beat, one PNG per frame (numpy and Pillow). `render.py` gives fast moves a 16-sample half-frame shutter. |
-| `textures.py`, `blender_scene.py` | The laptop and the phone on a handlebar mount (frames 260 to 400): per-frame screen pictures, then a headless Blender 5 scene lit by one key light. |
+| `timeline.py` | Retimes the recipe's frames so every hard cut falls on a beat of the 120 BPM music (12 frames to a beat). Scene code keeps the recipe's frame numbers; `render.py` and `audio.py` map through it. |
+| `textures.py`, `blender_scene.py` | The laptop and the phone on a handlebar mount (recipe frames 260 to 400): per-frame screen pictures, then a headless Blender 5 scene with rounded aluminium, keycaps, glass, rim lights and depth of field. |
 | `audio.py` | A 120 BPM instrumental and the effects, synthesised in numpy. It stops dead at 29.000 s. |
 
 Run order (Python 3.11 with numpy 2 and Pillow 10; Blender 5.2; ffmpeg 8 or newer):

@@ -1,38 +1,70 @@
-"""Render film frames 0..827 to PNG (or a subset). Fast moves get a half-frame shutter of 16 samples.
+"""Render the film's frames, with motion blur.
 
-scenes.py draws recipe frames; timeline.py says which recipe frame each film frame shows.
-  render.py FIRST LAST        frames FIRST to LAST-1
-  render.py blur I STRIDE     only the motion-blurred frames whose index % STRIDE == I
+    render.py [first [last]]        frames first..last (default all) to $FILM_OUT/frames/f0000.png
+    render.py --look 96,300,612 DIR the named frames as JPEG, for looking at
+    FILM_JOBS sets the number of processes (default: all cores but two).
 """
+import os
 import sys
+from multiprocessing import Pool
 
 import numpy as np
 from PIL import Image
 
 import scenes
-import timeline
-from common import *
+import timeline as T
+from common import OUT, encode
 
-BLUR = set(list(range(38, 48)) + list(range(138, 162)) + list(range(247, 260)) + list(range(464, 478))
-           + list(range(489, 500)) + list(range(592, 600)) + list(range(636, 671)))
+SHUTTER = 0.5   # a 180 degree shutter: each frame gathers light for half its duration
+STILL = 0.25    # under about a quarter pixel of travel in the shutter, one sample is the frame
+FINE = 0.02     # the mean counts as settled when no pixel moves by more than this, in linear light
+MOST = 64       # samples a frame, at most
 
 
 def frame(n):
-    f = timeline.old_of_new(n)
-    if f not in BLUR:
-        return scenes.draw(f)
-    acc = np.zeros((H, W, 3), np.float32)
-    for k in range(16):
-        acc += scenes.draw(f + k / 32).astype(np.float32)
-    return (acc / 16 + 0.5).astype(np.uint8)
+    """Frame n as 8-bit sRGB: the mean, in linear light, of the picture across the open shutter."""
+    first = scenes.draw(float(n))
+    if np.abs(first - scenes.draw(n + SHUTTER * 0.999)).max() < STILL:
+        return encode(first)
+    # Samples sit at k/count of the shutter, so doubling the count keeps every one already drawn.
+    # It doubles until the mean stops changing: by then the copies of a moving shape lie closer
+    # than a pixel and read as one stroke, however small the shape is in the frame.
+    total, count = first, 1
+    while count < MOST:
+        more = sum(scenes.draw(n + SHUTTER * (2 * k + 1) / (2 * count)) for k in range(count))
+        settled = np.abs((total + more) / (2 * count) - total / count).max() < FINE
+        total, count = total + more, 2 * count
+        if settled:
+            break
+    return encode(total / count)
+
+
+def write(n):
+    Image.fromarray(frame(n)).save(OUT / "frames" / f"f{n:04d}.png", compress_level=1)
+    return n
+
+
+def look(job):
+    n, folder = job
+    Image.fromarray(frame(n)).save(os.path.join(folder, f"f{n:04d}.jpg"), quality=93)
+    return n
+
+
+def main(argv):
+    jobs = int(os.environ.get("FILM_JOBS", max(1, (os.cpu_count() or 4) - 2)))
+    if argv and argv[0] == "--look":
+        os.makedirs(argv[2], exist_ok=True)
+        todo, fn = [(int(s), argv[2]) for s in argv[1].split(",")], look
+    else:
+        first = int(argv[0]) if argv else 0
+        last = int(argv[1]) if len(argv) > 1 else T.NFRAMES - 1
+        (OUT / "frames").mkdir(parents=True, exist_ok=True)
+        todo, fn = list(range(first, last + 1)), write
+    with Pool(min(jobs, len(todo))) as pool:
+        for k, _ in enumerate(pool.imap_unordered(fn, todo, chunksize=1), 1):
+            if k % 48 == 0 or k == len(todo):
+                print(f"{k}/{len(todo)}", flush=True)
 
 
 if __name__ == "__main__":
-    d = OUT / "frames"
-    d.mkdir(parents=True, exist_ok=True)
-    if sys.argv[1] == "blur":
-        todo = [n for n in range(NFRAMES) if timeline.old_of_new(n) in BLUR and n % int(sys.argv[3]) == int(sys.argv[2])]
-    else:
-        todo = range(int(sys.argv[1]), int(sys.argv[2]))
-    for n in todo:
-        Image.fromarray(frame(n)).save(d / f"f{n:04d}.png", compress_level=1)
+    main(sys.argv[1:])

@@ -7,23 +7,31 @@ unchanged icon `apps/web/brand/openhammy-logo.png`.
 
 | File | What it makes |
 |---|---|
-| `common.py`, `scenes.py`, `render.py` | Every 2D beat, one PNG per frame (numpy and Pillow). `render.py` gives fast moves a 16-sample half-frame shutter. |
-| `timeline.py` | Retimes the recipe's frames so every hard cut falls on a beat of the 120 BPM music (12 frames to a beat). Scene code keeps the recipe's frame numbers; `render.py` and `audio.py` map through it. |
-| `textures.py`, `blender_scene.py` | The laptop and the phone on a handlebar mount (recipe frames 260 to 400): per-frame screen pictures, then a headless Blender 5 scene with rounded aluminium, keycaps, glass, rim lights and depth of field. |
-| `audio.py` | A 120 BPM instrumental and the effects, synthesised in numpy. It stops dead at 29.000 s. |
+| `timeline.py` | The frame of every cut and every move, shared by the picture, the device shots and the sound. The music runs at 120 BPM, 12 frames to a beat; cuts sit on its eighth notes (one a sixteenth before a beat) and moves land on its beats. |
+| `common.py` | The drawing tools: a canvas in linear light with bloom, and type set glyph by glyph from Inter's own advances and kerning pairs. |
+| `scenes.py` | Every 2D beat as a function of the frame number. |
+| `render.py` | One PNG per frame. A frame in which something moves is the mean of the picture across a 180 degree shutter. |
+| `textures.py`, `blender_scene.py` | The laptop and the phone on a handlebar mount (frames 260 to 392): per-frame screen pictures, then a headless Blender scene that also writes where each screen sits in every frame (`screen_rects.json`). |
+| `audio.py`, `normalise.sh` | A 120 BPM instrumental and the effects, synthesised in numpy, then one fixed gain to -16 LUFS. It stops dead at 29.000 s. |
 
-Run order (Python 3.11 with numpy 2 and Pillow 10; Blender 5.2; ffmpeg 8 or newer):
+Run order (Python 3.11 or newer with numpy 2, Pillow 10.1, fontTools and brotli; Blender 5.2;
+ffmpeg 8 or newer):
 
 ```sh
 export FILM_OUT=/some/work/folder FILM_FONT=/path/to/Inter.woff2   # Inter ships inside Blender
 python textures.py
-blender -b -P blender_scene.py -- "$FILM_OUT" 260 400
-for r in "0 210" "210 420" "420 630" "630 828"; do python render.py $r & done; wait
-python render.py blur 0 1          # the motion-blurred frames, with an index and a stride
-python audio.py && ./normalise.sh  # -16 LUFS, -1.5 dBTP, digital silence from 29.0 s
+blender -b -P blender_scene.py -- "$FILM_OUT" 260 392
+python render.py                   # all 828 frames; FILM_JOBS sets the number of processes
+python audio.py && ./normalise.sh  # -16 LUFS, digital silence from 29.0 s
 ffmpeg -framerate 24 -i "$FILM_OUT/frames/f%04d.png" -i "$FILM_OUT/audio/final.wav" \
-  -c:v libx264 -crf 16 -pix_fmt yuv420p -c:a aac -b:a 192k -t 34.5 -movflags +faststart film.mp4
+  -c:v libx264 -preset slow -crf 18 -pix_fmt yuv420p -color_primaries bt709 -color_trc bt709 -colorspace bt709 \
+  -c:a aac -b:a 192k -t 34.5 -movflags +faststart film.mp4
 ```
 
-Frame numbers in the code are the film's own: frame `n` starts at `n / 24` s.
-Colours come from `apps/web/src/styles/tokens.css` (brand and the seven power zones).
+`python render.py --look 96,300,612 some/folder` writes single frames as JPEG, for looking at a beat
+while changing it.
+
+Frame `n` starts at `n / 24` s. Colours come from `apps/web/src/styles/tokens.css` (brand and the
+seven power zones). fontTools and brotli are needed because Pillow's plain text layout neither kerns
+nor keeps fractional advances: `common.py` cuts one static weight out of the variable Inter and
+reads its metrics and kerning pairs from the font itself.

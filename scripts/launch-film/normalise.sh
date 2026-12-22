@@ -1,7 +1,18 @@
 #!/bin/sh
-# Two-pass loudnorm of audio/raw.wav to -16 LUFS and -1.5 dBTP, then digital silence from 29.000 s.
-set -e
+# Trim audio/raw.wav to -16 LUFS with one fixed gain and write audio/final.wav: 48 kHz, stereo, 16 bit.
+# A fixed gain, not loudnorm: loudnorm resamples, and its filter would ring into the silence that
+# audio.py leaves from 29.000 s, which has to stay digital zero.
+set -eu
 cd "${FILM_OUT:?set FILM_OUT}/audio"
-J=$(ffmpeg -y -i raw.wav -af loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json -f null - 2>&1 | sed -n '/^{/,/^}/p')
-g() { echo "$J" | grep "\"$1\"" | sed 's/[^0-9.-]*\(-\{0,1\}[0-9.]*\).*/\1/'; }
-ffmpeg -y -v error -i raw.wav -af "loudnorm=I=-16:TP=-1.5:LRA=11:measured_I=$(g input_i):measured_TP=$(g input_tp):measured_LRA=$(g input_lra):measured_thresh=$(g input_thresh):offset=$(g target_offset):linear=true,atrim=end=29.0,apad=whole_dur=34.5,aresample=48000" -ar 48000 -ac 2 final.wav
+
+loudness() { ffmpeg -hide_banner -nostats -i "$1" -af ebur128=peak=true -f null - 2>&1 | sed -n '/Summary:/,$p'; }
+field() { echo "$1" | awk -v key="$2" '$1 == key { print $2; exit }'; }
+
+GAIN=$(field "$(loudness raw.wav)" "I:" | awk '{ printf "%.2f", -16 - $1 }')
+ffmpeg -hide_banner -v error -y -i raw.wav -af "volume=${GAIN}dB" -ar 48000 -ac 2 -c:a pcm_s16le final.wav
+
+S=$(loudness final.wav)
+I=$(field "$S" "I:")
+TP=$(field "$S" "Peak:")
+echo "final.wav: gain ${GAIN} dB, ${I} LUFS, true peak ${TP} dBTP"
+echo "$I $TP" | awk '{ if ($1 < -16.5 || $1 > -15.5 || $2 > -1.5) { print "outside -16 LUFS +/- 0.5 or over -1.5 dBTP" > "/dev/stderr"; exit 1 } }'

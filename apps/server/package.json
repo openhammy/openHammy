@@ -21,7 +21,7 @@
     "@openhammy/domain": "0.0.0",
     "@openhammy/ride": "0.0.0",
     "better-sqlite3": "13.2.0",
-    "hono": "4.13.23"
+    "hono": "4.13.26"
   },
   "devDependencies": {
     "@types/better-sqlite3": "9.6.0",

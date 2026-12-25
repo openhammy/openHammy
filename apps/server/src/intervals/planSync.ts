@@ -167,7 +167,10 @@ class Pass {
   /** Makes the calendar match the entries openHammy made. */
   async send(): Promise<void> {
     const { db, profileId } = this.c
-    const rows = db.prepare("SELECT * FROM plan_entries WHERE profile_id = ? AND (made_by IS NULL OR made_by <> 'intervals') ORDER BY day, created_at, id").all(profileId) as PlanEntryDb[]
+    // planSendAction always leaves ridden entries alone, even removed ones. Skip loading and hashing their workouts.
+    const rows = db
+      .prepare("SELECT * FROM plan_entries WHERE profile_id = ? AND ride_id IS NULL AND (made_by IS NULL OR made_by <> 'intervals') ORDER BY day, created_at, id")
+      .all(profileId) as PlanEntryDb[]
     const connectedDay = dayOf(new Date(this.c.connectedAt), this.c.timeZone)
     const steps = rows.flatMap((row) => {
       const held = this.mapping(row.id)

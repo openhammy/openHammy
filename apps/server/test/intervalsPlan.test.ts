@@ -82,6 +82,25 @@ describe('sending planned workouts to intervals.icu', () => {
     expect(h.intervals.to('DELETE', `/athlete/0/events/${id}`)).toHaveLength(0)
   })
 
+  // Skipping ridden workouts on send must not skip noticing a missing event on the same pass.
+  it('detaches a ridden entry deleted remotely while still sending an unlinked workout', async () => {
+    const { h, rider, put, sync } = await connected()
+    expect((await put('sent')).status).toBe(200)
+    await sync()
+    h.intervals.events.clear()
+    expect((await put('sent', { base_revision: 1, ride_id: RIDE })).status).toBe(200)
+    expect((await put('next')).status).toBe(200)
+    await sync()
+    expect(h.db.prepare('SELECT entry_id, state FROM intervals_events WHERE profile_id = ? ORDER BY entry_id').all(rider)).toEqual([
+      { entry_id: 'next', state: 'synced' },
+      { entry_id: 'sent', state: 'detached' },
+    ])
+    expect((await put('sent', { base_revision: 2, day: '2026-11-12', ride_id: null })).status).toBe(200)
+    await sync()
+    expect([...h.intervals.events.values()].map((event) => event['external_id'])).toEqual(['openhammy-plan-next'])
+    expect(h.intervals.requests.filter((request) => request.method === 'PUT' || request.method === 'DELETE')).toEqual([])
+  })
+
   it('names an entry whose workout cannot be a file, and sends it once it changes', async () => {
     const { h, put, sync, notSynced } = await connected()
     // Fifty-one repeats is more than a FIT workout holds.

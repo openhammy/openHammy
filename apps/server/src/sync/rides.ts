@@ -85,9 +85,12 @@ export function putSamples(db: Db, now: Date, profileId: string, rideId: string,
         if (recent.n >= MAXIMUM_NEW_SAMPLES_PER_DAY) throw badRequest('daily_samples_limit')
         db.prepare('INSERT INTO ride_sample_uploads (profile_id, ride_id, sha256, uploaded_at) VALUES (?, ?, ?, ?)').run(profileId, rideId, sha256, at)
       }
-      // Samples whose row never came (a ride given up on) don't stay for ever.
+      // Find abandoned uploads by comparing keys, without probing rides for every old blob.
+      // A tombstone still owns its key, and the same ride id can belong to different riders.
       db.prepare(
-        'DELETE FROM ride_samples WHERE created_at < ? AND NOT EXISTS (SELECT 1 FROM rides WHERE rides.profile_id = ride_samples.profile_id AND rides.id = ride_samples.ride_id)',
+        `DELETE FROM ride_samples WHERE (profile_id, ride_id) IN (
+           SELECT profile_id, ride_id FROM ride_samples EXCEPT SELECT profile_id, id FROM rides
+         ) AND created_at < ?`,
       ).run(timestamp(new Date(now.getTime() - DAY_MILLISECONDS)))
       db.prepare(
         `INSERT INTO ride_samples (profile_id, ride_id, sha256, sample_count, data, created_at) VALUES (@profile_id, @ride_id, @sha256, @sample_count, @data, @created_at)

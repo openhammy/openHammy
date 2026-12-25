@@ -16,6 +16,7 @@ import { RideRecovery, type RecoveryRider } from '@openhammy/ride/recovery'
 import type { SensorRole } from '@openhammy/ride/sensors'
 import { type PairResult, type WebBluetoothSupport, WebBluetoothSensors, webBluetoothSupport } from '@openhammy/ride/webBluetooth'
 import type { RideTrainer, Signal } from '@openhammy/ride/engine'
+import { noteSavedRide } from '../profile/pendingSuggestions'
 import { BrowserCapabilityStorage } from './capabilityStorage'
 import type { FtpCondition } from './preflightChecks'
 import { type FinishedRides, noFinishedRides } from './finishedRides'
@@ -395,12 +396,13 @@ export class RideHost {
     this.wakeLock.release()
     let completion: CompletedRide | null = null
     if (recorder?.isSaved === true) {
+      const stored = recorder.soFar() as StoredRide | undefined
       try {
         await this.store?.flush()
+        if (stored !== undefined) noteSavedRide(request.riderId, stored)
       } catch {
         // The ride is in memory and shown; the next visit offers what the journal holds.
       }
-      const stored = recorder.soFar() as StoredRide | undefined
       if (stored !== undefined) {
         completion = { ride: stored, workout: request.workout }
         this.finished.add({ riderId: request.riderId, ride: stored, planEntryId: request.planEntryId })
@@ -471,6 +473,7 @@ export class RideHost {
     }
     if (save) {
       const saved: StoredRide = { ...offer.ride, outcome: 'finalized' }
+      noteSavedRide(offer.riderId, saved)
       this.finished.add({ riderId: offer.riderId, ride: saved, planEntryId: offer.ride.context?.planEntryId })
     }
     this.update({ recovery: null })

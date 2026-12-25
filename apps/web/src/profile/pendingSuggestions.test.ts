@@ -70,6 +70,21 @@ describe('pending FTP test suggestions', () => {
     expect(other.read).toEqual([second])
   })
 
+  it('merges checks made by another tab while Profile was reading the journal', async () => {
+    const storage = memory()
+    const older = rampRide({ id: first, seconds: 30 })
+    const newer = rampRide({ id: second, seconds: 30 })
+    await findPendingSuggestions({
+      async savedRides() {
+        await findPendingSuggestions(journal([newer]), 'rider-a', new Map(), storage)
+        return [older]
+      },
+    }, 'rider-a', new Map(), storage)
+    const next = journal([older, newer])
+    await findPendingSuggestions(next, 'rider-a', new Map(), storage)
+    expect(next.read).toEqual([])
+  })
+
   it('worksWithoutBrowserStorage', async () => {
     const throwing = {
       getItem: () => {

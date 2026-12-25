@@ -485,6 +485,36 @@ describe('the daily limits', () => {
     expect((await s.uploadSamples('one-too-many', samplesObject(3, 999))).status).toBe(200)
   })
 
+  // Cleanup on upload must keep the same samples even when two riders chose the same ride id.
+  it('expires only unmatched samples strictly older than a day, not on retries or tombstones', async () => {
+    const { h, rider, base, upload, uploadSamples, stored } = await setup()
+    const tom = await h.rider('Tom')
+    const bytes = await upload(RIDE)
+    const send = async (id: string, profile = rider) => (await uploadSamples(id, bytes, sha(bytes), profile)).body.status
+    const remaining = () => h.db.prepare('SELECT profile_id, ride_id FROM ride_samples ORDER BY ride_id').raw().all()
+    expect(await send(RIDE, tom)).toBe('ok')
+    expect(await send('abandoned')).toBe('ok')
+    expect(await send(OTHER, tom)).toBe('ok')
+    expect(await send(OTHER)).toBe('ok')
+    expect((await h.as('DELETE', `${base}/${OTHER}`)).status).toBe(200)
+    h.clock.advance(1)
+    expect(await send('cutoff')).toBe('ok')
+    h.clock.advance(1)
+    expect(await send('recent', tom)).toBe('ok')
+    h.clock.advance(24 * 3_600_000 - 1)
+
+    expect(await send(RIDE, tom)).toBe('ok')
+    expect(await send(OTHER)).toBe('deleted')
+    expect(stored('ride_samples').n).toBe(6)
+    expect(await send('new')).toBe('ok')
+    expect(remaining()).toEqual([[rider, RIDE], [rider, 'cutoff'], [rider, 'new'], [tom, 'recent']])
+    // Retrying an expired object restores the bytes without spending another upload slot.
+    const uploads = stored('ride_sample_uploads').n
+    expect(await send(RIDE, tom)).toBe('ok')
+    expect(stored('ride_sample_uploads').n).toBe(uploads)
+    expect(stored('ride_samples').n).toBe(5)
+  })
+
   it('trims the upload ledger after two days and forgets samples whose row never came', async () => {
     const s = await setup()
     await s.uploadSamples('orphan', samplesObject(3, 1))

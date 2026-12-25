@@ -35,6 +35,21 @@ class FakeServer {
   objects = new Map<string, Uint8Array>()
   offline = false
   pageCalls = 0
+  private holdPage: (() => Promise<void>) | undefined
+
+  /** Freeze the answer before a later write can change what the next request will see. */
+  delayNextPage() {
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    const started = new Promise<void>((resolve) => {
+      this.holdPage = () => {
+        this.holdPage = undefined
+        resolve()
+        return gate
+      }
+    })
+    return { started, release }
+  }
 
   fetch: typeof fetch = async (input, init) => {
     const url = new URL(String(input), 'https://openhammy.test')
@@ -45,7 +60,9 @@ class FakeServer {
     const object = method === 'GET' ? this.objects.get(url.pathname) : undefined
     if (object !== undefined) return new Response(object as BodyInit, { status: 200, headers: { 'Content-Type': 'application/gzip' } })
     const reply = this.answer(method, url, body)
-    return new Response(JSON.stringify(reply.body), { status: reply.status, headers: { 'Content-Type': 'application/json' } })
+    const response = new Response(JSON.stringify(reply.body), { status: reply.status, headers: { 'Content-Type': 'application/json' } })
+    if (url.pathname.endsWith('/changes') && this.holdPage) await this.holdPage()
+    return response
   }
 
   private answer(method: string, url: URL, _body: unknown): Reply {
@@ -76,7 +93,7 @@ const workout = (seq: number, id: string, extra: Record<string, unknown> = {}): 
   focus: 'Custom',
   detail: '',
   document,
-  created_at: `2026-10-01T00:00:${String(seq).padStart(2, '0')}.000000Z`,
+  created_at: new Date(Date.UTC(2026, 9, 1, 0, 0, seq)).toISOString().replace('Z', '000Z'),
   deleted_at: null,
   ...extra,
 })
@@ -168,21 +185,22 @@ describe('the http client and bytes', () => {
 })
 
 describe('the changes cache', () => {
-  it('pulls page by page until nothing is left, then only asks after what it has', async () => {
+  it('shares the full 500-row pages allowed by the changes API, then only asks after what it has', async () => {
     const { server, http } = setup()
-    server.changes = Array.from({ length: 250 }, (_, index) => workout(index + 1, `w${index}`))
-    const snapshot = await http.changes.sync('p1')
-    expect(snapshot.workouts.size).toBe(250)
+    server.changes = Array.from({ length: 500 }, (_, index) => workout(index + 1, `w${index}`))
+    server.changes.push({ seq: 501, kind: 'ride', id: 'gone', deleted_at: '2026-10-12T08:00:00.000000Z' })
+    const [snapshot, deleted] = await Promise.all([http.changes.sync('p1'), new HttpPlan(http).deletedRides('p1', ['gone'])])
+    expect(snapshot.workouts.size).toBe(500)
+    expect(deleted).toEqual(['gone'])
     expect(server.calls.map((call) => call.path)).toEqual([
-      '/api/profiles/p1/changes?after=0&limit=100',
-      '/api/profiles/p1/changes?after=100&limit=100',
-      '/api/profiles/p1/changes?after=200&limit=100',
+      '/api/profiles/p1/changes?after=0&limit=500',
+      '/api/profiles/p1/changes?after=500&limit=500',
     ])
     server.calls = []
-    server.changes.push(workout(251, 'w0', { revision: 2, name: 'Renamed' }))
+    server.changes.push(workout(502, 'w0', { revision: 2, name: 'Renamed' }))
     const again = await http.changes.sync('p1')
-    expect(server.calls.map((call) => call.path)).toEqual(['/api/profiles/p1/changes?after=250&limit=100'])
-    expect(again.workouts.size).toBe(250)
+    expect(server.calls.map((call) => call.path)).toEqual(['/api/profiles/p1/changes?after=501&limit=500'])
+    expect(again.workouts.size).toBe(500)
     expect(again.workouts.get('w0')?.name).toBe('Renamed')
   })
 
@@ -201,29 +219,104 @@ describe('the changes cache', () => {
     // The server comes back from a backup that only had the first workout.
     server.changes = [workout(1, 'a')]
     server.calls = []
-    const snapshot = await http.changes.sync('p1')
-    expect([...snapshot.workouts.keys()]).toEqual(['a'])
-    expect(server.calls.map((call) => call.path)).toEqual(['/api/profiles/p1/changes?after=3&limit=100', '/api/profiles/p1/changes?after=0&limit=100'])
+    const readers = await Promise.all([http.changes.sync('p1'), http.changes.sync('p1')])
+    for (const snapshot of readers) expect([...snapshot.workouts.keys()]).toEqual(['a'])
+    expect(server.calls.map((call) => new URLSearchParams(call.path.split('?')[1]).get('after'))).toEqual(['3', '0'])
   })
 
   it('forgets everything on reset, so another sign-in starts from nothing', async () => {
     const { server, http } = setup()
     server.changes = [workout(1, 'a')]
     await http.changes.sync('p1')
+    const pending = http.changes.sync('p1')
     http.changes.reset()
     server.calls = []
-    await http.changes.sync('p1')
-    expect(server.calls[0]?.path).toBe('/api/profiles/p1/changes?after=0&limit=100')
+    server.changes = [workout(2, 'b')]
+    const fresh = http.changes.sync('p1')
+    await expect(pending).rejects.toMatchObject({ code: 'not_signed_in' })
+    expect([...(await fresh).workouts.keys()]).toEqual(['b'])
+    expect(server.calls).toHaveLength(1)
+    expect(server.calls[0]?.path).toContain('after=0')
   })
 
-  it('runs the pulls of one profile one after the other', async () => {
+  it('queues one fresh pull for readers after a write during an active pull', async () => {
     const { server, http } = setup()
+    const library = new HttpLibrary(http)
     server.changes = [workout(1, 'a')]
+    const delay = server.delayNextPage()
+    const first = library.fetchWorkouts('p1')
+    await delay.started
+    server.scripted.set('PUT /api/profiles/p1/workouts/a', { status: 200, body: { status: 'ok', revision: 2 } })
+    await library.pushWorkout('p1', 'a', 1, null)
+    server.changes = [workout(2, 'a', { revision: 2, deleted_at: '2026-10-12T08:00:00.000000Z' })]
+    const second = library.fetchWorkouts('p1')
+    const third = library.fetchWorkouts('p1')
+    delay.release()
+    expect((await first).map((row) => row.id)).toEqual(['a'])
+    expect(await Promise.all([second, third])).toEqual([[], []])
+    expect(server.pageCalls).toBe(2)
+    expect(server.calls.at(-1)?.path).toContain('after=1')
+  })
+
+  it('lets a second rider read independently while the first rider waits', async () => {
+    const { server, http } = setup()
+    server.changes = [workout(1, 'tempo')]
+    const delay = server.delayNextPage()
+    server.scripted.set('GET /api/profiles/p2/changes', {
+      status: 200,
+      body: { changes: [workout(2, 'hills')], cursor: 2, head: 2, has_more: false },
+    })
     const first = http.changes.sync('p1')
-    server.changes.push(workout(2, 'b'))
-    const second = http.changes.sync('p1')
-    await Promise.all([first, second])
-    expect([...(await second).workouts.keys()]).toEqual(['a', 'b'])
+    const [second, other] = await Promise.all([http.changes.sync('p2'), new HttpLibrary(http).fetchWorkouts('p2')])
+    delay.release()
+    expect([...(await first).workouts.keys()]).toEqual(['tempo'])
+    expect([...second.workouts.keys()]).toEqual(['hills'])
+    expect(other.map((row) => row.id)).toEqual(['hills'])
+    expect(server.calls).toHaveLength(2)
+  })
+
+  it('shares a failed pull but still runs the next queued read', async () => {
+    const { server, http } = setup()
+    const path = 'GET /api/profiles/p1/changes'
+    server.scripted.set(path, { status: 503, body: {} })
+    const delay = server.delayNextPage()
+    const failed = Promise.allSettled([http.changes.sync('p1'), http.changes.sync('p1')])
+    await delay.started
+    server.scripted.delete(path)
+    server.changes = [workout(1, 'tempo')]
+    const next = http.changes.sync('p1')
+    delay.release()
+    expect(await failed).toMatchObject([{ status: 'rejected', reason: { status: 503 } }, { status: 'rejected', reason: { status: 503 } }])
+    expect([...(await next).workouts.keys()]).toEqual(['tempo'])
+    expect(server.calls).toHaveLength(2)
+  })
+
+  it('drops queued reads on sign-out without disturbing a new sign-in, even after an old restore reply', async () => {
+    const { server, http } = setup()
+    const account = new HttpAccountBackend(http)
+    server.changes = [workout(3, 'old')]
+    await http.changes.sync('p1')
+    server.changes = [workout(1, 'backup')]
+    const old = server.delayNextPage()
+    const active = http.changes.sync('p1')
+    await old.started
+    const stale = Promise.allSettled([active, http.changes.sync('p1')])
+    server.scripted.set('POST /api/auth/sign-out', { status: 200, body: { ok: true } })
+    await account.signOut()
+    server.scripted.set('POST /api/auth/sign-in', { status: 200, body: { household: { id: 'h1' } } })
+    await account.signInWithPassword('correct horse')
+    server.changes = [workout(4, 'new')]
+    const current = server.delayNextPage()
+    const fresh = http.changes.sync('p1')
+    await current.started
+    const queued = http.changes.sync('p1')
+    old.release()
+    for (const result of await stale) expect(result).toMatchObject({ status: 'rejected', reason: { code: 'not_signed_in' } })
+    const joined = http.changes.sync('p1')
+    current.release()
+    for (const snapshot of await Promise.all([fresh, queued, joined])) expect([...snapshot.workouts.keys()]).toEqual(['new'])
+    expect(server.pageCalls).toBe(4)
+    expect(server.calls.at(-1)?.path).toContain('after=4')
   })
 })
 

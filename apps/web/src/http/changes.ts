@@ -1,4 +1,4 @@
-import type { HttpClient } from './client'
+import { type HttpClient, HttpError } from './client'
 
 // The server's rows as the changes feed sends them (snake_case, documents as real JSON).
 
@@ -132,7 +132,14 @@ export class Snapshot {
   }
 }
 
-const PAGE_SIZE = 100
+const PAGE_SIZE = 500
+
+/** One sign-in's queue and cursor stay together, even if an old reply arrives after reset. */
+class ProfileFeed {
+  snapshot = new Snapshot()
+  tail: Promise<unknown> = Promise.resolve()
+  queued: Promise<Snapshot> | null = null
+}
 
 /**
  * What the browser knows of each profile, kept up to date from `GET /api/profiles/:p/changes`. A pull
@@ -144,56 +151,49 @@ const PAGE_SIZE = 100
  * server's `head` is behind the cursor, which means it was restored from an older backup.
  */
 export class ChangesCache {
-  private readonly snapshots = new Map<string, Snapshot>()
-  /** Pulls of one profile run one after the other, so a pull made after a write always starts after it. */
-  private readonly chains = new Map<string, Promise<unknown>>()
-  private generation = 0
+  private readonly feeds = new Map<string, ProfileFeed>()
 
   constructor(private readonly client: HttpClient) {}
 
   /** Forgets everything: another household or another sign-in must not see what this one held. */
   reset(): void {
-    this.generation += 1
-    this.snapshots.clear()
-    this.chains.clear()
+    this.feeds.clear()
   }
 
   /** Pulls what changed and returns the profile's rows. */
   sync(profileId: string): Promise<Snapshot> {
-    const previous = this.chains.get(profileId) ?? Promise.resolve()
-    const generation = this.generation
-    const run = previous.then(
-      () => this.pull(profileId, generation),
-      () => this.pull(profileId, generation),
-    )
-    this.chains.set(profileId, run.catch(() => undefined))
+    let feed = this.feeds.get(profileId)
+    if (!feed) {
+      feed = new ProfileFeed()
+      this.feeds.set(profileId, feed)
+    }
+    if (feed.queued) return feed.queued
+    const run = feed.tail.then(() => {
+      // A write can land during the request. Readers after it need the next pull, not this one.
+      feed.queued = null
+      return this.pull(profileId, feed)
+    })
+    feed.queued = run
+    feed.tail = run.catch(() => undefined)
     return run
   }
 
-  private async pull(profileId: string, generation: number): Promise<Snapshot> {
+  private async pull(profileId: string, feed: ProfileFeed): Promise<Snapshot> {
     let restarts = 0
-    for (;;) {
-      let snapshot = this.snapshots.get(profileId)
-      if (snapshot === undefined || generation !== this.generation) {
-        snapshot = new Snapshot()
-        if (generation === this.generation) this.snapshots.set(profileId, snapshot)
-      }
-      let restart = false
-      for (;;) {
-        const before = snapshot.cursor
-        const { body } = await this.client.get<Page>(`/api/profiles/${encodeURIComponent(profileId)}/changes?after=${before}&limit=${PAGE_SIZE}`)
-        if (body.head < before && restarts < 2) {
-          restart = true
-          break
-        }
-        for (const change of body.changes) snapshot.apply(change)
-        snapshot.cursor = Math.max(body.cursor, before)
-        if (!body.has_more) return snapshot
-      }
-      if (restart) {
+    while (this.feeds.get(profileId) === feed) {
+      const snapshot = feed.snapshot
+      const before = snapshot.cursor
+      const { body } = await this.client.get<Page>(`/api/profiles/${encodeURIComponent(profileId)}/changes?after=${before}&limit=${PAGE_SIZE}`)
+      if (body.head < before && restarts < 2) {
         restarts += 1
-        this.snapshots.delete(profileId)
+        feed.snapshot = new Snapshot()
+        continue
       }
+      for (const change of body.changes) snapshot.apply(change)
+      snapshot.cursor = Math.max(body.cursor, before)
+      if (!body.has_more) return snapshot
     }
+    // Never send a queued read or a continuation with the next session's cookie.
+    throw new HttpError(401, 'not_signed_in')
   }
 }

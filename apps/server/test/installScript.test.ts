@@ -256,7 +256,7 @@ describe('install.sh', () => {
   it('exits 2 with OS hints when docker, compose, or buildx is missing', () => {
     const bare = join(world.root, 'bare-bin')
     mkdirSync(bare)
-    const noDocker = world.run(['--non-interactive'], { PATH: `${bare}:/usr/bin:/bin` })
+    const noDocker = world.run(['--non-interactive'], { PATH: bare })
     expect(noDocker.code).toBe(2)
     expect(noDocker.err).toContain('Docker is required')
     expect(noDocker.err).toContain('WSL2 Ubuntu')
@@ -265,8 +265,15 @@ describe('install.sh', () => {
     mkdirSync(noCompose)
     writeFileSync(join(noCompose, 'docker'), FAKE_DOCKER)
     chmodSync(join(noCompose, 'docker'), 0o755)
+    for (const tool of ['awk', 'tr']) {
+      const candidate = [`/usr/bin/${tool}`, `/bin/${tool}`].find((p) => existsSync(p))
+      if (candidate) {
+        writeFileSync(join(noCompose, tool), `#!/bin/sh\nexec ${candidate} "$@"\n`)
+        chmodSync(join(noCompose, tool), 0o755)
+      }
+    }
     world.set('no_compose_plugin')
-    const missingCompose = world.run(['--non-interactive'], { PATH: `${noCompose}:/usr/bin:/bin` })
+    const missingCompose = world.run(['--non-interactive'], { PATH: noCompose })
     expect(missingCompose.code).toBe(2)
     expect(missingCompose.err).toContain('cliPluginsExtraDirs')
 
@@ -617,8 +624,8 @@ print(out.decode("utf-8", "replace"))
       copyFileSync(join(world.bin, name), join(noGitBin, name))
       chmodSync(join(noGitBin, name), 0o755)
     }
-    // Expose standard shell utilities without /usr/bin/git (present on macOS).
-    for (const tool of ['awk', 'cat', 'chmod', 'cp', 'dirname', 'find', 'grep', 'head', 'mkdir', 'mktemp', 'mv', 'rm', 'sed', 'sh', 'tar', 'tr']) {
+    // Expose standard shell utilities (including gzip for GNU tar -xzf) without /usr/bin/git.
+    for (const tool of ['awk', 'cat', 'chmod', 'cp', 'dirname', 'find', 'grep', 'gunzip', 'gzip', 'head', 'mkdir', 'mktemp', 'mv', 'rm', 'sed', 'sh', 'tar', 'tr']) {
       const candidate = [`/usr/bin/${tool}`, `/bin/${tool}`].find((p) => existsSync(p))
       if (candidate) {
         const dest = join(noGitBin, tool)

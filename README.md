@@ -108,9 +108,22 @@ All of it, with the details: [docs/features.md](docs/features.md).
 ## Quick start
 
 You need a computer that stays on, with [Docker](https://docs.docker.com/get-started/get-docker/)
-(including Compose) and git. Intel/AMD and ARM (a Raspberry Pi 4 or 5, a Mac with an Apple chip) both
-work; [docs/hosts.md](docs/hosts.md) has the details. On a Mac, read [On a Mac](docs/install.md#on-a-mac)
-first. On that computer:
+(including Compose; and `buildx` until the first release). Intel/AMD and ARM (a Raspberry Pi 4 or 5,
+a Mac with an Apple chip) both work; [docs/hosts.md](docs/hosts.md) has the details. On a Mac, read
+[On a Mac](docs/install.md#on-a-mac) first. On that computer, run one command:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/openhammy/openHammy/main/install.sh | sh
+```
+
+It checks Docker, downloads openHammy (using a source tarball if `git` is missing), asks whether to
+use it on this computer only (no account, no keys) or also on phones via Tailscale, writes
+`docker/.env` with mode `0600`, starts openHammy, and prints the address. With no Tailscale key that
+is <http://127.0.0.1:8080>: open it and choose the household password. If you prefer to let an AI
+agent install it for you, copy the prompt in
+[docs/install.md](docs/install.md#install-with-an-ai-agent).
+
+To do the steps by hand instead:
 
 ```sh
 git clone https://github.com/openhammy/openHammy.git

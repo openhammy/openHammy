@@ -1,6 +1,13 @@
 # Update openHammy
 
-You update openHammy in three steps: get the newest files, get the newest image, start it again. Your
+With the one-command installer, update with one command (it preserves `.env` and `openhammy-data/`
+and skips `docker compose pull` while building from source):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/openhammy/openHammy/main/install.sh | sh -s -- --update
+```
+
+Or update manually in three steps: get the newest files, get the newest image, start it again. Your
 data stays in its folder. Which command gets the newest image depends on how you run it:
 
 **You built the image yourself** (you started it with `./start.sh --build`: everyone, until the first

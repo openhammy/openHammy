@@ -642,6 +642,103 @@ describe('Strava’s tokens', () => {
     await s.h.stravaService.tick()
     expect((await s.uploads()).map((upload) => [upload.ride_id, upload.state])).toEqual([[OTHER_RIDE, 'reconnect']])
   })
+
+  it('holds a ride saved after Strava answered 401, and uploads both once the rider reconnects', async () => {
+    const s = await connected()
+    await s.ride()
+    s.h.strava.revokeOnStrava()
+    await s.h.stravaService.tick()
+    expect(await s.status()).toMatchObject({ connected: false, reconnect_needed: true })
+
+    await s.ride(OTHER_RIDE, { started_at: '2026-11-08T11:30:00.000000Z' })
+    expect(new Set((await s.uploads()).map((upload) => `${upload.ride_id}:${upload.state}`))).toEqual(new Set([`${RIDE}:reconnect`, `${OTHER_RIDE}:reconnect`]))
+
+    s.h.strava.reauthorize()
+    expect((await s.connect()).headers.get('location')).toBe('/profile/strava?strava=connected')
+    expect(await s.status()).toMatchObject({ connected: true, reconnect_needed: false })
+    await s.h.stravaService.tick()
+    const sent = new Set(s.h.strava.to('/api/v3/uploads').map((request) => request.fields['external_id']))
+    expect(sent).toEqual(new Set([`openhammy-${RIDE}.fit`, `openhammy-${OTHER_RIDE}.fit`]))
+    expect(new Set((await s.uploads()).map((upload) => `${upload.ride_id}:${upload.state}`))).toEqual(new Set([`${RIDE}:processing`, `${OTHER_RIDE}:processing`]))
+  })
+
+  it('holds a ride saved after Strava rejected the refresh token, and uploads both once the rider reconnects', async () => {
+    const s = await connected()
+    await s.ride()
+    s.h.strava.revokeOnStrava()
+    s.h.clock.advance(7 * 3600 * 1000)
+    await s.h.stravaService.tick()
+    expect(await s.status()).toMatchObject({ connected: false, reconnect_needed: true })
+
+    await s.ride(OTHER_RIDE, { started_at: '2026-11-08T18:30:00.000000Z' })
+    expect(new Set((await s.uploads()).map((upload) => `${upload.ride_id}:${upload.state}`))).toEqual(new Set([`${RIDE}:reconnect`, `${OTHER_RIDE}:reconnect`]))
+
+    s.h.strava.reauthorize()
+    expect((await s.connect()).headers.get('location')).toBe('/profile/strava?strava=connected')
+    await s.h.stravaService.tick()
+    const sent = new Set(s.h.strava.to('/api/v3/uploads').map((request) => request.fields['external_id']))
+    expect(sent).toEqual(new Set([`openhammy-${RIDE}.fit`, `openhammy-${OTHER_RIDE}.fit`]))
+  })
+
+  it('holds a ride saved after Strava answered 401 on a progress poll, and finishes both once the rider reconnects', async () => {
+    const s = await connected()
+    await s.ride()
+    await s.h.stravaService.tick()
+    expect(await s.uploads()).toMatchObject([{ ride_id: RIDE, state: 'processing' }])
+    const uploadId = (s.h.db.prepare('SELECT upload_id FROM strava_uploads WHERE ride_id = ?').get(RIDE) as { upload_id: number }).upload_id
+
+    s.h.strava.revokeOnStrava()
+    await s.wait(10)
+    expect(await s.status()).toMatchObject({ connected: false, reconnect_needed: true })
+    expect((s.h.db.prepare('SELECT upload_id, state FROM strava_uploads WHERE ride_id = ?').get(RIDE) as { upload_id: number; state: string })).toEqual({ upload_id: uploadId, state: 'reconnect' })
+
+    await s.ride(OTHER_RIDE, { started_at: '2026-11-08T11:30:00.000000Z' })
+    expect(new Set((await s.uploads()).map((upload) => `${upload.ride_id}:${upload.state}`))).toEqual(new Set([`${RIDE}:reconnect`, `${OTHER_RIDE}:reconnect`]))
+
+    s.h.strava.reauthorize()
+    expect((await s.connect()).headers.get('location')).toBe('/profile/strava?strava=connected')
+    await s.h.stravaService.tick()
+    expect(new Set((await s.uploads()).map((upload) => `${upload.ride_id}:${upload.state}`))).toEqual(new Set([`${RIDE}:uploaded`, `${OTHER_RIDE}:processing`]))
+    expect(s.h.strava.to('/api/v3/uploads').map((request) => request.fields['external_id'])).toContain(`openhammy-${OTHER_RIDE}.fit`)
+  })
+
+  it('uploads a ride started before reconnecting and saved after it, but not one from before the original connect', async () => {
+    const s = await connected()
+    await s.ride()
+    s.h.strava.revokeOnStrava()
+    await s.h.stravaService.tick()
+
+    s.h.clock.now = new Date('2026-11-08T13:00:00.000Z')
+    s.h.strava.reauthorize()
+    expect((await s.connect()).headers.get('location')).toBe('/profile/strava?strava=connected')
+
+    const beforeOriginal = '33333333-3333-4333-8333-333333333333'
+    s.h.clock.now = new Date('2026-11-08T13:01:00.000Z')
+    await s.ride(OTHER_RIDE, { started_at: '2026-11-08T12:00:00.000000Z' })
+    await s.ride(beforeOriginal, { started_at: '2026-11-08T09:59:59.000000Z' })
+
+    expect(new Set((await s.uploads()).map((upload) => `${upload.ride_id}:${upload.state}`))).toEqual(new Set([`${RIDE}:queued`, `${OTHER_RIDE}:queued`]))
+    await s.h.stravaService.tick()
+    const sent = new Set(s.h.strava.to('/api/v3/uploads').map((request) => request.fields['external_id']))
+    expect(sent).toEqual(new Set([`openhammy-${RIDE}.fit`, `openhammy-${OTHER_RIDE}.fit`]))
+  })
+
+  it('keeps asking to reconnect when the only held ride is deleted, until the rider reconnects or disconnects', async () => {
+    const s = await connected()
+    await s.ride()
+    s.h.strava.revokeOnStrava()
+    await s.h.stravaService.tick()
+    expect(await s.status()).toMatchObject({ connected: false, reconnect_needed: true })
+
+    expect((await s.h.as('DELETE', `/api/profiles/${s.rider}/rides/${RIDE}`)).status).toBe(200)
+    expect(await s.uploads()).toEqual([])
+    expect(await s.status()).toMatchObject({ connected: false, reconnect_needed: true })
+
+    expect((await s.h.as('DELETE', `/api/strava/profiles/${s.rider}/connection`)).status).toBe(200)
+    expect(await s.status()).toMatchObject({ connected: false, reconnect_needed: false })
+    await s.ride(OTHER_RIDE, { started_at: '2026-11-08T11:30:00.000000Z' })
+    expect(await s.uploads()).toEqual([])
+  })
 })
 
 describe('disconnecting', () => {

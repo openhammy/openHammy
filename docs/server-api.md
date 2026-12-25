@@ -179,8 +179,10 @@ A ride stored by `PUT …/rides/:id` while its rider is connected, ridden after 
 samples and not simulated, joins the queue by itself. The server works the queue: it posts the FIT file
 (`data_type=fit`, `trainer=1`, the workout's name, `external_id=openhammy-<ride id>.fit`), asks Strava
 about the upload ten seconds later, and counts a "duplicate" answer as done. A failure waits 15 s,
-30 s, 60 s and so on, up to an hour. A 401 that a renewal confirms drops the connection and holds the
-rides (`reconnect`). Deleting a ride removes its record.
+30 s, 60 s and so on, up to an hour. A 401 that a renewal confirms drops the connection, holds the rides (`reconnect`), and keeps asking to
+reconnect until the rider reconnects or disconnects; rides finished in the meantime are held too and
+upload on their own after reconnecting, including rides started before reconnecting and saved after
+it. Deleting a ride removes its record.
 
 ## intervals.icu
 

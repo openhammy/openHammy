@@ -60,6 +60,8 @@ main() {
   REPLY_TTY=
   REPLY_SECRET=
 
+  # Invoked indirectly via trap cleanup EXIT.
+  # shellcheck disable=SC2329
   cleanup() {
     [ -n "${env_tmp:-}" ] && rm -f "$env_tmp" 2>/dev/null || true
     [ -n "${dl_tmp:-}" ] && rm -rf "$dl_tmp" 2>/dev/null || true

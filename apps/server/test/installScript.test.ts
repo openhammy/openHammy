@@ -12,7 +12,6 @@ import { beforeEach, describe, expect, it } from 'vitest'
 // --ts-authkey-file, Linux UID/GID auto-write, and rejection of secret CLI flags.
 
 const INSTALL_SH = fileURLToPath(new URL('../../../install.sh', import.meta.url))
-const START_SH = fileURLToPath(new URL('../../../docker/start.sh', import.meta.url))
 const ENV_EXAMPLE = fileURLToPath(new URL('../../../docker/.env.example', import.meta.url))
 
 const FAKE_DOCKER = `#!/bin/sh
@@ -33,6 +32,7 @@ case $1 in
     case $1 in
       version) echo "5.6.0"; exit 0 ;;
       pull) echo "pulled" >> "$FAKE_DIR/calls"; exit 0 ;;
+      down) echo "COMPOSE_FILE=\${COMPOSE_FILE-} compose down" >> "$FAKE_DIR/calls"; exit 0 ;;
       exec)
         case "$*" in
           *"status --json"*)
@@ -332,10 +332,10 @@ describe('install.sh', () => {
     expect(res.calls.match(/start\.sh/g)?.length).toBe(2)
   })
 
-  it('reads TS_AUTHKEY hidden via /dev/tty in interactive Tailscale mode without echoing it', () => {
+  it('reads TS_AUTHKEY hidden via /dev/tty in interactive Tailscale mode without echoing it and restores echo', () => {
     const secret = 'tskey-auth-tty-hidden-123456'
     const py = `
-import os, pty, select, subprocess, time
+import os, pty, select, subprocess, termios, time
 env = os.environ.copy()
 env["PATH"] = ${JSON.stringify(`${world.bin}:/usr/bin:/bin`)}
 env["FAKE_DIR"] = ${JSON.stringify(world.fake)}
@@ -345,6 +345,7 @@ if pid == 0:
     os.execvpe("/bin/sh", ["/bin/sh", ${JSON.stringify(INSTALL_SH)}, "--mode", "tailscale", "--dir", ${JSON.stringify(world.target)}, "--port", "18082"], env)
 out = b""
 sent_secret = False
+echo_after = None
 deadline = time.time() + 10
 while time.time() < deadline:
     r, _, _ = select.select([fd], [], [], 0.2)
@@ -359,12 +360,20 @@ while time.time() < deadline:
         if (not sent_secret) and b"TS_AUTHKEY (hidden):" in out:
             os.write(fd, ${JSON.stringify(`${secret}\n`)}.encode())
             sent_secret = True
+            time.sleep(0.15)
+            try:
+                attrs = termios.tcgetattr(fd)
+                echo_after = bool(attrs[3] & termios.ECHO)
+            except OSError:
+                pass
 _, status = os.waitpid(pid, 0)
 print(f"EXIT={os.waitstatus_to_exitcode(status)}")
+print(f"ECHO_AFTER={echo_after}")
 print(out.decode("utf-8", "replace"))
 `
     const run = spawnSync('python3', ['-c', py], { encoding: 'utf8' })
     expect(run.stdout).toContain('EXIT=0')
+    expect(run.stdout).toContain('ECHO_AFTER=True')
     expect(run.stdout).not.toContain(secret)
     expect(run.stderr).not.toContain(secret)
 
@@ -373,6 +382,175 @@ print(out.decode("utf-8", "replace"))
     const envContent = readFileSync(envPath, 'utf8')
     expect(envContent).toContain(`TS_AUTHKEY=${secret}`)
     expect(envContent).toContain('OPENHAMMY_ORIGIN=https://openhammy.tail1234.ts.net')
+  })
+
+  it('refuses to prompt for TS_AUTHKEY and exits 3 when stty -echo fails', () => {
+    const noEchoBin = join(world.root, 'no-echo-bin')
+    mkdirSync(noEchoBin)
+    writeFileSync(join(noEchoBin, 'stty'), '#!/bin/sh\ncase "$*" in *-echo*) exit 1 ;; esac\nexec /bin/stty "$@"\n')
+    chmodSync(join(noEchoBin, 'stty'), 0o755)
+    const py = `
+import os, pty, select, time
+env = os.environ.copy()
+env["PATH"] = ${JSON.stringify(`${noEchoBin}:${world.bin}:/usr/bin:/bin`)}
+env["FAKE_DIR"] = ${JSON.stringify(world.fake)}
+env["HOME"] = ${JSON.stringify(world.root)}
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvpe("/bin/sh", ["/bin/sh", ${JSON.stringify(INSTALL_SH)}, "--mode", "tailscale", "--dir", ${JSON.stringify(world.target)}, "--port", "18086"], env)
+out = b""
+deadline = time.time() + 10
+while time.time() < deadline:
+    r, _, _ = select.select([fd], [], [], 0.2)
+    if r:
+        try:
+            chunk = os.read(fd, 4096)
+        except OSError:
+            break
+        if not chunk:
+            break
+        out += chunk
+_, status = os.waitpid(pid, 0)
+print(f"EXIT={os.waitstatus_to_exitcode(status)}")
+print(out.decode("utf-8", "replace"))
+`
+    const run = spawnSync('python3', ['-c', py], { encoding: 'utf8' })
+    expect(run.stdout).toContain('EXIT=3')
+    expect(run.stdout).toContain('Cannot disable terminal echo')
+  })
+
+  it('supports pre-created docker/.env with TS_AUTHKEY before fresh git clone or tarball install', () => {
+    const secret = 'tskey-auth-precreated-abcdef'
+    mkdirSync(join(world.target, 'docker'), { recursive: true })
+    writeFileSync(join(world.target, 'docker/.env'), `TS_AUTHKEY=${secret}\n`, { mode: 0o600 })
+
+    const res = world.run(['--non-interactive', '--mode', 'tailscale', '--dir', world.target, '--port', '18087'])
+    expect(res.code).toBe(0)
+    expect(existsSync(join(world.target, 'docker/compose.yaml'))).toBe(true)
+    const envContent = readFileSync(join(world.target, 'docker/.env'), 'utf8')
+    expect(envContent).toContain(`TS_AUTHKEY=${secret}`)
+    expect(envContent).toContain('OPENHAMMY_ORIGIN=https://openhammy.tail1234.ts.net')
+    expect(statSync(join(world.target, 'docker/.env')).mode & 0o777).toBe(0o600)
+  })
+
+  it('keeps Tailscale mode when reconfiguring an existing Tailscale install with --port or --ts-authkey-file and no --mode', () => {
+    const oldSecret = 'tskey-auth-old-111111'
+    const newSecret = 'tskey-auth-new-222222'
+    world.seedInstall()
+    const envPath = join(world.target, 'docker/.env')
+    writeFileSync(envPath, `TS_AUTHKEY=${oldSecret}\nOPENHAMMY_PORT=8080\n`, { mode: 0o600 })
+
+    const portRes = world.run(['--non-interactive', '--dir', world.target, '--port', '18088'])
+    expect(portRes.code).toBe(0)
+    let envContent = readFileSync(envPath, 'utf8')
+    expect(envContent).not.toContain('COMPOSE_FILE=compose.local.yaml')
+    expect(envContent).toContain(`TS_AUTHKEY=${oldSecret}`)
+    expect(envContent).toContain('OPENHAMMY_PORT=18088')
+
+    const keyFile = join(world.root, 'new-key.txt')
+    writeFileSync(keyFile, `${newSecret}\n`, { mode: 0o600 })
+    const keyRes = world.run(['--non-interactive', '--dir', world.target, '--ts-authkey-file', keyFile])
+    expect(keyRes.code).toBe(0)
+    envContent = readFileSync(envPath, 'utf8')
+    expect(envContent).not.toContain('COMPOSE_FILE=compose.local.yaml')
+    expect(envContent).toContain(`TS_AUTHKEY=${newSecret}`)
+    expect(keyRes.out).not.toContain(newSecret)
+  })
+
+  it('runs compose down under the previous COMPOSE_FILE when switching between local and tailscale modes', () => {
+    world.seedInstall()
+    const keyFile = join(world.root, 'switch-key.txt')
+    writeFileSync(keyFile, 'tskey-auth-switch-999999\n', { mode: 0o600 })
+
+    const toTs = world.run(['--non-interactive', '--mode', 'tailscale', '--dir', world.target, '--ts-authkey-file', keyFile])
+    expect(toTs.code).toBe(0)
+    expect(toTs.calls).toContain('COMPOSE_FILE=compose.local.yaml compose down')
+
+    const toLocal = world.run(['--non-interactive', '--mode', 'local', '--dir', world.target])
+    expect(toLocal.code).toBe(0)
+    expect(toLocal.calls).toContain('compose down')
+    expect(toLocal.out).toContain('Switching from tailscale to local mode')
+  })
+
+  it('defaults to local mode non-interactively when --mode is omitted, and exits 1 when docker is stopped', () => {
+    const res = world.run(['--non-interactive', '--dir', world.target, '--port', '18089'])
+    expect(res.code).toBe(0)
+    expect(readFileSync(join(world.target, 'docker/.env'), 'utf8')).toContain('COMPOSE_FILE=compose.local.yaml')
+
+    const stopped = new World()
+    stopped.set('docker_stopped')
+    const stopRes = stopped.run(['--non-interactive', '--dir', stopped.target])
+    expect(stopRes.code).toBe(1)
+    expect(stopRes.err).toContain('not running')
+  })
+
+  it('does not write OPENHAMMY_UID=0 when run as root on Linux', () => {
+    world.set('uname', 'Linux\n')
+    world.set('uid', '0\n')
+    world.set('gid', '0\n')
+    const res = world.run(['--non-interactive', '--mode', 'local', '--dir', world.target, '--port', '18090'])
+    expect(res.code).toBe(0)
+    const envContent = readFileSync(join(world.target, 'docker/.env'), 'utf8')
+    expect(envContent).not.toContain('OPENHAMMY_UID=0')
+    expect(envContent).not.toContain('OPENHAMMY_GID=0')
+  })
+
+  it('updates repo files before running docker compose pull in release mode', () => {
+    world.seedInstall()
+    world.set('has_release_image')
+    const res = world.run(['--update', '--non-interactive', '--dir', world.target])
+    expect(res.code).toBe(0)
+    const gitIdx = res.calls.indexOf('git-pulled')
+    const pullIdx = res.calls.indexOf('docker compose pull')
+    expect(gitIdx).toBeGreaterThanOrEqual(0)
+    expect(pullIdx).toBeGreaterThan(gitIdx)
+  })
+
+  it('handles interactive /dev/tty prompts for folder, mode, port, and blank TS_AUTHKEY fallback to local', () => {
+    const py = `
+import os, pty, select, time
+env = os.environ.copy()
+env["PATH"] = ${JSON.stringify(`${world.bin}:/usr/bin:/bin`)}
+env["FAKE_DIR"] = ${JSON.stringify(world.fake)}
+env["HOME"] = ${JSON.stringify(world.root)}
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvpe("/bin/sh", ["/bin/sh", ${JSON.stringify(INSTALL_SH)}], env)
+out = b""
+stage = 0
+deadline = time.time() + 10
+while time.time() < deadline:
+    r, _, _ = select.select([fd], [], [], 0.2)
+    if r:
+        try:
+            chunk = os.read(fd, 4096)
+        except OSError:
+            break
+        if not chunk:
+            break
+        out += chunk
+        if stage == 0 and b"Folder [Enter for default]" in out:
+            os.write(fd, ${JSON.stringify(`${world.target}\n`)}.encode())
+            stage = 1
+        elif stage == 1 and b"Choice [1]:" in out:
+            os.write(fd, b"2\\n")
+            stage = 2
+        elif stage == 2 and b"Port on this computer [8080]:" in out:
+            os.write(fd, b"18091\\n")
+            stage = 3
+        elif stage == 3 and b"TS_AUTHKEY (hidden):" in out:
+            os.write(fd, b"\\n")
+            stage = 4
+_, status = os.waitpid(pid, 0)
+print(f"EXIT={os.waitstatus_to_exitcode(status)}")
+print(out.decode("utf-8", "replace"))
+`
+    const run = spawnSync('python3', ['-c', py], { encoding: 'utf8' })
+    expect(run.stdout).toContain('EXIT=0')
+    expect(run.stdout).toContain('switching to local mode')
+    const envContent = readFileSync(join(world.target, 'docker/.env'), 'utf8')
+    expect(envContent).toContain('COMPOSE_FILE=compose.local.yaml')
+    expect(envContent).toContain('OPENHAMMY_PORT=18091')
   })
 
   it('falls back to tarball download when git is missing and preserves .env/data/certs on tarball update', () => {
@@ -462,7 +640,7 @@ print(out.decode("utf-8", "replace"))
     expect(envContent).toContain('OPENHAMMY_GID=1002')
   })
 
-  it('prints TLS instructions and exits 0 for --mode tls without touching docker', () => {
+  it('prints TLS instructions and exits 0 for --mode tls without calling start.sh', () => {
     const res = world.run(['--non-interactive', '--mode', 'tls', '--dir', world.target])
     expect(res.code).toBe(0)
     expect(res.out).toContain('docs/https.md')
@@ -470,6 +648,3 @@ print(out.decode("utf-8", "replace"))
     expect(res.calls).not.toContain('start.sh')
   })
 })
-
-// Keep START_SH referenced so unused import checks stay clean if linted.
-void START_SH

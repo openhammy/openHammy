@@ -116,10 +116,12 @@ main() {
         stty echo </dev/tty 2>/dev/null || true
       fi
     }
-    trap 'restore_tty; cleanup; exit 130' INT TERM HUP
-    if [ -n "$ps_saved_stty" ]; then
-      stty -echo </dev/tty 2>/dev/null || true
+    if ! stty -echo </dev/tty 2>/dev/null; then
+      err 'ERROR: Cannot disable terminal echo to read TS_AUTHKEY safely.' \
+        'Add TS_AUTHKEY=tskey-auth-... to docker/.env (chmod 600) or use --ts-authkey-file PATH.'
+      return 3
     fi
+    trap 'restore_tty; cleanup; exit 130' INT TERM HUP
     printf '%s: ' "$ps_label" >/dev/tty
     if IFS= read -r REPLY_SECRET </dev/tty; then
       REPLY_SECRET=$(printf '%s' "$REPLY_SECRET" | tr -d '\r')
@@ -130,6 +132,7 @@ main() {
     printf '\n' >/dev/tty
     trap cleanup EXIT
     trap - INT TERM HUP
+    return 0
   }
 
   # Parse CLI arguments. Reject secret-looking flags explicitly.
@@ -319,9 +322,9 @@ main() {
     mkdir -p "$ds_dir" || return 1
     env_tmp="${ds_file}.tmp.$$"
     (
-      umask 077
-      : > "$env_tmp"
-      chmod 600 "$env_tmp"
+      umask 077 &&
+      : > "$env_tmp" &&
+      chmod 600 "$env_tmp" &&
       if [ -f "$ds_file" ]; then
         awk -v k="$ds_key" '
           {
@@ -333,7 +336,7 @@ main() {
             print line
           }
         ' "$ds_file" > "$env_tmp"
-      fi
+      fi &&
       printf '%s=%s\n' "$ds_key" "$ds_val" >> "$env_tmp"
     ) || { rm -f "$env_tmp" 2>/dev/null || true; env_tmp=; return 1; }
     chmod 600 "$env_tmp" || { rm -f "$env_tmp" 2>/dev/null || true; env_tmp=; return 1; }
@@ -348,7 +351,7 @@ main() {
     [ -f "$du_file" ] || return 0
     env_tmp="${du_file}.tmp.$$"
     (
-      umask 077
+      umask 077 &&
       awk -v k="$du_key" '
         {
           line = $0
@@ -372,12 +375,12 @@ main() {
     if [ ! -f "$ee_file" ]; then
       env_tmp="${ee_file}.tmp.$$"
       (
-        umask 077
+        umask 077 &&
         if [ -f "$ee_example" ]; then
           cp "$ee_example" "$env_tmp"
         else
           : > "$env_tmp"
-        fi
+        fi &&
         chmod 600 "$env_tmp"
       ) || { rm -f "$env_tmp" 2>/dev/null || true; env_tmp=; return 1; }
       mv -f "$env_tmp" "$ee_file" || { rm -f "$env_tmp" 2>/dev/null || true; env_tmp=; return 1; }
@@ -436,14 +439,33 @@ main() {
     fi
   }
 
+  # Copy extracted/cloned repo tree into $2 without overwriting docker/.env, openhammy-data, or certs.
+  copy_tree_preserving_state() {
+    ct_src=$1
+    ct_dest=$2
+    rm -rf "$ct_src/docker/.env" "$ct_src/docker/openhammy-data" "$ct_src/docker/certs"
+    mkdir -p "$ct_dest" || return 1
+    cp -R "$ct_src"/. "$ct_dest"/ || return 1
+  }
+
   fetch_source_fresh() {
     fs_dir=$1
+    dl_tmp=$(mktemp -d "${TMPDIR:-/tmp}/openhammy-dl.XXXXXX") || {
+      err 'ERROR: Could not create temporary directory for download.'
+      exit 1
+    }
     if [ "$has_git" = 1 ]; then
       say '' "Downloading openHammy to $fs_dir ..."
-      git clone --depth 1 "$REPO_URL" "$fs_dir" || {
-        err "ERROR: Could not clone $REPO_URL into $fs_dir."
+      git clone --depth 1 "$REPO_URL" "$dl_tmp/repo" || {
+        err "ERROR: Could not clone $REPO_URL."
         exit 1
       }
+      copy_tree_preserving_state "$dl_tmp/repo" "$fs_dir" || {
+        err "ERROR: Could not copy repository files into $fs_dir."
+        exit 1
+      }
+      rm -rf "$dl_tmp"
+      dl_tmp=
       return 0
     fi
     if ! command -v tar >/dev/null 2>&1; then
@@ -451,10 +473,6 @@ main() {
       exit 2
     fi
     say '' "Downloading openHammy tarball to $fs_dir ..."
-    dl_tmp=$(mktemp -d "${TMPDIR:-/tmp}/openhammy-dl.XXXXXX") || {
-      err 'ERROR: Could not create temporary directory for download.'
-      exit 1
-    }
     download_tarball "$dl_tmp/openhammy.tar.gz" || {
       err "ERROR: Could not download $TARBALL_URL."
       exit 1
@@ -469,9 +487,8 @@ main() {
       err 'ERROR: Downloaded archive does not contain docker/compose.yaml.'
       exit 1
     fi
-    mkdir -p "$(dirname "$fs_dir")" || exit 1
-    mv "$fs_top" "$fs_dir" || {
-      err "ERROR: Could not move extracted files to $fs_dir."
+    copy_tree_preserving_state "$fs_top" "$fs_dir" || {
+      err "ERROR: Could not copy extracted files into $fs_dir."
       exit 1
     }
     rm -rf "$dl_tmp"
@@ -511,14 +528,42 @@ main() {
       err 'ERROR: Downloaded archive does not contain docker/compose.yaml.'
       exit 1
     fi
-    # Guarantee destination secrets, data, and certs are never overwritten.
-    rm -rf "$rs_top/docker/.env" "$rs_top/docker/openhammy-data" "$rs_top/docker/certs"
-    cp -R "$rs_top"/. "$rs_dir"/ || {
+    copy_tree_preserving_state "$rs_top" "$rs_dir" || {
       err "ERROR: Could not copy updated files into $rs_dir."
       exit 1
     }
     rm -rf "$dl_tmp"
     dl_tmp=
+  }
+
+  run_update() {
+    ru_dir=$1
+    ru_docker="$ru_dir/docker"
+    ru_env="$ru_docker/.env"
+    ru_example="$ru_docker/.env.example"
+    say '' "Updating openHammy in $ru_dir ..."
+    if [ -f "$ru_env" ]; then
+      say "Preserved $ru_env and openhammy-data."
+    fi
+    # Update repository files first so compose pull reads the newest compose.yaml (docs/update.md).
+    refresh_source_update "$ru_dir"
+    ensure_env_file "$ru_env" "$ru_example" || {
+      err "ERROR: Could not ensure $ru_env."
+      exit 1
+    }
+    if [ "$use_build" = 1 ]; then
+      say 'Source-build mode: skipping docker compose pull (no published image yet).'
+    else
+      say 'Pulling latest image (docker compose pull) ...'
+      (cd "$ru_docker" && compose pull) || {
+        err 'ERROR: docker compose pull failed.'
+        exit 1
+      }
+    fi
+    say 'Rebuilding and restarting openHammy ...'
+    if ! run_start "$ru_docker"; then
+      exit 1
+    fi
   }
 
   run_start() {
@@ -545,11 +590,12 @@ main() {
     [ "$(uname -s 2>/dev/null)" = Linux ] || return 0
     al_uid=$(id -u 2>/dev/null) || return 0
     al_gid=$(id -g 2>/dev/null) || return 0
-    if [ "$al_uid" != 1000 ] && [ -z "$(dotenv_get "$al_env" OPENHAMMY_UID)" ]; then
-      dotenv_set "$al_env" OPENHAMMY_UID "$al_uid"
+    # Never write UID/GID 0 so the container stays non-root (user 1000).
+    if [ "$al_uid" != 0 ] && [ "$al_uid" != 1000 ] && [ -z "$(dotenv_get "$al_env" OPENHAMMY_UID)" ]; then
+      dotenv_set "$al_env" OPENHAMMY_UID "$al_uid" || return 1
     fi
-    if [ "$al_gid" != 1000 ] && [ -z "$(dotenv_get "$al_env" OPENHAMMY_GID)" ]; then
-      dotenv_set "$al_env" OPENHAMMY_GID "$al_gid"
+    if [ "$al_uid" != 0 ] && [ "$al_gid" != 1000 ] && [ -z "$(dotenv_get "$al_env" OPENHAMMY_GID)" ]; then
+      dotenv_set "$al_env" OPENHAMMY_GID "$al_gid" || return 1
     fi
   }
 
@@ -608,25 +654,7 @@ main() {
         'Run install.sh without --update to install it first.'
       exit 1
     fi
-    say '' "Updating openHammy in $install_dir ..."
-    if [ -f "$env_file" ]; then
-      say "Preserved $env_file and openhammy-data."
-    fi
-    if [ "$use_build" = 1 ]; then
-      say 'Source-build mode: skipping docker compose pull (no published image yet).'
-    else
-      say 'Pulling latest image (docker compose pull) ...'
-      (cd "$docker_dir" && compose pull) || {
-        err 'ERROR: docker compose pull failed.'
-        exit 1
-      }
-    fi
-    refresh_source_update "$install_dir"
-    ensure_env_file "$env_file" "$env_example"
-    say 'Rebuilding and restarting openHammy ...'
-    if ! run_start "$docker_dir"; then
-      exit 1
-    fi
+    run_update "$install_dir"
     exit 0
   fi
 
@@ -646,17 +674,7 @@ main() {
           run_start "$docker_dir" || exit 1
           exit 0 ;;
         2)
-          say '' "Updating openHammy in $install_dir ..."
-          say "Preserved $env_file and openhammy-data."
-          if [ "$use_build" = 1 ]; then
-            say 'Source-build mode: skipping docker compose pull (no published image yet).'
-          else
-            say 'Pulling latest image (docker compose pull) ...'
-            (cd "$docker_dir" && compose pull) || exit 1
-          fi
-          refresh_source_update "$install_dir"
-          ensure_env_file "$env_file" "$env_example"
-          run_start "$docker_dir" || exit 1
+          run_update "$install_dir"
           exit 0 ;;
         3)
           configure_existing=1 ;;
@@ -671,9 +689,32 @@ main() {
     fi
   fi
 
+  # Remember previous mode/compose file when reconfiguring an existing install.
+  prev_compose_file=
+  prev_mode=
+  if [ "$existing" = 1 ]; then
+    prev_compose_file=$(dotenv_get "$env_file" COMPOSE_FILE)
+    case $prev_compose_file in
+      compose.local.yaml) prev_mode=local ;;
+      compose.tls.yaml) prev_mode=tls ;;
+      *)
+        if [ -n "$(dotenv_get "$env_file" TS_AUTHKEY)" ]; then
+          prev_mode=tailscale
+        else
+          prev_mode=local
+        fi ;;
+    esac
+  fi
+
   # --- Choose mode ---
   if [ "$mode_given" = 0 ]; then
-    if [ "$interactive" = 1 ]; then
+    if [ "$existing" = 1 ]; then
+      if [ -n "$ts_authkey_file" ]; then
+        mode=tailscale
+      else
+        mode=$prev_mode
+      fi
+    elif [ "$interactive" = 1 ]; then
       say '' 'How do you want to use openHammy?' \
         '  1) This computer only (no account, no keys, Chrome or Edge)  [default]' \
         '  2) Also on phones and other devices (Tailscale, free account)' \
@@ -747,7 +788,7 @@ main() {
         '  3. Paste it below. Nothing is shown, logged, or sent anywhere except' \
         "     $env_file (mode 0600)." \
         '  Leave blank to start on this computer only and add Tailscale later.'
-      prompt_secret_tty '  TS_AUTHKEY (hidden)'
+      prompt_secret_tty '  TS_AUTHKEY (hidden)' || exit $?
       new_ts_key=$REPLY_SECRET
       REPLY_SECRET=
       if [ -z "$new_ts_key" ]; then
@@ -766,6 +807,22 @@ main() {
     fetch_source_fresh "$install_dir"
   fi
 
+  # --- Stop previous stack when switching modes (docker/compose.local.yaml rule) ---
+  if [ "$existing" = 1 ] && [ "$prev_mode" != "$mode" ]; then
+    say "Switching from $prev_mode to $mode mode: stopping previous containers ..."
+    (
+      cd "$docker_dir" || exit 1
+      if [ -n "$prev_compose_file" ]; then
+        COMPOSE_FILE=$prev_compose_file compose down
+      else
+        compose down
+      fi
+    ) || {
+      err 'ERROR: Could not stop existing containers before switching modes.'
+      exit 1
+    }
+  fi
+
   # --- Write docker/.env atomically with mode 0600 ---
   ensure_env_file "$env_file" "$env_example" || {
     err "ERROR: Could not create $env_file."
@@ -775,7 +832,7 @@ main() {
   if [ "$mode" = local ]; then
     dotenv_set "$env_file" COMPOSE_FILE compose.local.yaml || exit 1
     dotenv_set "$env_file" OPENHAMMY_PORT "$port" || exit 1
-    apply_linux_uid_gid "$env_file"
+    apply_linux_uid_gid "$env_file" || exit 1
     say "Wrote $env_file (mode 0600, COMPOSE_FILE=compose.local.yaml)."
   elif [ "$mode" = tailscale ]; then
     # Remove COMPOSE_FILE override so compose.yaml (with Tailscale) is used.

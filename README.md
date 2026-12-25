@@ -107,10 +107,11 @@ All of it, with the details: [docs/features.md](docs/features.md).
 
 ## Quick start
 
-You need a computer that stays on, with [Docker](https://docs.docker.com/get-started/get-docker/)
-(including Compose; and `buildx` until the first release). Intel/AMD and ARM (a Raspberry Pi 4 or 5,
-a Mac with an Apple chip) both work; [docs/hosts.md](docs/hosts.md) has the details. On a Mac, read
-[On a Mac](docs/install.md#on-a-mac) first. On that computer, run one command:
+You need a computer that stays on and runs [Docker](https://docs.docker.com/get-started/get-docker/)
+with Compose (and `buildx` until the first release). Both Intel/AMD and ARM machines work, including
+a Raspberry Pi 4 or 5 and a Mac with an Apple chip. See [docs/hosts.md](docs/hosts.md) for the
+details. Run this command on the computer that will host openHammy (if it is a Mac, read
+[On a Mac](docs/install.md#on-a-mac) first):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/openhammy/openHammy/main/install.sh | sh

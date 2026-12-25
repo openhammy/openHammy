@@ -61,7 +61,7 @@ the household doesn't have is `404 not_your_profile`.
 
 ## Export, backups and the update check
 
-`GET /api/export` builds the zip in memory from the database (`apps/server/src/system/export.ts`).
+`GET /api/export` streams the zip to a temporary file from the database (`apps/server/src/system/export.ts`) and serves it with `Content-Length`, then deletes the temporary file.
 `openhammy-export.json` has `format: "openhammy-export"`, `version: 1`, `exportedAt`, `account: { id }`
 and `riders`: each with `id`, `slot`, `name`, `details`, `ftpEntries` (oldest first), `workouts`,
 `planEntries`, `collections` and `rides` (the sync rows without `samples_path`, plus `samples`, the

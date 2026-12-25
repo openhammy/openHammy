@@ -1,3 +1,4 @@
+import { createReadStream } from 'node:fs'
 import type { Context, Hono } from 'hono'
 import type { AppEnv, Services } from '../app'
 import { schemaVersion } from '../db'
@@ -51,12 +52,40 @@ export function registerSystemRoutes(api: Hono<AppEnv>, services: Services): voi
   api.get('/export', async (c) => {
     const now = clock()
     try {
-      const { bytes, filename } = await buildHouseholdExport(db, now)
-      return c.body(new Uint8Array(bytes), 200, {
-        'Content-Type': 'application/zip',
-        'Content-Disposition': `attachment; filename="${filename}"`,
-        'Content-Length': String(bytes.length),
-      })
+      const { path, size, filename, dispose } = await buildHouseholdExport(db, now)
+      try {
+        const nodeStream = createReadStream(path, { highWaterMark: 64 * 1024 })
+        const iterator = nodeStream[Symbol.asyncIterator]()
+        const stream = new ReadableStream<Uint8Array>({
+          async pull(controller) {
+            try {
+              const { value, done } = await iterator.next()
+              if (done) {
+                await dispose()
+                controller.close()
+                return
+              }
+              const buf = typeof value === 'string' ? Buffer.from(value) : value
+              controller.enqueue(new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength))
+            } catch (error) {
+              await dispose()
+              controller.error(error)
+            }
+          },
+          async cancel() {
+            nodeStream.destroy()
+            await dispose()
+          },
+        })
+        return c.body(stream, 200, {
+          'Content-Type': 'application/zip',
+          'Content-Disposition': `attachment; filename="${filename}"`,
+          'Content-Length': String(size),
+        })
+      } catch (error) {
+        await dispose()
+        throw error
+      }
     } catch (error) {
       if (error instanceof ZipTooLarge) return c.json({ error: { code: 'export_too_large' } }, 507)
       throw error

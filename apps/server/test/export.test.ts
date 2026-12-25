@@ -1,6 +1,10 @@
 import { createHash } from 'node:crypto'
+import { existsSync, readdirSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
+import { StreamingZip, crc32, crc32Update } from '../src/system/zip'
 import { signedInHarness, workoutDocument } from './helpers'
 import { readZip } from './zipReader'
 
@@ -249,5 +253,53 @@ describe('GET /api/export', () => {
     const reply = await h.as('GET', '/api/export')
     expect(reply.status).toBe(200)
     expect(readZip(reply.bytes).map((entry) => entry.name)).toEqual(['openhammy-export.json'])
+  })
+
+  it('keeps openhammy-export.json as the first entry and escapes rider names with quotes', async () => {
+    const h = await signedInHarness()
+    const rider = await h.rider('A "Quoted" \\ Rider')
+    await h.as('PUT', `/api/profiles/${rider}/workouts/w1`, { base_revision: 0, name: 'Climb "A"', focus: 'Custom', detail: '', document: workoutDocument() })
+    const reply = await h.as('GET', '/api/export')
+    expect(reply.status).toBe(200)
+    const entries = readZip(reply.bytes)
+    expect(entries[0]!.name).toBe('openhammy-export.json')
+    const json = JSON.parse(entries[0]!.data.toString('utf8')) as { riders: { name: string }[] }
+    expect(json.riders[0]!.name).toBe('A "Quoted" \\ Rider')
+  })
+
+  it('computes chunked CRC32 identically to single-buffer CRC32', () => {
+    const whole = Buffer.from('openhammy-streaming-export-crc-check')
+    let crc = 0
+    for (let i = 0; i < whole.length; i += 5) {
+      crc = crc32Update(whole.subarray(i, i + 5), crc)
+    }
+    expect(crc).toBe(crc32(whole))
+  })
+
+  it('removes temporary export directories after finishing or disposing mid-stream', async () => {
+    const before = new Set(readdirSync(tmpdir()).filter((name) => name.startsWith('openhammy-export-')))
+    const { anna, uploadRide, download } = await setup()
+    await uploadRide(anna, RIDE)
+    await download()
+    const afterDownload = readdirSync(tmpdir()).filter((name) => name.startsWith('openhammy-export-') && !before.has(name))
+    expect(afterDownload).toEqual([])
+
+    const zip = await StreamingZip.create(new Date('2026-11-08T10:00:00.000Z'))
+    const stream = zip.openFirstStream('openhammy-export.json')
+    await stream.write('{"partial":true')
+    await zip.dispose()
+    const afterDispose = readdirSync(tmpdir()).filter((name) => name.startsWith('openhammy-export-') && !before.has(name))
+    expect(afterDispose).toEqual([])
+
+    const built = await (async () => {
+      const archive = await StreamingZip.create(new Date('2026-11-08T10:00:00.000Z'))
+      const s = archive.openFirstStream('openhammy-export.json')
+      await s.write('{"ok":true}')
+      await s.end()
+      return archive.finalize()
+    })()
+    expect(existsSync(built.path)).toBe(true)
+    await built.dispose()
+    expect(existsSync(dirname(built.path))).toBe(false)
   })
 })

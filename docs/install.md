@@ -38,6 +38,30 @@ On a Mac, read [On a Mac](#on-a-mac) first.
 > `git pull`, then `./start.sh --build`; skip `docker compose pull` (see [Update](#update)). These notes
 > disappear with the first release.
 
+## One-command install
+
+The shortest way to install openHammy on macOS, Linux, or Windows (inside WSL2 Ubuntu or Git Bash;
+a native PowerShell installer is not built yet) is:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/openhammy/openHammy/main/install.sh | sh
+```
+
+The installer checks `docker`, Compose (and `docker-compose`), and `buildx` (until a public release
+image exists). It asks where to install (`~/openhammy` by default), whether to use openHammy on this
+computer only (no account, no keys) or also on phones via Tailscale, and which port to use (`8080`
+by default). Interactive prompts read from `/dev/tty`, so piping into `sh` works; any Tailscale auth
+key is typed hidden (`stty -echo`) and written atomically to `docker/.env` with mode `0600`.
+
+To update later, keeping `.env` and `openhammy-data/`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/openhammy/openHammy/main/install.sh | sh -s -- --update
+```
+
+To let an AI coding agent run the install for you, see [Install with an AI agent](#install-with-an-ai-agent).
+If you prefer to run each step yourself, continue with step 1 below.
+
 ## 1. Get the files
 
 ```sh
@@ -46,8 +70,7 @@ cd openHammy/docker
 cp .env.example .env
 ```
 
-Until openHammy is public, `git clone` asks for a GitHub sign-in and fails with "could not read Username"
-without one; sign in to GitHub first (for example with `gh auth login`).
+The repository is public, so `git clone` needs no GitHub sign-in.
 
 Run every `docker compose` command below, and `./start.sh`, from this `docker` folder. Your data will
 live in `docker/openhammy-data`, inside the clone. To keep it somewhere else, set `OPENHAMMY_DATA` in
@@ -382,6 +405,39 @@ run the same `docker run` command.
 For an AI coding agent (Claude Code, Codex, Cursor and others) that has been told "install openHammy for
 me", and for the person who told it. [AGENTS.md](../AGENTS.md) is for agents that change the code; this is for
 agents that set it up. ([ai.md](ai.md) is something else: it connects your AI to a running openHammy.)
+
+### Copyable prompt
+
+Paste this prompt into your agent on the computer that will host openHammy:
+
+```text
+Install openHammy on this computer using its official installer.
+
+Before changing anything:
+1. Check whether docker, docker compose (or docker-compose), and docker buildx (if needed) are installed and running, and run `docker ps -a`.
+2. If an openHammy container or server is already running (check ports 8080 and 8081), stop and ask me before touching it.
+3. Ask me only whether I want "this computer only" (default, no accounts or keys) or "also on phones via Tailscale", and where to install it (default ~/openhammy; keep it inside my home folder on a Mac).
+
+If Docker is missing or stopped, stop and give me the exact step to install or start it on my OS. Do not run sudo without asking.
+
+Install command (this computer only, non-interactive):
+curl -fsSL https://raw.githubusercontent.com/openhammy/openHammy/main/install.sh | sh -s -- --non-interactive --mode local --dir "$HOME/openhammy"
+
+If I chose Tailscale:
+- Do not ask me to paste any Tailscale auth key into this chat, and never put a key on a command line.
+- Create or point me to ~/openhammy/docker/.env (chmod 600), tell me to add TS_AUTHKEY=... myself after turning on MagicDNS and HTTPS Certificates in Tailscale, and wait for me to say done.
+- Then run the installer with `--non-interactive --mode tailscale --dir "$HOME/openhammy"`, and remind me to click Disable Key Expiry on the Machines page.
+
+Rules:
+- Never set, guess, or invent the household password, and never run reset-password.
+- Never expose openHammy to the public internet (no port forwarding, no Tailscale Funnel).
+- If port 8080 is busy, pick a free port and pass `--port <port>` (never stop the other program).
+
+When finished, verify `curl -fsSL http://127.0.0.1:<port>/api/health` returns `{"ok":true}` and `docker compose ps` shows openhammy healthy, then tell me:
+- the address to open first so I can choose the household password,
+- where my data lives (~/openhammy/docker/openhammy-data) to back up,
+- how to stop it (`docker compose stop`) and update it (`curl -fsSL https://raw.githubusercontent.com/openhammy/openHammy/main/install.sh | sh -s -- --update`).
+```
 
 **Ask before you start.** Two setups are possible and only the person can choose:
 

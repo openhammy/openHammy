@@ -412,6 +412,46 @@ describe('the Plan on a wide screen', () => {
     expect(dialog.querySelector('.picker-target')?.textContent).toBe('Adds to Sat 17 Oct. Sat is empty.')
   })
 
+  it('uses the selected day for empty-week, toolbar and rest-day Add workout on this week and another week', async () => {
+    // Source: OPEN-17 selected-day — empty week Add workout must honor the selected day instead of falling back to today/Monday.
+    plan.rows.clear()
+    mount()
+    await screen.findByTestId('week-range')
+    await click(stripDay(/^Saturday,/u))
+    expect(within(column()).getByTestId('plan-day-heading').textContent).toBe('Saturday 17 October')
+
+    const checkAllThree = async (expected: string) => {
+      await click(within(within(pane()).getByRole('region', { name: 'Nothing planned this week' })).getByRole('button', { name: 'Add workout' }))
+      let dialog = screen.getByRole('dialog', { name: 'Add a workout' })
+      expect(dialog.querySelector('.picker-target')?.textContent).toBe(expected)
+      await click(within(dialog).getByRole('button', { name: 'Close' }))
+
+      await click(within(column()).getByRole('button', { name: 'Add workout' }))
+      dialog = screen.getByRole('dialog', { name: 'Add a workout' })
+      expect(dialog.querySelector('.picker-target')?.textContent).toBe(expected)
+      await click(within(dialog).getByRole('button', { name: 'Close' }))
+
+      await click(within(column()).getByRole('button', { name: /Add a workout on/u }))
+      dialog = screen.getByRole('dialog', { name: 'Add a workout' })
+      expect(dialog.querySelector('.picker-target')?.textContent).toBe(expected)
+      await click(within(dialog).getByRole('button', { name: 'Close' }))
+    }
+
+    await checkAllThree('Adds to Sat 17 Oct. Sat is empty.')
+
+    // Next week (empty): select Wednesday 21 Oct and save from EmptyWeek.
+    await click(within(column()).getByRole('button', { name: 'Next week' }))
+    await click(stripDay(/^Wednesday,/u))
+    expect(within(column()).getByTestId('plan-day-heading').textContent).toBe('Wednesday 21 October')
+    await checkAllThree('Adds to Wed 21 Oct. Wed is empty.')
+
+    await click(within(within(pane()).getByRole('region', { name: 'Nothing planned this week' })).getByRole('button', { name: 'Add workout' }))
+    const dialog = screen.getByRole('dialog', { name: 'Add a workout' })
+    await click(within(dialog).getByRole('button', { name: /^Recovery Spin 40/u }))
+    await click(within(dialog).getByRole('button', { name: 'Add Recovery Spin 40' }))
+    await waitFor(() => expect(plan.live(profileId).map((row) => [row.name, row.day])).toEqual([['Recovery Spin 40', '2026-10-21']]))
+  })
+
   it('is the same on an iPad in landscape', async () => {
     mount('/plan', asTabletLandscape)
     await screen.findByTestId('week-range')

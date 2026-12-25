@@ -175,7 +175,7 @@ export function PlanWide({
       <PaneMessage title="Rest day">Nothing is planned on this day. Choose a day with a workout, or add one.</PaneMessage>
     ) : (
       <div className="pw-empty">
-        <EmptyWeek view={view} week={week} actions={actions} />
+        <EmptyWeek view={view} week={week} actions={actions} day={day} />
       </div>
     )
 

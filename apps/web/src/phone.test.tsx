@@ -431,6 +431,54 @@ describe('the Plan on a phone', () => {
     await waitFor(() => expect(plan.live(profileId).some((row) => row.day === '2026-10-14')).toBe(true))
   })
 
+  it('uses the selected day for empty-week, toolbar and rest-day Add workout on this week and another week', async () => {
+    // Source: OPEN-17 selected-day — empty week Add workout must honor the selected day instead of falling back to today/Monday.
+    showPlan()
+    await screen.findByTestId('week-range')
+    // Select Saturday 17 Oct in this week (today is Wednesday 14 Oct).
+    await click(within(strip()).getByRole('button', { name: /^Saturday,/u }))
+    expect(screen.getByTestId('plan-day-heading').textContent).toBe('Saturday 17 October')
+
+    const empty = screen.getByRole('region', { name: 'Nothing planned this week' })
+    await click(within(empty).getByRole('button', { name: /Add workout/u }))
+    let dialog = await screen.findByRole('dialog', { name: 'Add a workout' })
+    expect(dialog.textContent).toContain('Saturday 17 October')
+    await click(within(dialog).getByRole('button', { name: 'Close' }))
+
+    await click(within(screen.getByRole('banner')).getByRole('button', { name: 'Add workout' }))
+    dialog = await screen.findByRole('dialog', { name: 'Add a workout' })
+    expect(dialog.textContent).toContain('Saturday 17 October')
+    await click(within(dialog).getByRole('button', { name: 'Close' }))
+
+    await click(within(screen.getByTestId('plan-day-rest')).getByRole('button', { name: /Add a workout on/u }))
+    dialog = await screen.findByRole('dialog', { name: 'Add a workout' })
+    expect(dialog.textContent).toContain('Saturday 17 October')
+    await click(within(dialog).getByRole('button', { name: 'Close' }))
+
+    // Switch to next week (empty) and select Wednesday 21 Oct.
+    await click(screen.getByRole('button', { name: 'Next week' }))
+    await click(within(strip()).getByRole('button', { name: /^Wednesday,/u }))
+    expect(screen.getByTestId('plan-day-heading').textContent).toBe('Wednesday 21 October')
+
+    for (const open of [
+      () => click(within(screen.getByRole('banner')).getByRole('button', { name: 'Add workout' })),
+      () => click(within(screen.getByTestId('plan-day-rest')).getByRole('button', { name: /Add a workout on/u })),
+      () => click(within(screen.getByRole('region', { name: 'Nothing planned this week' })).getByRole('button', { name: /Add workout/u })),
+    ]) {
+      await open()
+      dialog = await screen.findByRole('dialog', { name: 'Add a workout' })
+      expect(dialog.textContent).toContain('Wednesday 21 October')
+      await click(within(dialog).getByRole('button', { name: 'Close' }))
+    }
+
+    // Save from the empty week's Add workout button and confirm it lands on Wednesday 21 Oct.
+    await click(within(screen.getByRole('region', { name: 'Nothing planned this week' })).getByRole('button', { name: /Add workout/u }))
+    dialog = await screen.findByRole('dialog', { name: 'Add a workout' })
+    expect(dialog.textContent).toContain('Wednesday 21 October')
+    await click(within(dialog).getByRole('button', { name: 'Add Recovery Spin 40' }))
+    await waitFor(() => expect(plan.live(profileId).map((row) => [row.name, row.day])).toEqual([['Recovery Spin 40', '2026-10-21']]))
+  })
+
   it('draws a week with nothing on it as seven rest days under one quiet card', async () => {
     showPlan()
     await screen.findByTestId('week-range')

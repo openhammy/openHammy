@@ -203,8 +203,9 @@ function RestCard({ day, actions }: { day: PlanDayModel; actions: PhonePlanActio
 }
 
 /** An empty week: what to do about it. On a phone it sits in the column; on a wide screen it is the pane's. */
-export function EmptyWeek({ view, week, actions }: { view: PlanView; week: PlanWeekModel; actions: PhonePlanActions }) {
+export function EmptyWeek({ view, week, actions, day }: { view: PlanView; week: PlanWeekModel; actions: PhonePlanActions; day?: PlanDay }) {
   const canCopy = canCopyLastWeek(view.state.plan, week.start)
+  const addDay = day ?? firstAddDay(week.start, view.today)
   return (
     <section className="ph-group ph-empty-week" aria-labelledby="empty-week">
       <p>
@@ -212,7 +213,7 @@ export function EmptyWeek({ view, week, actions }: { view: PlanView; week: PlanW
         <span>Put a workout on a day, or add a week from a collection.</span>
       </p>
       <div className="ph-empty-actions">
-        <button type="button" className="ph-pill primary" onClick={() => actions.add(firstAddDay(week.start, view.today))}>
+        <button type="button" className="ph-pill primary" onClick={() => actions.add(addDay)}>
           <Icon name="plus" size={16} /> Add workout
         </button>
         <button type="button" className="ph-pill" onClick={actions.browseCollections}>
@@ -300,7 +301,7 @@ export function PlanPhoneWeek({ view, day, actions, column }: { view: PlanView; 
         )}
       </section>
 
-      {!week.hasEntries && column === undefined && <EmptyWeek view={view} week={week} actions={actions} />}
+      {!week.hasEntries && column === undefined && <EmptyWeek view={view} week={week} actions={actions} day={day} />}
 
       <section className="ph-section" aria-label={dayHeading(day, model.isToday)}>
         <h2 className="ph-heading" data-testid="plan-day-heading">

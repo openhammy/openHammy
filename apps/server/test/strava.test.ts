@@ -680,6 +680,28 @@ describe('Strava’s tokens', () => {
     expect(sent).toEqual(new Set([`openhammy-${RIDE}.fit`, `openhammy-${OTHER_RIDE}.fit`]))
   })
 
+  it('holds a ride saved after Strava answered 401 on a progress poll, and finishes both once the rider reconnects', async () => {
+    const s = await connected()
+    await s.ride()
+    await s.h.stravaService.tick()
+    expect(await s.uploads()).toMatchObject([{ ride_id: RIDE, state: 'processing' }])
+    const uploadId = (s.h.db.prepare('SELECT upload_id FROM strava_uploads WHERE ride_id = ?').get(RIDE) as { upload_id: number }).upload_id
+
+    s.h.strava.revokeOnStrava()
+    await s.wait(10)
+    expect(await s.status()).toMatchObject({ connected: false, reconnect_needed: true })
+    expect((s.h.db.prepare('SELECT upload_id, state FROM strava_uploads WHERE ride_id = ?').get(RIDE) as { upload_id: number; state: string })).toEqual({ upload_id: uploadId, state: 'reconnect' })
+
+    await s.ride(OTHER_RIDE, { started_at: '2026-11-08T11:30:00.000000Z' })
+    expect(new Set((await s.uploads()).map((upload) => `${upload.ride_id}:${upload.state}`))).toEqual(new Set([`${RIDE}:reconnect`, `${OTHER_RIDE}:reconnect`]))
+
+    s.h.strava.reauthorize()
+    expect((await s.connect()).headers.get('location')).toBe('/profile/strava?strava=connected')
+    await s.h.stravaService.tick()
+    expect(new Set((await s.uploads()).map((upload) => `${upload.ride_id}:${upload.state}`))).toEqual(new Set([`${RIDE}:uploaded`, `${OTHER_RIDE}:processing`]))
+    expect(s.h.strava.to('/api/v3/uploads').map((request) => request.fields['external_id'])).toContain(`openhammy-${OTHER_RIDE}.fit`)
+  })
+
   it('uploads a ride started before reconnecting and saved after it, but not one from before the original connect', async () => {
     const s = await connected()
     await s.ride()

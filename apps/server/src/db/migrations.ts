@@ -441,4 +441,17 @@ export const MIGRATIONS: readonly Migration[] = [
       ) STRICT, WITHOUT ROWID;
     `,
   },
+  {
+    id: '0010_strava_dropped',
+    sql: `
+      -- A rider whose connection Strava stopped accepting and who has not connected again or
+      -- disconnected. It outlives the connection so the reconnect notice stays and rides ridden
+      -- after the original connect are held until the rider reconnects.
+      CREATE TABLE strava_dropped (
+        profile_id   TEXT PRIMARY KEY REFERENCES profiles (id) ON DELETE CASCADE,
+        dropped_at   TEXT NOT NULL,
+        connected_at TEXT NOT NULL
+      ) STRICT;
+    `,
+  },
 ]

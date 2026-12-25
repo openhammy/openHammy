@@ -158,7 +158,10 @@ export class StravaService {
   /** One rider's standing. */
   status(profileId: string): StravaStatus {
     const connection = this.connection(profileId)
-    const held = connection === undefined && this.db.prepare("SELECT 1 FROM strava_uploads WHERE profile_id = ? AND state = 'reconnect'").get(profileId) !== undefined
+    const held =
+      connection === undefined &&
+      (this.db.prepare('SELECT 1 FROM strava_dropped WHERE profile_id = ?').get(profileId) !== undefined ||
+        this.db.prepare("SELECT 1 FROM strava_uploads WHERE profile_id = ? AND state = 'reconnect'").get(profileId) !== undefined)
     const others = this.db.prepare('SELECT COUNT(*) AS n FROM strava_connection WHERE profile_id <> ?').get(profileId) as { n: number }
     return {
       configured: this.credentials() !== null,
@@ -233,12 +236,16 @@ export class StravaService {
       try {
         this.db
           .transaction(() => {
+            // Keep the earlier connected_at so rides started before reconnecting and saved after it still upload on their own.
+            const dropped = this.db.prepare('SELECT connected_at FROM strava_dropped WHERE profile_id = ?').get(pending.profile_id) as { connected_at: string } | undefined
+            const connectedAt = dropped?.connected_at ?? at
             this.db
               .prepare(
                 `INSERT INTO strava_connection (profile_id, athlete_id, athlete_name, access_token, refresh_token, expires_at, time_zone, connected_at, updated_at)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
               )
-              .run(pending.profile_id, token.athlete!.id, token.athlete!.name, token.accessToken, token.refreshToken, token.expiresAt, pending.time_zone, at, at)
+              .run(pending.profile_id, token.athlete!.id, token.athlete!.name, token.accessToken, token.refreshToken, token.expiresAt, pending.time_zone, connectedAt, at)
+            this.db.prepare('DELETE FROM strava_dropped WHERE profile_id = ?').run(pending.profile_id)
             // Rides that were waiting for the rider to connect again go now, under the same ride ids.
             this.db.prepare("UPDATE strava_uploads SET state = 'queued', attempts = 0, next_attempt_at = ?, updated_at = ? WHERE profile_id = ? AND state = 'reconnect'").run(at, at, pending.profile_id)
           })
@@ -278,6 +285,7 @@ export class StravaService {
     this.db
       .transaction(() => {
         this.db.prepare('DELETE FROM strava_uploads WHERE profile_id = ?').run(profileId)
+        this.db.prepare('DELETE FROM strava_dropped WHERE profile_id = ?').run(profileId)
         this.db.prepare('DELETE FROM strava_connection WHERE profile_id = ?').run(profileId)
       })
       .immediate()
@@ -285,15 +293,18 @@ export class StravaService {
 
   /**
    * Strava no longer accepts this rider's tokens. The connection goes; rides still waiting are held
-   * until the rider connects again. Receipts of finished uploads go too: they hold Strava's activity ids.
+   * until the rider connects again, and the dropped marker keeps asking them to reconnect even with
+   * no ride waiting. Receipts of finished uploads go too: they hold Strava's activity ids.
    */
   private dropConnection(profileId: string): void {
     const at = timestamp(this.clock())
+    const connectedAt = this.connection(profileId)?.connected_at ?? at
     this.db
       .transaction(() => {
         this.db.prepare("DELETE FROM strava_uploads WHERE profile_id = ? AND state = 'uploaded'").run(profileId)
         this.db.prepare("UPDATE strava_uploads SET state = 'reconnect', next_attempt_at = NULL, updated_at = ? WHERE profile_id = ? AND state IN ('queued', 'processing')").run(at, profileId)
         this.db.prepare('DELETE FROM strava_connection WHERE profile_id = ?').run(profileId)
+        this.db.prepare('INSERT OR REPLACE INTO strava_dropped (profile_id, dropped_at, connected_at) VALUES (?, ?, ?)').run(profileId, at, connectedAt)
       })
       .immediate()
   }
@@ -328,19 +339,24 @@ export class StravaService {
    */
   enqueueNew(profileId: string, rideId: string): void {
     const connection = this.connection(profileId)
-    if (connection === undefined || this.upload(profileId, rideId) !== undefined) return
+    const dropped = connection === undefined ? (this.db.prepare('SELECT connected_at FROM strava_dropped WHERE profile_id = ?').get(profileId) as { connected_at: string } | undefined) : undefined
+    const since = connection?.connected_at ?? dropped?.connected_at
+    if (since === undefined || this.upload(profileId, rideId) !== undefined) return
     const ride = this.db.prepare('SELECT started_at, source, sample_count, deleted_at FROM rides WHERE profile_id = ? AND id = ?').get(profileId, rideId) as
       | { started_at: string | null; source: string | null; sample_count: number | null; deleted_at: string | null }
       | undefined
-    if (ride === undefined || ride.deleted_at !== null || ride.started_at === null || ride.started_at < connection.connected_at) return
+    if (ride === undefined || ride.deleted_at !== null || ride.started_at === null || ride.started_at < since) return
     if (ride.source === 'simulated' || ride.sample_count === null || ride.sample_count === 0) return
-    this.insertQueued(profileId, rideId)
-    this.kick()
+    // While a reconnect is pending the ride is held with the others and goes up when the rider connects again.
+    this.insertQueued(profileId, rideId, connection === undefined)
+    if (connection !== undefined) this.kick()
   }
 
-  private insertQueued(profileId: string, rideId: string): void {
+  private insertQueued(profileId: string, rideId: string, held = false): void {
     const at = timestamp(this.clock())
-    this.db.prepare("INSERT INTO strava_uploads (profile_id, ride_id, state, attempts, next_attempt_at, created_at, updated_at) VALUES (?, ?, 'queued', 0, ?, ?, ?)").run(profileId, rideId, at, at, at)
+    this.db
+      .prepare('INSERT INTO strava_uploads (profile_id, ride_id, state, attempts, next_attempt_at, created_at, updated_at) VALUES (?, ?, ?, 0, ?, ?, ?)')
+      .run(profileId, rideId, held ? 'reconnect' : 'queued', held ? null : at, at, at)
   }
 
   /**

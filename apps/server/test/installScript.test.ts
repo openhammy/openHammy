@@ -360,7 +360,7 @@ while time.time() < deadline:
         if (not sent_secret) and b"TS_AUTHKEY (hidden):" in out:
             os.write(fd, ${JSON.stringify(`${secret}\n`)}.encode())
             sent_secret = True
-            time.sleep(0.15)
+        if sent_secret and echo_after is None and b"Downloading openHammy" in out:
             try:
                 attrs = termios.tcgetattr(fd)
                 echo_after = bool(attrs[3] & termios.ECHO)
@@ -469,7 +469,59 @@ print(out.decode("utf-8", "replace"))
     const toLocal = world.run(['--non-interactive', '--mode', 'local', '--dir', world.target])
     expect(toLocal.code).toBe(0)
     expect(toLocal.calls).toContain('compose down')
-    expect(toLocal.out).toContain('Switching from tailscale to local mode')
+    expect(toLocal.out).toContain('Switching from compose.yaml to compose.local.yaml')
+
+    // Manual install (COMPOSE_FILE unset, TS_AUTHKEY empty) still runs compose down when switching to local.
+    const manual = new World()
+    manual.seedInstall()
+    writeFileSync(join(manual.target, 'docker/.env'), 'TS_AUTHKEY=\nOPENHAMMY_PORT=8080\n', { mode: 0o600 })
+    const manualToLocal = manual.run(['--non-interactive', '--mode', 'local', '--dir', manual.target])
+    expect(manualToLocal.code).toBe(0)
+    expect(manualToLocal.calls).toContain('compose down')
+    expect(manualToLocal.out).toContain('Switching from compose.yaml to compose.local.yaml')
+  })
+
+  it('asks the mode question when picking interactive menu option 3 on an existing install', () => {
+    world.seedInstall()
+    const py = `
+import os, pty, select, time
+env = os.environ.copy()
+env["PATH"] = ${JSON.stringify(`${world.bin}:/usr/bin:/bin`)}
+env["FAKE_DIR"] = ${JSON.stringify(world.fake)}
+env["HOME"] = ${JSON.stringify(world.root)}
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvpe("/bin/sh", ["/bin/sh", ${JSON.stringify(INSTALL_SH)}, "--dir", ${JSON.stringify(world.target)}], env)
+out = b""
+stage = 0
+deadline = time.time() + 10
+while time.time() < deadline:
+    r, _, _ = select.select([fd], [], [], 0.2)
+    if r:
+        try:
+            chunk = os.read(fd, 4096)
+        except OSError:
+            break
+        if not chunk:
+            break
+        out += chunk
+        if stage == 0 and b"Change setup" in out and b"Choice [1]:" in out:
+            os.write(fd, b"3\\n")
+            stage = 1
+        elif stage == 1 and b"How do you want to use openHammy?" in out:
+            os.write(fd, b"1\\n")
+            stage = 2
+        elif stage == 2 and b"Port on this computer" in out:
+            os.write(fd, b"18092\\n")
+            stage = 3
+_, status = os.waitpid(pid, 0)
+print(f"EXIT={os.waitstatus_to_exitcode(status)}")
+print(out.decode("utf-8", "replace"))
+`
+    const run = spawnSync('python3', ['-c', py], { encoding: 'utf8' })
+    expect(run.stdout).toContain('EXIT=0')
+    expect(run.stdout).toContain('How do you want to use openHammy?')
+    expect(readFileSync(join(world.target, 'docker/.env'), 'utf8')).toContain('OPENHAMMY_PORT=18092')
   })
 
   it('defaults to local mode non-interactively when --mode is omitted, and exits 1 when docker is stopped', () => {

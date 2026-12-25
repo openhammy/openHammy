@@ -708,7 +708,7 @@ main() {
 
   # --- Choose mode ---
   if [ "$mode_given" = 0 ]; then
-    if [ "$existing" = 1 ]; then
+    if [ "$existing" = 1 ] && { [ "$interactive" = 0 ] || [ -n "$ts_authkey_file" ]; }; then
       if [ -n "$ts_authkey_file" ]; then
         mode=tailscale
       else
@@ -807,9 +807,15 @@ main() {
     fetch_source_fresh "$install_dir"
   fi
 
-  # --- Stop previous stack when switching modes (docker/compose.local.yaml rule) ---
-  if [ "$existing" = 1 ] && [ "$prev_mode" != "$mode" ]; then
-    say "Switching from $prev_mode to $mode mode: stopping previous containers ..."
+  # --- Stop previous stack when switching compose files (docker/compose.local.yaml rule) ---
+  prev_compose_effective=${prev_compose_file:-compose.yaml}
+  case $mode in
+    local) target_compose_file=compose.local.yaml ;;
+    tailscale) target_compose_file=compose.yaml ;;
+    tls) target_compose_file=compose.tls.yaml ;;
+  esac
+  if [ "$existing" = 1 ] && [ "$prev_compose_effective" != "$target_compose_file" ]; then
+    say "Switching from $prev_compose_effective to $target_compose_file: stopping previous containers ..."
     (
       cd "$docker_dir" || exit 1
       if [ -n "$prev_compose_file" ]; then

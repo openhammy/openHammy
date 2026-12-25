@@ -624,8 +624,8 @@ print(out.decode("utf-8", "replace"))
       copyFileSync(join(world.bin, name), join(noGitBin, name))
       chmodSync(join(noGitBin, name), 0o755)
     }
-    // Expose standard shell utilities (including gzip for GNU tar -xzf) without /usr/bin/git.
-    for (const tool of ['awk', 'cat', 'chmod', 'cp', 'dirname', 'find', 'grep', 'gunzip', 'gzip', 'head', 'mkdir', 'mktemp', 'mv', 'rm', 'sed', 'sh', 'tar', 'tr']) {
+    // Expose standard shell utilities (including gzip for GNU tar -xzf and tail for FAKE_START) without /usr/bin/git.
+    for (const tool of ['awk', 'cat', 'chmod', 'cp', 'dirname', 'find', 'grep', 'gunzip', 'gzip', 'head', 'mkdir', 'mktemp', 'mv', 'rm', 'sed', 'sh', 'tail', 'tar', 'tr']) {
       const candidate = [`/usr/bin/${tool}`, `/bin/${tool}`].find((p) => existsSync(p))
       if (candidate) {
         const dest = join(noGitBin, tool)

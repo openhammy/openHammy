@@ -42,6 +42,22 @@ function startedLine(startedAt: Date): string {
   return startedAt.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
 
+/** Where the ride is kept, or that the browser has not confirmed it. */
+function SavedWords({ completion, size }: { completion: CompletedRide; size: number }) {
+  if (completion.unconfirmed === true) {
+    return (
+      <>
+        <RideIcon name="warning" size={size} /> Not confirmed as saved on this device. Keep this page open until the ride is in History.
+      </>
+    )
+  }
+  return (
+    <>
+      <RideIcon name="check-circle" size={size} /> Saved on this device
+    </>
+  )
+}
+
 function planOf(workout: LibraryWorkout): ReturnType<typeof profileOf> | undefined {
   // A free ride has no plan to measure the ride against, so Completion draws no ring and no share of it.
   if (isFreeRide(workout)) return undefined
@@ -169,8 +185,8 @@ export function CompletionScreen({ host, completion, riderId }: { host: RideHost
                 {shape.planShare !== undefined && <span>{percentText(shape.planShare)} of the workout ridden</span>}
                 {shape.endedAt !== undefined && <span>Ended at {clock(shape.endedAt)}</span>}
                 {shape.intensity?.changed === true && <span>Ridden at {percentText(shape.intensity.atEnd)} intensity at the end</span>}
-                <span className={styles.saved} data-testid="completion-saved">
-                  <RideIcon name="check-circle" size={15} /> Saved on this device
+                <span className={styles.saved} data-unconfirmed={completion.unconfirmed} data-testid="completion-saved">
+                  <SavedWords completion={completion} size={15} />
                 </span>
               </p>
 
@@ -279,8 +295,8 @@ export function CompletionScreen({ host, completion, riderId }: { host: RideHost
                 </p>
                 {shape.endedAt !== undefined && <p className={styles.note}>Ended at {clock(shape.endedAt)}.</p>}
                 {shape.intensity?.changed === true && <p className={styles.note}>Ridden at {percentText(shape.intensity.atEnd)} intensity at the end.</p>}
-                <p className={styles.saved} data-testid="completion-saved">
-                  <RideIcon name="check-circle" size={16} /> Saved on this device
+                <p className={styles.saved} data-unconfirmed={completion.unconfirmed} data-testid="completion-saved">
+                  <SavedWords completion={completion} size={16} />
                 </p>
               </div>
             </header>
@@ -371,6 +387,12 @@ export function CompletionScreen({ host, completion, riderId }: { host: RideHost
   // What the ride supports is drawn; what it can't support is named in a line or two with its reason.
   const recorded = recordedFigures(tiles)
   const missing = missingFigureLines(tiles)
+  // Under the chart; a ride not confirmed as saved says so first, where it is seen without scrolling.
+  const savedLine = (
+    <p className={styles.saved} data-unconfirmed={completion.unconfirmed} data-testid="completion-saved">
+      <SavedWords completion={completion} size={16} />
+    </p>
+  )
   const planNote = shape.planShare === undefined ? null : `${percentText(shape.planShare)} of the workout ridden`
 
   return (
@@ -394,6 +416,7 @@ export function CompletionScreen({ host, completion, riderId }: { host: RideHost
           </header>
 
           <div className={styles.sheet}>
+            {completion.unconfirmed === true && savedLine}
             {ftpTest !== undefined && <FtpTestCard test={ftpTest.test} outcome={ftpTest.outcome} rideId={completion.ride.id} />}
 
             <section className={styles.tiles} data-columns={recorded.length >= 6 ? 3 : 2} aria-label="Figures">
@@ -420,9 +443,7 @@ export function CompletionScreen({ host, completion, riderId }: { host: RideHost
               <SpanLegend results={results} />
             </section>
 
-            <p className={styles.saved} data-testid="completion-saved">
-              <RideIcon name="check-circle" size={16} /> Saved on this device
-            </p>
+            {completion.unconfirmed !== true && savedLine}
 
             <section className={styles.card} aria-labelledby="zones-title" data-testid="completion-zones">
               <h3 id="zones-title">Time in zone</h3>

@@ -68,6 +68,8 @@ export interface ActiveRide {
 export interface CompletedRide {
   readonly ride: StoredRide
   readonly workout: LibraryWorkout
+  /** The browser has not confirmed that the ride is stored: its last writes failed, or are still unanswered. */
+  readonly unconfirmed?: true
 }
 
 /** An interrupted ride offered at the next visit. */
@@ -126,6 +128,9 @@ export interface RideHostOptions {
   /** The browser's Web Locks: a recording ride holds one, so another tab never offers it as interrupted. */
   readonly locks?: RideLocks | undefined
 }
+
+/** How long the end of a ride waits for the browser to store it before Completion opens all the same. */
+const storingLimitMs = 3000
 
 const databaseName = (riderId: string): string => `openhammy-rides-${riderId}`
 const rideLockName = (rideId: string): string => `openhammy-ride-${rideId}`
@@ -358,6 +363,9 @@ export class RideHost {
   private engineChanged(): void {
     this.syncScreen()
     this.update({})
+    // The workout ran to its end and the engine saved it: the ride ends by itself. A ride whose recording failed is not
+    // saved, and stays on screen with why. Left to a microtask, so the engine finishes the turn that told us.
+    if (this.current.ride?.engine.recorder?.isSaved === true && !this.ending) queueMicrotask(() => void this.end())
   }
 
   /** The screen stays on while the clock runs: from Start, until the ride pauses or ends, and again on resume. */
@@ -372,9 +380,10 @@ export class RideHost {
   }
 
   /**
-   * Ends the ride. A ride that recorded something is saved as it stands (a partial ride, or the whole
-   * of one that ran to its end) and Completion shows it; a ride that recorded nothing just closes; a
-   * ride whose recording failed is left in its journal, to be offered at the next visit.
+   * Ends the ride: End was pressed, or the workout ran to its end. A ride that recorded something is
+   * saved as it stands (a partial ride, or the whole of one that ran to its end) and Completion shows
+   * it; a ride that recorded nothing just closes; a ride whose recording failed is left in its journal,
+   * to be offered at the next visit.
    */
   async end(): Promise<void> {
     const ride = this.current.ride
@@ -397,14 +406,14 @@ export class RideHost {
     let completion: CompletedRide | null = null
     if (recorder?.isSaved === true) {
       const stored = recorder.soFar() as StoredRide | undefined
-      try {
-        await this.store?.flush()
-        if (stored !== undefined) noteSavedRide(request.riderId, stored)
-      } catch {
-        // The ride is in memory and shown; the next visit offers what the journal holds.
-      }
+      const writes = this.store?.flush() ?? Promise.resolve()
+      const storing = await outcomeWithin(writes, storingLimitMs)
       if (stored !== undefined) {
         completion = { ride: stored, workout: request.workout }
+        if (storing === 'done') noteSavedRide(request.riderId, stored)
+        // The ride is in memory and shown; the next visit offers what the journal holds.
+        else completion = { ...completion, unconfirmed: true }
+        if (storing === 'unanswered') this.confirmLater(writes, completion)
         this.finished.add({ riderId: request.riderId, ride: stored, planEntryId: request.planEntryId })
       }
     }
@@ -413,6 +422,20 @@ export class RideHost {
     this.store = null
     this.letGoOfRideLock()
     this.update({ ride: null, completion })
+  }
+
+  /** The writes of a ride already on Completion are still going: it says so until they land, and the ride's lock is held, so no tab offers it as interrupted. */
+  private confirmLater(writes: Promise<void>, { ride, workout }: CompletedRide): void {
+    const release = this.releaseRideLock
+    this.releaseRideLock = null
+    void writes
+      .then(
+        () => {
+          if (this.current.completion?.ride === ride) this.update({ completion: { ride, workout } })
+        },
+        () => undefined,
+      )
+      .finally(() => release?.())
   }
 
   /** A rider's rides saved on this device, newest first. Those whose id is in `excluding` are not read. */
@@ -491,6 +514,25 @@ export class RideHost {
     this.stopSensors?.()
     this.wakeLock.release()
     this.letGoOfRideLock()
+  }
+}
+
+/** How `work` went, or `unanswered` when it has not settled within `milliseconds`. */
+async function outcomeWithin(work: Promise<void>, milliseconds: number): Promise<'done' | 'failed' | 'unanswered'> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const limit = new Promise<'unanswered'>((resolve) => {
+    timer = setTimeout(() => resolve('unanswered'), milliseconds)
+  })
+  try {
+    return await Promise.race([
+      work.then(
+        () => 'done' as const,
+        () => 'failed' as const,
+      ),
+      limit,
+    ])
+  } finally {
+    clearTimeout(timer)
   }
 }
 

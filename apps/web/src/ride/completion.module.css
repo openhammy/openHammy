@@ -91,6 +91,14 @@
   font-weight: 600;
 }
 
+.saved[data-unconfirmed] {
+  color: var(--warning-ink);
+}
+
+.saved svg {
+  flex: none;
+}
+
 .tiles {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

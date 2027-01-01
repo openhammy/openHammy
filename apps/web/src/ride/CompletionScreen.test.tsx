@@ -62,9 +62,9 @@ function endedEarly(): StoredRide {
   }
 }
 
-function mount(ride: StoredRide) {
+function mount(ride: StoredRide, unconfirmed: Pick<CompletedRide, 'unconfirmed'> = {}) {
   const host = { dismissCompletion: vi.fn() } as unknown as RideHost
-  const completion: CompletedRide = { ride, workout: shortWorkout }
+  const completion: CompletedRide = { ride, workout: shortWorkout, ...unconfirmed }
   render(<CompletionScreen host={host} completion={completion} />)
   return host
 }
@@ -87,6 +87,24 @@ describe('Completion', () => {
     expect(screenOf().textContent).toContain('Short Spin')
     expect(screenOf().textContent).toContain('100% of the workout ridden')
     expect(within(screenOf()).getByTestId('completion-saved').textContent).toContain('Saved on this device')
+  })
+
+  it('does not say a ride is saved when the browser has not confirmed it', () => {
+    mount(fullRide(), { unconfirmed: true })
+    const words = within(screenOf()).getByTestId('completion-saved').textContent
+    expect(words).toContain('Not confirmed as saved on this device. Keep this page open until the ride is in History.')
+  })
+
+  it('says so above the figures on a phone, where it is seen without scrolling', () => {
+    const restore = asPhone()
+    try {
+      mount(fullRide(), { unconfirmed: true })
+      const words = within(screenOf()).getAllByTestId('completion-saved')
+      expect(words).toHaveLength(1)
+      expect(words[0]!.compareDocumentPosition(within(screenOf()).getByTestId('completion-time'))).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    } finally {
+      restore()
+    }
   })
 
   it('shows the figures worked out from what was recorded, and why a figure is missing', () => {

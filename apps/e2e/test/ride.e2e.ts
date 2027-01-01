@@ -103,14 +103,12 @@ describe('riding a short workout', () => {
     await showsExactly(ride.getByTestId('ride-chip'), 'ERG on', 20_000)
     expect(await page.evaluate(() => (globalThis as unknown as { openhammyBluetooth: { fake: { requests: unknown[] } } }).openhammyBluetooth.fake.requests.length)).toBe(2)
 
-    // Interval 3 is the last: it cannot be skipped, and the workout ends by itself. End closes the finished ride at once.
+    // Interval 3 is the last: it cannot be skipped, and the workout ends by itself: the ride is saved and Completion opens, with nothing pressed.
     await showsExactly(ride.getByTestId('ride-interval'), 'Interval 3 of 3', 40_000)
     expect(await skip.isDisabled()).toBe(true)
-    await shows(ride.getByTestId('ride-state'), 'Ride complete', 40_000)
-    await showsExactly(ride.getByTestId('ride-interval'), 'Workout complete')
-    await ride.getByTestId('ride-end').click()
     const completion = page.getByTestId('completion-screen')
-    await completion.waitFor()
+    await completion.waitFor({ timeout: 40_000 })
+    await ride.waitFor({ state: 'detached' })
     await shows(completion, 'Ride complete')
     await shows(completion, WORKOUT)
     await completion.getByTestId('completion-saved').waitFor()

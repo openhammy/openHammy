@@ -1,8 +1,12 @@
 import { makeWorkout, steady } from '@openhammy/domain'
-import { RideJournal, type StoredRide } from '@openhammy/ride/journal'
+import { RideJournal, type StoredRide, rideRecord } from '@openhammy/ride/journal'
 import { MemoryJournalStorage } from '@openhammy/ride/journalStorage'
-import type { RideEngineOptions } from '@openhammy/ride/engine'
-import { describe, expect, it } from 'vitest'
+import { RideEngine, type RideEngineOptions } from '@openhammy/ride/engine'
+import { freeRideWorkout } from '@openhammy/domain/libraryWorkout'
+import { libraryWorkout } from '@openhammy/domain/swiftFixtures'
+import { evaluateFtpTest } from '@openhammy/ride/ftpTest'
+import { TestClock } from '@openhammy/ride/testing'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FinishedRide } from './finishedRides'
 import { RideHost, type RideHostOptions, type RideLocks, type RideRequest, pairingMessage } from './rideHost'
 import { FakeRideEngine, FakeSensors, FakeWakeLock, shortWorkout } from './testRide'
@@ -313,6 +317,181 @@ describe('RideHost: the ride', () => {
     expect(failed.engines[0]!.engine.savedPartial).toBe(0)
     expect(failed.host.getState().completion).toBeNull()
     expect(failed.finished).toHaveLength(0)
+  })
+})
+
+// Intent: when the workout's clock runs out the ride ends by itself: it is saved and Completion opens, once, with
+// nothing pressed. These ride the real engine, on a clock moved on by hand.
+describe('RideHost: a workout that runs to its end', () => {
+  beforeEach(() => void vi.useFakeTimers())
+  afterEach(() => void vi.useRealTimers())
+
+  /** A ride under way over the real engine; `ride` moves its clock on, a second and a tick at a time. */
+  function riding(options: RideHostOptions & { workout?: RideRequest['workout'] } = {}) {
+    const clock = new TestClock()
+    let tick = (): void => undefined
+    const { workout = shortWorkout, ...hostOptions } = options
+    const made = setup({
+      createEngine: (engineOptions) =>
+        new RideEngine({ ...engineOptions, clock: clock.source, ticker: { restart: (handler) => void (tick = handler), stop: () => void (tick = () => undefined) } }),
+      haptic: () => undefined,
+      ...hostOptions,
+    })
+    const { host, sensors } = made
+    sensors.consumeReadings = () => ({ power: 200 })
+    const completions = new Set<unknown>()
+    host.subscribe(() => {
+      if (host.getState().completion !== null) completions.add(host.getState().completion)
+    })
+    sensors.connect('trainer', 'Scripted trainer')
+    host.openPreflight(request({ workout }))
+    host.start(ftp, figures)
+    sensors.trainerPowerObservations.send(200)
+    const ride = (seconds: number): void => {
+      for (let second = 0; second < seconds; second += 1) {
+        clock.time += 1
+        tick()
+      }
+    }
+    return { ...made, clock, ride, completions }
+  }
+  /** Lets the journal's writes land, and no time pass. */
+  const settle = async (): Promise<void> => void (await vi.advanceTimersByTimeAsync(0))
+
+  it.each(['on the ride screen', 'put away as the strip', 'without its trainer'])('saves the ride and opens Completion by itself: %s', async (how) => {
+    const { host, sensors, wakeLock, storage, finished, ride, completions } = riding()
+    ride(60)
+    if (how === 'put away as the strip') host.minimise()
+    if (how === 'without its trainer') {
+      sensors.trainerConnected = false
+      sensors.consumeReadings = () => ({})
+      sensors.stateChanges.send()
+      await settle()
+    }
+    expect(host.getState().completion).toBeNull()
+    ride(10)
+    await settle()
+    expect(host.getState().ride).toBeNull()
+    expect(host.getState().completion?.ride.outcome).toBe('finalized')
+    expect(host.getState().completion?.unconfirmed).toBeUndefined()
+    expect(host.getState().completion?.ride.events.map((event) => event.kind)).not.toContain('ended')
+    expect(completions.size).toBe(1)
+    expect(finished.map((each) => each.ride)).toStrictEqual([host.getState().completion?.ride])
+    expect((await RideJournal.saved(storage)).rides).toHaveLength(1)
+    expect(wakeLock.calls.at(-1)).toBe('release')
+    // Closed, it stays closed.
+    host.dismissCompletion()
+    ride(5)
+    await settle()
+    expect(host.getState().completion).toBeNull()
+    expect(finished).toHaveLength(1)
+  })
+
+  it('opens Completion when a page that slept through the end is back in front', async () => {
+    const listeners: (() => void)[] = []
+    const document = {
+      visibilityState: 'visible' as DocumentVisibilityState,
+      addEventListener: (_type: 'visibilitychange', listener: () => void) => void listeners.push(listener),
+      removeEventListener: () => undefined,
+    }
+    const { host, clock, finished } = riding({ document })
+    clock.time += 600
+    listeners[0]!()
+    await settle()
+    expect(host.getState().completion).not.toBeNull()
+    expect(finished).toHaveLength(1)
+  })
+
+  it('ends once when End is pressed as the workout runs out', async () => {
+    const { host, finished, ride, completions } = riding()
+    ride(70)
+    await Promise.all([host.end(), host.end()])
+    await settle()
+    expect(finished).toHaveLength(1)
+    expect(completions.size).toBe(1)
+  })
+
+  it.each(['ftp-test-ramp', 'ftp-test-20min'])('opens Completion on the result of a finished FTP test: %s', async (id) => {
+    const { host, ride } = riding({ workout: libraryWorkout(id) })
+    ride(2 * 3600)
+    await settle()
+    const completion = host.getState().completion
+    expect(completion).not.toBeNull()
+    expect(evaluateFtpTest(rideRecord(completion!.ride))?.outcome.kind).toBe('suggestion')
+  })
+
+  it('leaves a free ride to the rider: it goes on until End, which ends it once', async () => {
+    const { host, finished, ride } = riding({ workout: freeRideWorkout })
+    ride(3600)
+    await settle()
+    expect(host.getState().ride).not.toBeNull()
+    await host.end()
+    expect(host.getState().completion).not.toBeNull()
+    expect(finished).toHaveLength(1)
+  })
+
+  it('keeps the ride on screen, with why, when its recording failed, until End is pressed', async () => {
+    const storage = new MemoryJournalStorage()
+    const { host, finished, ride } = riding({ journalStorage: () => storage })
+    ride(30)
+    await settle()
+    storage.append = () => Promise.reject(new Error('disk full'))
+    ride(1)
+    await settle()
+    ride(60)
+    await settle()
+    const state = host.getState()
+    expect(state.ride?.engine.snapshot?.workout.completed).toBe(true)
+    expect(state.ride?.engine.recorder?.failure).toMatch(/^Recording stopped: /u)
+    expect(state.completion).toBeNull()
+    await host.end()
+    expect(host.getState().ride).toBeNull()
+    expect(finished).toHaveLength(0)
+    // What was recorded is kept for the next visit.
+    expect((await RideJournal.unfinished(storage)).rides).toHaveLength(1)
+  })
+
+  it('opens Completion after a few seconds when the browser never answers the last writes, and confirms the ride once it does', async () => {
+    const storage = new MemoryJournalStorage()
+    const locks = new FakeLocks()
+    const { host, finished, ride } = riding({ journalStorage: () => storage, locks })
+    ride(60)
+    await settle()
+    let answer = (): void => undefined
+    const append = storage.append.bind(storage)
+    const answered = new Promise<void>((resolve) => {
+      answer = resolve
+    })
+    storage.append = async (name, bytes) => {
+      await answered
+      await append(name, bytes)
+    }
+    ride(10)
+    await settle()
+    expect(host.getState().ride).not.toBeNull()
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(host.getState().ride).toBeNull()
+    expect(host.getState().completion?.unconfirmed).toBe(true)
+    expect(finished).toHaveLength(1)
+    // Its journal is still being written, so it is not an interrupted ride yet.
+    expect(locks.held.size).toBe(1)
+    answer()
+    await settle()
+    expect(host.getState().completion?.unconfirmed).toBeUndefined()
+    expect(locks.held.size).toBe(0)
+    expect((await RideJournal.saved(storage)).rides).toHaveLength(1)
+    expect(finished).toHaveLength(1)
+  })
+
+  it('says the ride is not confirmed when its last writes failed', async () => {
+    const storage = new MemoryJournalStorage()
+    const { host, ride } = riding({ journalStorage: () => storage })
+    ride(60)
+    await settle()
+    storage.append = () => Promise.reject(new Error('disk full'))
+    ride(10)
+    await settle()
+    expect(host.getState().completion?.unconfirmed).toBe(true)
   })
 })
 
